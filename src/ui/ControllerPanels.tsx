@@ -105,7 +105,7 @@ export function MidiMonitor() {
               <td className="mono">
                 {e.translations.length
                   ? e.translations.map((t) => `${t.binding.midi.type.toUpperCase()} ${e.message.data1} → ${t.action}`).join(", ")
-                  : "—"}
+                  : e.driver ? `→ ${e.driver} (Tools → Launchpad → Input monitor)` : "—"}
               </td>
             </tr>
           ))}

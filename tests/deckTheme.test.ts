@@ -218,8 +218,34 @@ describe("waveform preferences", () => {
   it("EQ-reactive waveforms default on and an off choice persists", () => {
     expect(migratePrefs({}).waveEqReactive).toBe(true);
     expect(migratePrefs({ waveEqReactive: false }).waveEqReactive).toBe(false);
+    // Artwork on the jog wheels: on unless switched off.
+    expect(migratePrefs({}).jogArtwork).toBe(true);
+    expect(migratePrefs({ jogArtwork: false }).jogArtwork).toBe(false);
   });
   it("unknown saved styles fall back to the default", () => {
     expect(migratePrefs({ waveStyle: "nope" as never }).waveStyle).toBe("tonal");
+  });
+});
+
+describe("bottom panel height", () => {
+  it("Classic's old, unused saved height resets to fill once; other layouts keep theirs", () => {
+    const old = migratePrefs({ defaultsVersion: 1, libraryHeight: { horizontal: 300, vertical: 280, classic: 450 } });
+    expect(old.libraryHeight).toEqual({ horizontal: 300, vertical: 280, classic: 0 });
+    expect(migratePrefs({}).libraryHeight.classic).toBe(0);
+  });
+  it("a Classic height dragged after the migration is kept", () => {
+    const once = migratePrefs({ defaultsVersion: 1, libraryHeight: { horizontal: 300, vertical: 280, classic: 450 } });
+    const dragged = { ...once, libraryHeight: { ...once.libraryHeight, classic: 220 } };
+    expect(migratePrefs(dragged).libraryHeight.classic).toBe(220);
+  });
+});
+
+describe("waveform area height", () => {
+  it("defaults to automatic (no saved heights)", () => {
+    expect(migratePrefs({}).waveHeight).toEqual({});
+  });
+  it("keeps dragged heights per layout and deck mode, drops invalid ones", () => {
+    const prefs = migratePrefs({ waveHeight: { "horizontal-4": 180, "classic-2": 120, "horizontal-2": 0, junk: "x" as never } });
+    expect(prefs.waveHeight).toEqual({ "horizontal-4": 180, "classic-2": 120 });
   });
 });

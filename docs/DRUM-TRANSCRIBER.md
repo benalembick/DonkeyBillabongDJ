@@ -45,7 +45,7 @@ Arrangement, Sampler, Vocal and Looper. Phase 1 (isolated drums) is built; Phase
   - Quantised hits within 30 ms outside the region are kept at its edge.
 - **Tempo choice:** when the BPMs differ, the dialog offers *Set arrangement to <transcription BPM>*, so bars line up, or *Keep <arrangement BPM>*. Either way, notes are converted to beats at the tempo the arrangement ends up with, so they play at the right seconds. Audio clips are positioned in seconds and don't move; other MIDI clips follow a tempo change.
 - **Unmapped lanes:** hits on Unknown Perc, or any unmapped lane, are left out and counted.
-- **Sound:** it plays on the Arrangement's built-in six-voice drum kit. Kick, snare and clap have their own voices; other notes play as filtered noise.
+- **Sound:** Arrangement Drums tracks play the same kit as the transcriber's B · MIDI preview (`DrumKit` in `kit.ts`). Notes map back to voices by General MIDI number (`laneForNote`), so with the default map the drums sound as they did here. If you change a lane's note to a non-GM number, it plays as Other Perc. Arrangement drum hits play their full one-shot whatever the note length. The step sequencer's Percussion row (43) is Other Perc.
 - **Editing in the Arrangement:**
   - A Drums clip of one bar on 16ths opens in the 16-step sequencer.
   - Longer or finer clips open in the piano roll, with rows named by General MIDI percussion name (Kick 36, Snare 38…).
@@ -205,7 +205,7 @@ interface DrumClassifier {
 - **Dev:** `midi-file@1.2.4` (MIT), tests only.
 - **Preview kit:** `src/assets/drumkit/*.mp3` are copies of the project's own example sample pack (see its README:
   original synthetic samples, free for DonkeyBillabongDJ use). Inlined as data URLs, about 100 KB. Toms, cymbals,
-  perc and the Unknown click are synthesised.
+  perc and the Unknown click are synthesised. The Arrangement's Drums tracks use the same kit for playback, audition and export.
 - **Packaging:** there's no Python and no new native module, and the worker is bundled by Vite. The doc-kind change
   needs the rebuilt Electron main, which `npm run dev` / `build` already does.
 

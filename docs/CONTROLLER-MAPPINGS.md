@@ -118,3 +118,70 @@ Scripts are never executed. The DDJ-SB result is 183/220 controls translated, al
 - **Live controller events**: friendly lines such as `PLAY A`, `JOG A +4`, `TEMPO A +1.7%`, `EQ HIGH A 64`, `PAD A1 · Hot cue 1 A`. Messages with no binding show as **UNMAPPED** with their raw bytes.
 - **Diagnostics**: MIDI availability, messages per second, device list, mapping in use, and whether an output (LED) port was found.
 - In devtools, `window.dbdj` exposes the service graph, e.g. `dbdj.bus.send("deck1.play")`.
+
+## Device drivers (Launchpad MK2)
+
+Controllers that need more than a declarative mapping — identity handshake, SysEx, RGB LEDs, their own profiles —
+plug into `ControllerManager` as a `DeviceDriver` (`src/controllers/devices.ts`). A port that matches a driver is
+handed to the driver's session instead of a `MappingRuntime`; discovery, hot-plug and the MIDI monitor stay shared,
+and a mapping forced onto a port by the user still wins. The first driver is the Novation Launchpad MK2
+(`src/controllers/launchpad/`): see [docs/architecture/launchpad-performance-integration.md](architecture/launchpad-performance-integration.md)
+and [docs/hardware/launchpad-mk2.md](hardware/launchpad-mk2.md). Launchpad pad actions dispatch the same catalogue
+actions as this mapping format (`deck1.hotcue.3`, `deck2.beatloop.4`, `sampler.pad12.play`…), so both controllers
+always agree. MIDI access is requested with SysEx (falls back to no SysEx if refused; mappings never need it).
+
+## Performance actions (Phase 2A) — available to every mapping
+
+New catalogue actions, usable from any mapping, keyboard shortcut or future MIDI Learn (the built-in DDJ-SB mapping is
+unchanged — nothing was rebound automatically):
+
+| Action | Behaviour |
+|---|---|
+| `deckN.beatjump.forward.<1,2,4,8,16,32>` / `deckN.beatjump.back.<…>` | Beat jump on the grid (button; the release matters only with SLIP + "slip beat jumps") |
+| `deckN.beatjump.forward` / `.back`, `deckN.beatjump.size.halve` / `.double` | Jump by the deck's jump size (default 4) and change it |
+| `deckN.slip` | SLIP mode on/off (was catalogued but unimplemented) |
+| `deckN.quantize` | QUANTIZE on/off (rolls and auto loops start on the grid; default on) |
+| `deckN.performance.exit` | End roll, slip (returning) and loop |
+| `deckN.beatloop.roll.<size>` (existing) | Beat roll — now with stacked sizes and a shared slip shadow |
+| `deckN.fx.<echo,delay,reverb,flanger,phaser,filter,bitcrusher,distortion,gate,roll>` | Effect on this deck while held (FX units, borrowed slot restored) |
+| `deckN.fx.<type>.toggle`, `deckN.fx.off` | Latch an effect on/off; all effects on the deck off |
+
+New LED feedback keys: `deckN.slip`, `deckN.slipping`, `deckN.quantize`, `deckN.roll`, `deckN.fx.<type>`,
+`deckN.grid.reliable`, `deckN.performance.blocked`.
+
+Disconnect safety: when a mapped controller's port disappears, ControllerManager now sends the release of every
+button still held on it (rolls, hot cue previews, CUE, jog touch), so nothing momentary sticks.
+
+## Stem actions (Phase 2B) — available to every mapping
+
+| Action | Behaviour |
+|---|---|
+| `deckN.stem.<s>.mute` / `.unmute` / `.solo` (toggle, several allowed) / `.unsolo` / `.restore` / `.gain.reset` | Quantised by the deck setting (Stem Blend panel; default next beat) |
+| `deckN.stem.<s>.hold` | Momentary isolation while held (always immediate; released if the controller disconnects) |
+| `deckN.stem.<s>.fx.<echo,delay,reverb>` (hold) / `.toggle` | Send effect on that stem only |
+| `deckN.stems.restore` / `.prepare` / `.cancel` | All stems back · start separation now · cancel queued stem actions |
+| `stems.swap.<ab,cd>.<s>.<a,b,both,none>` | Which deck of the pair supplies the stem (quantised by the pair setting; both decks change together) |
+| `stems.blend.<ab,cd>.<preset>` | Built-in blend presets (custom presets: Launchpad pads and the Stem Blend panel) |
+| `stems.swap.<ab,cd>.cancel` | Cancel queued swaps for the pair |
+
+`<s>` = vocals, drums, bass, instruments. The existing `deckN.stem.<s>.toggle` / `.isolate` / `.volume` (used by the
+DDJ-SB STEMS pad mode) are unchanged and immediate. Feedback keys: `deckN.stem.<s>` (audible), `deckN.stem.<s>.solo`,
+`deckN.stem.<s>.fx.<type>`.
+
+## Mixer actions (Phase 2C) — available to every mapping
+
+| Action | Behaviour |
+|---|---|
+| `mixer.channelN.pan` (absolute) | Stereo balance, 0 = full left, 0.5 = centre (±2 % detent), 1 = full right. Soft takeover applies |
+| `mixer.channelN.pan.reset` / `.pan.left` / `.pan.right` | Centre · step to the next virtual-fader position (sixths either side of centre) |
+| `mixer.channelN.eq.reset` / `.eq.high.reset` / `.eq.mid.reset` / `.eq.low.reset` | Flat (and kill off); takes the band over from Auto EQ like any manual EQ input |
+| `mixer.channelN.filter.reset` | Filter open |
+| `mixer.channelN.volume.up` / `.volume.down` | Channel fader one step on the 8-step scale (−∞ … −3, 0 dB); never above 100 % |
+| `mixer.crossfader.center` | Crossfader to the middle |
+| `fx.unitN.reset` | Releases performance/stem effects on the unit (borrowed slots restored), then all slots off, level and parameters to default |
+| `mixer.sampler.volume` (absolute) | Sampler pad volume, max 100 % from controllers |
+| `mixer.looper.volume` (absolute) / `mixer.looper.mute` | Live Looper output level / mute |
+| `mixer.vocal.monitor.level` (absolute) / `mixer.vocal.monitor.off` | Vocal Studio monitor level / monitoring OFF (never switches it on) |
+
+The DDJ-SB mapping is unchanged. The Launchpad mixer profiles reach the same state through the shared mixer
+registry (`src/core/mixer/`): deck controls dispatch exactly these catalogue actions.

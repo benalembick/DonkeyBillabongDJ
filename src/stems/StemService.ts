@@ -455,6 +455,23 @@ export class StemService extends Emitter<Events> {
 
   // ─────────────────────────── decks ───────────────────────────
 
+  /**
+   * Prepare (separate) a deck's stems now — from a controller or the screen — when separation is waiting
+   * (Pre-analyse mode cache miss, or automatic separation held back while several decks play). Runs on the
+   * existing worker; stale results for a replaced track are discarded as for any job. True when it is (or
+   * already was) running.
+   */
+  prepare(deck: number): boolean {
+    const j = this.deckJobs[deck];
+    if (!j || !this.st.available) return false;
+    if (j.runSent) return true;
+    j.awaitingUser = false;
+    j.deferredAuto = false;
+    this.pausedForPlayback.delete(deck);
+    void this.startRun(j);
+    return true;
+  }
+
   private loadedBuffers: (AudioBuffer | null)[] = [];
   private crashRetries = new Map<string, number>();
   private platformReason: string | null = null;

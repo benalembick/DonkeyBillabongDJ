@@ -1,0 +1,99 @@
+/* Launchpad MK2: Virtual Launchpad, mapping editor, diagnostics and settings. Uses the app's palette variables. */
+
+.launchpad-workspace { display: grid; grid-template-columns: minmax(380px, 560px) minmax(320px, 1fr); gap: 14px; align-items: start; }
+.lpad-left, .lpad-right { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lpad-right > .tabs { margin-bottom: 4px; }
+.lpad-modes { display: flex; gap: 8px; align-items: center; }
+
+/* ── the device ── */
+.virtual-launchpad { background: #101114; border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; user-select: none; }
+.lpad-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.lpad-profile { border-left: 3px solid var(--accent); padding-left: 6px; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.lpad-chip { font-size: 9px; font-weight: 800; letter-spacing: 0.08em; padding: 2px 6px; border-radius: 9px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.lpad-chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.lpad-chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.lpad-chip.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+
+.lpad-body { display: flex; gap: 8px; align-items: stretch; }
+.lpad-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: auto repeat(8, auto); gap: 5px; flex: 1; max-width: 480px; background: #18191d; border-radius: 8px; padding: 8px; }
+.lpad-btn { position: relative; aspect-ratio: 1; padding: 0; min-width: 0; border: 1px solid #2c2f37; background: #23252b; color: #9aa0ad; font-size: 8px; line-height: 1.05; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; touch-action: none; transition: background-color 60ms linear, box-shadow 60ms linear; }
+.lpad-pad { border-radius: 5px; }
+.lpad-round { border-radius: 50%; font-size: 7px; font-weight: 700; }
+.lpad-round .lpad-label { white-space: nowrap; word-break: normal; font-size: 6.5px; letter-spacing: -0.01em; }
+.lpad-btn:active, .lpad-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lpad-label { display: block; padding: 2px; word-break: break-word; max-height: 100%; pointer-events: none; }
+.lpad-unassigned { opacity: 0.55; }
+.lpad-unavailable::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent 0 4px, #00000055 4px 6px); pointer-events: none; }
+.lpad-selected { outline: 2px solid #fff !important; outline-offset: 1px; z-index: 1; }
+.lpad-flash { animation: lpad-flash 0.5s steps(1, end) infinite; }
+.lpad-pulse { animation: lpad-pulse 1s ease-in-out infinite; }
+@keyframes lpad-flash { 50% { background: #23252b; box-shadow: none; } }
+@keyframes lpad-pulse { 50% { filter: brightness(0.35); } }
+@media (prefers-reduced-motion: reduce) { .lpad-flash, .lpad-pulse { animation: none; } .lpad-flash { border-style: dashed; } .lpad-pulse { border-style: dotted; } }
+.lpad-logo { display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: #555b66; letter-spacing: 0.08em; }
+.virtual-launchpad.editing .lpad-btn { cursor: pointer; }
+
+.lpad-rows { list-style: none; margin: 0; padding: 8px 0; display: grid; grid-template-rows: auto repeat(8, 1fr); gap: 5px; font-size: 10px; color: var(--muted); min-width: 110px; max-width: 170px; }
+.lpad-rows li { display: flex; align-items: center; line-height: 1.15; }
+.lpad-rows li.active { color: var(--text); font-weight: 700; }
+.lpad-rows-spacer { visibility: hidden; aspect-ratio: 1; max-height: 52px; }
+.lpad-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.virtual-launchpad.compact { padding: 6px; max-width: 280px; }
+.virtual-launchpad.compact .lpad-grid { gap: 3px; padding: 5px; }
+.virtual-launchpad.compact .lpad-btn { border-radius: 3px; }
+.virtual-launchpad.compact .lpad-round { border-radius: 50%; }
+
+/* ── editor ── */
+.lpad-editor { display: flex; flex-direction: column; gap: 8px; }
+.lpad-editor-head { font-size: 13px; }
+.lpad-binding { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+.lpad-binding label { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; }
+.lpad-binding label select, .lpad-binding label input[type="text"] { flex: 0 1 260px; min-width: 0; }
+.lpad-param { padding-left: 12px; }
+.lpad-behaviour { margin: 0; }
+.lpad-errors { margin: 0; padding-left: 16px; color: var(--warn); font-size: 12px; }
+.lpad-editor-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ── profiles ── */
+.lpad-profiles table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+.lpad-profiles th:nth-child(1) { width: 56%; }
+.lpad-profiles th:nth-child(2) { width: 14%; }
+.lpad-profiles td .hint { white-space: normal; overflow-wrap: anywhere; }
+.lpad-profiles td, .lpad-profiles th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.lpad-profiles tr.active td { background: #ffffff08; }
+.lpad-profile-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.lpad-profile-actions button { font-size: 11px; padding: 2px 6px; }
+.lpad-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+button.danger { color: var(--danger); }
+
+/* ── diagnostics / monitor / status ── */
+.lpad-diagnostics { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.lpad-diagnostics .row, .launchpad-settings .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.lpad-monitor table { width: 100%; border-collapse: collapse; }
+.lpad-monitor td, .lpad-monitor th { padding: 2px 6px; font-size: 11px; text-align: left; border-bottom: 1px solid #ffffff0a; }
+.lpad-monitor { max-height: 360px; overflow: auto; }
+.lpad-monitor.compact { max-height: 200px; }
+.lpad-ev-unavailable td:last-child, .lpad-ev-ignored td:last-child { color: var(--warn); }
+.lpad-ev-action td:last-child, .lpad-ev-navigation td:last-child { color: var(--ok); }
+.lpad-status { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.lpad-device { padding: 6px 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+.hint.warn { color: var(--warn); }
+.launchpad-settings .lpad-indent { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.launchpad-settings details summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 980px) { .launchpad-workspace { grid-template-columns: 1fr; } }
+
+/* Phase 2C: Tools → Launchpad → Mixer readout */
+.lpad-mixer-panel { display: flex; flex-direction: column; gap: 8px; }
+.lpad-mx-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.lpad-mx-table th, .lpad-mx-table td { text-align: left; vertical-align: top; padding: 3px 5px; border-bottom: 1px solid var(--line); }
+.lpad-mx-table th .small { margin-left: 6px; font-size: 9px; padding: 1px 5px; }
+.lpad-mx-table tr.unavailable { opacity: 0.45; }
+.lpad-mx-table .owned { color: #b58cff; }
+.lpad-mx-table .disabled { opacity: 0.55; }
+.lpad-mx-table .lpad-chip { display: inline-block; margin: 1px 3px 1px 0; }
+.lpad-chip.on { color: #000; background: var(--text); border-color: var(--text); }
+.lpad-chip.auto { color: #fff; background: #8a3cff; border-color: #8a3cff; }
+.lpad-mx-meter { font-family: var(--mono, monospace); white-space: nowrap; }
+.lpad-mx-meter[data-clip="1"] { color: var(--danger); font-weight: 800; }

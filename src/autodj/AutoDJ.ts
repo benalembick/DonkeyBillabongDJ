@@ -65,6 +65,8 @@ export class AutoDJ extends Emitter<{ change: AutoDJState }> {
     this.unsub = [o.audio.on((e) => { if (e.type === "error") this.pause(`Audio error: ${e.message}`); })];
   }
   getState(): AutoDJState { return this.state; }
+  /** FX unit Auto DJ's Echo Out is driving right now (it restores the unit afterwards), or null. */
+  echoUnit(): number | null { return this.echo.unit; }
   private set(patch: Partial<AutoDJState>) {
     this.state = { ...this.state, ...patch };
     if ("playlistId" in patch || "current" in patch || "upcoming" in patch || "played" in patch) this.o.saveQueue?.({ playlistId: this.state.playlistId, current: this.state.current, upcoming: this.state.upcoming, played: this.state.played });

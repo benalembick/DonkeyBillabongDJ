@@ -2,8 +2,10 @@
  * Web Audio implementation of the AudioEngine contract.
  *
  * Graph per deck:
- *   DeckWorklet → trim → EQ low/mid/high → HPF → LPF ─┬─→ fader/xfader gain → meter → master bus
- *                                                     └─→ PFL send → cue bus
+ *   DeckWorklet → trim → EQ low/mid/high → HPF → LPF → (FX) ─┬─→ pan (stereo balance) → fader/xfader gain → meter → master bus
+ *                                                            └─→ PFL send → cue bus (pre-pan, pre-fader)
+ * Studio returns: createProductionOutput(tag) inputs sum per tag ("studio": Sampler, Production Studio,
+ * previews…; "looper": Live Looper) at unity gain into the master bus, with a level meter each (Phase 2C).
  * Master bus → master gain → clip guard → [stereo: destination 1/2]
  *                                         [quad:   destination 1/2]
  *               master gain → headphone mix (with the cue bus) → [quad: destination 3/4]
@@ -22,6 +24,8 @@ import type {
   FxDsp,
   MasterDsp,
   OutputDevice,
+  StemMixPoint,
+  StudioBus,
 } from "../core/engine/types";
 import { DEFAULT_AUDIO_CONFIG } from "../core/engine/types";
 import { FxSlot, INSERT_TYPES } from "./fx";
@@ -69,6 +73,9 @@ interface DeckGraph {
   out: GainNode;
   pfl: GainNode;
   meter: AnalyserNode;
+  /** Post-fader stereo balance: left/right gains between a splitter and a merger (centre = 1, 1). */
+  panL: GainNode;
+  panR: GainNode;
 }
 
 /** Deck state mirrored on the main thread so the graph can be rebuilt and positions extrapolated. */
@@ -88,7 +95,7 @@ interface DeckModel {
   stemsLoaded: boolean;
   stemsReady: boolean;
   loop: { start: number; end: number } | null;
-  stemsMix: { enabled: boolean; gains: number[] };
+  stemsMix: { enabled: boolean; gains: number[]; schedule: StemMixPoint[] };
 }
 
 type WorkletReport =
@@ -142,7 +149,7 @@ export class WebAudioEngine implements AudioEngine {
       dsp: null,
       stemsLoaded: false,
       stemsReady: false,
-      stemsMix: { enabled: false, gains: [1, 1, 1, 1] },
+      stemsMix: { enabled: false, gains: [1, 1, 1, 1], schedule: [] },
       loop: null,
     }));
   }
@@ -166,12 +173,28 @@ export class WebAudioEngine implements AudioEngine {
     input.connect(this.masterGain); return { context: this.ctx, input, headphones: false };
   }
 
-  async createProductionOutput(): Promise<{ context: AudioContext; input: GainNode }> {
+  async createProductionOutput(tag: StudioBus = "studio"): Promise<{ context: AudioContext; input: GainNode }> {
     await this.start();
     if (!this.ctx || !this.masterGain) throw new Error("Audio engine output is unavailable");
     const input = this.ctx.createGain();
-    input.connect(this.masterGain);
+    input.connect(this.studioBus(this.ctx, tag).sum);
     return { context: this.ctx, input };
+  }
+
+  /** Shared unity-gain sum per studio source (one meter each); rebuilt with the audio graph. */
+  private studioBuses = new Map<StudioBus, { sum: GainNode; meter: AnalyserNode }>();
+
+  private studioBus(ctx: AudioContext, tag: StudioBus): { sum: GainNode; meter: AnalyserNode } {
+    const have = this.studioBuses.get(tag);
+    if (have && have.sum.context === ctx) return have;
+    const sum = ctx.createGain();
+    const meter = ctx.createAnalyser();
+    meter.fftSize = 1024;
+    sum.connect(this.masterGain!);
+    sum.connect(meter);
+    const bus = { sum, meter };
+    this.studioBuses.set(tag, bus);
+    return bus;
   }
 
   // ─────────────────────────── lifecycle ───────────────────────────
@@ -367,11 +390,24 @@ export class WebAudioEngine implements AudioEngine {
       lpf.connect(dry).connect(post);
       // Two units × three slots; effects are only built once a slot is used.
       const fx = [0, 1].map((u) => [0, 1, 2].map(() => new FxSlot(ctx, lpf, post, { node, output: u + 1 })));
-      post.connect(out).connect(meter);
+      // Pan: a balance on the two channels (never sums them). A mono source is up-mixed to both sides first.
+      post.channelCount = 2;
+      post.channelCountMode = "explicit";
+      post.channelInterpretation = "speakers";
+      const split = ctx.createChannelSplitter(2);
+      const merge = ctx.createChannelMerger(2);
+      const panL = ctx.createGain();
+      const panR = ctx.createGain();
+      post.connect(split);
+      split.connect(panL, 0);
+      split.connect(panR, 1);
+      panL.connect(merge, 0, 0);
+      panR.connect(merge, 0, 1);
+      merge.connect(out).connect(meter);
       out.connect(masterBus);
       post.connect(pfl).connect(cueBus);
 
-      const g: DeckGraph = { node, trim, eqLow, eqMid, eqHigh, hpf, lpf, dry, post, fx, out, pfl, meter };
+      const g: DeckGraph = { node, trim, eqLow, eqMid, eqHigh, hpf, lpf, dry, post, fx, out, pfl, meter, panL, panR };
       node.port.onmessage = (e: MessageEvent<WorkletReport>) => this.onWorkletMessage(i, e.data);
       this.decks.push(g);
       this.restoreDeck(i);
@@ -606,6 +642,18 @@ export class WebAudioEngine implements AudioEngine {
     m.time = this.now();
   }
 
+  /** Audible audio-context time (s) for scheduling, or null before the context exists. */
+  contextNow(): number | null {
+    return this.ctx ? this.now() : null;
+  }
+
+  /** How far the renderer works ahead of what is heard (s). */
+  renderAhead(): number {
+    const ctx = this.ctx;
+    if (!ctx) return 0;
+    return Math.max(0, ctx.currentTime - this.now());
+  }
+
   /** Audible context time (what is coming out of the speakers now). */
   private now(): number {
     const ctx = this.ctx;
@@ -655,6 +703,8 @@ export class WebAudioEngine implements AudioEngine {
     set(g.lpf.frequency, Math.min(dsp.filter.lowpassHz, ctx.sampleRate / 2 - 100));
     set(g.out.gain, dsp.outputGain);
     set(g.pfl.gain, dsp.pfl ? 1 : 0);
+    set(g.panL.gain, dsp.panL ?? 1);
+    set(g.panR.gain, dsp.panR ?? 1);
   }
 
   // ─────────────────────────── STEMS ───────────────────────────
@@ -673,9 +723,10 @@ export class WebAudioEngine implements AudioEngine {
     this.decks[deck]?.node.port.postMessage({ type: "stemsRegion", region, data }, [data.buffer]);
   }
 
-  stemsMix(deck: number, enabled: boolean, gains: number[]): void {
-    this.models[deck].stemsMix = { enabled, gains: gains.slice(0, 4) };
-    this.post(deck, { type: "stemsMix", enabled, gains });
+  stemsMix(deck: number, enabled: boolean, gains: number[], schedule: readonly StemMixPoint[] = []): void {
+    const sched = schedule.map((p) => ({ at: p.at, enabled: p.enabled, gains: p.gains.slice(0, 4) }));
+    this.models[deck].stemsMix = { enabled, gains: gains.slice(0, 4), schedule: sched };
+    this.post(deck, { type: "stemsMix", enabled, gains: gains.slice(0, 4), schedule: sched });
   }
 
   stemsClear(deck: number): void {
@@ -759,10 +810,10 @@ export class WebAudioEngine implements AudioEngine {
     return a;
   }
 
-  private levelsCache: { at: number; value: { channels: number[]; master: number } } | null = null;
+  private levelsCache: { at: number; value: { channels: number[]; master: number; buses: Partial<Record<StudioBus, number>> } } | null = null;
 
   /** Peak levels; cached for a few ms so many meters/badges in one frame cost one analyser read each. */
-  getLevels(): { channels: number[]; master: number } {
+  getLevels(): { channels: number[]; master: number; buses: Partial<Record<StudioBus, number>> } {
     const now = performance.now();
     if (this.levelsCache && now - this.levelsCache.at < 8) return this.levelsCache.value;
     const value = this.readLevels();
@@ -770,7 +821,7 @@ export class WebAudioEngine implements AudioEngine {
     return value;
   }
 
-  private readLevels(): { channels: number[]; master: number } {
+  private readLevels(): { channels: number[]; master: number; buses: Partial<Record<StudioBus, number>> } {
     const peak = (a: AnalyserNode | null | undefined): number => {
       if (!a) return 0;
       const buf = this.meterBuf.length === a.fftSize ? this.meterBuf : (this.meterBuf = new Float32Array(a.fftSize));
@@ -786,7 +837,9 @@ export class WebAudioEngine implements AudioEngine {
     const inClip = master > CLIP_KNEE;
     if (inClip && !this.perf.inClip) this.perf.clipEpisodes++;
     this.perf.inClip = inClip;
-    return { channels: this.decks.map((g) => peak(g.meter)), master };
+    const buses: Partial<Record<StudioBus, number>> = {};
+    for (const [tag, b] of this.studioBuses) if (b.sum.context === this.ctx) buses[tag] = peak(b.meter);
+    return { channels: this.decks.map((g) => peak(g.meter)), master, buses };
   }
 
   // ─────────────────────────── protection & diagnostics ───────────────────────────

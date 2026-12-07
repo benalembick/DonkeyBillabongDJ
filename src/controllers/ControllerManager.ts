@@ -14,6 +14,7 @@ import type { ControllerMapping, InputBinding } from "./mapping/schema";
 import { actionCatalog } from "../core/actions";
 import { DeckLayers, type ControllerSide } from "./layers";
 import { SoftTakeover } from "./softTakeover";
+import type { DeviceDriver, DeviceSession } from "./devices";
 
 export interface MonitorEntry {
   id: number;
@@ -22,6 +23,8 @@ export interface MonitorEntry {
   translations: (Translation & { routed?: string })[];
   /** Name of the mapping that handled it, if any. */
   mapping?: string;
+  /** Set when a device driver (not a mapping) handled it, e.g. "Launchpad MK2". */
+  driver?: string;
 }
 
 export interface ControllerInfo {
@@ -31,6 +34,9 @@ export interface ControllerInfo {
   mappingName: string | null;
   connected: boolean;
   hasOutput: boolean;
+  /** Set when a device driver (e.g. the Launchpad MK2 adapter) handles this port instead of a mapping. */
+  driverId?: string | null;
+  driverName?: string | null;
 }
 
 export type MidiAvailability = "pending" | "available" | "unsupported" | "denied";
@@ -39,6 +45,9 @@ interface Attached {
   input: MIDIInput;
   output: MIDIOutput | null;
   runtime: MappingRuntime | null;
+  /** Device-driver session (instead of a mapping runtime). */
+  session: DeviceSession | null;
+  driver: DeviceDriver | null;
 }
 
 export interface FeedbackSource {
@@ -67,6 +76,9 @@ export class ControllerManager extends Emitter<{
   private held = new Map<string, string>();
   /** Where each binding's last message actually went (for the MIDI monitor). */
   private lastRouted = new WeakMap<InputBinding, string>();
+  private drivers: DeviceDriver[];
+  /** SysEx was granted (device drivers need it for identity and RGB LEDs). */
+  private sysex = false;
 
   private readonly bus: CommandBus;
   private readonly feedback: FeedbackSource;
@@ -76,8 +88,9 @@ export class ControllerManager extends Emitter<{
   /** Soft takeover for absolute controls (faders, knobs, tempo). */
   readonly takeover: SoftTakeover | null;
 
-  constructor(opts: { bus: CommandBus; feedback: FeedbackSource; log: EventLog; mappings: ControllerMapping[]; layers?: DeckLayers; takeover?: SoftTakeover }) {
+  constructor(opts: { bus: CommandBus; feedback: FeedbackSource; log: EventLog; mappings: ControllerMapping[]; layers?: DeckLayers; takeover?: SoftTakeover; drivers?: DeviceDriver[] }) {
     super();
+    this.drivers = opts.drivers ?? [];
     this.bus = opts.bus;
     this.feedback = opts.feedback;
     this.log = opts.log;
@@ -161,7 +174,16 @@ export class ControllerManager extends Emitter<{
     }
     const t0 = performance.now();
     try {
-      this.access = await navigator.requestMIDIAccess({ sysex: false });
+      // SysEx lets device drivers confirm identity and drive RGB LEDs; mappings don't need it.
+      try {
+        this.access = await navigator.requestMIDIAccess({ sysex: true });
+        this.sysex = true;
+      } catch (err) {
+        if (!this.drivers.length) throw err;
+        this.log.warn("controllers", `MIDI SysEx was refused (${String(err)}) — continuing without it`);
+        this.access = await navigator.requestMIDIAccess({ sysex: false });
+        this.sysex = false;
+      }
       this.log.info(
         "controllers",
         `MIDI ready in ${Math.round(performance.now() - t0)} ms: ${this.access.inputs.size} input(s), ${this.access.outputs.size} output(s)`,
@@ -241,6 +263,7 @@ export class ControllerManager extends Emitter<{
     for (const a of this.attached.values()) {
       try {
         a.runtime?.clearOutputs();
+        a.session?.shutdown();
       } catch {
         /* device may already be gone */
       }
@@ -261,6 +284,16 @@ export class ControllerManager extends Emitter<{
       this.rescanTimer = null;
       this.rescan();
     }, 250);
+  }
+
+  /** Whether MIDI SysEx is available. */
+  hasSysex(): boolean {
+    return this.sysex;
+  }
+
+  private findDriver(portName: string): DeviceDriver | null {
+    if (this.overrides.has(portName)) return null; // a mapping forced onto the port wins
+    return this.drivers.find((d) => d.matches(portName)) ?? null;
   }
 
   private findMapping(portName: string): ControllerMapping | null {
@@ -314,11 +347,13 @@ export class ControllerManager extends Emitter<{
 
   private attach(input: MIDIInput): void {
     const portName = input.name ?? input.id;
-    const mapping = this.findMapping(portName);
     const output = this.findOutput(portName);
+    const driver = this.findDriver(portName);
+    if (driver) return this.attachDevice(input, output, driver);
+    const mapping = this.findMapping(portName);
     let runtime: MappingRuntime | null = null;
     if (mapping) runtime = this.makeRuntime(mapping, `port:${portName}`, (bytes) => this.sendTo(output, bytes));
-    const a: Attached = { input, output, runtime };
+    const a: Attached = { input, output, runtime, session: null, driver: null };
     this.attached.set(input.id, a);
     input.onmidimessage = (e: MIDIMessageEvent) => this.onMessage(a, e);
 
@@ -329,6 +364,8 @@ export class ControllerManager extends Emitter<{
       mappingName: mapping?.name ?? null,
       connected: true,
       hasOutput: !!output,
+      driverId: null,
+      driverName: null,
     });
     const label = mapping?.name ?? portName;
     // Soft takeover: on first connection the hardware drives values from where they are now; after a
@@ -342,21 +379,53 @@ export class ControllerManager extends Emitter<{
     runtime?.refreshOutputs(true);
   }
 
+  /** A port handled by a device driver: the driver's session gets every message from it. */
+  private attachDevice(input: MIDIInput, output: MIDIOutput | null, driver: DeviceDriver): void {
+    const portName = input.name ?? input.id;
+    const wasKnown = this.known.get(portName);
+    const a: Attached = { input, output, runtime: null, session: null, driver };
+    this.attached.set(input.id, a);
+    // Listen first: the driver's identity request may be answered immediately.
+    input.onmidimessage = (e: MIDIMessageEvent) => this.onMessage(a, e);
+    this.known.set(portName, { portName, mappingId: null, mappingName: null, connected: true, hasOutput: !!output, driverId: driver.id, driverName: driver.name });
+    try {
+      a.session = driver.connect({ portName, hasOutput: !!output, sysex: this.sysex, send: (bytes, timestamp) => this.sendTo(output, bytes, timestamp) });
+    } catch (err) {
+      this.log.error("controllers", `${driver.name}: couldn't start (${String(err)})`);
+    }
+    this.known.set(portName, { portName, mappingId: null, mappingName: null, connected: true, hasOutput: !!output, driverId: driver.id, driverName: driver.name });
+    this.log.info("controllers", `${driver.name} ${wasKnown && !wasKnown.connected ? "reconnected" : "connected"} (${portName})`);
+  }
+
   private detach(id: string, a: Attached, silent = false): void {
     a.input.onmidimessage = null;
     this.attached.delete(id);
+    // Buttons still held on a vanished port get their release, so nothing momentary sticks
+    // (beat roll, hot cue preview, CUE, jog touch/scratch). Releases of toggles are ignored by their handlers.
+    const prefix = `port:${a.input.name ?? a.input.id}|`;
+    for (const [key, target] of [...this.held]) {
+      if (!key.startsWith(prefix)) continue;
+      this.held.delete(key);
+      this.bus.dispatch({ action: target, value: 0, source: "midi" });
+    }
+    try {
+      a.session?.disconnect();
+    } catch (err) {
+      this.log.error("controllers", `${a.driver?.name ?? "Device"}: disconnect failed (${String(err)})`);
+    }
     if (silent) return;
     const portName = a.input.name ?? a.input.id;
     const info = this.known.get(portName);
     if (info) this.known.set(portName, { ...info, connected: false });
     // Audio is intentionally untouched: playback continues.
-    this.log.warn("controllers", `${a.runtime?.mapping.name ?? portName} disconnected — playback continues`);
+    this.log.warn("controllers", `${a.runtime?.mapping.name ?? a.driver?.name ?? portName} disconnected — playback continues`);
   }
 
-  private sendTo(output: MIDIOutput | null, bytes: number[]): void {
+  private sendTo(output: MIDIOutput | null, bytes: number[], timestamp?: number): void {
     if (!output || output.state !== "connected") return;
     try {
-      output.send(bytes);
+      if (timestamp !== undefined) output.send(bytes, timestamp);
+      else output.send(bytes);
     } catch {
       /* device vanished mid-send; rescan will clean up */
     }
@@ -369,11 +438,13 @@ export class ControllerManager extends Emitter<{
     if (this.msgTimes.length > 4000) this.msgTimes.splice(0, 2000);
     let translations: Translation[] = [];
     try {
-      translations = a.runtime ? a.runtime.handle(msg) : [];
+      if (a.session) a.session.handle(e.data, e.timeStamp);
+      else translations = a.runtime ? a.runtime.handle(msg) : [];
     } catch (err) {
-      this.log.error("controllers", `Mapping error: ${String(err)}`);
+      this.log.error("controllers", `${a.driver ? `${a.driver.name} error` : "Mapping error"}: ${String(err)}`);
     }
-    this.emit("monitor", { id: this.monitorId++, message: msg, translations: this.withRouting(translations), mapping: a.runtime?.mapping.name });
+    // A driver-handled port is never "unmapped" (so it can't also play the Sampler via raw MIDI notes).
+    this.emit("monitor", { id: this.monitorId++, message: msg, translations: this.withRouting(translations), mapping: a.runtime?.mapping.name ?? a.driver?.name, driver: a.driver?.name });
   }
 
   private scheduleLedRefresh(): void {

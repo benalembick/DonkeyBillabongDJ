@@ -1,4 +1,4 @@
-import type { AudioEngine, AudioEngineEvent, AudioStatus, ChannelDsp, DecodedAudio, FxDsp, MasterDsp } from "../src/core/engine/types";
+import type { AudioEngine, AudioEngineEvent, AudioStatus, ChannelDsp, DecodedAudio, FxDsp, MasterDsp, StemMixPoint } from "../src/core/engine/types";
 
 /** In-memory AudioEngine that records calls and simulates a playhead. `deckCount` decks (default 2). */
 export class FakeAudioEngine implements AudioEngine {
@@ -20,6 +20,8 @@ export class FakeAudioEngine implements AudioEngine {
     this.loops = n(null);
   }
   channels: ChannelDsp[] = [];
+  /** `at` of the last scheduled point sent per deck (null = nothing scheduled). */
+  stemsMixAt: (number | null)[] = [];
   master: MasterDsp | null = null;
   private listeners = new Set<(e: AudioEngineEvent) => void>();
 
@@ -29,7 +31,7 @@ export class FakeAudioEngine implements AudioEngine {
   async start() {}
   async reconfigure() {}
   getStatus(): AudioStatus {
-    return { backend: "fake", state: "running", sampleRate: 48000, baseLatency: 0, outputLatency: 0, maxOutputChannels: 2, routing: "stereo", outputDeviceId: "default" };
+    return { backend: "fake", state: "running", sampleRate: 48000, baseLatency: 0, outputLatency: 0, maxOutputChannels: 2, routing: this.routing, outputDeviceId: "default" };
   }
   async listOutputDevices() {
     return [];
@@ -88,14 +90,26 @@ export class FakeAudioEngine implements AudioEngine {
   stemsRegion(deck: number, region: number) {
     this.stems[deck].regions.push(region);
   }
-  stemsMix(deck: number, enabled: boolean, gains: number[]) {
+  /** Scheduled timeline sent with the last stemsMix per deck. */
+  stemsSchedule: StemMixPoint[][] = [];
+  stemsMix(deck: number, enabled: boolean, gains: number[], schedule: readonly StemMixPoint[] = []) {
+    this.stemsMixAt[deck] = schedule.length ? schedule[schedule.length - 1].at : null;
+    this.stemsSchedule[deck] = schedule.map((p) => ({ ...p, gains: p.gains.slice() }));
     this.stems[deck].mix = { enabled, gains };
+    this.rec("stemsMix", deck, enabled, gains, this.stemsSchedule[deck]);
+  }
+  /** Audio clock (s) for scheduled stem changes; null = none (changes apply immediately). */
+  clock: (() => number) | null = null;
+  contextNow() {
+    return this.clock ? this.clock() : null;
   }
   stemsClear(deck: number) {
     this.stems[deck] = { regions: [] };
   }
+  /** What stemsReadyAtPlayhead() reports (separated audio at the playhead). */
+  stemsReady = false;
   stemsReadyAtPlayhead() {
-    return false;
+    return this.stemsReady;
   }
   loops: ({ start: number; end: number } | null)[];
   setLoop(deck: number, loop: { start: number; end: number } | null) {
@@ -105,9 +119,12 @@ export class FakeAudioEngine implements AudioEngine {
   getPosition(deck: number) {
     return this.positions[deck];
   }
+  /** Levels getLevels() reports (tests set them); default silence. */
+  levels: { channels: number[]; master: number; buses?: Partial<Record<"studio" | "looper", number>> } | null = null;
   getLevels() {
-    return { channels: this.positions.map(() => 0), master: 0 };
+    return this.levels ?? { channels: this.positions.map(() => 0), master: 0 };
   }
+  routing: "stereo" | "quad" = "stereo";
   on(l: (e: AudioEngineEvent) => void) {
     this.listeners.add(l);
     return () => this.listeners.delete(l);

@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
   readTextFile: (p: string): Promise<string> => ipcRenderer.invoke("dbdj:readTextFile", p),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke("dbdj:openExternal", url),
   saveTextFile: (name: string, text: string, ext: string): Promise<boolean> => ipcRenderer.invoke("dbdj:file:saveText", name, text, ext),
+  saveAudioFile: (name: string, data: ArrayBuffer, ext: string): Promise<string | null> => ipcRenderer.invoke("dbdj:file:saveAudio", name, data, ext),
   readTags: (paths: string[]) => ipcRenderer.invoke("dbdj:tags:read", paths),
   writeTags: (filePath: string, patch: Record<string, unknown>) => ipcRenderer.invoke("dbdj:tags:write", filePath, patch),
   cues: {

@@ -20,7 +20,9 @@
  * microphone. `LoopTrack.protected` (Teach Me's ghost backing loops) refuses REC/DUB/CLEAR/remove but still allows
  * volume/mute, so a protected track behaves exactly like a normal one for listening.
  *
- * Graph: loop voice(s) → voice fade → track gain (volume · mute · solo) → looper bus → Production Studio output.
+ * Graph: loop voice(s) → voice fade → track gain (volume · mute · solo) → looper bus (output level · mute) →
+ * the engine's "looper" studio return (metered) → master. The output level/mute is the Looper's mixer channel
+ * (Launchpad Channel Mixer, core/mixer/registry.ts); it is never above unity.
  * Click / count-in → monitor output (headphone mix when the engine has 4-channel routing, never forced to the PA).
  *
  * Every user action goes through `perform()` so later phases can map MIDI pedals / controllers to it.
@@ -42,6 +44,7 @@ export interface LooperInputSource {
 export type LoopStatus = "empty" | "armed" | "queued" | "recording" | "closing" | "playing" | "stopped";
 export type LooperAction = "record" | "overdub" | "loop" | "play" | "stop" | "toggle" | "mute" | "solo" | "clear" | "undo" | "redo" | "strip-silence" | "select" | "next-track" | "play-all" | "stop-all" | "mute-all" | "panic";
 type RecKind = "base" | "overdub" | "master";
+const OUTPUT_KEY = "dbdj.looper.output";
 export interface MasterProposal { trackId: string; bpm: number; bars: number; beatsPerBar: number; downbeat: number; confidence: number }
 export interface LooperState { running: boolean; origin: number | null; recording: { trackId: string; start: number; closing: { bars: number; end: number } | null; kind: RecKind; armed: boolean } | null; playing: string[]; proposal: MasterProposal | null; message: string }
 export interface LooperLive { status: Record<string, LoopStatus>; progress: Record<string, number>; bar: number; beat: number; countIn: number | null; recordingBars: number }
@@ -71,6 +74,30 @@ export class LiveLooper {
   private queuedPlay = new Set<string>();
   /** Resolves the pending Threshold Recording arm-wait with the trigger's capture-clock time, or null if cancelled. */
   private armResolve: ((t: number | null) => void) | null = null;
+  /** Looper output (bus) level 0..1 and mute — the Looper's mixer channel; persisted per machine. */
+  private output: { level: number; muted: boolean } = LiveLooper.loadOutput();
+  private outputListeners = new Set<() => void>();
+  private static loadOutput(): { level: number; muted: boolean } {
+    try {
+      const raw = JSON.parse(localStorage.getItem(OUTPUT_KEY) ?? "null") as { level?: unknown; muted?: unknown } | null;
+      const level = typeof raw?.level === "number" && Number.isFinite(raw.level) ? Math.max(0, Math.min(1, raw.level)) : 1;
+      return { level, muted: raw?.muted === true };
+    } catch {
+      return { level: 1, muted: false };
+    }
+  }
+
+  /** Looper output level (0..1, unity max) and mute. */
+  getOutput(): { level: number; muted: boolean } { return this.output; }
+  setOutput(patch: Partial<{ level: number; muted: boolean }>): void {
+    const level = patch.level === undefined || !Number.isFinite(patch.level) ? this.output.level : Math.max(0, Math.min(1, patch.level));
+    this.output = { level, muted: patch.muted ?? this.output.muted };
+    this.applyOutput();
+    try { localStorage.setItem(OUTPUT_KEY, JSON.stringify(this.output)); } catch { /* storage unavailable */ }
+    for (const l of this.outputListeners) l();
+  }
+  onOutput(l: () => void): () => void { this.outputListeners.add(l); return () => this.outputListeners.delete(l); }
+  private applyOutput(): void { if (this.bus) this.bus.gain.setTargetAtTime(this.output.muted ? 0 : this.output.level, this.bus.context.currentTime, .012); }
 
   constructor(private audio: WebAudioEngine, private studio: ProductionStudio, private vocal: LooperInputSource) {
     // Undo / reopen / overdub / undo-redo can change loops underneath playback: keep voices in sync.
@@ -129,8 +156,9 @@ export class LiveLooper {
 
   private async ensureAudio(): Promise<AudioContext> {
     if (this.ctx && this.ctx.state !== "closed" && this.bus) { await this.audio.start(); return this.ctx; }
-    const out = await this.audio.createProductionOutput(); const monitor = await this.audio.createMonitorOutput();
-    this.ctx = out.context; this.bus = out.input; this.clickOut = monitor.input; this.gains.clear(); this.filters.clear(); this.voices.clear(); this.voiceLayers.clear(); this.buffers.clear(); return this.ctx;
+    const out = await this.audio.createProductionOutput("looper"); const monitor = await this.audio.createMonitorOutput();
+    this.ctx = out.context; this.bus = out.input; this.clickOut = monitor.input; this.gains.clear(); this.filters.clear(); this.voices.clear(); this.voiceLayers.clear(); this.buffers.clear();
+    this.bus.gain.value = this.output.muted ? 0 : this.output.level; return this.ctx;
   }
   private gainFor(trackId: string): GainNode {
     let g = this.gains.get(trackId); if (!g) { g = this.ctx!.createGain(); g.connect(this.bus!); this.gains.set(trackId, g); this.applyGains(); } return g;

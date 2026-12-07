@@ -134,6 +134,16 @@ function registerIpc(): void {
     await fs.writeFile(r.filePath, String(text), "utf8");
     return true;
   });
+  // Production Studio exports (sampler sample / arrangement mix): Save dialog, then the bytes as they are.
+  ipcMain.handle("dbdj:file:saveAudio", async (e, name: string, data: ArrayBuffer, ext: string) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    const extension = String(ext).toLowerCase() === "mp3" ? "mp3" : "wav";
+    const opts = { defaultPath: String(name).replace(/[<>:"/\\|?*]/g, "_"), filters: [{ name: extension === "mp3" ? "MP3 audio" : "WAV audio", extensions: [extension] }] };
+    const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return null;
+    await fs.writeFile(r.filePath, Buffer.from(data));
+    return r.filePath;
+  });
   ipcMain.handle("dbdj:mashup:saveFile", async (e, name: string, data: ArrayBuffer) => {
     const w = BrowserWindow.fromWebContents(e.sender);
     const opts = { defaultPath: String(name).replace(/[<>:"/\\|?*]/g, "_"), filters: [{ name: "MP3 audio", extensions: ["mp3"] }] };

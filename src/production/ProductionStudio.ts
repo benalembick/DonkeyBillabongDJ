@@ -7,7 +7,13 @@ import { beatsToSeconds, humanizeNotes, midiFrequency, midiName, quantizeNotes, 
 import { detectRootNote } from "./pitch";
 import { blankProject, defaultPadParams, instrumentTrack, makeId, migrateProject, padLabel, PAD_BANKS, PADS_PER_BANK, sampleToClip, type AudioClip, type InstrumentSettings, type MidiClip, type MidiNote, type PadParams, type SynthSettings, type VocalTake, type LooperSession, blankLooper, type ProductionClip, type QuantizeGrid, type SamplerMode, QUANTIZE_BEATS, type ProductionProject, type ProductionState, type ProductionTrack, type SamplerSample, type SliceState } from "./types";
 import { analyseClean, beatMarkers, detectTransients, equalMarkers, mixToMono, nearestZeroCrossing, sliceRegions, transientMarkers } from "./slicing";
-import { encodeWav } from "./wav";
+import { encodeWav, type RenderPcm } from "./wav";
+import { MP3_RATES, peakOf } from "./mp3";
+import { encodeMp3InWorker } from "./mp3Client";
+import { DrumKit, laneForNote } from "./drums/kit";
+
+/** A name usable as a file name on Windows and macOS. */
+const fileSafe = (name: string) => name.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/[. ]+$/, "") || "export";
 import { deinterleaveStem, stemClipPlacement, stemFrames, stemTrackName, STEM_PARTS, type StemPart } from "./stemTracks";
 import { isRecordingRef, loadRecording, saveRecording } from "./recordings";
 
@@ -43,6 +49,8 @@ export class ProductionStudio {
   private reversedDecoded = new Map<string, AudioBuffer>();
   private memoryFiles = new Map<string, ArrayBuffer>();
   private scheduled: Scheduled[] = [];
+  /** Drums-track voices: the Drum Transcriber's kit (sampled kick/snare/clap/hats, synthesised toms/cymbals/perc). */
+  private drumKit = new DrumKit();
   private startedAt = 0;
   private startedPosition = 0;
   private raf = 0;
@@ -282,7 +290,9 @@ export class ProductionStudio {
   }
   /** Opens an existing pad or saved sample in the Sampler editor (a fresh copy, keeping its trim and edits). */
   async openSampleInEditor(sample: SamplerSample): Promise<void> {
-    const project = clone(this.state.project); project.sampler.editor = { ...clone(sample), id: makeId("sample") };
+    // A saved sample keeps its id, so SAVE updates it; anything else (a pad's sample) opens as a new sample.
+    const saved = this.state.project.sampler.savedSamples.some((s) => s.id === sample.id);
+    const project = clone(this.state.project); project.sampler.editor = { ...clone(sample), id: saved ? sample.id : makeId("sample") };
     project.sampler.slicing = { ...project.sampler.slicing, detected: [], markers: [], sourceRef: null }; this.state = { ...this.state, cleanReport: null };
     this.stopSampler(); this.commit(project, `Opened ${sample.name} in the Sampler`);
     if (project.sampler.slicing.enabled) await this.refreshSlices();
@@ -333,9 +343,20 @@ export class ProductionStudio {
     const project = clone(this.state.project); const sample = project.sampler.pads[index]?.sample; if (!sample) return;
     Object.assign(sample, patch); clampSample(sample); this.commit(project, `Pad ${padLabel(index)} sample updated`); this.refreshArrangement();
   }
+  /**
+   * Keeps the editor's sample in the project's SAMPLES list. The editor then shares the saved sample's id, so
+   * saving again (after renaming or editing) updates that entry instead of adding a copy.
+   */
   saveSamplerSample(): SamplerSample | null {
     const project = clone(this.state.project); const editor = project.sampler.editor; if (!editor) return null;
-    const saved = { ...editor, id: makeId("sample"), createdAt: Date.now() }; project.sampler.savedSamples.push(saved); project.sampler.editor = { ...saved }; this.commit(project, `Saved sample ${saved.name}`); return saved;
+    const list = project.sampler.savedSamples; const at = list.findIndex((s) => s.id === editor.id);
+    if (at >= 0) { list[at] = { ...editor }; this.commit(project, `Updated saved sample ${editor.name}`); return list[at]; }
+    const saved = { ...editor, id: makeId("sample"), createdAt: Date.now() }; list.push(saved); project.sampler.editor = { ...saved }; this.commit(project, `Saved sample ${saved.name}`); return saved;
+  }
+  /** Removes a sample from the project's SAMPLES list (pads that use a copy of it keep theirs). */
+  deleteSavedSample(id: string): void {
+    const project = clone(this.state.project); const before = project.sampler.savedSamples.length; const gone = project.sampler.savedSamples.find((s) => s.id === id);
+    project.sampler.savedSamples = project.sampler.savedSamples.filter((s) => s.id !== id); if (project.sampler.savedSamples.length !== before) this.commit(project, `Removed saved sample ${gone?.name ?? ""}`.trim());
   }
   assignSamplerToPad(index = this.state.project.sampler.selectedPad): void {
     const project = clone(this.state.project); const editor = project.sampler.editor; const pad = project.sampler.pads[index]; if (!editor || !pad) return;
@@ -959,6 +980,7 @@ export class ProductionStudio {
       source.start(when, clip.offset + relative, Math.max(.001, clip.duration - relative)); this.scheduled.push({ source, gain, pan });
     }));
     await Promise.all(jobs);
+    if (p.tracks.some((t) => t.instrument?.type === "drums")) await this.drumKit.load(context);
     for (const track of p.tracks) for (const clip of track.clips) {
       if (clip.type !== "midi" || !track.instrument || track.instrument.type === "sampler" || !playable(track, clip)) continue;
       const clipEnd = clip.start + clip.duration;
@@ -992,15 +1014,12 @@ export class ProductionStudio {
     if (fadeOut > 0) { if (clip.duration - fadeOut > Math.max(relative, fadeIn)) param.setValueAtTime(level, end - fadeOut); param.linearRampToValueAtTime(0, end); }
   }
 
-  private scheduleInstrument(context: BaseAudioContext, output: AudioNode, instrument: InstrumentSettings, pitch: number, velocity: number, when: number, duration: number, level: number, panValue: number, remember: boolean): void {
+  private scheduleInstrument(context: BaseAudioContext, output: AudioNode, instrument: InstrumentSettings, pitch: number, velocity: number, when: number, duration: number, level: number, panValue: number, remember: boolean, kitFor?: DrumKit): void {
     const gain = context.createGain(); const pan = context.createStereoPanner(); gain.connect(pan).connect(output); pan.pan.value = panValue;
     if (instrument.type === "drums") {
-      if (pitch === 36) {
-        const osc = context.createOscillator(); osc.frequency.setValueAtTime(150, when); osc.frequency.exponentialRampToValueAtTime(42, when + Math.min(.16, duration)); gain.gain.setValueAtTime(Math.max(.001, velocity / 127 * level), when); gain.gain.exponentialRampToValueAtTime(.001, when + Math.min(.3, duration)); osc.connect(gain); osc.start(when); osc.stop(when + Math.min(.32, duration)); if (remember) this.scheduled.push({ source: osc, gain, pan });
-      } else {
-        const length = Math.max(.04, Math.min(pitch === 46 ? .45 : .18, duration)); const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * length), context.sampleRate); const data = buffer.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.sin(i * 12.9898 + pitch) * (1 - i / data.length);
-        const source = context.createBufferSource(); source.buffer = buffer; const filter = context.createBiquadFilter(); filter.type = pitch === 38 || pitch === 39 ? "bandpass" : "highpass"; filter.frequency.value = pitch === 38 ? 1800 : 6500; source.connect(filter).connect(gain); gain.gain.setValueAtTime(Math.max(.001, velocity / 127 * level * .55), when); gain.gain.exponentialRampToValueAtTime(.001, when + length); source.start(when); source.stop(when + length); if (remember) this.scheduled.push({ source, gain, pan });
-      }
+      // One-shots play out (the note length doesn't cut them), as in the Drum Transcriber's preview.
+      gain.gain.value = level; const kit = kitFor ?? this.drumKit;
+      for (const source of kit.trigger(context, gain, laneForNote(pitch), velocity, when)) if (remember) this.scheduled.push({ source, gain, pan });
       return;
     }
     const s = instrument.synth; const osc = context.createOscillator(); const filter = context.createBiquadFilter(); osc.type = s.oscillator; const targetFrequency = midiFrequency(pitch); if (s.glide > 0) { osc.frequency.setValueAtTime(midiFrequency(pitch - 2), when); osc.frequency.exponentialRampToValueAtTime(targetFrequency, when + Math.min(s.glide, duration)); } else osc.frequency.setValueAtTime(targetFrequency, when); osc.detune.value = s.detune; filter.type = "lowpass"; filter.frequency.value = Math.min(context.sampleRate / 2 - 100, s.cutoff); filter.Q.value = s.resonance;
@@ -1012,6 +1031,7 @@ export class ProductionStudio {
   async auditionNote(trackId: string, pitch: number, velocity = 100, duration = .35): Promise<void> {
     const track = this.state.project.tracks.find((t) => t.id === trackId); if (!track?.instrument) return; const { context, input } = await this.audio.createProductionOutput();
     if (track.instrument.type === "sampler") { const mode = track.instrument.samplerMode ?? "slices"; await this.preloadSampler(mode); const gain = context.createGain(); gain.gain.value = track.gain; gain.connect(input); await this.scheduleSamplerNote(context, gain, mode, pitch, velocity, context.currentTime, duration, new Map()); return; }
+    if (track.instrument.type === "drums") await this.drumKit.load(context);
     this.scheduleInstrument(context, input, track.instrument, pitch, velocity, context.currentTime, duration, track.gain, track.pan, true); }
 
   toggleMidiRecording(): void { const next = !this.state.midiRecording; if (next && !this.state.project.tracks.some((t) => t.kind === "instrument" && t.armed)) throw new Error("Arm an instrument track before MIDI recording"); this.state = { ...this.state, midiRecording: next }; this.emit(next ? "MIDI recording armed" : "MIDI recording stopped"); if (next && !this.state.playing) void this.play(); }
@@ -1035,15 +1055,49 @@ export class ProductionStudio {
   private safeName(): string { return (this.state.project.name.trim() || "production").replace(/[<>:"/\\|?*]+/g, "_"); }
   private download(name: string, bytes: ArrayBuffer, type: string): void { const url = URL.createObjectURL(new Blob([bytes], { type })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 
-  async exportWav(): Promise<void> {
-    this.emit("Rendering WAV…"); const sampleRate = 44100; const seconds = this.duration(); const frames = Math.ceil(seconds * sampleRate); const ctx = new OfflineAudioContext(2, frames, sampleRate); const anySolo = this.state.project.tracks.some((t) => t.solo);
+  /** Encodes and saves rendered audio (Save dialog on desktop); reports where it went. */
+  private async saveAudio(baseName: string, pcm: RenderPcm, format: "wav" | "mp3"): Promise<void> {
+    if (format === "mp3") this.emit("Encoding MP3…");
+    const bytes = format === "mp3" ? await encodeMp3InWorker(pcm) : encodeWav(pcm);
+    const where = await this.platform.saveAudioFile(`${fileSafe(baseName)}.${format}`, bytes, format);
+    this.emit(where ? `Exported ${where}` : "Export cancelled");
+  }
+
+  /**
+   * A Sampler sample exactly as the editor plays it — START to END, with REVERSE, fades, NORMALIZE and gain
+   * (not a pad's pitch / filter / envelope) — rendered offline at the source's rate.
+   */
+  async renderSample(sample: SamplerSample): Promise<RenderPcm> {
+    const decoded = await this.buffer(sample.sourceRef);
+    const sampleRate = MP3_RATES.includes(decoded.sampleRate) ? decoded.sampleRate : 44100; const stereo = decoded.numberOfChannels > 1;
+    const ctx = new OfflineAudioContext(stereo ? 2 : 1, Math.max(1, Math.ceil((sample.end - sample.start) * sampleRate)), sampleRate);
+    await this.startSampleVoice(sample, ctx, ctx.destination, 0, false);
+    const out = await ctx.startRendering();
+    return { sampleRate, left: out.getChannelData(0), right: stereo ? out.getChannelData(1) : undefined };
+  }
+
+  /** Saves the Sampler editor's sample (or `sample`, e.g. a pad's) as a WAV or MP3 file named after it. */
+  async exportSample(format: "wav" | "mp3", sample: SamplerSample | null = this.state.project.sampler.editor): Promise<void> {
+    if (!sample) throw new Error("Record or load a sample first");
+    this.emit(`Rendering ${sample.name}…`); const pcm = await this.renderSample(sample);
+    if (peakOf(pcm) === 0) throw new Error(`“${sample.name}” is silent between START and END — nothing to export`);
+    await this.saveAudio(sample.name || "sample", pcm, format);
+  }
+
+  /** The arrangement timeline mixed down (what EXPORT renders): not the Sampler editor. */
+  async exportMix(format: "wav" | "mp3"): Promise<void> {
+    if (!this.state.project.tracks.some((t) => t.clips.length)) throw new Error("The arrangement is empty, so there's nothing to export. Arrangement export renders the clips on the timeline — to save the sample in the Sampler, use EXPORT ▸ Sampler sample, or the WAV / MP3 buttons above its waveform.");
+    this.emit(`Rendering ${format.toUpperCase()}…`); const sampleRate = 44100; const seconds = this.duration(); const frames = Math.ceil(seconds * sampleRate); const ctx = new OfflineAudioContext(2, frames, sampleRate); const anySolo = this.state.project.tracks.some((t) => t.solo);
+    const kit = new DrumKit(); if (this.state.project.tracks.some((t) => t.instrument?.type === "drums")) await kit.load(ctx);
     for (const track of this.state.project.tracks) for (const clip of track.clips) {
       if (clip.muted || track.muted || (anySolo && !track.solo)) continue;
       if (clip.type === "audio") { const source = ctx.createBufferSource(); source.buffer = await this.clipBuffer(clip); const gain = ctx.createGain(); this.applyClipFades(gain.gain, track.gain * clip.gain, clip.start, 0, clip); const pan = ctx.createStereoPanner(); pan.pan.value = track.pan; source.connect(gain).connect(pan).connect(ctx.destination); source.start(clip.start, clip.offset, clip.duration); }
-      else if (track.instrument && track.instrument.type !== "sampler") for (const note of clip.notes) { const swingBeat = track.instrument.type === "drums" && Math.round(note.start * 4) % 2 === 1 ? clip.swing * .125 : 0; const at = clip.start + beatsToSeconds(note.start + swingBeat, this.state.project.bpm); const duration = Math.min(beatsToSeconds(note.duration, this.state.project.bpm), clip.start + clip.duration - at); if (duration > 0) this.scheduleInstrument(ctx, ctx.destination, track.instrument, note.pitch, note.velocity, at, duration, track.gain * clip.gain, track.pan, false); }
+      else if (track.instrument && track.instrument.type !== "sampler") for (const note of clip.notes) { const swingBeat = track.instrument.type === "drums" && Math.round(note.start * 4) % 2 === 1 ? clip.swing * .125 : 0; const at = clip.start + beatsToSeconds(note.start + swingBeat, this.state.project.bpm); const duration = Math.min(beatsToSeconds(note.duration, this.state.project.bpm), clip.start + clip.duration - at); if (duration > 0) this.scheduleInstrument(ctx, ctx.destination, track.instrument, note.pitch, note.velocity, at, duration, track.gain * clip.gain, track.pan, false, kit); }
     }
     await this.scheduleSamplerTracks(ctx, ctx.destination, this.state.project.tracks.filter((t) => t.instrument?.type === "sampler" && !t.muted && (!anySolo || t.solo)), null);
-    const rendered = await ctx.startRendering(); const wav = encodeWav({ sampleRate, left: rendered.getChannelData(0), right: rendered.getChannelData(1) }); this.download(`${this.safeName()}.wav`, wav, "audio/wav"); this.emit("WAV export complete");
+    const rendered = await ctx.startRendering(); const pcm: RenderPcm = { sampleRate, left: rendered.getChannelData(0), right: rendered.getChannelData(1) };
+    if (peakOf(pcm) === 0) throw new Error("The arrangement rendered silent — check for muted tracks or clips, or a soloed empty track");
+    await this.saveAudio(this.safeName(), pcm, format);
   }
 
   async toggleRecording(): Promise<void> {

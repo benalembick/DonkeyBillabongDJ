@@ -1,7 +1,8 @@
 /** Drum Transcriber → Arrangement placement, and the storage fallback for an Electron main that predates the doc kinds. */
 import { describe, expect, it } from "vitest";
+import { laneForNote } from "../src/production/drums/kit";
 import { arrangementClip, sendToArrangement, type ArrangementTarget } from "../src/production/drums/toArrangement";
-import { DRUM_SCHEMA, GM_DRUM_MAP, defaultSettings, type DrumHit, type DrumTranscription } from "../src/production/drums/types";
+import { DRUM_LANES, DRUM_SCHEMA, GM_DRUM_MAP, defaultSettings, type DrumHit, type DrumTranscription } from "../src/production/drums/types";
 import type { MidiNote, ProductionTrack } from "../src/production/types";
 import { DocStore, LocalStorageDocs, withLocalFallback, type DocPersistence } from "../src/setstudio/DocStore";
 
@@ -71,5 +72,15 @@ describe("document storage fallback", () => {
     const desktop: DocPersistence = { list: async () => [{ id: "x_1", updatedAt: 1, v: "old" }], save: async () => undefined, remove: async () => undefined };
     const local = new LocalStorageDocs("t.", memory()); await local.save("drumtx", { id: "x_1", updatedAt: 9, v: "new" } as never);
     expect(await withLocalFallback(desktop, local).list("drumtx")).toEqual([{ id: "x_1", updatedAt: 9, v: "new" }]);
+  });
+});
+
+describe("arrangement Drums tracks play the transcriber's kit", () => {
+  it("maps each lane's default MIDI note back to the same kit voice", () => {
+    for (const lane of DRUM_LANES) { const note = GM_DRUM_MAP[lane]; if (note !== null) expect(laneForNote(note)).toBe(lane); }
+  });
+  it("keeps the step sequencer's voices and falls back to percussion", () => {
+    expect([36, 38, 42, 46, 39, 43].map(laneForNote)).toEqual(["kick", "snare", "closed-hat", "open-hat", "clap", "perc"]);
+    expect(laneForNote(81)).toBe("perc");
   });
 });

@@ -17,6 +17,14 @@ import { buildDdjSbMapping } from "../controllers/profiles/pioneer-ddj-sb";
 import { applyKeymapOverrides, DEFAULT_KEYMAP, KeyboardShortcuts, type KeyBinding, type KeymapOverrides } from "../input/keyboard";
 import { DeckLayers, DEFAULT_LAYER_SETTINGS, registerLayerActions, type LayerSettings } from "../controllers/layers";
 import { DEFAULT_TAKEOVER, SoftTakeover, type TakeoverSettings } from "../controllers/softTakeover";
+import { LaunchpadPerformance } from "../controllers/launchpad/LaunchpadPerformance";
+import { LaunchpadMk2Driver } from "../controllers/launchpad/Mk2Driver";
+import { createPerformanceHost } from "../controllers/launchpad/host";
+import { MixerRegistry } from "../core/mixer/registry";
+import { djMixerProvider, looperProvider, registerMixerBusActions, samplerProvider, vocalProvider } from "../core/mixer/channels";
+import { MeterBank } from "../core/mixer/meters";
+import { ActionScheduler } from "../core/engine/scheduler";
+import { StemPerformance, localKV } from "../stems/StemPerformance";
 import { WorkspaceStore } from "../workspace/WorkspaceStore";
 import { LibraryStore } from "../library/LibraryStore";
 import { createPlatform, type AudioFileRef, type Platform } from "../platform";
@@ -34,7 +42,7 @@ import { LightingService } from "../lighting/LightingService";
 import { TransitionService } from "../transitions/TransitionService";
 import { TrainingService } from "../training/TrainingService";
 import { PlaylistStore } from "../library/PlaylistStore";
-import { AutoDJ } from "../autodj/AutoDJ";
+import { AUTO_DJ_DECKS, AutoDJ } from "../autodj/AutoDJ";
 import { DEFAULT_AUTO_DJ } from "../autodj/transition";
 import { PreparationStore } from "../preparation/PreparationStore";
 import { BeatGridService } from "../preparation/BeatGridService";
@@ -73,6 +81,15 @@ export interface App {
   audio: WebAudioEngine;
   engine: DJEngine;
   controllers: ControllerManager;
+  /** Novation Launchpad MK2: performance profiles, LED feedback, virtual Launchpad (docs/architecture/launchpad-performance-integration.md). */
+  launchpad: LaunchpadPerformance;
+  /** Quantised performance actions (beat/bar boundaries on the shared timing; audio-clock execution). */
+  scheduler: ActionScheduler;
+  /** Shared mixer channel registry (Phase 2C, core/mixer/registry.ts) and its pad-meter ballistics. */
+  mixer: MixerRegistry;
+  meters: MeterBank;
+  /** Live stem performance: mute/solo/levels, stem swapping between paired decks, blend presets. */
+  stemPerformance: StemPerformance;
   library: LibraryStore;
   playlists: PlaylistStore;
   autoDJ: AutoDJ;
@@ -261,6 +278,12 @@ export function createApp(): App {
     bus.handle(`sampler${s}.load`, (v) => { if (v > 0) production.assignSamplerToPad(padInBank(s)); });
     bus.handle(`sampler${s}.eject`, (v) => { if (v > 0) { production.stopPad(padInBank(s)); production.clearSamplerPad(padInBank(s)); } });
   }
+  // Fixed slots 1-64 (A1-D16) regardless of the selected bank (Launchpad Sampler Performance profile).
+  for (let n = 1; n <= 64; n++) {
+    const warn = (err: unknown) => log.warn("sampler", `Slot ${n}: ${err instanceof Error ? err.message : String(err)}`);
+    bus.handle(`sampler.pad${n}.play`, (v) => { try { if (v > 0) production.padDown(n - 1); else production.padUp(n - 1); } catch (err) { warn(err); } });
+    bus.handle(`sampler.pad${n}.stop`, (v) => { if (v > 0) production.stopPad(n - 1); });
+  }
   ["a", "b", "c", "d"].forEach((bank, i) => bus.handle(`sampler.bank.${bank}`, (v) => { if (v > 0) production.setSamplerBank(i); }));
   bus.handle("sampler.bank.next", (v) => { if (v > 0) production.setSamplerBank(production.getState().project.sampler.bank + 1); });
   bus.handle("sampler.bank.prev", (v) => { if (v > 0) production.setSamplerBank(production.getState().project.sampler.bank - 1); });
@@ -282,6 +305,15 @@ export function createApp(): App {
     } },
     settings: load("dbdj.autoDJ.v1", DEFAULT_AUTO_DJ), saveSettings: (s) => save("dbdj.autoDJ.v1", s),
     rememberedQueue: load("dbdj.autoDJ.queue.v1", { playlistId: null, current: null, upcoming: [], played: [] }), saveQueue: (q) => save("dbdj.autoDJ.queue.v1", q) });
+  // Ownership: while Auto DJ is mid-transition it owns decks A/B's timing, so time-moving performance
+  // actions there (beat jump, beat roll, performance FX — from any controller or the screen) are refused
+  // with a message instead of silently breaking the mix. Decks C/D, and everything outside a transition, stay free.
+  engine.setPerformanceGuard((deck) => autoDJ.getState().status === "TRANSITIONING" && (AUTO_DJ_DECKS as readonly number[]).includes(deck) ? "Auto DJ is mid-transition on decks A and B — wait for it to finish, or stop Auto DJ" : null);
+  // One scheduler for quantised performance actions: the audio engine is its audio clock, the same Auto DJ
+  // ownership rule is re-checked when each queued action fires.
+  const scheduler = new ActionScheduler({ engine, audioClock: audio, guard: (deck) => engine.performanceBlocked(deck) });
+  const stemPerformance = new StemPerformance(engine, scheduler, { prepare: (deck) => stems.prepare(deck), log, settings: localKV("dbdj.stemPerformance.v1"), presets: localKV("dbdj.stemBlendPresets.v1") });
+  stemPerformance.registerBusActions(bus);
   const liveMashup = new LiveMashupService({ engine, bus, preparation, persistence: platform.mashups, lookup: (ref) => library.getByRef(ref) ?? undefined, envelopes: (deck) => stems.envelopes(deck), renderData: (ref) => stems.renderData(ref), sourcePcm: (deck) => audio.exportPcm(deck), saveFile: (name,data) => platform.saveMashup(name,data), importRendered: async (file,track) => {
     library.addFiles([file]); library.patchTracks([track]); await platform.library?.save([track]);
     let mashups = playlists.getState().playlists.find((p) => p.name === "Mashups"); if (!mashups) mashups = playlists.create("Mashups"); playlists.addTracks(mashups.id,[file.ref]); analysis.queueTracks([track]);
@@ -382,11 +414,44 @@ export function createApp(): App {
     const deck = s[s.changed];
     if (deck >= 2 && workspace.densityOf(deck) === "micro") workspace.setDensity(deck, "compact");
   });
-  const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover });
+  // Launchpad MK2: one profile engine shared by the physical unit and the Virtual Launchpad; the MK2
+  // adapter is a ControllerManager device driver, so DDJ-SB discovery, mapping and LEDs are untouched.
+  // The engine's playhead is already the heard position (the audio engine extrapolates on the output
+  // timestamp), so beat lighting needs no further latency compensation.
+  // Shared mixer channel registry (Phase 2C): the real channels and what each can do, read from and written
+  // through their existing owners (deck channels via the command bus, studios via their own setters).
+  const mixer = new MixerRegistry();
+  mixer.register(djMixerProvider({
+    deckCount: engine.deckCount,
+    getState: () => engine.getState(),
+    subscribe: (l) => engine.on("state", l),
+    send: (action, value) => void bus.send(action, value, "midi"),
+    deckInWorkspace: (d) => d < 2 || workspace.get().deckMode === 4,
+    levels: () => audio.getLevels(),
+    quad: () => audio.getStatus().routing === "quad",
+    autoDj: () => ({ transitioning: autoDJ.getState().status === "TRANSITIONING", decks: AUTO_DJ_DECKS }),
+  }));
+  mixer.register(samplerProvider({ getPadVolume: () => production.getState().padVolume, setPadVolume: (v) => production.setPadVolume(v), subscribe: (l) => production.subscribe(l), level: () => audio.getLevels().buses?.studio ?? null }));
+  mixer.register(looperProvider({
+    getOutput: () => looper.getOutput(),
+    setOutput: (p) => looper.setOutput(p),
+    onOutput: (l) => looper.onOutput(l),
+    tracks: () => looper.session().tracks,
+    setTrack: (id, patch) => looper.setTrack(id, patch, false),
+    subscribe: (l) => production.subscribe(l),
+    level: () => audio.getLevels().buses?.looper ?? null,
+  }));
+  mixer.register(vocalProvider({ getState: () => vocal.getState(), setSettings: (p) => vocal.setSettings(p), subscribe: (l) => vocal.subscribe(l) }));
+  registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
+  const meters = new MeterBank((id) => mixer.level(id));
+  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null) }), log });
+  const launchpadDriver = new LaunchpadMk2Driver(launchpad, log);
+  const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover, drivers: [launchpadDriver] });
   // MIDI keyboards and drum controllers without a DJ mapping play the Sampler pads / chromatic instrument.
   controllers.on("monitor", (entry) => { if (!entry.mapping && entry.message.deviceId !== "simulator") production.handleSamplerMidi(entry.message); });
   // No jog wheel left to drive it: a live Adjust Loop Out would otherwise get stuck showing its indicator.
-  controllers.on("controllers", (list) => { if (!list.some((c) => c.connected)) engine.exitAllLoopOutAdjust(); });
+  // Device-driver controllers (the Launchpad) have no jog wheel, so they don't count.
+  controllers.on("controllers", (list) => { if (!list.some((c) => c.connected && !c.driverId)) engine.exitAllLoopOutAdjust(); });
   let keymapOverrides = load<KeymapOverrides>(KEYMAP_KEY, {});
   const keyboard = new KeyboardShortcuts(bus, applyKeymapOverrides(DEFAULT_KEYMAP, keymapOverrides));
   const pressed = (fn: () => void) => (v: number) => { if (v > 0) fn(); };
@@ -596,6 +661,11 @@ export function createApp(): App {
     audio,
     engine,
     controllers,
+    launchpad,
+    scheduler,
+    stemPerformance,
+    mixer,
+    meters,
     library,
     playlists,
     autoDJ,

@@ -1,5 +1,5 @@
 /**
- * Drum Transcriber preview kit: sampled kick / snare / clap / hats (bundled one-shots, see src/assets/drumkit/README.md)
+ * Drum kit shared by the Drum Transcriber preview and the Arrangement's Drums tracks: sampled kick / snare / clap / hats (bundled one-shots, see src/assets/drumkit/README.md)
  * and synthesised toms, cymbals, other percussion and an Unknown-lane click. Inlined as data URLs so the kit loads
  * without file/network access (works in Electron's file:// renderer and the browser build alike).
  */
@@ -11,6 +11,17 @@ import snareUrl from "../../assets/drumkit/snare.mp3?inline";
 import type { DrumLane } from "./types";
 
 const SAMPLED: Partial<Record<DrumLane, string>> = { kick: kickUrl, snare: snareUrl, clap: clapUrl, "closed-hat": closedHatUrl, "open-hat": openHatUrl };
+
+/**
+ * The kit voice a MIDI note plays on an arrangement Drums track (General MIDI percussion, so notes sent from the Drum
+ * Transcriber with its default map sound as they did there). 43 is the 16-step sequencer's "Percussion" row.
+ */
+const NOTE_LANE: Record<number, DrumLane> = {
+  35: "kick", 36: "kick", 37: "snare", 38: "snare", 40: "snare", 39: "clap", 42: "closed-hat", 44: "closed-hat", 46: "open-hat",
+  41: "low-tom", 45: "low-tom", 47: "mid-tom", 48: "mid-tom", 50: "high-tom", 49: "crash", 52: "crash", 55: "crash", 57: "crash",
+  51: "ride", 53: "ride", 59: "ride", 43: "perc", 54: "perc", 56: "perc",
+};
+export const laneForNote = (pitch: number): DrumLane => NOTE_LANE[pitch] ?? "perc";
 
 function dataUrlBytes(url: string): ArrayBuffer {
   const b64 = url.slice(url.indexOf(",") + 1); const bin = atob(b64); const out = new Uint8Array(bin.length);

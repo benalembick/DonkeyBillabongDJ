@@ -30,4 +30,6 @@ export class EchoFx {
     this.saved = null;
   }
   get active(): boolean { return !!this.saved; }
+  /** The FX unit the echo has borrowed (restored afterwards), or null. */
+  get unit(): number | null { return this.saved?.u ?? null; }
 }

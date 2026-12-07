@@ -37,7 +37,8 @@ type Msg =
   // STEMS: separated vocals/drums/bass arrive per region (Int16, interleaved [vL vR dL dR bL bR] at 44.1 kHz).
   | { type: "stemsInit"; stride: number; regions: number; rate: number }
   | { type: "stemsRegion"; region: number; data: Int16Array }
-  | { type: "stemsMix"; enabled: boolean; gains: number[] }
+  // `schedule` (when present) replaces every pending change; `at` alone adds one scheduled point.
+  | { type: "stemsMix"; enabled: boolean; gains: number[]; at?: number; schedule?: { at: number; enabled: boolean; gains: number[] }[] }
   | { type: "stemsFx"; unit: number; mask: number[] }
   | { type: "stemsClear" }
   // Loop between two track positions (seconds); null start = no loop.
@@ -104,6 +105,8 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
     [0, 0, 0, 0],
   ];
   private stemTap = new Float32Array(6);
+  /** Stem mix changes waiting for their render quantum (context seconds), earliest first. */
+  private pendingMix: { at: number; enabled: boolean; gains: number[] }[] = [];
   // Output frame: [L, R, fx0L, fx0R, fx1L, fx1R] (+ a second one for loop crossfades).
   private fr = new Float64Array(6);
   private fr2 = new Float64Array(6);
@@ -140,6 +143,7 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
   private onMessage(m: Msg): void {
     switch (m.type) {
       case "load":
+        this.pendingMix = [];
         this.left = m.channels[0] ?? null;
         this.right = m.channels[1] ?? m.channels[0] ?? null;
         this.len = this.left ? this.left.length : 0;
@@ -213,8 +217,17 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
         if (m.region >= 0 && m.region < this.stemRegions.length) this.stemRegions[m.region] = m.data;
         break;
       case "stemsMix":
-        this.stemsEnabled = m.enabled;
-        for (let k = 0; k < 4; k++) this.stemTarget[k] = m.gains[k] ?? 1;
+        // Scheduled (quantised) change: applied by process() at the render quantum that contains `at`.
+        if (m.at !== undefined && m.at > scope.currentTime) {
+          this.pendingMix = this.pendingMix.filter((p) => p.at !== m.at);
+          this.pendingMix.push({ at: m.at, enabled: m.enabled, gains: m.gains.slice(0, 4) });
+          this.pendingMix.sort((a, b) => a.at - b.at);
+          break;
+        }
+        // Immediate state now. The engine sends its whole timeline with it (`schedule`), which replaces
+        // what is pending; without one, pending changes stay — an immediate change never consumes them.
+        this.applyMix(m.enabled, m.gains);
+        if (m.schedule) this.pendingMix = m.schedule.map((p) => ({ at: p.at, enabled: p.enabled, gains: p.gains.slice(0, 4) })).sort((a, b) => a.at - b.at);
         break;
       case "stemsFx":
         if (m.unit === 0 || m.unit === 1) this.fxMask[m.unit] = m.mask.slice(0, 4);
@@ -222,6 +235,7 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
       case "stemsClear":
         this.stemRegions = [];
         this.stemAmt = 0;
+        this.pendingMix = [];
         break;
       case "loop": {
         const sr = this.ratio * scope.sampleRate;
@@ -257,6 +271,11 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
   }
 
   /** Is separated audio available at source position p? */
+  private applyMix(enabled: boolean, gains: number[]): void {
+    this.stemsEnabled = enabled;
+    for (let k = 0; k < 4; k++) this.stemTarget[k] = gains[k] ?? 1;
+  }
+
   private stemsReadyAt(p: number): boolean {
     const r = Math.floor((p * this.stemRatio) / this.stemStride);
     return r >= 0 && r < this.stemRegions.length && this.stemRegions[r] !== null;
@@ -417,6 +436,14 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
       for (const o of [fx0, fx1]) if (o) for (const c of o) c.fill(0);
       this.report();
       return true;
+    }
+    // Due scheduled stem changes start in this quantum (≤ half a quantum early/late; then the usual gain ramp).
+    if (this.pendingMix.length) {
+      const half = N / scope.sampleRate / 2;
+      while (this.pendingMix.length && this.pendingMix[0].at <= scope.currentTime + half) {
+        const p = this.pendingMix.shift()!;
+        this.applyMix(p.enabled, p.gains);
+      }
     }
     const hasStems = this.stemRegions.length > 0;
     const m0 = this.fxMask[0];

@@ -5,6 +5,9 @@ import pkg from "./package.json" with { type: "json" };
 // "owner/name" of the GitHub repo that hosts desktop releases (from package.json "repository").
 const repo = /github\.com\/([^/]+\/[^/.]+)/.exec(pkg.repository?.url ?? "")?.[1] ?? "";
 
+/** Timing-sensitive test files: run serially after everything else (see `test.projects`). */
+const SERIAL_TESTS = ["tests/perf/**/*.test.ts", "tests/keylock.test.ts", "tests/separator.test.ts"];
+
 // Production-only CSP. The dev server needs inline scripts for React Fast Refresh.
 const CSP =
   "default-src 'self'; script-src 'self' https://js-cdn.music.apple.com; style-src 'self' 'unsafe-inline'; frame-src https://*.apple.com; " +
@@ -32,6 +35,13 @@ export default defineConfig({
   worker: { format: "es" },
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts"],
+    // Two groups. "unit": every functional test file, in parallel. "serial": wall-clock real-time budgets
+    // (tests/perf/, the key lock budget) and the CPU-heavy separator tests — run one file at a time, and only
+    // after the parallel group has finished, so they measure the code rather than CPU contention from ~90
+    // other test files on a hybrid laptop CPU. `npm test` runs both; `npm run test:perf` runs the serial group.
+    projects: [
+      { extends: true, test: { name: "unit", include: ["tests/**/*.test.ts"], exclude: [...SERIAL_TESTS, "**/node_modules/**"] } },
+      { extends: true, test: { name: "serial", include: SERIAL_TESTS, fileParallelism: false, sequence: { groupOrder: 1 } } },
+    ],
   },
 });

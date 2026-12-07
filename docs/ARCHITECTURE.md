@@ -96,6 +96,36 @@ Deck A is blue, B orange, C green and D purple. Every deck-specific colour comes
 
 Do not hardcode deck colours in components. Colours belong to the deck index, never to the track, and functional colours keep their meaning: hot cues, STEM colours, transport states, meters, warnings. The default waveform style, Dual-Deck Tonal, maps the cached low/mid/high analysis onto each deck's three-band ramp at draw time, so no re-analysis is needed. See [DECK-COLOUR-IDENTITY.md](DECK-COLOUR-IDENTITY.md).
 
+## Controller device drivers
+
+`ControllerManager` owns Web MIDI. Most controllers are declarative mappings (`MappingRuntime`); controllers that
+need a handshake, SysEx and their own profile engine are `DeviceDriver`s that receive their port's messages instead.
+The Novation Launchpad MK2 is the first (`src/controllers/launchpad/`): its profile engine (`LaunchpadPerformance`)
+is shared by the hardware and the on-screen Virtual Launchpad and acts only through the command bus. See
+[docs/architecture/launchpad-performance-integration.md](architecture/launchpad-performance-integration.md).
+
+## Performance timing
+
+`src/core/engine/timing.ts` is the shared musical clock: beat, bar, downbeat, phase and quantise boundaries for any
+deck, and `PerformanceClock` (master deck as the source, transport state, an epoch that changes on every timing
+discontinuity, output-latency compensation). It reads the existing engine state — there is no separate clock — and
+is what Launchpad lighting and MIDI clock use today and quantised launching, looping, sequencing and clips will use.
+Slip, beat jump and beat rolls live in `DJEngine` (see docs/architecture/launchpad-performance-integration.md §4).
+
+`src/core/engine/scheduler.ts` (`ActionScheduler`) queues performance actions on beat/bar boundaries of that clock,
+re-validates them until they run, and hands audio actions to the deck worklets as audio-clock times so several decks
+change in the same render quantum. Stems use it first (`src/stems/StemPerformance.ts`, §5 of the Launchpad architecture);
+Sampler launching, looping, sequencing and clip launching are meant to reuse it. A committed audio change stays
+cancellable until the renderer reaches it, and the engine keeps the heard stem state separate from the queued
+timeline, so immediate changes never make a queued one early (Phase 2C, §6.1).
+
+`src/core/mixer/` (Phase 2C) is the shared **mixer channel registry**: providers describe the real channels (decks A–D,
+master, headphones, crossfader, Sampler, Live Looper and its tracks, Vocal monitor) and their controls, read state from
+the owning engine/studio and write through its existing actions — no parallel mixer. `virtualFader.ts` (8-pad
+unipolar/bipolar faders with exact centre detents) and `meters.ts` (dBFS pad-meter ballistics on the existing
+analysers) sit beside it. Deck channels gained a native post-fader stereo **balance** (`ChannelState.pan`,
+`mixerMath.panGains`); studio outputs sum per source into metered unity "studio returns".
+
 ## Feature catalogue
 
 The user-facing About screen is backed by `src/about/features.ts`. This file is the canonical catalogue of capabilities that are currently developed and features explicitly marked as coming soon.

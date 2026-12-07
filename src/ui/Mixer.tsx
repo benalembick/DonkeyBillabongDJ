@@ -1,7 +1,7 @@
 /** Mixer console (between the decks): per-channel TRIM / EQ / FILTER / CUE / fader + meters, master, crossfader. */
 import { useEffect, useRef, useState } from "react";
 import { deckLetter } from "../core/actions";
-import { dbToEqKnob, describeEqKnob, describeFaderKnob, describeFilterKnob, describeGainKnob, describeHeadMixKnob, eqKnobToDb, EQ_KILL_DB } from "../core/engine/mixerMath";
+import { dbToEqKnob, describeEqKnob, describeFaderKnob, describeFilterKnob, describeGainKnob, describeHeadMixKnob, describePanKnob, eqKnobToDb, EQ_KILL_DB } from "../core/engine/mixerMath";
 import { useApp, useEngineState, useSend } from "./context";
 import { useAnimationFrame } from "./hooks";
 import { clampRaw, dragDelta, FINE_FACTOR, KEY_STEP, rawToValue, stepValue, valueToRaw, wheelDelta } from "./knobMath";
@@ -236,6 +236,32 @@ function CrossfaderAssignSwitch({ deck }: { deck: number }) {
   );
 }
 
+/**
+ * Channel pan (Phase 2C): a thin balance slider above CUE — almost no extra height. Centre detent (snaps
+ * within ±3 %), double-click centres it; the title shows the exact value.
+ */
+function PanSlider({ deck, value }: { deck: number; value: number }) {
+  const send = useSend();
+  const action = `mixer.channel${deck + 1}.pan`;
+  return (
+    <input
+      type="range"
+      className={`pan-slider${Math.abs(value - 0.5) < 0.005 ? " centred" : ""}`}
+      min={0}
+      max={1}
+      step={0.005}
+      value={value}
+      aria-label={`Channel ${deckLetter(deck)} pan`}
+      title={`PAN ${deckLetter(deck)}: ${describePanKnob(value)} — double-click to centre`}
+      onChange={(e) => {
+        const v = Number(e.target.value);
+        send(action, Math.abs(v - 0.5) <= 0.03 ? 0.5 : v);
+      }}
+      onDoubleClick={() => send(`${action}.reset`)}
+    />
+  );
+}
+
 /** Where the hardware fader physically is while it waits for soft-takeover pickup. */
 function FaderGhost({ pickup }: { pickup: Pickup | undefined }) {
   if (!pickup) return null;
@@ -291,6 +317,7 @@ export function Mixer({ dense }: { dense?: boolean }) {
           <Knob size={k} label="FILTER" value={c.filter} action={`${m}.filter`} train={`filter-${deckLetter(i)}`} bipolar describe={describeFilterKnob} pickup={pickupFor(`${m}.filter`)} />
         </div>
         <div className="strip-fader">
+        <PanSlider deck={i} value={c.pan ?? 0.5} />
         <button
           className={`cue-btn ${c.pfl ? "lit" : ""}`}
           onClick={() => send(`${m}.cue`)}

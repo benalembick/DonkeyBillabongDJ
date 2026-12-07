@@ -71,6 +71,8 @@ export interface DesktopBridge {
   openExternal(url: string): Promise<void>;
   /** Save dialog + UTF-8 text write; resolves false when cancelled. */
   saveTextFile?(name: string, text: string, ext: string): Promise<boolean>;
+  /** Save dialog + binary write of a WAV / MP3; resolves to the saved path, or null when cancelled. */
+  saveAudioFile?(name: string, data: ArrayBuffer, ext: string): Promise<string | null>;
   readTags(paths: string[]): Promise<TagResult[]>;
   /** Writes title/artist/album/genre/year/artwork back into the file itself. */
   writeTags(filePath: string, patch: TagPatch): Promise<{ ok: boolean; error?: string; artworkUrl?: string | null }>;
@@ -282,6 +284,11 @@ export interface Platform {
   setStudioDocs: DocPersistence;
   /** Save a text file (save dialog on desktop, a download in the browser). Resolves false when cancelled. */
   saveTextFile(name: string, text: string, ext: string): Promise<boolean>;
+  /**
+   * Save an audio file (WAV / MP3): a Save dialog on desktop, a download in the browser. Resolves to where it
+   * went (the path, or the file name for a download), or null when cancelled.
+   */
+  saveAudioFile(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): Promise<string | null>;
 }
 
 /** Browser download of a text file (also the desktop fallback for older preloads). */
@@ -290,6 +297,14 @@ function downloadText(name: string, text: string): boolean {
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
+}
+
+/** Browser download of an audio file (also the desktop fallback for older preloads). */
+function downloadAudio(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): string {
+  const url = URL.createObjectURL(new Blob([data], { type: ext === "mp3" ? "audio/mpeg" : "audio/wav" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return name;
 }
 
 export interface ImportJobPersistence {
@@ -489,6 +504,16 @@ class DesktopPlatform implements Platform {
   async saveTextFile(name: string, text: string, ext: string): Promise<boolean> {
     return typeof this.bridge.saveTextFile === "function" ? this.bridge.saveTextFile(name, text, ext) : downloadText(name, text);
   }
+  async saveAudioFile(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): Promise<string | null> {
+    if (typeof this.bridge.saveAudioFile !== "function") return downloadAudio(name, data, ext);
+    try { return await this.bridge.saveAudioFile(name, data, ext); }
+    catch (err) {
+      // A reloaded window gets the new preload while the main process still runs the old build (no handler yet):
+      // fall back to a download, which Electron also saves through a Save dialog.
+      if (/No handler registered/i.test(String(err))) return downloadAudio(name, data, ext);
+      throw err;
+    }
+  }
   get importJobs(): ImportJobPersistence {
     const a = this.bridge.acquire;
     if (!a) return new LocalStorageImportJobs();
@@ -539,6 +564,7 @@ class BrowserPlatform implements Platform {
   readonly djSets: SetPersistence = new LocalStorageSets();
   readonly setStudioDocs: DocPersistence = new LocalStorageDocs();
   async saveTextFile(name: string, text: string): Promise<boolean> { return downloadText(name, text); }
+  async saveAudioFile(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): Promise<string | null> { return downloadAudio(name, data, ext); }
   /** The browser can't write back to a file picked via <input type=file>. */
   readonly embeddedCues = null;
   readonly writeTags = null;

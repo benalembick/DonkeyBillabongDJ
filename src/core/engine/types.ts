@@ -72,6 +72,9 @@ export interface ChannelDsp {
   outputGain: number;
   /** Pre-fader send to the headphone cue bus. */
   pfl: boolean;
+  /** Post-fader stereo balance gains (1, 1 = centre; see mixerMath panGains). Optional: older callers = centre. */
+  panL?: number;
+  panR?: number;
 }
 
 export interface MasterDsp {
@@ -155,6 +158,20 @@ export type AudioEngineEvent =
  * Backend-neutral audio engine contract. The Web Audio implementation lives in
  * src/audio; a native (CoreAudio/ASIO) backend can implement the same interface.
  */
+/**
+ * Studio return buses: every createProductionOutput(tag) input with the same tag sums (unity gain) into the
+ * master. "studio" = Sampler pads, Production Studio playback, previews, count-ins, Teach Me sounds;
+ * "looper" = Live Looper (Phase 2C). Each has a level meter.
+ */
+export type StudioBus = "studio" | "looper";
+
+/** One point of a deck's scheduled stem timeline: the full stem mix from audio-clock time `at`. */
+export interface StemMixPoint {
+  at: number;
+  enabled: boolean;
+  gains: number[];
+}
+
 export interface AudioEngine {
   readonly deckCount: number;
   start(): Promise<void>;
@@ -182,13 +199,28 @@ export interface AudioEngine {
   /** STEMS: one finished region, interleaved Int16 [vL vR dL dR bL bR]. Ownership moves to the engine. */
   stemsRegion(deck: number, region: number, data: Int16Array): void;
   /** STEMS: on/off and per-stem gains [vocals, drums, bass, instruments] (0..1). */
-  stemsMix(deck: number, enabled: boolean, gains: number[]): void;
+  /**
+   * STEMS on/off and per-stem gains (0..1) that apply now, plus the deck's complete timeline of scheduled
+   * changes (`schedule`, earliest first; each point is the full state from its `at` — audio-context seconds,
+   * the audible clock from contextNow()). Each point applies in the render quantum that plays its moment, and
+   * decks given the same `at` change together. Every call replaces the whole timeline, so an immediate change
+   * never drops or absorbs a pending one (the engine owns the timeline; see DJEngine "scheduled stem changes").
+   */
+  stemsMix(deck: number, enabled: boolean, gains: number[], schedule?: readonly StemMixPoint[]): void;
+  /** Audible audio-context time in seconds (what is heard now), or null when no audio clock is running. */
+  contextNow?(): number | null;
+  /** Seconds the renderer works ahead of what is heard (output + base latency). */
+  renderAhead?(): number;
   stemsClear(deck: number): void;
   /** Is separated audio available at the deck's current position? */
   stemsReadyAtPlayhead(deck: number): boolean;
   /** Current playhead in seconds (extrapolated between engine reports). */
   getPosition(deck: number): number;
   /** Peak levels 0..1: decks then master. */
-  getLevels(): { channels: number[]; master: number };
+  /**
+   * Peak levels (linear, 1 = 0 dBFS): deck channels (post-fader), master (before the clip guard) and the
+   * studio returns that have been created (see StudioBus).
+   */
+  getLevels(): { channels: number[]; master: number; buses?: Partial<Record<StudioBus, number>> };
   on(listener: (e: AudioEngineEvent) => void): () => void;
 }

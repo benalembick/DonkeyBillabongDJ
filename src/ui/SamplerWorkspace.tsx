@@ -69,7 +69,12 @@ function PadInspector({ pad, onError }: { pad: SamplerPad; onError(reason: unkno
   if (!sample) return <div className="sampler-pad-inspector"><h3>PAD {label}</h3><label className="sampler-name">MIDI NOTE <select value={pad.midiNote} onChange={(e) => studio.setPadNote(pad.index, +e.target.value)}>{noteOptions.map((n) => <option key={n} value={n}>{midiName(n)} · {n}</option>)}</select></label><p>Empty pad. Assign the editor sample from the SAMPLE tab, or use MAP SLICES TO PADS.</p></div>;
   return <div className="sampler-pad-inspector">
     <h3>PAD {label}</h3>
-    <label className="sampler-name">NAME <input value={sample.name} onChange={(e) => studio.updatePadSample(pad.index, { name: e.target.value })}/></label>
+    <label className="sampler-name">NAME <input value={sample.name} placeholder="Name this pad's sample" spellCheck={false} title="Rename the sample on this pad" onChange={(e) => studio.updatePadSample(pad.index, { name: e.target.value })}/></label>
+    <div className="sampler-pad-actions three">
+      <button title="Open this pad's sample in the editor above (trim, slice, save to SAMPLES)" onClick={() => void studio.openSampleInEditor(sample).catch(onError)}>✎ EDIT</button>
+      <button title="Save this pad's sample (START to END, with its edits; not the pad's pitch, filter or envelope) as a WAV file" onClick={() => void studio.exportSample("wav", sample).catch(onError)}>⤓ WAV</button>
+      <button title="Save this pad's sample (START to END, with its edits; not the pad's pitch, filter or envelope) as a 320 kbps MP3 file" onClick={() => void studio.exportSample("mp3", sample).catch(onError)}>⤓ MP3</button>
+    </div>
     <div className="sampler-pad-actions">
       <button className="primary" onPointerDown={() => preview("down")} onPointerUp={() => preview("up")} onPointerLeave={(e) => { if (e.buttons) preview("up"); }}>▶ PREVIEW</button>
       <button className={p.muted ? "active warn" : ""} aria-pressed={p.muted} onClick={() => set({ muted: !p.muted })}>MUTE</button>
@@ -100,10 +105,43 @@ function PadInspector({ pad, onError }: { pad: SamplerPad; onError(reason: unkno
   </div>;
 }
 
+/** Saved state of the editor's sample: not in SAMPLES yet, saved and unchanged, or saved with changes since. */
+function useSaveState(): "new" | "saved" | "changed" | null {
+  const { production: studio } = useApp(); const state = useSyncExternalStore(studio.subscribe, studio.getState, studio.getState);
+  const { editor, savedSamples } = state.project.sampler;
+  return useMemo(() => {
+    if (!editor) return null; const saved = savedSamples.find((s) => s.id === editor.id);
+    return !saved ? "new" : JSON.stringify(saved) === JSON.stringify(editor) ? "saved" : "changed";
+  }, [editor, savedSamples]);
+}
+
+/**
+ * Above the waveform: the sample's name (edit it here), whether it is saved, SAVE (to the project's SAMPLES
+ * list) and EXPORT as a WAV / MP3 file.
+ */
+function SampleTitleBar({ onError }: { onError(reason: unknown): void }) {
+  const { production: studio } = useApp(); const state = useSyncExternalStore(studio.subscribe, studio.getState, studio.getState);
+  const sample = state.project.sampler.editor; const saveState = useSaveState(); const [busy, setBusy] = useState<"wav" | "mp3" | null>(null);
+  if (!sample) return <div className="sampler-titlebar empty"><span>Record from the mic, or pick a sound in the browser, to start a sample.</span></div>;
+  const exportAs = (format: "wav" | "mp3") => { setBusy(format); void studio.exportSample(format).catch(onError).finally(() => setBusy(null)); };
+  return <div className="sampler-titlebar">
+    <label className="sampler-title-name" title="The sample's name: used on pads, in the SAMPLES list and as the exported file's name">
+      <span aria-hidden="true">✎</span>
+      <input value={sample.name} placeholder="Name this sample" aria-label="Sample name" spellCheck={false} onChange={(e) => studio.updateSamplerEditor({ name: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}/>
+    </label>
+    <span className="sampler-title-meta">{time(sample.end - sample.start)} selected</span>
+    <span className={`sampler-save-state ${saveState}`} role="status">{saveState === "saved" ? "✓ Saved in SAMPLES" : saveState === "changed" ? "● Unsaved changes" : "Not saved yet"}</span>
+    <button className="primary" disabled={saveState === "saved"} title="Keep this sample (name, trim and edits) in this project's SAMPLES list in the browser. To get a file on disk, use EXPORT WAV / MP3." onClick={() => studio.saveSamplerSample()}>💾 {saveState === "new" ? "SAVE TO SAMPLES" : "SAVE CHANGES"}</button>
+    <button title="Place this sample's audio (START to END, with its edits) at the arrangement playhead on the Samples track" onClick={() => { try { studio.addSampleToArrangement(sample); } catch (reason) { onError(reason); } }}>＋ ARRANGEMENT</button>
+    <button disabled={!!busy} title="Save the selection (START to END, with fades, reverse, normalize and gain) as a WAV file" onClick={() => exportAs("wav")}>{busy === "wav" ? "EXPORTING…" : "⤓ EXPORT WAV"}</button>
+    <button disabled={!!busy} title="Save the selection (START to END, with fades, reverse, normalize and gain) as a 320 kbps MP3 file" onClick={() => exportAs("mp3")}>{busy === "mp3" ? "EXPORTING…" : "⤓ EXPORT MP3"}</button>
+  </div>;
+}
+
 export function SamplerWorkspace({ onOpenPianoRoll }: { onOpenPianoRoll?(clipId: string): void } = {}) {
   const app = useApp(); const studio = app.production; const state = useSyncExternalStore(studio.subscribe, studio.getState, studio.getState); const sampler = state.project.sampler; const sample = sampler.editor; const slicing = sampler.slicing; const [zoom, setZoom] = useState(90); const [error, setError] = useState(""); const [tab, setTab] = useState<"sample" | "pad">("sample"); const scrollRef = useRef<HTMLDivElement>(null);
   const fail = (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason));
-  const action = (work: Promise<unknown>) => void work.catch(fail);
+  const action = (work: Promise<unknown>) => void work.catch(fail); const saveState = useSaveState();
   const width = sample ? Math.max(900, sample.sourceDuration * zoom) : 900; const playback = state.samplerPlayback; const cursor = sample && playback?.sampleId === sample.id ? playback.regionStart + playback.position : sample?.start ?? 0;
   const pct = (seconds: number) => `${seconds / (sample?.sourceDuration || 1) * 100}%`;
   const timeAt = (clientX: number) => { const el = scrollRef.current!; const rect = el.getBoundingClientRect(); return Math.max(0, Math.min(sample!.sourceDuration, (clientX - rect.left + el.scrollLeft) / width * sample!.sourceDuration)); };
@@ -147,6 +185,7 @@ export function SamplerWorkspace({ onOpenPianoRoll }: { onOpenPianoRoll?(clipId:
     {error && <button className="sampler-error" onClick={() => setError("")}>⚠ {error} · dismiss</button>}
     <div className="sampler-main">
       <header className="sampler-transport"><button className={state.samplerRecording ? "recording" : ""} aria-pressed={state.samplerRecording} title={state.samplerRecording ? "Stop and load the microphone recording" : "Record a new sample from the microphone"} onClick={() => action(studio.toggleSamplerRecording())}>{state.samplerRecording ? "■ STOP RECORDING" : "● RECORD MIC"}</button><button disabled={!sample || state.samplerRecording} onClick={() => action(playback?.paused ? studio.resumeSampler() : studio.playSampler(false, false))}>{playback?.paused ? "▶ RESUME" : "▶ PLAY"}</button><button disabled={!playback?.playing} onClick={() => studio.pauseSampler()}>❚❚ PAUSE</button><button disabled={!playback && !state.padsPlaying.length} onClick={() => { studio.stopSampler(); studio.stopAllPads(); }}>■ STOP</button><button disabled={!sample || state.samplerRecording} onClick={() => action(studio.playSampler(true, false))}>▶ PLAY SELECTION</button><button className={sample?.playbackMode === "loop" ? "active" : ""} disabled={!sample || state.samplerRecording} onClick={() => action(studio.playSampler(true, true))}>↻ LOOP SELECTION</button><button className={`sampler-slice-toggle${slicing.enabled ? " active" : ""}`} aria-pressed={slicing.enabled} disabled={!sample} title="Slice the sample at transients, beats, equal parts or your own markers, then map the slices to pads" onClick={() => studio.setSliceSettings({ enabled: !slicing.enabled })}>✂ SLICE</button><span/><label>ZOOM <input type="range" min="30" max="500" value={zoom} onChange={(event) => setZoom(+event.target.value)}/></label><output>{zoom}px/s</output></header>
+      <SampleTitleBar onError={fail}/>
       <div className="sampler-wave-scroll" ref={scrollRef}>{sample ? <div className={`sampler-wave${slicingOn ? " slicing" : ""}`} style={{ width }} onDoubleClick={(event) => { const at = timeAt(event.clientX); if (slicingOn) studio.addSliceMarker(at); else studio.updateSamplerEditor({ start: Math.min(at, sample.end - .001) }); }}>
         <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-label={`Waveform for ${sample.name}`}><path d={waveformPath(sample.peaks)}/></svg>
         <div className="sampler-selection" style={{ left: pct(sample.start), width: pct(sample.end - sample.start) }}/>
@@ -170,19 +209,24 @@ export function SamplerWorkspace({ onOpenPianoRoll }: { onOpenPianoRoll?(clipId:
           <span/>
           <button className="primary sampler-map" disabled={!mappable} onClick={() => action(studio.mapSlicesToPads().then(() => setTab("pad")))}>MAP {regions.length} SLICE{regions.length === 1 ? "" : "S"} TO PADS {padLabel(firstPad)}{mappable > 1 ? `–${padLabel(firstPad + mappable - 1)}` : ""}</button>
         </div>}
-        <div className="sampler-pattern-bar" aria-label="Pattern">
+        {/* Pattern recorder: records the timing of pad hits (keyboard, mouse or MIDI) as a beat, then plays it,
+            opens it in the Piano Roll or puts it on a Sampler track. The rest of the row only appears once there's a pattern. */}
+        <div className={`sampler-pattern-bar${pattern || recording ? "" : " idle"}`} aria-label="Pattern recorder">
+          <b className="sampler-pattern-tag" title="Records which pads you play and when, as a beat you can quantize, play back, edit and send to the arrangement">PATTERN</b>
           <button className={`sampler-record${recording ? " recording" : ""}`} aria-pressed={!!recording} title="Record pad, keyboard and MIDI performance as a pattern" onClick={() => action(studio.togglePatternRecording({ countIn, click }))}>{recording ? "■ STOP" : "● RECORD PATTERN"}</button>
           <label className="sampler-check" title="One bar of clicks before recording starts"><input type="checkbox" checked={countIn} disabled={!!recording} onChange={(e) => setCountIn(e.target.checked)}/> COUNT-IN</label>
           <label className="sampler-check" title="Metronome while recording"><input type="checkbox" checked={click} disabled={!!recording} onChange={(e) => setClick(e.target.checked)}/> CLICK</label>
-          <output className={`sampler-rec-status${recording ? " live" : ""}`}>{recording ? recording.phase === "count-in" ? `COUNT-IN ${recording.beat + 5}` : `BAR ${Math.floor(recording.beat / 4) + 1}.${recording.beat % 4 + 1}` : pattern ? `${pattern.notes.length} notes · ${pattern.bars} bar${pattern.bars === 1 ? "" : "s"} · ${pattern.mode.toUpperCase()}` : `${state.project.bpm} BPM · no pattern yet`}</output>
+          {!pattern && !recording ? <span className="sampler-pattern-hint">Record a beat: press RECORD PATTERN, then play the pads below (keys Z X C V…, mouse or MIDI) at {state.project.bpm} BPM. Then quantize it, play it back, edit it in the Piano Roll or send it to the arrangement.</span> : <>
+          <output className={`sampler-rec-status${recording ? " live" : ""}`}>{recording ? recording.phase === "count-in" ? `COUNT-IN ${recording.beat + 5}` : `BAR ${Math.floor(recording.beat / 4) + 1}.${recording.beat % 4 + 1}` : pattern ? `${pattern.notes.length} notes · ${pattern.bars} bar${pattern.bars === 1 ? "" : "s"} · ${pattern.mode.toUpperCase()}` : ""}</output>
           <label>QUANTIZE <select value={sampler.quantize.grid} onChange={(e) => studio.setQuantize({ grid: e.target.value as QuantizeGrid })}>{quantizeGrids.map(([grid, text]) => <option key={grid} value={grid}>{text}</option>)}</select></label>
           <label title="100% snaps notes to the grid; lower values keep part of the played timing">STRENGTH <input type="range" min="0" max="1" step=".01" disabled={sampler.quantize.grid === "off"} value={sampler.quantize.strength} onChange={(e) => studio.setQuantize({ strength: +e.target.value })}/><output>{Math.round(sampler.quantize.strength * 100)}%</output></label>
           {pattern && <PatternPreview pattern={pattern} quantized={QUANTIZE_BEATS[sampler.quantize.grid] ? quantized : []}/>}
           <span/>
           <button disabled={!pattern || !!recording} onClick={() => state.patternPlaying ? studio.stopPattern() : action(studio.playPattern())}>{state.patternPlaying ? "■ STOP" : "▶ PLAY PATTERN"}</button>
-          <button className="primary" disabled={!pattern || !!recording} title="Create a MIDI clip from the quantized pattern and edit it in the Piano Roll" onClick={() => { const id = patternAction(() => studio.patternToArrangement()); if (id) onOpenPianoRoll?.(id); }}>OPEN IN PIANO ROLL</button>
-          <button disabled={!pattern || !!recording} title="Add the quantized pattern at the arrangement playhead on a Sampler track (or drag it from the arrangement browser)" onClick={() => patternAction(() => studio.patternToArrangement())}>SEND TO ARRANGEMENT</button>
-          <button disabled={!pattern || !!recording} onClick={() => studio.clearPattern()}>CLEAR</button>
+          <button className="primary" disabled={!pattern || !!recording} title="Create a MIDI clip from the quantized pattern and edit it in the Piano Roll" onClick={() => { const id = patternAction(() => studio.patternToArrangement()); if (id) onOpenPianoRoll?.(id); }}>EDIT IN PIANO ROLL</button>
+          <button disabled={!pattern || !!recording} title="Add the quantized pattern (which pads play when) at the arrangement playhead as a MIDI clip on a Sampler track. To put the sample's audio itself on the timeline, use ＋ ARRANGEMENT above the waveform." onClick={() => patternAction(() => studio.patternToArrangement())}>SEND PATTERN TO ARRANGEMENT</button>
+          <button disabled={!pattern || !!recording} title="Delete the recorded pattern" onClick={() => studio.clearPattern()}>CLEAR PATTERN</button>
+          </>}
         </div>
         {slicingOn && <div className="sampler-slice-list" aria-label="Slices">{regions.map((region) => <button key={region.index} onClick={() => action(studio.previewSlice(region.index))} title="Preview slice"><b>{region.index + 1}</b><span>{region.start.toFixed(3)}s</span><small>{((region.end - region.start) * 1000).toFixed(0)} ms</small></button>)}<em>Double-click the waveform to add a marker · drag markers to move · right-click to delete</em></div>}
       </div>
@@ -201,7 +245,7 @@ export function SamplerWorkspace({ onOpenPianoRoll }: { onOpenPianoRoll?(clipId:
           <div className="sampler-info-tabs" role="tablist"><button role="tab" aria-selected={tab === "sample"} className={tab === "sample" ? "active" : ""} onClick={() => setTab("sample")}>SAMPLE</button><button role="tab" aria-selected={tab === "pad"} className={tab === "pad" ? "active" : ""} onClick={() => setTab("pad")}>PAD {padLabel(sampler.selectedPad)}</button></div>
           {tab === "pad" ? (selectedPad && <PadInspector pad={selectedPad} onError={fail}/>) : sample ? <><h2>SAMPLE INFORMATION</h2><label>NAME <input value={sample.name} onChange={(event) => studio.updateSamplerEditor({ name: event.target.value })}/></label><dl><dt>Source</dt><dd title={sample.sourceRef}>{sample.sourceRef.split(/[\\/]/).pop()}</dd><dt>Duration</dt><dd>{time(sample.sourceDuration)}</dd><dt>Selection</dt><dd>{time(sample.end - sample.start)}</dd><dt>Created</dt><dd>{new Date(sample.createdAt).toLocaleString()}</dd>{slicingOn && <><dt>Slices</dt><dd>{regions.length}{sliceSource ? ` · ${slicing.detected.length} transients` : ""}</dd></>}</dl>
             {state.cleanReport && <dl className="sampler-clean-report" aria-label="Auto Clean analysis"><dt>Peak</dt><dd>{state.cleanReport.peakDb.toFixed(1)} dBFS</dd><dt>RMS</dt><dd>{state.cleanReport.rmsDb.toFixed(1)} dBFS</dd><dt>Clipping</dt><dd className={state.cleanReport.clippedSamples ? "warn" : ""}>{state.cleanReport.clippedSamples ? `${state.cleanReport.clippedSamples} samples at full scale` : "None"}</dd><dt>Trimmed</dt><dd>{(state.cleanReport.leadingSilence * 1000).toFixed(0)} ms start · {(state.cleanReport.trailingSilence * 1000).toFixed(0)} ms end</dd></dl>}
-            <fieldset><legend>PLAYBACK MODE</legend>{modes.map(([value, label]) => <label key={value}><input type="radio" name="sample-mode" value={value} checked={sample.playbackMode === value} onChange={() => studio.updateSamplerEditor({ playbackMode: value })}/>{label}</label>)}</fieldset><label>ASSIGN TO PAD <select value={sampler.selectedPad} onChange={(event) => studio.selectSamplerPad(+event.target.value)}>{sampler.pads.map((pad) => <option key={pad.index} value={pad.index}>Pad {padLabel(pad.index)}{pad.sample ? ` · ${pad.sample.name}` : " · Empty"}</option>)}</select></label><button className="primary" onClick={() => studio.assignSamplerToPad()}>ASSIGN SAMPLE TO PAD {padLabel(sampler.selectedPad)}</button><button onClick={() => studio.saveSamplerSample()}>SAVE SAMPLE</button><button title="Place this sample at the arrangement playhead on the Samples track" onClick={() => action(Promise.resolve().then(() => studio.addSampleToArrangement(sample)))}>＋ ADD TO ARRANGEMENT</button><small>{sampler.savedSamples.length} saved sample{sampler.savedSamples.length === 1 ? "" : "s"} in this project</small></> : <p>Load a source to inspect and edit its sample settings.</p>}
+            <fieldset><legend>PLAYBACK MODE</legend>{modes.map(([value, label]) => <label key={value}><input type="radio" name="sample-mode" value={value} checked={sample.playbackMode === value} onChange={() => studio.updateSamplerEditor({ playbackMode: value })}/>{label}</label>)}</fieldset><label>ASSIGN TO PAD <select value={sampler.selectedPad} onChange={(event) => studio.selectSamplerPad(+event.target.value)}>{sampler.pads.map((pad) => <option key={pad.index} value={pad.index}>Pad {padLabel(pad.index)}{pad.sample ? ` · ${pad.sample.name}` : " · Empty"}</option>)}</select></label><button className="primary" onClick={() => studio.assignSamplerToPad()}>ASSIGN SAMPLE TO PAD {padLabel(sampler.selectedPad)}</button><button disabled={saveState === "saved"} title="Keep this sample in this project's SAMPLES list (browser, left)" onClick={() => studio.saveSamplerSample()}>{saveState === "saved" ? "✓ SAVED IN SAMPLES" : saveState === "changed" ? "💾 SAVE CHANGES" : "💾 SAVE TO SAMPLES"}</button><button title="Place this sample at the arrangement playhead on the Samples track" onClick={() => action(Promise.resolve().then(() => studio.addSampleToArrangement(sample)))}>＋ ADD TO ARRANGEMENT</button><small>{sampler.savedSamples.length} saved sample{sampler.savedSamples.length === 1 ? "" : "s"} in this project</small></> : <p>Load a source to inspect and edit its sample settings.</p>}
         </aside>
       </div>
     </div>

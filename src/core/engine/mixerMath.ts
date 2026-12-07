@@ -95,6 +95,50 @@ export function crossfaderGains(x: number, curve: CrossfaderCurve = "additive"):
   }
 }
 
+/**
+ * Channel pan (0..1, 0.5 = centre) → [gainLeft, gainRight]: a stereo BALANCE law, not a mono panner.
+ *  - Centre (±2 % detent) is exactly [1, 1]: the stereo image and level are untouched.
+ *  - Turning one way only ever attenuates the opposite side (cosine law: −3 dB at half-way, silent at the
+ *    end), so no gain is ever added, nothing can clip that didn't before, and the two channels are never
+ *    summed (no mono fold-down, no phase cancellation).
+ *  - Mono material (identical left/right, e.g. a mono file the deck plays on both sides) moves smoothly
+ *    across the stereo field; its overall level falls towards the extremes (balance, not equal power).
+ */
+export function panGains(v: number): [number, number] {
+  v = clamp(v, 0, 1);
+  if (Math.abs(v - 0.5) <= CENTER_DEADZONE) return [1, 1];
+  const p = clamp((v - 0.5) / 0.5, -1, 1);
+  const cut = (x: number) => (x >= 1 ? 0 : Math.cos((x * Math.PI) / 2));
+  return p > 0 ? [cut(p), 1] : [1, cut(-p)];
+}
+
+/** Pan / bipolar button steps: the virtual fader's positions (sixths either side of the exact centre). */
+export const BIPOLAR_STEPS = [0, 1 / 6, 2 / 6, 0.5, 4 / 6, 5 / 6, 1] as const;
+export function stepPan(v: number, dir: 1 | -1): number {
+  if (dir > 0) return BIPOLAR_STEPS.find((p) => p > v + 1e-6) ?? 1;
+  return [...BIPOLAR_STEPS].reverse().find((p) => p < v - 1e-6) ?? 0;
+}
+
+/**
+ * Volume button steps: the fader positions of the 8-step volume scale (see core/mixer/virtualFader.ts —
+ * silent, −30, −21, −15, −10, −6, −3, 0 dB through faderToGain), never above the top (unity) position.
+ */
+export const VOLUME_STEP_DB = [-Infinity, -30, -21, -15, -10, -6, -3, 0] as const;
+export const volumeFaderForDb = (db: number): number => (db === -Infinity ? 0 : Math.sqrt(Math.pow(10, db / 20)));
+export function stepVolume(v: number, dir: 1 | -1): number {
+  const positions = VOLUME_STEP_DB.map(volumeFaderForDb);
+  if (dir > 0) return positions.find((p) => p > v + 1e-6) ?? Math.max(v, positions[positions.length - 1]);
+  return [...positions].reverse().find((p) => p < v - 1e-6) ?? 0;
+}
+
+/** PAN knob readout. */
+export function describePanKnob(v: number): string {
+  const [l, r] = panGains(v);
+  if (l === 1 && r === 1) return "Centre";
+  const pct = Math.round(Math.abs(v - 0.5) * 200);
+  return l < 1 ? `${pct}% right${l === 0 ? " (left silent)" : ""}` : `${pct}% left${r === 0 ? " (right silent)" : ""}`;
+}
+
 /** Headphone mix (0 = cue only, 1 = master only) → [cueGain, masterGain], constant power. */
 export function headMixGains(x: number): [number, number] {
   x = clamp(x, 0, 1);

@@ -6,10 +6,11 @@
 import { useEffect, useRef, useState } from "react";
 import { deckLetter, STEM_LABELS, STEM_NAMES } from "../core/actions";
 import { LOOP_SIZES, cueSourceFor, withCueSource } from "../core/engine/DJEngine";
+import { gridReliable } from "../preparation/beatGrid";
 import { tempoGapOnly, tempoLeadInTarget } from "../autodj/transition";
 import { useApp, useEngineState, useSend } from "./context";
 import { formatTime, useAnimationFrame } from "./hooks";
-import { HOTCUE_COLORS, STEM_COLORS } from "./layout";
+import { HOTCUE_COLORS, STEM_COLORS, useLayout } from "./layout";
 import { OverviewWaveform } from "./Waveforms";
 import { ArtTile } from "./ArtTile";
 import { EMBEDDED_CUE_FORMATS, fileExtension } from "../library/embeddedCues";
@@ -91,10 +92,15 @@ function JogDisplay({ deck, size }: { deck: number; size: number }) {
   const send = useSend();
   const root = useRef<HTMLDivElement>(null);
   const needle = useRef<SVGLineElement>(null);
+  const artRef = useRef<HTMLDivElement>(null);
   const bpmRef = useRef<HTMLSpanElement>(null);
   const lastAngle = useRef<number | null>(null);
   const engineState = useEngineState();
   const d = engineState.decks[deck];
+  // Track artwork as the record label (Settings → Controllers / Jog); hidden if it fails to load.
+  const { jogArtwork } = useLayout();
+  const [artFailed, setArtFailed] = useState<string | null>(null);
+  const artUrl = jogArtwork && d.track?.artworkUrl && artFailed !== d.track.artworkUrl ? d.track.artworkUrl : null;
   const auto = useAutoDJ();
   // Same checks AutoDJ.tick() itself uses, just to show a subtle "why is my tempo fader
   // moving" hint — recomputed on render (cheap), not on every animation frame.
@@ -119,6 +125,7 @@ function JogDisplay({ deck, size }: { deck: number; size: number }) {
     const pos = engine.getPosition(deck);
     const deg = ((pos / 1.8) * 360) % 360;
     needle.current?.setAttribute("transform", `rotate(${deg} 50 50)`);
+    if (artRef.current) artRef.current.style.transform = `rotate(${deg}deg)`;
     const bpm = engine.getBpm(deck);
     if (bpmRef.current) bpmRef.current.textContent = bpm ? bpm.toFixed(2) : "—";
   });
@@ -127,7 +134,7 @@ function JogDisplay({ deck, size }: { deck: number; size: number }) {
     <div
       ref={root}
       data-train={`jog-${deckLetter(deck)}`}
-      className={`jog ${d.jogTouched ? "touched" : ""} ${d.playing ? "playing" : ""} ${d.loopOutAdjust ? "loop-adjust" : ""}`}
+      className={`jog ${d.jogTouched ? "touched" : ""} ${d.playing ? "playing" : ""} ${d.loopOutAdjust ? "loop-adjust" : ""}${artUrl ? " has-art" : ""}`}
       style={size ? { width: size, height: size } : undefined}
       title={
         d.loopOutAdjust
@@ -151,6 +158,11 @@ function JogDisplay({ deck, size }: { deck: number; size: number }) {
       onPointerUp={() => (lastAngle.current = null)}
       onPointerCancel={() => (lastAngle.current = null)}
     >
+      {artUrl && (
+        <div ref={artRef} className="jog-art" aria-hidden="true">
+          <img src={artUrl} alt="" draggable={false} onError={() => setArtFailed(artUrl)} />
+        </div>
+      )}
       <svg viewBox="0 0 100 100">
         <circle cx="50" cy="50" r="46" className="jog-ring" />
         <circle cx="50" cy="50" r="40" className="jog-inner" />
@@ -307,9 +319,11 @@ const sizeLabel = (b: number) => (b < 1 ? `1/${Math.round(1 / b)}` : String(Math
 /**
  * Loop controls: ‹ › pick the auto-loop size (or halve/double an active loop), AUTO sets a
  * beat-aligned loop of that size, IN/OUT make a manual loop, EXIT leaves it (RELOOP re-enters).
+ * ◀ n ▶ beat-jump n beats (click n to change it: 1 → 32), SLIP makes loops / hot cue jumps temporary.
  */
 function LoopSection({ deck }: { deck: number }) {
   const send = useSend();
+  const { engine } = useApp();
   const d = useEngineState().decks[deck];
   const p = `deck${deck + 1}`;
   const [size, setSize] = useState(4);
@@ -322,6 +336,8 @@ function LoopSection({ deck }: { deck: number }) {
     setSize(LOOP_SIZES[Math.max(0, Math.min(LOOP_SIZES.length - 1, i + dir))]);
   };
   const noGrid = d.status === "ready" && !d.beatGrid && !d.track?.bpm;
+  const gridShaky = d.status === "ready" && !noGrid && !gridReliable(d.beatGrid);
+  const jump = d.beatJumpSize;
   return (
     <div className={`loops ${active ? "looping" : ""}`} title={noGrid ? "No BPM yet — loops assume 120 BPM until analysis finishes" : "Beat-aligned loops"}>
       <div className="loop-size">
@@ -343,6 +359,19 @@ function LoopSection({ deck }: { deck: number }) {
       </button>
       <button className={`tiny ${active ? "lit" : ""}`} onClick={() => send(`${p}.loop.exit`)} disabled={!lp}>
         {lp && !active ? "RELOOP" : "EXIT"}
+      </button>
+      <span className="beat-jump" role="group" aria-label="Beat jump" title={noGrid ? "No BPM yet — beat jump needs a beat grid" : gridShaky ? "Beat grid is estimated or unreliable — jumps may land off the beat (fix it in the Beat grid editor)" : "Beat jump: whole beats on the grid, keeping the phase"}>
+        <button className="tiny" onClick={() => send(`${p}.beatjump.back`)} disabled={d.status !== "ready" || noGrid} aria-label={`Beat jump back ${jump} beats`}>◀</button>
+        <button className={`tiny bj-size${gridShaky ? " shaky" : ""}`} onClick={() => engine.setBeatJumpSize(deck, jump >= 32 ? 1 : jump * 2)} aria-label={`Beat jump size ${jump} beats — click to change`}>{sizeLabel(jump)}</button>
+        <button className="tiny" onClick={() => send(`${p}.beatjump.forward`)} disabled={d.status !== "ready" || noGrid} aria-label={`Beat jump forward ${jump} beats`}>▶</button>
+      </span>
+      <button
+        className={`tiny ${d.slip ? "lit" : ""}${d.slipping ? " slipping" : ""}`}
+        onClick={() => send(`${p}.slip`)}
+        aria-pressed={d.slip}
+        title={d.slipping ? "SLIP: running — the track returns to where it would be when the loop / roll / hot cue ends" : "SLIP: loops, hot cue jumps and scratches become temporary — the track carries on underneath"}
+      >
+        SLIP
       </button>
     </div>
   );

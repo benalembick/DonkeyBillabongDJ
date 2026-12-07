@@ -11,7 +11,9 @@ import { useAudiusState } from "./AudiusPane";
 import { AUDIUS_APP_NAME } from "../providers/audius/AudiusClient";
 import { StemDiagnostics, StemSettings } from "./StemSettings";
 import { WaveformSettings } from "./WaveStylePicker";
+import { setLayout, useLayout } from "./layout";
 import { FourDeckDiagnostics, FourDeckSettings } from "./FourDeckSettings";
+import { LaunchpadSettings } from "./launchpad/LaunchpadSettings";
 
 const audiusAppName = () => AUDIUS_APP_NAME;
 import type { SourceId } from "../matching/sources";
@@ -366,6 +368,7 @@ export function Settings() {
   const [busy, setBusy] = useState(false);
   const [imported, setImported] = useState<ImportResult | null>(null);
   const settings = engine.getSettings();
+  const layout = useLayout();
 
   useEffect(() => {
     void audio.listOutputDevices().then(setDevices).catch(() => setDevices([]));
@@ -511,6 +514,10 @@ export function Settings() {
           <input type="checkbox" checked={settings.tempoDownIsFaster} onChange={(e) => app.saveEngineSettings({ tempoDownIsFaster: e.target.checked })} />
           Tempo slider: pulling towards you (down) = faster
         </label>
+        <label title="The loaded track's cover art fills each deck's on-screen jog wheel and turns with the track, like a record label. Tracks without artwork keep the plain wheel.">
+          <input type="checkbox" checked={layout.jogArtwork} onChange={(e) => setLayout({ jogArtwork: e.target.checked })} />
+          Show track artwork on the jog wheels
+        </label>
         <label>
           Crossfader curve
           <select value={settings.crossfaderCurve} onChange={(e) => app.saveEngineSettings({ crossfaderCurve: e.target.value as CrossfaderCurve })}>
@@ -522,6 +529,10 @@ export function Settings() {
         <label>
           <input type="checkbox" checked={settings.lockPlayingDecks} onChange={(e) => app.saveEngineSettings({ lockPlayingDecks: e.target.checked })} />
           Prevent loading into a playing deck
+        </label>
+        <label title="With SLIP on, a beat jump lasts only while its button or pad is held; letting go returns to where the track would have been. Off: beat jumps are always permanent.">
+          <input type="checkbox" checked={settings.slipBeatJump} onChange={(e) => app.saveEngineSettings({ slipBeatJump: e.target.checked })} />
+          SLIP also makes beat jumps temporary (return on release)
         </label>
         {Array.from({ length: engine.deckCount }, (_, deck) => (
           <label key={deck}>
@@ -540,6 +551,7 @@ export function Settings() {
         </div>
       </fieldset>
 
+      <LaunchpadSettings />
       <FourDeckSettings />
       <HotCueSettings />
       <StreamingSettings />
