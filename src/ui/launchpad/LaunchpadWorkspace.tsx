@@ -157,6 +157,7 @@ export function LaunchpadWorkspace() {
             <button className={mode === "edit" ? "active" : ""} disabled={snap.diagnostics.active} onClick={() => { setMode("edit"); setPanel("mapping"); }} title="Click a pad to edit its mapping">Edit</button>
           </div>
           <button onClick={toggleCompact} aria-pressed={compact}>{compact ? "Expand" : "Compact"}</button>
+          <button onClick={() => window.dispatchEvent(new Event("dbdj:toggle-launchpad-popup"))} title="Keep a movable, resizable Launchpad reference over the DJ decks">▦ Show over decks</button>
           <button onClick={() => openHelp("launchpad")} title="Illustrated guide: profiles, the Mixer button, examples">? How to use</button>
         </div>
         <VirtualLaunchpad mode={snap.diagnostics.active ? "play" : mode} selected={mode === "edit" ? selected : null} onSelect={setSelected} compact={compact} />

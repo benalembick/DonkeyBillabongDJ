@@ -97,3 +97,26 @@ button.danger { color: var(--danger); }
 .lpad-chip.auto { color: #fff; background: #8a3cff; border-color: #8a3cff; }
 .lpad-mx-meter { font-family: var(--mono, monospace); white-space: nowrap; }
 .lpad-mx-meter[data-clip="1"] { color: var(--danger); font-weight: 800; }
+
+/* Draggable/resizable performance reference. It deliberately has no backdrop: the decks remain playable. */
+.launchpad-performance-popup { position: fixed; z-index: 58; width: min(570px, calc(100vw - 16px)); height: min(720px, calc(100vh - 84px)); min-width: 330px; min-height: 310px; resize: both; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #4b596b; border-radius: 9px; background: #0d1118f2; box-shadow: 0 16px 50px #000d, 0 0 0 1px #ffffff0a; backdrop-filter: blur(8px); }
+.lpad-popup-head { flex: none; min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 5px 4px 10px; border-bottom: 1px solid #354152; background: linear-gradient(180deg, #1a2230, #111722); cursor: move; user-select: none; touch-action: none; }
+.lpad-popup-title { display: inline-flex; align-items: center; gap: 7px; color: #dce9f7; font-size: 11px; font-weight: 900; letter-spacing: .09em; white-space: nowrap; }
+.lpad-popup-title > span { color: #67e8b5; font-size: 16px; }
+.lpad-popup-actions { display: flex; gap: 3px; align-items: center; }
+.lpad-popup-actions button { cursor: pointer; }
+.lpad-popup-close { font-size: 16px; line-height: 1; }
+.lpad-popup-content { min-height: 0; overflow: auto; padding: 9px; }
+.lpad-popup-description { margin: 0 0 7px; color: #aebbc9; font-size: 11px; line-height: 1.35; }
+.lpad-popup-content .virtual-launchpad { min-width: 300px; }
+.lpad-popup-content .virtual-launchpad:not(.compact) .lpad-grid { max-width: none; }
+.lpad-popup-resize-hint { margin: 7px 2px 0; color: #718095; font-size: 10px; text-align: center; }
+.launchpad-performance-popup.is-compact { width: 320px; height: 390px; min-width: 300px; min-height: 260px; }
+.launchpad-performance-popup.is-compact .lpad-popup-content .virtual-launchpad { min-width: 0; max-width: none; }
+.launchpad-performance-popup.is-compact .lpad-popup-content { padding: 7px; }
+body.launchpad-popup-dragging, body.launchpad-popup-dragging * { cursor: move !important; user-select: none !important; }
+
+@media (max-width: 560px) {
+  .launchpad-performance-popup { min-width: 300px; }
+  .lpad-popup-head { flex-wrap: wrap; }
+}

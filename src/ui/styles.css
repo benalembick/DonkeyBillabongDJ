@@ -221,8 +221,11 @@ select { padding: 2px 4px; }
 /* Far-right tools menu: one icon button, Controller / Diagnostics / Settings / About in a dropdown. */
 .utility-menu-wrap { position: relative; flex: none; }
 .utility-menu-trigger { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-color: transparent; border-radius: 999px; background: rgba(255,255,255,.06); color: #a9bacd; }
-.utility-menu-trigger:hover, .utility-menu-trigger.active { color: #fff; background: rgba(255,255,255,.12); border-color: transparent; }
+.utility-menu-trigger:hover, .utility-menu-trigger.active, .launchpad-popup-trigger:hover, .launchpad-popup-trigger.active { color: #fff; background: rgba(255,255,255,.12); border-color: transparent; }
 .utility-menu-trigger:focus-visible { outline: none; box-shadow: 0 0 0 2px #63bfff; }
+.launchpad-popup-trigger { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-color: transparent; border-radius: 999px; background: rgba(255,255,255,.06); color: #a9bacd; font-size: 18px; line-height: 1; }
+.launchpad-popup-trigger.active { color: #67e8b5; box-shadow: inset 0 0 0 1px #40c99188; }
+.launchpad-popup-trigger:focus-visible { outline: none; box-shadow: 0 0 0 2px #63bfff; }
 .utility-menu { position: fixed; z-index: 90; display: flex; flex-direction: column; min-width: 170px; padding: 5px; background: #0c1118; border: 1px solid #3b5068; border-radius: 8px; box-shadow: 0 12px 30px #000c; }
 .utility-menu[hidden] { display: none; }
 .utility-button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px; border-color: transparent; background: transparent; color: #d6e2ef; font-weight: 600; text-align: left; }

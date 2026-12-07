@@ -29,6 +29,7 @@ import { useMediaQuery } from "./workspaceHooks";
 import { KeyboardShortcutsPanel } from "./KeyboardShortcutsPanel";
 import { keyBindingLabel } from "../input/keyboard";
 import { LaunchpadWorkspace } from "./launchpad/LaunchpadWorkspace";
+import { LaunchpadPerformancePopup } from "./launchpad/LaunchpadPerformancePopup";
 import { StemBlendPanel } from "./StemBlendPanel";
 import { deckTheme } from "./deckTheme";
 
@@ -639,6 +640,7 @@ function Stage({ mode }: { mode: LayoutMode }) {
 
 function Shell() {
   const [tool, setTool] = useState<ToolTab | null>(null);
+  const [launchpadPopup, setLaunchpadPopup] = useState(false);
   // Other parts of the UI (e.g. Settings → Launchpad) can open a Tools tab: dispatch "dbdj:open-tool".
   useEffect(() => {
     const open = (e: Event) => {
@@ -647,6 +649,12 @@ function Shell() {
     };
     window.addEventListener("dbdj:open-tool", open);
     return () => window.removeEventListener("dbdj:open-tool", open);
+  }, []);
+  // Performance view: a live Launchpad reference that can sit beside the decks without covering them.
+  useEffect(() => {
+    const toggle = () => { setTool(null); setLaunchpadPopup((open) => !open); };
+    window.addEventListener("dbdj:toggle-launchpad-popup", toggle);
+    return () => window.removeEventListener("dbdj:toggle-launchpad-popup", toggle);
   }, []);
   const [lowerMaximized, setLowerMaximized] = useState(false);
   const appRef = useRef<HTMLDivElement>(null);
@@ -743,6 +751,7 @@ function Shell() {
         <div className="statuses">
           <div className="system-status-stack"><AudioStatusBadge /><ControllerStatus /></div>
           {platform.kind === "desktop" ? <UpdateBadge onOpen={() => setTool("About")} /> : <DownloadDesktopButton />}
+          <button className={`launchpad-popup-trigger${launchpadPopup ? " active" : ""}`} aria-pressed={launchpadPopup} onClick={() => setLaunchpadPopup((open) => !open)} title={launchpadPopup ? "Hide the Launchpad live reference" : "Show a movable Launchpad live reference over the decks"} aria-label="Toggle Launchpad live reference">▦</button>
           <UtilityMenu onOpen={setTool} />
         </div>
       </header>
@@ -760,6 +769,7 @@ function Shell() {
       </section>
       </>}
       {tool && <ToolsOverlay tab={tool} setTab={setTool} onClose={() => setTool(null)} />}
+      {launchpadPopup && <Boundary name="Launchpad live reference"><LaunchpadPerformancePopup onClose={() => setLaunchpadPopup(false)} onOpenTools={() => { setLaunchpadPopup(false); setTool("Launchpad"); }} /></Boundary>}
       <Toasts />
       <MatchDialogHost />
     </div>
