@@ -1,0 +1,82 @@
+/* Help (Tools → Help): article list + reader. Uses the app's theme variables. */
+.help-center { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; height: 100%; min-height: 0; }
+.help-index { border-right: 1px solid var(--line); padding-right: 12px; overflow: auto; }
+.help-index h3 { margin: 0 0 2px; }
+.help-index ul { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.help-index li button { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.help-index li button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); }
+.help-index li button b { display: block; font-size: 12px; }
+.help-index li button small { display: block; color: var(--muted); font-size: 11px; line-height: 1.35; margin-top: 2px; }
+.help-index-icon { font-size: 22px; line-height: 1; }
+
+.help-reader { overflow: auto; min-height: 0; padding-right: 8px; }
+.help-article { max-width: 980px; font-size: 13px; line-height: 1.55; }
+.help-article h2 { margin: 0 0 6px; font-size: 22px; }
+.help-article h3 { margin: 26px 0 8px; font-size: 17px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.help-article h4 { margin: 18px 0 6px; font-size: 14px; }
+/* Clear the sticky contents bar when jumping to a section. */
+.help-article section { scroll-margin-top: 88px; }
+.help-article p { margin: 6px 0; }
+
+.help-hero { display: flex; gap: 16px; align-items: flex-start; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--panel-2)), var(--panel-2)); border: 1px solid var(--line); }
+.help-hero-art { font-size: 54px; line-height: 1; color: var(--accent); }
+.help-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.help-toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; position: sticky; top: 0; z-index: 1; padding: 6px 0; background: var(--panel); }
+.help-toc button { font-size: 11px; padding: 3px 9px; border-radius: 12px; }
+
+.help-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 8px 0; }
+.help-card { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.help-card span { color: var(--muted); font-size: 12px; }
+
+.help-steps { counter-reset: step; list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.help-steps li { counter-increment: step; position: relative; padding-left: 34px; min-height: 24px; }
+.help-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+
+.help-callout { margin: 10px 0; padding: 8px 12px; border-radius: 8px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
+.help-callout.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--panel-2)); }
+.help-callout.note { border-left-color: var(--muted); background: var(--panel-2); }
+
+.help-figure { margin: 10px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.help-figure svg { max-width: 100%; height: auto; }
+.help-figure figcaption { color: var(--muted); font-size: 12px; max-width: 560px; }
+.help-ring { animation: help-ring 1.6s ease-in-out infinite; }
+@keyframes help-ring { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .help-ring { animation: none; } }
+
+.help-split { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.help-pair { display: flex; flex-wrap: wrap; gap: 16px; }
+@media (max-width: 1100px) { .help-split { grid-template-columns: 1fr; } }
+
+.help-legend { margin: 10px 0; padding-left: 0; list-style: none; counter-reset: mark; display: flex; flex-direction: column; gap: 8px; }
+.help-legend li { counter-increment: mark; position: relative; padding-left: 30px; }
+.help-legend li::before { content: counter(mark); position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; background: #ffd000; color: #121419; font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+
+.help-profile-groups { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+.help-profile-groups > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.help-profile-groups > div > b { width: 90px; font-size: 12px; color: var(--muted); }
+.help-profile-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 4px; border: 1px solid; border-radius: 12px; font-size: 12px; }
+.help-profile-chip i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+.help-list { margin: 6px 0; padding-left: 18px; }
+.help-list li { margin: 3px 0; }
+.help-table { border-collapse: collapse; margin: 8px 0; width: 100%; max-width: 760px; }
+.help-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: normal; overflow: visible; text-overflow: clip; max-width: none; }
+.help-table td:first-child { font-weight: 700; width: 36%; }
+
+.help-try { display: inline-flex; gap: 8px; align-items: center; margin: 4px 0 8px; }
+
+.help-recipes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
+.help-recipe { padding: 4px 12px 8px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.help-recipe h4 { margin-top: 10px; }
+
+.help-colours { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 6px 14px; }
+.help-colours li { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.help-swatch { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 4px; border: 1px solid #ffffff22; }
+.help-swatch.flash { animation: help-flash 1s steps(1) infinite; }
+.help-swatch.pulse { animation: help-pulse 1.4s ease-in-out infinite; }
+@keyframes help-flash { 50% { opacity: 0.1; } }
+@keyframes help-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .help-swatch.flash, .help-swatch.pulse { animation: none; } }
+
+.help-virtual { margin: 8px 0; max-width: 520px; }

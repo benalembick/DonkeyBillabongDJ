@@ -12,6 +12,7 @@ import { LaunchpadMixerPanel } from "./LaunchpadMixerPanel";
 import { DIAGNOSTIC_TESTS } from "../../controllers/launchpad/diagnostics";
 import type { ButtonId } from "../../controllers/launchpad/surface";
 import type { InputEvent } from "../../controllers/launchpad/LaunchpadPerformance";
+import { openHelp } from "../help/HelpCenter";
 import "./launchpad.css";
 
 const COMPACT_KEY = "dbdj.ui.launchpadCompact";
@@ -156,6 +157,7 @@ export function LaunchpadWorkspace() {
             <button className={mode === "edit" ? "active" : ""} disabled={snap.diagnostics.active} onClick={() => { setMode("edit"); setPanel("mapping"); }} title="Click a pad to edit its mapping">Edit</button>
           </div>
           <button onClick={toggleCompact} aria-pressed={compact}>{compact ? "Expand" : "Compact"}</button>
+          <button onClick={() => openHelp("launchpad")} title="Illustrated guide: profiles, the Mixer button, examples">? How to use</button>
         </div>
         <VirtualLaunchpad mode={snap.diagnostics.active ? "play" : mode} selected={mode === "edit" ? selected : null} onSelect={setSelected} compact={compact} />
       </section>

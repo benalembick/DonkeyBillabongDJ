@@ -19,6 +19,7 @@ import { HOTCUE_COLORS, STEM_COLORS, getLayout, setLayout, useLayout, zoom, type
 import { WaveformStack } from "./Waveforms";
 import brandLogo from "../assets/donkey-billabong-dj-logo.png";
 import { About } from "./About";
+import { HelpCenter } from "./help/HelpCenter";
 import { WaveStylePicker } from "./WaveStylePicker";
 import { LightingWorkspace } from "./lighting/LightingWorkspace";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
@@ -90,7 +91,7 @@ function AudioStatusBadge() {
   );
 }
 
-const TOOL_TABS = ["Controller events", "Controller test", "MIDI monitor", "Launchpad", "Keyboard shortcuts", "Diagnostics", "Settings", "About"] as const;
+const TOOL_TABS = ["Help", "Controller events", "Controller test", "MIDI monitor", "Launchpad", "Keyboard shortcuts", "Diagnostics", "Settings", "About"] as const;
 type ToolTab = (typeof TOOL_TABS)[number];
 
 /** Transient notices for warnings/errors (e.g. "deck is playing", "Spotify audio can't be mixed"). */
@@ -187,6 +188,7 @@ function LayoutSwitch() {
 }
 
 const UTILITIES: { tool: ToolTab; icon: string; label: string; title: string; extra?: string }[] = [
+  { tool: "Help", icon: "?", label: "Help", title: "Illustrated how-to guides (start here: Using your Launchpad)" },
   { tool: "Controller events", icon: "🎛", label: "Controller", title: "Controller events, test and MIDI monitor", extra: "open-tools" },
   { tool: "Launchpad", icon: "▦", label: "Launchpad", title: "Launchpad MK2: Virtual Launchpad, mappings, profiles and diagnostics" },
   { tool: "Keyboard shortcuts", icon: "⌨", label: "Shortcuts", title: "View all active keyboard shortcuts" },
@@ -209,7 +211,7 @@ function UtilityMenu({ onOpen }: { onOpen: (t: ToolTab) => void }) {
   };
   return (
     <div className="utility-menu-wrap" ref={ref}>
-      <button className={`utility-menu-trigger${open ? " active" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label="Tools: Shortcuts, Controller, Diagnostics, Settings, About" title="Shortcuts · Controller · Diagnostics · Settings · About" onClick={toggle}>
+      <button className={`utility-menu-trigger${open ? " active" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label="Tools: Help, Shortcuts, Controller, Diagnostics, Settings, About" title="Help · Shortcuts · Controller · Diagnostics · Settings · About" onClick={toggle}>
         <ToolsIcon />
       </button>
       {/* Always mounted (just hidden) so smoke tests can still click .open-tools / the last utility-button directly. */}
@@ -294,6 +296,7 @@ function ToolsOverlay({ tab, setTab, onClose }: { tab: ToolTab; setTab: (t: Tool
       </div>
       <div className="tools-body">
         <Boundary name={tab}>
+          {tab === "Help" && <HelpCenter />}
           {tab === "Controller events" && <LiveEvents />}
           {tab === "Controller test" && <ControllerTest />}
           {tab === "MIDI monitor" && <MidiMonitor />}

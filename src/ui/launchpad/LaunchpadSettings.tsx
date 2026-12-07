@@ -7,6 +7,7 @@ import { downloadText, importProfileFile } from "./LaunchpadProfiles";
 import { modifierName } from "./VirtualLaunchpad";
 import { ALL_BUTTONS, type ButtonId } from "../../controllers/launchpad/surface";
 import { METER_FPS_OPTIONS, type BeatLighting, type MeterFps } from "../../controllers/launchpad/LaunchpadPerformance";
+import { openHelp } from "../help/HelpCenter";
 import "./launchpad.css";
 
 const MODIFIER_CHOICES: ButtonId[] = ALL_BUTTONS.filter((id) => !id.startsWith("pad:"));
@@ -122,6 +123,7 @@ export function LaunchpadSettings() {
         Trust the port name if the identity can't be confirmed
       </label>
       <div className="row">
+        <button onClick={() => openHelp("launchpad")} title="Illustrated guide: profiles, the Mixer button, examples">? How to use the Launchpad</button>
         <button onClick={() => { launchpad.enterDiagnostics(); launchpad.runDiagnosticTest("grid"); openWorkspace(); }}>LED diagnostic test</button>
         <button onClick={() => window.confirm("Restore the factory mappings of DJ Performance, Sampler Performance and the top row? Your custom profiles are kept.") && launchpad.restoreDefaultMappings()}>Restore default mappings</button>
       </div>
