@@ -8,6 +8,9 @@
  *  - absolute: 0..1 (0.5 = centre for bipolar controls such as EQ/filter/tempo)
  *  - relative: signed tick delta (e.g. jog wheel +4 / -2)
  */
+
+import { SHOW_ACTION_SLOTS } from "../lighting/show/types";
+import { AUDIO_SOURCES, AUDIO_SOURCE_LABELS, BAND_IDS, BAND_LABELS, DIRECTOR_MODES, SECTION_LABELS, SECTION_NAMES, STEM_IDS, STEM_LABEL } from "../lighting/intelligence/types";
 export type ActionValueType = "button" | "absolute" | "relative";
 
 export interface ActionMeta {
@@ -256,10 +259,186 @@ export function buildActionCatalog(deckCount = MAX_DECKS): ActionMeta[] {
   add("lighting.strobe", "Strobe (hold; or press on/off with latch)", "button", "Lighting");
   add("lighting.strobe.toggle", "Strobe on/off", "button", "Lighting");
   add("lighting.sound.movement.size", "Moving heads: movement size", "absolute", "Lighting");
+  // Lighting performance (Phase L1, src/lighting/performance/LightingPerformance.ts).
+  const LP = "Lighting performance";
+  add("lighting.blackout.on", "Lighting blackout ON (stays on until released)", "button", LP);
+  add("lighting.blackout.off", "Lighting blackout release", "button", LP);
+  add("lighting.output.arm", "Lighting output ARM (start transmitting DMX)", "button", LP);
+  add("lighting.output.disarm", "Lighting output DISARM (stop transmitting)", "button", LP);
+  add("lighting.freeze", "Lighting freeze (hold the current look) on/off", "button", LP);
+  add("lighting.master.up", "Lighting master +5%", "button", LP);
+  add("lighting.master.down", "Lighting master −5%", "button", LP);
+  add("lighting.manual", "Lighting manual override on/off (take fixtures from sound-to-light)", "button", LP);
+  add("lighting.release", "Lighting release selection (back to desk / sound)", "button", LP);
+  add("lighting.release.all", "Lighting release everything", "button", LP);
+  add("lighting.preview", "Lighting preview on/off (changes don't reach the fixtures)", "button", LP);
+  add("lighting.preview.apply", "Lighting preview: make the previewed look live", "button", LP);
+  add("lighting.select.all", "Lighting select all fixtures", "button", LP);
+  add("lighting.select.clear", "Lighting clear selection", "button", LP);
+  add("lighting.group.bank.next", "Lighting next fixture-group bank", "button", LP);
+  add("lighting.group.bank.prev", "Lighting previous fixture-group bank", "button", LP);
+  for (let n = 1; n <= LIGHTING_GROUP_ACTION_SLOTS; n++) {
+    add(`lighting.group${n}.select`, `Lighting select group pad ${n}`, "button", LP);
+    add(`lighting.group${n}.toggle`, `Lighting add/remove group pad ${n}`, "button", LP);
+    add(`lighting.group${n}.mute`, `Lighting group pad ${n} dark on/off`, "button", LP);
+    add(`lighting.group${n}.dimmer`, `Lighting group pad ${n} level`, "absolute", LP);
+  }
+  add("lighting.dimmer", "Lighting level of the selection", "absolute", LP);
+  add("lighting.dimmer.up", "Lighting level of the selection +5%", "button", LP);
+  add("lighting.dimmer.down", "Lighting level of the selection −5%", "button", LP);
+  for (const comp of ["red", "green", "blue"] as const) add(`lighting.rgb.${comp}`, `Lighting ${comp} of the selection`, "absolute", LP);
+  for (const [id, name] of LIGHTING_COLOUR_IDS) add(`lighting.colour.${id}`, `Lighting colour ${name}`, "button", LP);
+  for (const [id, name] of LIGHTING_PALETTE_IDS) add(`lighting.palette.${id}`, `Lighting palette ${name}`, "button", LP);
+  for (let n = 1; n <= LIGHTING_SCENE_ACTION_SLOTS; n++) add(`lighting.scene${n}`, `Lighting scene pad ${n}`, "button", LP);
+  add("lighting.scene.next", "Lighting next scene", "button", LP);
+  add("lighting.scene.prev", "Lighting previous scene", "button", LP);
+  add("lighting.scene.restore", "Lighting restore the previous look", "button", LP);
+  // Phase L2: fixtures by stable pad slot, advanced parameters, effects, presets, moving heads.
+  for (let n = 1; n <= LIGHTING_FIXTURE_ACTION_SLOTS; n++) {
+    add(`lighting.fixture${n}.select`, `Lighting select fixture pad ${n}`, "button", LP);
+    add(`lighting.fixture${n}.dimmer`, `Lighting fixture pad ${n} level`, "absolute", LP);
+  }
+  for (const [id, name] of LIGHTING_PARAM_IDS) add(`lighting.param.${id}`, `Lighting ${name} of the selection`, "absolute", LP);
+  const FX = "Lighting effects";
+  for (const [id, name] of LIGHTING_EFFECT_IDS) add(`lighting.fx.${id}`, `Lighting effect: ${name} on/off (selection)`, "button", FX);
+  add("lighting.fx.stop", "Lighting effects: stop on the selection", "button", FX);
+  add("lighting.fx.stop.all", "Lighting effects: stop all", "button", FX);
+  add("lighting.fx.direction", "Lighting effect: reverse direction", "button", FX);
+  for (const [id, name] of LIGHTING_FX_SETTING_IDS) add(`lighting.fx.set.${id}`, `Lighting effect ${name}`, "absolute", FX);
+  for (let n = 1; n <= LIGHTING_PRESET_ACTION_SLOTS; n++) add(`lighting.fxpreset${n}`, `Lighting effect preset pad ${n}`, "button", FX);
+  const MH = "Lighting moving heads";
+  add("lighting.move.centre", "Moving heads: centre (calibrated heads only)", "button", MH);
+  add("lighting.move.park", "Moving heads: park position", "button", MH);
+  add("lighting.move.stop", "Moving heads: stop movement effects (hold position)", "button", MH);
+  for (let n = 1; n <= LIGHTING_PRESET_ACTION_SLOTS; n++) add(`lighting.position${n}`, `Moving heads: position preset pad ${n}`, "button", MH);
+  // Phase L3: music-reactive lighting and the rule-based Lighting Director (src/lighting/intelligence).
+  const RX = "Lighting reactive";
+  add("lighting.reactive.toggle", "Reactive lighting mappings on/off", "button", RX);
+  add("lighting.reactive.enable", "Reactive lighting mappings on", "button", RX);
+  add("lighting.reactive.disable", "Reactive lighting mappings off", "button", RX);
+  add("lighting.reactive.add", "Reactive: add the selected band → parameter on the selection", "button", RX);
+  add("lighting.reactive.mapping.next", "Reactive: focus the next mapping", "button", RX);
+  add("lighting.reactive.mapping.prev", "Reactive: focus the previous mapping", "button", RX);
+  add("lighting.reactive.mapping.toggle", "Reactive: focused mapping on/off", "button", RX);
+  add("lighting.reactive.stems.prepare", "Reactive: prepare stems for the master deck", "button", RX);
+  for (const s of AUDIO_SOURCES) add(`lighting.reactive.source.${s}`, `Reactive audio source: ${AUDIO_SOURCE_LABELS[s]}`, "button", RX);
+  for (const b of BAND_IDS) add(`lighting.reactive.band.${b}`, `Reactive: select band ${BAND_LABELS[b]}`, "button", RX);
+  for (const s of STEM_IDS) add(`lighting.reactive.stem.${s}`, `Reactive: ${STEM_LABEL[s]} → all fixtures on/off`, "button", RX);
+  for (const [k, name] of REACTIVE_SETTING_IDS) add(`lighting.reactive.set.${k}`, `Reactive: ${name}`, "absolute", RX);
+  for (let n = 1; n <= REACTIVE_PRESET_ACTION_SLOTS; n++) add(`lighting.reactive.preset${n}`, `Reactive: add mapping preset ${n} to the selection`, "button", RX);
+  const LD = "Lighting Director";
+  for (const m of DIRECTOR_MODES) add(`lighting.director.mode.${m}`, `Lighting Director mode: ${m[0].toUpperCase()}${m.slice(1)}`, "button", LD);
+  for (let n = 1; n <= DIRECTOR_STYLE_ACTION_SLOTS; n++) add(`lighting.director.style${n}`, `Lighting Director style ${n}`, "button", LD);
+  add("lighting.director.accept", "Lighting Director: accept the suggestion", "button", LD);
+  add("lighting.director.reject", "Lighting Director: reject the suggestion", "button", LD);
+  add("lighting.director.next", "Lighting Director: next suggested look", "button", LD);
+  add("lighting.director.hold", "Lighting Director: hold the current look on/off", "button", LD);
+  add("lighting.director.release", "Lighting Director: release automation", "button", LD);
+  add("lighting.director.energy", "Lighting Director energy target (calm … hot)", "absolute", LD);
+  const LS = "Lighting structure";
+  for (const l of SECTION_LABELS) {
+    if (l === "unknown") continue;
+    add(`lighting.structure.section.${l}`, `Musical section: select ${SECTION_NAMES[l]}`, "button", LS);
+    add(`lighting.structure.apply.${l}`, `Musical section: apply the ${SECTION_NAMES[l]} look`, "button", LS);
+  }
+  add("lighting.structure.confirm", "Musical section: correct the section at the playhead (saved with the track)", "button", LS);
+  add("lighting.override.release", "Lighting overrides: release the selection (automation resumes)", "button", LP);
+  add("lighting.override.release.all", "Lighting overrides: release all", "button", LP);
+  add("lighting.override.hold", "Lighting overrides: hold the selection manually", "button", LP);
+  // Phase L4D: Lighting Show Studio (src/lighting/show) — the lighting show transport never starts, stops or seeks a deck.
+  const SH = "Lighting shows";
+  add("lighting.show.play", "Lighting show: play / pause", "button", SH);
+  add("lighting.show.stop", "Lighting show: stop (its looks are released)", "button", SH);
+  add("lighting.show.restart", "Lighting show: restart from the top", "button", SH);
+  add("lighting.show.section.next", "Lighting show: next section (queued to the bar)", "button", SH);
+  add("lighting.show.section.prev", "Lighting show: previous section (queued to the bar)", "button", SH);
+  add("lighting.show.loop", "Lighting show: loop the current section on/off", "button", SH);
+  add("lighting.show.preview", "Lighting show: preview ↔ live target", "button", SH);
+  add("lighting.show.golive", "Lighting show: go live (from preview)", "button", SH);
+  for (let n = 1; n <= SHOW_ACTION_SLOTS; n++) add(`lighting.show${n}`, `Lighting show ${n}: load (library order)`, "button", SH);
+  const PT = "Lighting patterns";
+  for (let n = 1; n <= SHOW_ACTION_SLOTS; n++) add(`lighting.pattern${n}`, `Lighting pattern pad ${n}: launch / stop`, "button", PT);
+  add("lighting.pattern.stop.all", "Lighting patterns: stop all", "button", PT);
+  add("lighting.pattern.intensity", "Lighting patterns and clips: live intensity", "absolute", PT);
+  add("lighting.sequencer.page.next", "Step sequencer: next page", "button", PT);
+  add("lighting.sequencer.page.prev", "Step sequencer: previous page", "button", PT);
+  add("lighting.sequencer.play", "Step sequencer: launch / stop the focused pattern", "button", PT);
+  add("lighting.sequencer.undo", "Show Studio: undo", "button", PT);
+  add("lighting.sequencer.redo", "Show Studio: redo", "button", PT);
+  const CL = "Lighting clips";
+  for (let n = 1; n <= 8; n++) add(`lighting.clip.row${n}`, `Lighting clip launcher: launch row ${n}`, "button", CL);
+  add("lighting.clip.stop.all", "Lighting clip launcher: stop all clips", "button", CL);
+  add("lighting.clip.rows.up", "Lighting clip launcher: rows up", "button", CL);
+  add("lighting.clip.rows.down", "Lighting clip launcher: rows down", "button", CL);
+  add("lighting.clip.tracks.left", "Lighting clip launcher: tracks left", "button", CL);
+  add("lighting.clip.tracks.right", "Lighting clip launcher: tracks right", "button", CL);
+  add("lighting.clip.rehearse", "Lighting clip launcher: rehearse in preview ↔ live", "button", CL);
+  add("lighting.automation.page.next", "Lighting automation: next page", "button", CL);
+  add("lighting.automation.page.prev", "Lighting automation: previous page", "button", CL);
+  add("lighting.automation.clear", "Lighting automation: clear the focused lane (press twice)", "button", CL);
+  const LR = "Lighting recorder";
+  add("lighting.recording.arm", "Lighting recorder: arm (starts with the show)", "button", LR);
+  add("lighting.recording.capture", "Lighting recorder: live capture (new show) / stop", "button", LR);
+  add("lighting.recording.overdub", "Lighting recorder: overdub into the loaded show / stop", "button", LR);
+  add("lighting.recording.replace", "Lighting recorder: replace the loop region (press twice) / stop", "button", LR);
+  add("lighting.recording.automation", "Lighting recorder: record automation on armed tracks / stop", "button", LR);
+  add("lighting.recording.stop", "Lighting recorder: stop", "button", LR);
+  add("lighting.recording.recent", "Lighting recorder: capture the last minute", "button", LR);
+  add("lighting.recording.marker", "Lighting recorder: insert a marker", "button", LR);
+  add("lighting.recording.save", "Lighting recorder: save the take", "button", LR);
+  add("lighting.recording.discard", "Lighting recorder: discard the take (press twice)", "button", LR);
   add("recording.toggle", "Record", "button", "Recording", false);
   add("modifier.shift", "Shift (mapping modifier)", "button", "Controller");
   return out;
 }
+
+/** Phase L3 catalogue slots: mapping presets (built-ins first, then yours) and Director styles. */
+export const REACTIVE_PRESET_ACTION_SLOTS = 16;
+export const DIRECTOR_STYLE_ACTION_SLOTS = 16;
+export const REACTIVE_SETTING_IDS: readonly [string, string][] = [
+  ["sensitivity", "focused mapping sensitivity"],
+  ["depth", "focused mapping intensity"],
+  ["attackMs", "focused mapping attack"],
+  ["releaseMs", "focused mapping release"],
+  ["smoothing", "focused mapping smoothing"],
+  ["threshold", "focused mapping threshold"],
+  ["master", "reactive master amount"],
+];
+
+/** Lighting catalogue slots (group pads / scene pads addressable from any controller). */
+export const LIGHTING_GROUP_ACTION_SLOTS = 64;
+export const LIGHTING_SCENE_ACTION_SLOTS = 128;
+/** Phase L2: fixtures (stable pad slots), effect presets and position presets addressable from any controller. */
+export const LIGHTING_FIXTURE_ACTION_SLOTS = 128;
+export const LIGHTING_PRESET_ACTION_SLOTS = 64;
+/** Continuous parameters with a catalogue action (kept in step with lighting/performance/parameters.ts by a test). */
+export const LIGHTING_PARAM_IDS: readonly [string, string][] = [
+  ["white", "white"], ["amber", "amber"], ["uv", "UV"], ["colorTemp", "colour temperature"], ["pan", "pan (calibrated heads)"], ["tilt", "tilt (calibrated heads)"],
+  ["movementSpeed", "movement speed channel"], ["zoom", "zoom"], ["focus", "focus"], ["iris", "iris"], ["frost", "frost"],
+];
+/** Effect ids (kept in step with lighting/performance/effects.ts by a test). */
+export const LIGHTING_EFFECT_IDS: readonly [string, string][] = [
+  ["static", "Static colour"], ["colourFade", "Colour fade"], ["colourCycle", "Colour cycle"], ["rainbow", "Rainbow"], ["alternate", "Alternating colours"], ["gradient", "Colour gradient"], ["paletteChase", "Palette chase"],
+  ["pulse", "Smooth pulse"], ["sine", "Sine wave"], ["chase", "Sequential chase"], ["centreOut", "Centre-out"], ["outsideIn", "Outside-in"], ["bounce", "Bounce"], ["scanner", "Scanner"], ["sparkle", "Smooth sparkle"], ["randomLevel", "Random intensity"],
+  ["colourWave", "Colour wave"], ["buildUp", "Build-up"], ["fadeOut", "Fade-out"], ["dropAccent", "Drop accent"], ["mirrorChase", "Mirrored colour chase"], ["altGroups", "Alternating fixture halves"],
+  ["circle", "Circle"], ["ellipse", "Ellipse"], ["figure8", "Figure eight"], ["sweepH", "Horizontal sweep"], ["sweepV", "Vertical sweep"], ["sweepDiag", "Diagonal sweep"], ["rectangle", "Rectangle"], ["diamond", "Diamond"],
+  ["fan", "Fan"], ["mirror", "Mirror (pairs)"], ["follow", "Follow"], ["randomMove", "Bounded random"],
+];
+/** Settings of the focused effect (FX Mixer) with a catalogue action. */
+export const LIGHTING_FX_SETTING_IDS: readonly [string, string][] = [
+  ["speed", "speed"], ["intensity", "intensity"], ["spread", "spread"], ["phase", "phase"], ["min", "minimum"], ["max", "maximum"], ["fadeIn", "fade-in"], ["fadeOut", "fade-out"], ["size", "movement size"],
+];
+/** Built-in lighting colour and palette ids for catalogue actions (kept in step with lighting/performance/colours.ts by a test). */
+export const LIGHTING_COLOUR_IDS: readonly [string, string][] = [
+  ["red", "Red"], ["orange", "Orange"], ["amber", "Amber"], ["yellow", "Yellow"], ["lime", "Lime"], ["green", "Green"], ["mint", "Mint"], ["cyan", "Cyan"],
+  ["turquoise", "Turquoise"], ["sky", "Sky blue"], ["blue", "Blue"], ["indigo", "Indigo"], ["violet", "Violet"], ["purple", "Purple"], ["magenta", "Magenta"], ["pink", "Pink"],
+  ["warm-white", "Warm white"], ["neutral-white", "Neutral white"], ["cool-white", "Cool white"], ["white", "White"], ["rose", "Rose"], ["coral", "Coral"], ["gold", "Gold"], ["chartreuse", "Chartreuse"],
+  ["emerald", "Emerald"], ["teal", "Teal"], ["azure", "Azure"], ["lavender", "Lavender"], ["deep-red", "Deep red"], ["deep-blue", "Deep blue"], ["uv-purple", "UV purple (RGB)"], ["off", "Off (black)"],
+];
+export const LIGHTING_PALETTE_IDS: readonly [string, string][] = [
+  ["warm", "Warm"], ["cool", "Cool"], ["pastel", "Pastel"], ["neon", "Neon"], ["sunset", "Sunset"], ["ocean", "Ocean"], ["fire", "Fire"], ["ice", "Ice"],
+  ["tropical", "Tropical"], ["underground", "Underground"], ["festival", "Festival"], ["warm-ambient", "Warm Ambient"], ["cool-ambient", "Cool Ambient"], ["monochrome", "Monochrome"],
+];
 
 let cachedCatalog: Map<string, ActionMeta> | null = null;
 export function actionCatalog(): Map<string, ActionMeta> {

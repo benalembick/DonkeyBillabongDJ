@@ -8,15 +8,21 @@ import { useApp } from "../context";
 import { useAnimationFrame } from "../hooks";
 import type { LightingConfig, LightingService, QlcImportReport, VcWidget } from "../../lighting/LightingService";
 import { VC_WIDGET_TYPES } from "../../lighting/LightingService";
+import { LaunchpadLightingStrip, LightingPerformanceTab, LightingStateChips } from "./LightingPerformanceTab";
+import { ShowStudioTab } from "./ShowStudioTab";
+import { DjIntegrationTab } from "./DjIntegrationTab";
 import { LAYER_DESK } from "../../lighting/DmxEngine";
 import { CHANNEL_LABELS, addressRange, capabilityAt, channelMap, findDef, type ChannelType, type PatchedFixture } from "../../lighting/fixtures";
 import { INPUT_LABELS, OUTPUT_LABELS, type InputKind, type LinkState, type OutputKind, type UniverseIo } from "../../lighting/io";
 import { DEFAULT_LOOK, FIXTURE_DRIVES, STROBE_MAX_HZ, type FixtureDrive, type FixtureLook, type StrobeSettings } from "../../lighting/SoundToLight";
 import { DEFAULT_MAPPINGS, LINK_MODES, LINK_SOURCES, linkSteps, MOVEMENT_PATTERNS, type ChannelLink, type LinkMode, type LinkSource, type MovementPattern, type MovementSettings, type SoundInput, type SoundMapping, type SoundSettings, type SoundSource } from "../../lighting/SoundToLight";
 
-type Tab = "console" | "desk" | "fixtures" | "io";
+type Tab = "console" | "performance" | "studio" | "dj" | "desk" | "fixtures" | "io";
 const TABS: [Tab, string][] = [
   ["console", "Virtual Console"],
+  ["performance", "Performance"],
+  ["studio", "Show Studio"],
+  ["dj", "DJ Integration"],
   ["desk", "DMX Desk"],
   ["fixtures", "Fixtures"],
   ["io", "Inputs / Outputs"],
@@ -24,6 +30,9 @@ const TABS: [Tab, string][] = [
 /** Sub-menu icons (in the label colour; each tab's own colour is its bottom bar, see .lx-tab-* in styles.css). */
 const TAB_ICONS: Record<Tab, ReactNode> = {
   console: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8" cy="9.5" r="2" /><circle cx="16" cy="9.5" r="2" /><path d="M7 16h3M14 16h3" /></>,
+  performance: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 3v18M13 3v18M3 8h18M3 13h18" /></>,
+  studio: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M3 14h18" /><rect x="6" y="5.5" width="6" height="2.5" rx=".5" /><rect x="10" y="10.5" width="8" height="2.5" rx=".5" /><rect x="5" y="15.5" width="5" height="2.5" rx=".5" /></>,
+  dj: <><circle cx="8" cy="12" r="5" /><circle cx="8" cy="12" r="1.2" /><path d="M15 7h6M15 12h6M15 17h6" /></>,
   desk: <><path d="M6 3v18M12 3v18M18 3v18" /><rect x="4" y="13" width="4" height="3" rx="1" /><rect x="10" y="7" width="4" height="3" rx="1" /><rect x="16" y="15" width="4" height="3" rx="1" /></>,
   fixtures: <><path d="M8 3h8l-1.5 7h-5z" /><path d="M9.5 10 6 20M14.5 10 18 20M12 10v11" /></>,
   io: <><path d="M3 8h10m0 0-3-3m3 3-3 3" /><path d="M21 16H11m0 0 3-3m-3 3 3 3" /><path d="M17 4v8M7 12v8" /></>,
@@ -92,12 +101,34 @@ export function LightingWorkspace() {
         </div>
         <MasterStrip l={lighting} compact />
       </nav>
+      <LaunchpadLightingStrip />
+      <SafetyNotice l={lighting} />
       <div className="lx-body">
         {tab === "console" && <VirtualConsole l={lighting} />}
+        {tab === "performance" && <LightingPerformanceTab />}
+        {tab === "studio" && <ShowStudioTab />}
+        {tab === "dj" && <DjIntegrationTab />}
         {tab === "desk" && <DmxDesk l={lighting} />}
         {tab === "fixtures" && <Fixtures l={lighting} />}
         {tab === "io" && <InputsOutputs l={lighting} />}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Phase L4D: setups saved before rapid flashing was restricted by default (and still allowing it) are told once.
+ * The setting stays the performer's — nothing changes until they choose.
+ */
+function SafetyNotice({ l }: { l: LightingService }) {
+  useLightingConfig(l);
+  const text = l.safetyNotice();
+  if (!text) return null;
+  return (
+    <div className="lx-safety-notice" role="status">
+      <span>{text}</span>
+      <button onClick={() => l.dismissSafetyNotice(true)}>Disable rapid flashing</button>
+      <button onClick={() => l.dismissSafetyNotice(false)}>Keep flashing allowed</button>
     </div>
   );
 }
@@ -119,6 +150,7 @@ function MasterStrip({ l, compact = false }: { l: LightingService; compact?: boo
       <button className={`lx-blackout ${bo ? "on" : ""}`} onClick={() => send.send("lighting.blackout")} title="Blackout: all DMX output to zero, programmed looks are kept">
         BLACKOUT
       </button>
+      <LightingStateChips />
     </div>
   );
 }

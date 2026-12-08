@@ -25,7 +25,7 @@
  * JS-timer actions: renderer timer jitter (typically 1–16 ms). Not sample-accurate.
  */
 import { Emitter } from "../events";
-import { deckTiming, msUntil, quantizeBoundary, type GridInfo } from "./timing";
+import { deckTiming, msUntil, quantizeBoundary, type DeckTiming, type GridInfo } from "./timing";
 
 export type Quantize = "immediate" | "1/16" | "1/8" | "1/4" | "1/2" | "1" | "2" | "1bar" | "2bar" | "4bar" | "8bar";
 
@@ -263,6 +263,20 @@ export class ActionScheduler extends Emitter<{ change: void; action: ScheduledAc
 
   cancelDeck(deck: number, reason = "Cancelled"): number {
     return this.cancelWhere((a) => a.decks.includes(deck), reason);
+  }
+
+  /**
+   * The master deck's beat timing right now (null: no master deck, no track or no beat grid). Phase L2 lighting
+   * effects follow it — the same clock quantised actions use, never an independent one.
+   */
+  masterTiming(): DeckTiming | null {
+    const m = this.engine.getState().masterDeck;
+    return m === null ? null : this.timing(m);
+  }
+
+  /** One deck's beat timing (Phase L4 track-following lighting shows read the deck's own grid through this). */
+  deckTiming(deck: number): DeckTiming | null {
+    return this.timing(deck);
   }
 
   // ───────────── internals ─────────────

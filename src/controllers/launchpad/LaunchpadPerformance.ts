@@ -22,12 +22,16 @@ import { registerSamplerActions } from "./samplerActions";
 import { registerPerformanceActions } from "./performanceActions";
 import { registerStemActions } from "./stemActions";
 import { registerMixerActions } from "./mixerActions";
+import { registerLightingActions } from "./lightingActions";
+import { registerReactiveActions } from "./reactiveActions";
+import { registerShowActions } from "./showActions";
+import { registerIntegrationActions } from "./integrationActions";
 import { DEFAULT_MODIFIER_BUTTON, FACTORY_VERSIONS, PROFILE_IDS, defaultNavigation, exportProfileJson, factoryProfile, factoryProfileList, importProfileJson, isValidButtonId, migrateProfile, slugify, uniqueId, validateAssignment, validateProfile, type ImportResult } from "./profiles";
 import { DiagnosticsSession, EXIT_HOLD_MS, SIDE_TEST, type DiagnosticTest } from "./diagnostics";
 import { scaleHex } from "./palette";
 
 export type BeatLighting = "off" | "clock" | "software";
-export type Studio = "dj" | "production";
+export type Studio = "dj" | "production" | "lighting";
 
 export interface LaunchpadPrefs {
   version: 1;
@@ -73,7 +77,7 @@ export const DEFAULT_PREFS: LaunchpadPrefs = {
   banks: {},
   locked: false,
   followStudio: false,
-  studioProfiles: { dj: PROFILE_IDS.dj, production: PROFILE_IDS.sampler },
+  studioProfiles: { dj: PROFILE_IDS.dj, production: PROFILE_IDS.sampler, lighting: PROFILE_IDS.lightingPerformance },
   feedback: true,
   brightness: 1,
   beatLighting: "off",
@@ -266,6 +270,10 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
       registerPerformanceActions(this.registry);
       registerStemActions(this.registry);
       registerMixerActions(this.registry);
+      registerLightingActions(this.registry);
+      registerReactiveActions(this.registry);
+      registerShowActions(this.registry);
+      registerIntegrationActions(this.registry);
     }
     const stored = this.storage.load();
     this.prefs = migratePrefs(stored);
@@ -393,6 +401,15 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
     this.profileId = id;
     this.selectorOpen = false;
     this.diag.test = null;
+    // Phase L2: a profile change releases momentary lighting effects held from the Launchpad.
+    this.host.lighting?.releaseOwner("launchpad:hardware");
+    this.host.lighting?.releaseOwner("launchpad:virtual");
+    // Phase L3: and momentary reactive mappings.
+    this.host.intel?.releaseOwner("launchpad:hardware");
+    this.host.intel?.releaseOwner("launchpad:virtual");
+    // Phase L4: and held show / pattern actions (queued launches stay — they were deliberate).
+    this.host.show?.releaseHolds("launchpad:hardware");
+    this.host.show?.releaseHolds("launchpad:virtual");
     this.log?.info("controllers", `Launchpad profile: ${target.name}`);
     this.changed();
     return true;
@@ -428,7 +445,7 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
     this.changed();
   }
 
-  /** The active studio changed (DJ decks ↔ Production Studio). Switches only with the opt-in option. */
+  /** The active studio changed (DJ decks ↔ Production Studio ↔ DJ Lighting). Switches only with the opt-in option (and never while the profile is locked). */
   setActiveStudio(studio: Studio): void {
     if (studio === this.studio) return;
     this.studio = studio;
@@ -485,7 +502,7 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
       banks,
       profiles: this.prefs.profiles.filter((p) => p.id !== id),
       defaultProfileId: fix(this.prefs.defaultProfileId),
-      studioProfiles: { dj: fix(this.prefs.studioProfiles.dj), production: fix(this.prefs.studioProfiles.production) },
+      studioProfiles: { dj: fix(this.prefs.studioProfiles.dj), production: fix(this.prefs.studioProfiles.production), lighting: fix(this.prefs.studioProfiles.lighting) },
     };
     if (this.profileId === id) this.profileId = PROFILE_IDS.dj;
     this.persist();

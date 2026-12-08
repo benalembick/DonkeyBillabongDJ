@@ -12,6 +12,8 @@ import type { DocStore } from "./DocStore";
 import { newId } from "./editor";
 import { evaluateTransition, isExcluded, rankCandidates, scoreCandidate, type CandidateScore } from "./scoring";
 import type { NextMove, SetTrack, SetTrackRef } from "./types";
+import type { BlendGroupLighting } from "../lighting/integration/types";
+import { sanitiseBlendGroupLighting } from "../lighting/integration/config";
 
 export type OrderingMode = "flexible" | "ordered" | "suggested";
 export interface BlendGroupTrack { ref: SetTrackRef; position: number; isAnchor: boolean; notes: string }
@@ -20,6 +22,8 @@ export interface BlendGroup {
   energyMin: number; energyMax: number; bpmMin: number | null; bpmMax: number | null;
   keys: string[]; genres: string[]; subgenres: string[]; moods: string[]; vocal: "any" | "vocal" | "instrumental";
   orderingMode: OrderingMode; locked: boolean; tracks: BlendGroupTrack[]; createdAt: number; updatedAt: number;
+  /** Lighting Phase L5C: optional lighting behaviour for this group's transitions (absent in older groups). */
+  lighting?: BlendGroupLighting;
 }
 export interface GroupJourney { schemaVersion: 1; id: string; name: string; groupIds: string[]; createdAt: number; updatedAt: number }
 
@@ -31,7 +35,8 @@ export function migrateGroup(raw: unknown): BlendGroup {
   if (!r || typeof r.id !== "string" || !Array.isArray(r.tracks)) throw new Error("Not a blend group");
   return { schemaVersion: 1, id: r.id, name: String(r.name ?? "Group"), description: r.description ?? "", colour: r.colour ?? GROUP_COLOURS[0], energyMin: Number(r.energyMin ?? 1), energyMax: Number(r.energyMax ?? 10),
     bpmMin: r.bpmMin ?? null, bpmMax: r.bpmMax ?? null, keys: r.keys ?? [], genres: r.genres ?? [], subgenres: r.subgenres ?? [], moods: r.moods ?? [], vocal: r.vocal ?? "any",
-    orderingMode: r.orderingMode ?? "flexible", locked: !!r.locked, tracks: r.tracks.map((t, i) => ({ ref: t.ref, position: i, isAnchor: !!t.isAnchor, notes: t.notes ?? "" })), createdAt: Number(r.createdAt) || Date.now(), updatedAt: Number(r.updatedAt) || Date.now() };
+    orderingMode: r.orderingMode ?? "flexible", locked: !!r.locked, tracks: r.tracks.map((t, i) => ({ ref: t.ref, position: i, isAnchor: !!t.isAnchor, notes: t.notes ?? "" })), createdAt: Number(r.createdAt) || Date.now(), updatedAt: Number(r.updatedAt) || Date.now(),
+    ...(r.lighting !== undefined && sanitiseBlendGroupLighting(r.lighting) ? { lighting: sanitiseBlendGroupLighting(r.lighting) } : {}) };
 }
 export function migrateJourney(raw: unknown): GroupJourney {
   const r = raw as Partial<GroupJourney> | null;

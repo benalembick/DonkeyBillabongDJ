@@ -39,6 +39,17 @@ import { AudiusStore, BrowserRouter } from "../providers/audius/AudiusStore";
 import { audiusIdFromRef } from "../providers/audius/audiusTracks";
 import { StemService } from "../stems/StemService";
 import { LightingService } from "../lighting/LightingService";
+import { LightingPerformance } from "../lighting/performance/LightingPerformance";
+import { IntelligentLighting } from "../lighting/intelligence/IntelligentLighting";
+import { ShowStudio } from "../lighting/show/ShowStudio";
+import { DjLightingIntegration } from "../lighting/integration/DjLightingIntegration";
+import { CombinedRecorder } from "../lighting/integration/CombinedRecorder";
+import { groupTransitionLighting } from "../lighting/integration/config";
+import { deckTiming as gridTiming } from "../core/engine/timing";
+import { sanitiseTrackLighting } from "../lighting/intelligence/config";
+import type { TrackLightingMeta } from "../lighting/intelligence/types";
+import { readSpectrum } from "../lighting/audioInputs";
+import { faderToGain } from "../core/engine/mixerMath";
 import { TransitionService } from "../transitions/TransitionService";
 import { TrainingService } from "../training/TrainingService";
 import { PlaylistStore } from "../library/PlaylistStore";
@@ -103,6 +114,15 @@ export interface App {
   stems: StemService;
   /** DMX lighting: fixtures, desk, virtual console, sound-to-light, Art-Net / sACN / USB DMX output. */
   lighting: LightingService;
+  /** Lighting performance controls (Phase L1): groups, colours, scenes, preview, ownership — Launchpad + catalogue. */
+  lightingPerformance: LightingPerformance;
+  /** Music-reactive lighting (Phase L3): shared analysis, reactive mappings, rule-based Lighting Director. */
+  intelligentLighting: IntelligentLighting;
+  /** Lighting Show Studio (Phase L4): shows, patterns, sequencer, live patterns — reads deck timing, never drives decks. */
+  showStudio: ShowStudio;
+  /** Lighting Phase L5: DJ ↔ lighting integration (Auto DJ lighting, cross-deck blends, DJ triggers). Off by default. */
+  djLighting: DjLightingIntegration;
+  combinedRecorder: CombinedRecorder;
   transitions: TransitionService;
   training: TrainingService;
   keyboard: KeyboardShortcuts;
@@ -314,6 +334,120 @@ export function createApp(): App {
   const scheduler = new ActionScheduler({ engine, audioClock: audio, guard: (deck) => engine.performanceBlocked(deck) });
   const stemPerformance = new StemPerformance(engine, scheduler, { prepare: (deck) => stems.prepare(deck), log, settings: localKV("dbdj.stemPerformance.v1"), presets: localKV("dbdj.stemBlendPresets.v1") });
   stemPerformance.registerBusActions(bus);
+  // Lighting performance (Phase L1): the same scheduler as stems (lighting actions run on a JS timer at the
+  // boundary — they are never audio-scheduled), writing only the lighting engine's performance layer.
+  const lightingPerformance = new LightingPerformance({ host: lighting, scheduler, log });
+  // Phase L5A: lighting timing diagnostics observe the shared scheduler's lighting actions (passive).
+  scheduler.on("action", (a) => lighting.timing.observe(a));
+  lightingPerformance.registerBusActions(bus);
+  // Music-reactive lighting (Phase L3): reads the existing analysis taps, stem envelopes, scheduler timing and
+  // track analysis — no second audio engine, stem separation or clock. The microphone is opened only while asked for.
+  const MIC_CLAIM = "intelligent-lighting";
+  let micAskedAt = -Infinity;
+  const trackLightingCache = new WeakMap<object, TrackLightingMeta | null>();
+  const prepOf = (deck: number) => {
+    const ref = engine.getState().decks[deck]?.track?.ref;
+    return ref ? preparation.forRef(ref) : undefined;
+  };
+  const intelligentLighting = new IntelligentLighting({
+    lx: lightingPerformance,
+    host: lighting,
+    log,
+    ports: {
+      decks: () =>
+        engine.getState().decks.map((d, i) => ({
+          status: d.status,
+          playing: d.playing,
+          position: d.status === "ready" ? engine.getPosition(i) : 0,
+          duration: d.duration,
+          outputGain: engine.channelRouting(i).outputGain,
+          stemsEnabled: d.stems.enabled,
+          stemGains: engine.stemGains(i),
+          stemMuted: d.stems.muted,
+          stemSoloed: d.stems.soloed,
+          stemVolume: d.stems.volume,
+          stemReadiness: engine.stemReadiness(i),
+          stemsAtPlayhead: audio.stemsReadyAtPlayhead(i),
+          phraseAnchor: d.beatGrid?.phraseAnchor ?? null,
+          gridKey: d.beatGrid ? `${d.beatGrid.bpm}:${d.beatGrid.firstBeat}:${d.beatGrid.phraseAnchor ?? ""}` : null,
+        })),
+      masterGain: () => faderToGain(engine.getState().mixer.masterLevel),
+      timing: () => scheduler.masterTiming(),
+      spectrum: (tap) => {
+        if (tap === "mic") {
+          micAskedAt = performance.now();
+          lighting.claimMic(MIC_CLAIM, true);
+        }
+        const an = tap === "mic" ? lighting.mic.analyser : audio.getAnalysisTap(tap);
+        return an ? readSpectrum(an) : null;
+      },
+      stemEnvelopes: (deck) => stems.envelopes(deck),
+      analysedSections: (deck) => analysis.get(deck)?.sections ?? null,
+      trackEnergy: (deck) => analysis.get(deck)?.energy ?? null,
+      trackLighting: (deck) => {
+        const r = prepOf(deck);
+        if (!r) return null;
+        if (!trackLightingCache.has(r)) trackLightingCache.set(r, sanitiseTrackLighting(r.lighting));
+        return trackLightingCache.get(r) ?? null;
+      },
+      audioIssue: () => {
+        const st = audio.getStatus();
+        if (st.state === "closed") return "Audio output is closed";
+        return st.error ?? null;
+      },
+      saveTrackLighting: (deck, patch) => {
+        const r = prepOf(deck);
+        if (!r) return "This track hasn't been prepared yet — analyse it first";
+        const clean = sanitiseTrackLighting(patch);
+        preparation.updateLightingData(r.trackId, clean ? { ...clean } : null);
+        return null;
+      },
+      prepareStems: (deck) => stems.prepare(deck),
+    },
+  });
+  intelligentLighting.registerBusActions(bus);
+  // Lighting Show Studio (Phase L4): reads deck beat timing (playhead or slip shadow) — never starts, stops or seeks a deck.
+  const showStudio = new ShowStudio({
+    lx: lightingPerformance,
+    host: lighting,
+    scheduler,
+    intel: intelligentLighting,
+    log,
+    ports: {
+      deckTiming: (deck) => scheduler.deckTiming(deck),
+      slipBeat: (deck) => {
+        const d = engine.getState().decks[deck];
+        const pos = d?.status === "ready" && d.slipping ? engine.getSlipPosition(deck) : null;
+        return pos === null || !d ? null : (gridTiming(deck, d.beatGrid, pos, d.rate, d.playing)?.beat ?? null);
+      },
+      deckTrack: (deck) => {
+        const t = engine.getState().decks[deck]?.track;
+        return t ? { ref: t.ref ?? null, title: t.title ?? null } : null;
+      },
+      masterDeck: () => engine.getState().masterDeck,
+      deckCount: () => engine.getState().decks.length,
+      // Track sections (Phase L3 structure) in beats of the deck's grid — read-only, never written back.
+      sections: (deck) => {
+        const d = engine.getState().decks[deck];
+        if (d?.status !== "ready" || !d.beatGrid) return [];
+        const beatOf = (sec: number) => gridTiming(deck, d.beatGrid, sec, d.rate, false)?.beat ?? null;
+        return intelligentLighting.sectionsFor(deck).flatMap((s) => {
+          const a = s.start === null ? null : beatOf(s.start);
+          const b = s.end === null ? null : beatOf(s.end);
+          return a === null || b === null ? [] : [{ label: s.label, start: a, end: b, provenance: s.source === "user" ? ("confirmed" as const) : s.source === "analysed" ? ("analysed" as const) : ("estimated" as const) }];
+        });
+      },
+      deckBeats: (deck) => {
+        const d = engine.getState().decks[deck];
+        if (d?.status !== "ready" || !d.beatGrid || !(d.duration > 0)) return null;
+        return gridTiming(deck, d.beatGrid, d.duration, d.rate, false)?.beat ?? null;
+      },
+    },
+  });
+  showStudio.registerBusActions(bus);
+  lighting.on("tick", (now) => {
+    if (now - micAskedAt > 2000) lighting.claimMic(MIC_CLAIM, false);
+  });
   const liveMashup = new LiveMashupService({ engine, bus, preparation, persistence: platform.mashups, lookup: (ref) => library.getByRef(ref) ?? undefined, envelopes: (deck) => stems.envelopes(deck), renderData: (ref) => stems.renderData(ref), sourcePcm: (deck) => audio.exportPcm(deck), saveFile: (name,data) => platform.saveMashup(name,data), importRendered: async (file,track) => {
     library.addFiles([file]); library.patchTracks([track]); await platform.library?.save([track]);
     let mashups = playlists.getState().playlists.find((p) => p.name === "Mashups"); if (!mashups) mashups = playlists.create("Mashups"); playlists.addTracks(mashups.id,[file.ref]); analysis.queueTracks([track]);
@@ -395,6 +529,77 @@ export function createApp(): App {
     onDeleted: (id) => setStudio.onGroupDeleted(id),
   });
   setStudio.attachGroups(blendGroups);
+  // Lighting Phase L5: DJ ↔ lighting integration. Reads DJ state through snapshots (never sends a DJ action);
+  // writes lighting only through the Show Studio's integration seam. Off until the performer enables it.
+  const activeSetId = () => {
+    const pl = autoDJ.getState().playlistId;
+    return pl ? (sets.getState().sets.find((s) => s.playlistIds?.includes(pl))?.id ?? null) : null;
+  };
+  const djLighting = new DjLightingIntegration({
+    host: lighting,
+    lx: lightingPerformance,
+    shows: showStudio,
+    log,
+    ports: {
+      decks: () => {
+        const st = engine.getState();
+        return st.decks.map((d, i) => {
+          const r = engine.channelRouting(i);
+          return { ready: d.status === "ready", playing: d.playing, ref: d.track?.ref ?? null, title: d.track?.title ?? null, outputGain: r.outputGain, assign: r.assign === "left" ? "A" : r.assign === "right" ? "B" : "thru", hotcues: d.hotcues, loop: !!d.loop, roll: d.roll, slipping: d.slipping, stemsMuted: d.stems.enabled ? d.stems.muted.map((m, s) => m || (d.stems.held.length > 0 && !d.stems.held.includes(s))) : [false, false, false, false] };
+        });
+      },
+      crossfader: () => engine.getState().mixer.crossfader,
+      masterDeck: () => engine.getState().masterDeck,
+      autoDj: () => {
+        const a = autoDJ.getState();
+        const t = autoDJ.transitionProgress();
+        return { status: a.status, deck: a.deck, current: a.current, next: a.upcoming[0] ?? null, transition: t ? { outDeck: t.outDeck, inDeck: t.inDeck, progress: t.progress, incoming: t.incoming, preparedId: t.preparedId, seconds: t.seconds } : null, nextSeconds: a.nextSeconds, message: a.message };
+      },
+      trackLighting: (ref) => {
+        const rec = preparation.forRef(ref);
+        return (rec?.lighting as never) ?? null;
+      },
+      section: (deck) => {
+        const s = intelligentLighting.analysis.frame?.structure;
+        return s && s.deck === deck && s.current ? { label: s.current.label, confidence: s.current.source === "user" ? 1 : s.current.confidence } : null;
+      },
+      transitionLighting: (id) => preparedTransitions.get(id)?.lighting ?? null,
+      blendGroupLighting: (outRef, inRef) => {
+        if (!outRef || !inRef) return null;
+        const g = groupDocs.all().find((x) => x.lighting?.enabled && x.tracks.some((t) => t.ref.ref === outRef) && x.tracks.some((t) => t.ref.ref === inRef));
+        return g?.lighting ? groupTransitionLighting(g.lighting) : null;
+      },
+      msToBoundary: (deck, beats) => {
+        const tm = deck === null ? scheduler.masterTiming() : scheduler.deckTiming(deck);
+        if (!tm || !tm.playing || !(tm.bpm > 0)) return null;
+        const into = ((tm.beat % beats) + beats) % beats;
+        const left = into < 0.02 ? 0 : beats - into;
+        return (left * 60000) / tm.bpm;
+      },
+      msPerBeat: (deck) => {
+        const tm = deck === null ? scheduler.masterTiming() : scheduler.deckTiming(deck);
+        return tm && tm.bpm > 0 ? 60000 / tm.bpm : null;
+      },
+      setId: activeSetId,
+      // Transition Lab preview (its own transition clock on the real decks) → lighting rehearsal in the preview.
+      labPreview: () => {
+        const s = transitionLab.getState();
+        const c = s.candidates[s.selected]?.config;
+        if (!c || (s.preview.status !== "playing" && s.preview.status !== "paused") || !(c.seconds > 0)) return null;
+        return { outDeck: s.preview.outDeck, inDeck: s.preview.inDeck, progress: Math.max(0, Math.min(1, s.preview.time / c.seconds)), lighting: c.lighting ?? null };
+      },
+    },
+  });
+  bus.on("dispatched", (cmd) => djLighting.onCommand(cmd));
+  scheduler.on("action", (a) => djLighting.onScheduled(a));
+  // L5D: combined DJ + lighting recording (DJ event timeline + the semantic lighting take; no mix audio recorder exists).
+  const combinedRecorder = new CombinedRecorder({
+    dj: djLighting,
+    shows: showStudio,
+    positions: () => engine.getState().decks.map((d, i) => (d.status === "ready" ? engine.getPosition(i) : null)),
+    bpm: () => scheduler.masterTiming()?.bpm ?? null,
+    master: () => engine.getState().masterDeck,
+  });
   const transitionLab = new TransitionLabService({
     engine, send: (action, value = 1) => bus.send(action, value, "system"), audioRouting: () => audio.getStatus().routing, autoDJ, library, preparation,
     transitions: preparedTransitions, presets: transitionPresets, log: (level, m) => log[level]("setstudio", m),
@@ -444,7 +649,7 @@ export function createApp(): App {
   mixer.register(vocalProvider({ getState: () => vocal.getState(), setSettings: (p) => vocal.setSettings(p), subscribe: (l) => vocal.subscribe(l) }));
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
-  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null) }), log });
+  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
   const launchpadDriver = new LaunchpadMk2Driver(launchpad, log);
   const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover, drivers: [launchpadDriver] });
   // MIDI keyboards and drum controllers without a DJ mapping play the Sampler pads / chromatic instrument.
@@ -675,6 +880,11 @@ export function createApp(): App {
     practice,
     stems,
     lighting,
+    lightingPerformance,
+    intelligentLighting,
+    showStudio,
+    djLighting,
+    combinedRecorder,
     transitions,
     training,
     keyboard,

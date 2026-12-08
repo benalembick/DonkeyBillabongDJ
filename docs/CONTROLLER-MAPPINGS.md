@@ -185,3 +185,78 @@ DDJ-SB STEMS pad mode) are unchanged and immediate. Feedback keys: `deckN.stem.<
 
 The DDJ-SB mapping is unchanged. The Launchpad mixer profiles reach the same state through the shared mixer
 registry (`src/core/mixer/`): deck controls dispatch exactly these catalogue actions.
+
+## Lighting performance actions (Phase L1) — available to every mapping
+
+| Action | Behaviour |
+|---|---|
+| `lighting.blackout.on` / `.off` | Blackout on (stays on) / release. `lighting.blackout` (toggle) is unchanged |
+| `lighting.output.arm` / `.disarm` | Start / stop transmitting DMX (disarm: one dark frame with exit behaviour "DMX output → 0") |
+| `lighting.freeze` | Hold the current look on/off (blackout and the master still apply) |
+| `lighting.master.up` / `.down` | Grand master ±5 % (never above the maximum output) |
+| `lighting.manual` · `lighting.release` · `lighting.release.all` | Manual override on/off · give the selection / everything back to the desk and sound-to-light |
+| `lighting.preview` · `lighting.preview.apply` | Preview on/off (changes never reach the fixtures) · make the previewed look live |
+| `lighting.select.all` · `lighting.select.clear` · `lighting.group.bank.next` / `.prev` | Selection and group banks |
+| `lighting.groupN.select` / `.toggle` / `.mute` / `.dimmer` (absolute) | Group **pad** N (1–64 since Phase L2, the pad number set per group — not list order) |
+| `lighting.dimmer` (absolute) · `.up` / `.down` | Level of the selection |
+| `lighting.rgb.red` / `.green` / `.blue` (absolute) | One colour component of the selection |
+| `lighting.colour.<id>` | 32 built-in colours (red, orange, amber, … deep-blue, uv-purple, off) |
+| `lighting.palette.<id>` | 14 built-in palettes (warm, cool, pastel, neon, sunset, ocean, fire, ice, tropical, underground, festival, warm-ambient, cool-ambient, monochrome) |
+| `lighting.sceneN` (1–128 since Phase L2) · `lighting.scene.next` / `.prev` / `.restore` | Launch scene pad N (at the launch timing) · step · restore the previous look |
+| `lighting.fixtureN.select` · `lighting.fixtureN.dimmer` (absolute) | *(Phase L2)* Fixture **pad slot** N (1–128; stable when fixtures are added / removed) |
+| `lighting.param.<id>` (absolute) | *(L2)* white, amber, uv, colorTemp, pan, tilt, movementSpeed, zoom, focus, iris, frost of the selection — only fixtures whose definition documents it; pan / tilt only on calibrated heads |
+| `lighting.fx.<effect>` · `lighting.fx.stop` / `.stop.all` / `.direction` | *(L2)* Toggle an effect on the selection (34 effects, e.g. `pulse`, `chase`, `rainbow`, `circle`) · stop · reverse the focused effect |
+| `lighting.fx.set.<setting>` (absolute) | *(L2)* Focused effect's speed, intensity, spread, phase, min, max, fadeIn, fadeOut, size |
+| `lighting.fxpresetN` · `lighting.positionN` (1–64) | *(L2)* Effect preset pad N (toggle) · moving-head position preset N (recall) |
+| `lighting.move.centre` / `.park` / `.stop` | *(L2)* Calibrated heads to centre / park · stop movement effects and hold |
+
+### Phase L3 — music-reactive lighting and the Lighting Director
+
+These actions drive the shared `IntelligentLighting` controller, the same one used by the six L3 Launchpad profiles and
+by Lighting → Performance.
+
+| Action | Behaviour |
+|---|---|
+| `lighting.reactive.toggle` / `.enable` / `.disable` | Reactive mappings on / off. Nothing reacts at start-up. |
+| `lighting.reactive.add` | Add the selected band → parameter as a mapping on the selection |
+| `lighting.reactive.mapping.next` / `.prev` / `.toggle` | Focus a mapping · switch the focused mapping on / off |
+| `lighting.reactive.source.<id>` | Audio source: `master`, `deck0`–`deck3`, `masterDeck`, `dominant`, `combined`, `studio` (Sampler + Production bus), `looper`, `mic`. Headphone cue audio is never a source. |
+| `lighting.reactive.band.<id>` | Select a band: `sub`, `bass`, `lowMid`, `mid`, `upperMid`, `presence`, `high`, `air` |
+| `lighting.reactive.stem.<id>` | `vocals` / `drums` / `bass` / `instruments` → all fixtures, on / off. Uses existing stems only. |
+| `lighting.reactive.set.<key>` (absolute) | The focused mapping's sensitivity, intensity, attack, release, smoothing, threshold, output / input range and priority, plus the Director's movement and the reactive master |
+| `lighting.reactive.presetN` (1–16) | Add mapping preset N (built-ins first, then yours) to the selection |
+| `lighting.reactive.stems.prepare` | Prepare stems for the master deck, using the existing STEMS service |
+| `lighting.director.mode.<mode>` | `manual`, `suggest`, `assisted`, `automatic`. Never arms output, leaves preview or clears blackout. |
+| `lighting.director.styleN` (1–16) | Choose Director style N (built-ins, then yours) |
+| `lighting.director.accept` / `.reject` / `.next` | Act on the current suggestion (Suggest mode) |
+| `lighting.director.hold` / `.release` | Hold the current look · release all automation |
+| `lighting.director.energy` (absolute) | Energy target, from calm through "as measured" to hot |
+| `lighting.structure.section.<label>` · `lighting.structure.apply.<label>` | Select a musical section · apply its look now |
+| `lighting.structure.confirm` | Correct the section at the playhead to the selected one (saved with the track) |
+| `lighting.show.play` / `.stop` / `.restart` | *(Phase L4)* Lighting show transport: play / pause · stop (its looks are released) · restart. Never starts, stops or seeks a DJ deck |
+| `lighting.show.section.next` / `.prev` · `lighting.show.loop` | Jump section (queued to the bar) · loop the current section on / off |
+| `lighting.show.preview` · `lighting.show.golive` | Hear the show in the isolated preview ↔ live · the explicit go-live step |
+| `lighting.showN` (1–16) | Load show N (library order, templates excluded) — stopped, on its current target |
+| `lighting.patternN` (1–16) · `lighting.pattern.stop.all` · `lighting.pattern.intensity` (absolute) | Launch / stop pattern pad N (its launch timing) · stop all · live intensity of patterns and clips |
+| `lighting.sequencer.page.next` / `.prev` / `.play` / `.undo` / `.redo` | Step sequencer page · launch / stop the focused pattern · Show Studio undo / redo |
+| `lighting.clip.rowN` (1–8) · `.stop.all` · `.rows.up` / `.down` · `.tracks.left` / `.right` · `.rehearse` | Clip launcher: launch a row (in the current bank) · stop all · bank · rehearse in preview ↔ live |
+| `lighting.automation.page.next` / `.prev` / `.clear` | Lighting automation: page the focused lane · clear it (press twice) |
+| `lighting.recording.arm` / `.capture` / `.overdub` / `.replace` / `.automation` / `.stop` / `.recent` / `.marker` / `.save` / `.discard` | Lighting performance recorder (semantic actions only; never DMX, arming, blackout or safety changes). Replace and discard need a second press. Separate from DJ `recording.toggle` |
+| `lighting.override.release` / `.release.all` / `.hold` | Hand the selection, or everything, back to automation · hold the selection manually |
+
+**Phase L5 (Launchpad pad actions only, not catalogue actions).** These are used by the six hybrid profiles: DJ + Lighting Performance, Auto DJ + Lighting, Stems + Lighting, Transition + Lighting, Set Lighting Performance and Hybrid Creative Performance. They sit in the *Hybrid DJ + lighting* category, on selector page 6.
+
+| Pad action | What it does |
+| --- | --- |
+| `autodj.transport` | Auto DJ HOLD (pause automatic transitions; the decks keep playing) · RESUME · MIX NOW |
+| `autodj.stop` | Stop Auto DJ. **Modifier-only** (Mixer + pad); never a plain press |
+| `autodj.setting` | Transition style, length, Auto EQ, prepared transitions (the Auto DJ panel's settings) |
+| `djlight.control` | DJ lighting on / off · triggers · rehearsal · transition lifecycle status · transition **lighting** hold / resume / release / finish (never the audio) |
+| `djlight.mode` / `.preset` / `.focus` | Auto DJ lighting mode · lighting transition preset · deck lighting focus |
+| `setlight.track` | Readiness LED of the playing / next Auto DJ track's lighting. Press loads its show stopped; Mixer + press loads it into the preview. It never starts a deck or a set |
+
+Side button 8 is lighting BLACKOUT on every hybrid profile. It affects lighting only: deck, stem and sampler pads keep working. The DDJ-SB factory mapping is unchanged.
+
+All of them act on the selection of the shared `LightingPerformance` controller (default: all fixtures), skip fixtures owned by
+sound-to-light unless manual override is on, and can't light anything during blackout or while the output is disarmed. The
+DDJ-SB factory mapping is unchanged; map these with MIDI Learn if you want them on the DDJ-SB.

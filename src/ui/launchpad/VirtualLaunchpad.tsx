@@ -56,6 +56,11 @@ export function VirtualLaunchpad({ mode = "play", selected = null, onSelect, com
   const bank = snap.profile.banks[snap.bank];
   const device = snap.devices.find((d) => d.active) ?? snap.devices.find((d) => d.connected) ?? null;
 
+  // Single words never split mid-word (L3: "RAINBW" stays one line): long words get a tighter size instead.
+  const labelFit = (label: string | undefined) => {
+    const longest = Math.max(0, ...(label ?? "").split(/\s+/).map((w) => w.length));
+    return longest >= 7 ? " tight2" : longest >= 5 ? " tight" : "";
+  };
   const button = (id: ButtonId, shape: "pad" | "round", glyph?: string) => {
     const info = launchpad.describe(id);
     const led = frame[id];
@@ -91,7 +96,7 @@ export function VirtualLaunchpad({ mode = "play", selected = null, onSelect, com
           };
     return (
       <button key={id} type="button" className={classes} style={ledStyle(led)} title={info.tooltip} aria-label={`${info.name}${info.label ? `: ${info.label}` : ""}${info.unavailable && info.assignment ? " (unavailable)" : ""}`} data-lp={id} {...handlers}>
-        <span className="lpad-label">{compact ? "" : glyph ?? info.label}</span>
+        <span className={`lpad-label${labelFit(compact ? "" : glyph ?? info.label)}`}>{compact ? "" : glyph ?? info.label}</span>
       </button>
     );
   };

@@ -13,14 +13,23 @@ import { Emitter } from "../core/events";
 import type { CommandBus } from "../core/commands";
 import type { DJEngine } from "../core/engine/DJEngine";
 import type { EventLog } from "../core/log";
-import { DmxEngine, LAYER_DESK, LAYER_INPUT } from "./DmxEngine";
+import { DmxEngine, LAYER_DESK, LAYER_IDENTIFY, LAYER_INPUT, LAYER_PERFORM } from "./DmxEngine";
+import { DEFAULT_PERFORMANCE_SETTINGS, DEFAULT_SAFETY, defaultPerformanceConfig, type LightingPerformanceConfig, type LightingSafety } from "./performance/types";
 import { DMX_SLOTS } from "./protocol";
 import { GENERIC_FIXTURES, INTENSITY_TYPES, findDef, fitsUniverse, modeOf, nextFreeAddress, overlaps, type FixtureDef, type PatchedFixture } from "./fixtures";
 import { addPlaceholderMode, parseQlcDefinition, parseQlcFixtureList, placeholderDef, qlcDefId, qlcFileKind } from "./qlcImport";
 import { defaultIo, type ExitBehaviour, type IoStatus, type UniverseIo } from "./io";
 import { DEFAULT_LOOK, DEFAULT_SOUND_SETTINGS, SoundToLight, STROBE_MAX_HZ, type ChannelLink, type FixtureLook, type MovementSettings, type SoundSettings, type StrobeSettings } from "./SoundToLight";
 import { makeBeatSource, makeProbe, MicInput, type AnalysisTapProvider } from "./audioInputs";
+import { DEFAULT_FLASH_GUARD, FlashGuard } from "./flashGuard";
+import { atStartup, sanitiseIntelligence } from "./intelligence/config";
+import { sanitiseStudio } from "./show/model";
+import { sanitiseIntegration } from "./integration/config";
 import { UsbProOutput } from "./usbPro";
+import { assignFixtureSlots } from "./performance/registry";
+import { sanitiseCalibration } from "./performance/movement";
+import { effectSettings, isEffectType } from "./performance/effects";
+import { LightingTimingDiagnostics } from "./timing/TimingDiagnostics";
 
 /** Virtual Console widgets: the MVP ships Sound-to-Light; new types register here. */
 export type VcWidgetType = "soundToLight";
@@ -43,6 +52,16 @@ export interface LightingConfig {
   master: number;
   /** Imported fixture definitions (QLC+ .qxf) and stand-ins for ones not imported yet. */
   customDefs: FixtureDef[];
+  /** Phase L1: fixture groups, colours, palettes, scenes and performance settings. */
+  performance: LightingPerformanceConfig;
+  /** Phase L1: no-rapid-flashing switch and the highest permitted output. */
+  safety: LightingSafety;
+  /**
+   * Phase L1 output arming: send DMX as soon as the app starts (true) or only after OUTPUT is armed
+   * (false). New setups start disarmed; setups saved before L1 keep transmitting at start (their
+   * existing behaviour) — see docs/architecture/lighting-performance-integration.md "Output arming".
+   */
+  armAtStart: boolean;
 }
 
 export interface QlcImportReport {
@@ -65,6 +84,9 @@ export function defaultLightingConfig(): LightingConfig {
     exitBehaviour: "blackout",
     master: 1,
     customDefs: [],
+    performance: defaultPerformanceConfig(),
+    safety: { ...DEFAULT_SAFETY },
+    armAtStart: false,
   };
 }
 
@@ -79,9 +101,47 @@ export interface LightingBridge {
 }
 
 const STORAGE_KEY = "dbdj.lighting.v1";
-const TICK_MS = 25; // 40 Hz — the usual DMX refresh
+const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1);
 
-export class LightingService extends Emitter<{ config: LightingConfig; status: void }> {
+/** Older setups have no performance section; keep only well-formed entries. */
+function migratePerformance(raw: unknown): LightingPerformanceConfig {
+  const base = defaultPerformanceConfig();
+  if (!raw || typeof raw !== "object") return base;
+  const r = raw as Partial<LightingPerformanceConfig>;
+  type Loose = Record<string, unknown>;
+  const arr = <T,>(v: unknown, ok: (x: Loose) => boolean): T[] => (Array.isArray(v) ? (v as Loose[]).filter((x) => !!x && typeof x === "object" && ok(x)) as T[] : []);
+  return {
+    groups: arr<LightingPerformanceConfig["groups"][number]>(r.groups, (g) => typeof g.id === "string" && typeof g.name === "string" && Array.isArray(g.fixtureIds) && typeof g.slot === "number"),
+    colours: arr<LightingPerformanceConfig["colours"][number]>(r.colours, (c) => typeof c.id === "string" && typeof c.name === "string" && typeof c.hex === "string"),
+    palettes: arr<LightingPerformanceConfig["palettes"][number]>(r.palettes, (p) => typeof p.id === "string" && typeof p.name === "string" && Array.isArray(p.colours)),
+    scenes: arr<LightingPerformanceConfig["scenes"][number]>(r.scenes, (s) => typeof s.id === "string" && typeof s.name === "string" && typeof s.slot === "number" && !!s.looks && typeof s.looks === "object"),
+    settings: { ...DEFAULT_PERFORMANCE_SETTINGS, ...(r.settings && typeof r.settings === "object" ? r.settings : {}) },
+    // Phase L2 (absent in older setups).
+    fixtureSlots: r.fixtureSlots && typeof r.fixtureSlots === "object" ? Object.fromEntries(Object.entries(r.fixtureSlots).filter(([, v]) => Number.isInteger(v))) : {},
+    movement: r.movement && typeof r.movement === "object" ? Object.fromEntries(Object.entries(r.movement).map(([id, c]) => [id, sanitiseCalibration(c)])) : {},
+    effectPresets: arr<LightingPerformanceConfig["effectPresets"][number]>(r.effectPresets, (p) => typeof p.id === "string" && typeof p.name === "string" && typeof p.slot === "number" && isEffectType(p.type) && !!p.settings && typeof p.settings === "object").map((p) => ({ ...p, settings: effectSettings(p.type, p.settings) })),
+    positionPresets: arr<LightingPerformanceConfig["positionPresets"][number]>(r.positionPresets, (p) => typeof p.id === "string" && typeof p.name === "string" && typeof p.slot === "number" && !!p.positions && typeof p.positions === "object"),
+    // Phase L3 (absent in older setups): sanitised; nothing reactive runs by itself after a restart.
+    ...(r.intelligence && typeof r.intelligence === "object" ? { intelligence: atStartup(sanitiseIntelligence(r.intelligence)) } : {}),
+    // Phase L4 (absent in older setups): sanitised and bounded; record-arm never survives a restart and no show
+    // starts playing by itself.
+    ...(r.shows && typeof r.shows === "object" ? { shows: sanitiseStudio(r.shows) } : {}),
+    // Phase L5 (absent in older setups): sanitised; integration and Auto DJ lighting stay off unless saved on.
+    ...(r.integration && typeof r.integration === "object" ? { integration: sanitiseIntegration(r.integration) } : {}),
+  };
+}
+
+/** Phase L2: every patched fixture keeps a stable pad slot; new fixtures take the lowest free one, removed ones free theirs. */
+function withFixtureSlots(perf: LightingPerformanceConfig, fixtures: readonly { id: string }[]): LightingPerformanceConfig {
+  const slots = assignFixtureSlots(fixtures.map((f) => f.id), perf.fixtureSlots);
+  const same = Object.keys(slots).length === Object.keys(perf.fixtureSlots).length && Object.entries(slots).every(([k, v]) => perf.fixtureSlots[k] === v);
+  return same ? perf : { ...perf, fixtureSlots: slots };
+}
+const TICK_MS = 25; // 40 Hz — the usual DMX refresh
+/** No-rapid-flashing guard: a full 0→255 swing of a light-output channel takes at least this long (s). */
+export const FLASH_GUARD_S = 0.25;
+
+export class LightingService extends Emitter<{ config: LightingConfig; status: void; tick: number }> {
   readonly engine = new DmxEngine();
   private defsCache: { custom: FixtureDef[]; all: FixtureDef[] } | null = null;
   /** Built-in generic fixtures + imported definitions. */
@@ -92,6 +152,8 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   }
   readonly sound: SoundToLight;
   readonly mic = new MicInput();
+  /** Other consumers that need the microphone open (music-reactive lighting's "External input" source). */
+  private micClaims = new Set<string>();
   readonly usb: UsbProOutput;
   private cfg: LightingConfig = defaultLightingConfig();
   private netStatus = new Map<number, IoStatus>();
@@ -101,6 +163,8 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   private lastTick = 0;
   private readonly bridge: LightingBridge | null;
   private readonly log: EventLog;
+  /** Output arming (runtime): false = nothing is transmitted (Phase L1). */
+  private armed = false;
 
   constructor(opts: { bus: CommandBus; log: EventLog; dj: DJEngine; audio: AnalysisTapProvider; bridge: LightingBridge | null; /** Analysed sections of the track on a deck (for strobe-on-drop). */ sections?: (deck: number) => { kind: string; start: number }[] | null }) {
     super();
@@ -122,6 +186,9 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
       f.set(data.subarray(0, DMX_SLOTS));
       this.engine.writeLayer(LAYER_INPUT, u, f);
     });
+    // Phase L1: a deliberate performance look beats sound-to-light links; identification beats both.
+    this.engine.setClaimPriority(LAYER_PERFORM, 10);
+    this.engine.setClaimPriority(LAYER_IDENTIFY, 20);
     this.registerActions(opts.bus);
   }
 
@@ -163,13 +230,25 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
       // Sound control never starts by itself; movement settings merged so older setups get the new fields.
       sound: { ...base.sound, ...c.sound, enabled: false, movement: { ...base.sound.movement, ...c.sound?.movement }, channelLinks: Array.isArray(c.sound?.channelLinks) ? c.sound.channelLinks : [], fixtureLooks: c.sound?.fixtureLooks && typeof c.sound.fixtureLooks === "object" ? c.sound.fixtureLooks : {}, strobe: { ...base.sound.strobe, ...c.sound?.strobe } },
       console: c.console?.widgets ? c.console : base.console,
+      performance: withFixtureSlots(migratePerformance(c.performance), Array.isArray(c.fixtures) ? c.fixtures : []),
+      // Phase L4D: new setups restrict rapid flashing; existing setups keep their stored choice (absent = off, the
+      // behaviour they had) and see a one-time notice about the new default (flashDefaultReviewed unset).
+      safety: { ...DEFAULT_SAFETY, ...(raw ? { noRapidFlashing: false, flashDefaultReviewed: false } : {}), ...(c.safety && typeof c.safety === "object" ? c.safety : {}), maxOutput: clamp01(typeof c.safety?.maxOutput === "number" ? c.safety.maxOutput : 1), uvMax: clamp01(typeof c.safety?.uvMax === "number" ? c.safety.uvMax : 1) },
+      // Setups saved before Phase L1 transmitted at start: keep that (documented); new setups start disarmed.
+      armAtStart: typeof c.armAtStart === "boolean" ? c.armAtStart : !!raw,
     };
+    this.armed = this.cfg.armAtStart;
     if (raw) this.log.info("lighting", `Lighting setup restored: ${this.cfg.fixtures.length} fixture(s), ${this.cfg.universes.length} universe(s)`);
     this.apply(true);
   }
 
   private update(patch: Partial<LightingConfig>, reconfigureOutputs = false): void {
     this.cfg = { ...this.cfg, ...patch };
+    // Phase L2: stable fixture pad slots follow the patch (new fixtures get a free slot; nobody else moves).
+    if (patch.fixtures || patch.performance) {
+      const perf = withFixtureSlots(this.cfg.performance, this.cfg.fixtures);
+      if (perf !== this.cfg.performance) this.cfg = { ...this.cfg, performance: perf };
+    }
     this.apply(reconfigureOutputs);
     this.emit("config", this.cfg);
     if (this.saveTimer) clearTimeout(this.saveTimer);
@@ -206,35 +285,153 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
       for (const f of this.cfg.fixtures) if (f.universe === u) for (const m of f.modifiers ?? []) if (m.curve === "invert") inv.push(f.address + m.channel);
       this.engine.setInvertedChannels(u, inv);
     }
-    this.engine.setMaster(this.cfg.master);
+    // Output limit (Phase L1): the grand master can never exceed the configured maximum.
+    this.engine.setMaster(Math.min(this.cfg.master, this.cfg.safety.maxOutput));
     this.sound.settings = this.cfg.sound;
+    this.sound.flashingAllowed = !this.cfg.safety.noRapidFlashing;
+    if (this.cfg.safety.noRapidFlashing && this.sound.manualStrobe) this.sound.setManualStrobe(false);
     if (reconfigureOutputs) void this.bridge?.configure(this.cfg.universes, this.cfg.exitBehaviour).catch((err) => this.log.error("lighting", `DMX output: ${String(err)}`));
   }
 
   // ───────────────────────── output loop ─────────────────────────
 
+  /** Phase L5: passive timing diagnostics of the existing tick → output path (src/lighting/timing). */
+  readonly timing = new LightingTimingDiagnostics();
+
   private tick(): void {
     const now = performance.now();
+    this.timing.beginTick(now);
     const dt = this.lastTick ? Math.min(0.1, (now - this.lastTick) / 1000) : TICK_MS / 1000;
     this.lastTick = now;
     const s = this.cfg.sound;
-    const wantMic = s.enabled && s.source === "mic";
+    const wantMic = (s.enabled && s.source === "mic") || this.micClaims.size > 0;
     if (wantMic && this.mic.state === "off") void this.mic.start().then(() => this.emit("status", undefined));
     if (!wantMic && this.mic.state !== "off") this.mic.stop();
     this.sound.update(dt);
+    this.emit("tick", now);
+    // Output arming (Phase L1): while disarmed nothing is transmitted (the look is still computed for the UI).
+    if (!this.armed) {
+      this.timing.endTick(false);
+      return;
+    }
     let usbUsed = false;
+    let submitted = false;
     for (const io of this.cfg.universes) {
       if (io.output === "none") continue;
-      const frame = this.engine.compute(io.universe);
+      const frame = this.guardFlashing(io.universe, this.engine.compute(io.universe), dt);
       const prev = this.lastSent.get(io.universe);
       const changed = !prev || prev.data.some((v, i) => v !== frame[i]);
       if (io.output === "usb-pro") {
         if (usbUsed) continue; // one USB interface → one universe
         usbUsed = true;
-        if (changed || now - (prev?.at ?? 0) > 1000) this.usb.send(frame);
-      } else if (changed) this.bridge?.frame(io.universe, frame);
+        if (changed || now - (prev?.at ?? 0) > 1000) {
+          this.usb.send(frame);
+          submitted = true;
+        }
+      } else if (changed && this.bridge) {
+        this.bridge.frame(io.universe, frame);
+        submitted = true;
+      }
       if (changed || now - (prev?.at ?? 0) > 1000) this.lastSent.set(io.universe, { data: frame, at: now });
     }
+    this.timing.endTick(submitted);
+  }
+
+  /** No-rapid-flashing output guard (src/lighting/flashGuard.ts). */
+  readonly flashGuard = new FlashGuard({ ...DEFAULT_FLASH_GUARD, fullSwingS: FLASH_GUARD_S });
+
+  /**
+   * Final-output guard: with "no rapid flashing" on, light-output channels (the grand master's channels) can't
+   * swing faster than full range in FLASH_GUARD_S (Phase L2), and repeated changes of 20 % or more — partial
+   * swings, colour alternation, and many fixtures changing together — are limited to 2.5 flashes per second
+   * (Phase L3), whatever the source (desk, sound-to-light, effects, scenes, reactive mappings, the Lighting
+   * Director, MIDI). Blackout bypasses it (dark immediately). Not a certified safety function.
+   */
+  guardFlashing(u: number, frame: Uint8Array, dt: number): Uint8Array {
+    if (!this.cfg.safety.noRapidFlashing || this.engine.isBlackout() || !this.flashGuard.has(u)) {
+      this.flashGuard.reset(u, frame);
+      return frame;
+    }
+    return this.flashGuard.apply(u, frame, this.engine.intensityMask(u), dt);
+  }
+
+  /** Keep the microphone open for another consumer (on = claim, off = release). It opens on the next tick. */
+  claimMic(id: string, on: boolean): void {
+    if (on) this.micClaims.add(id);
+    else this.micClaims.delete(id);
+  }
+
+  // ───────────────────────── output arming (Phase L1) ─────────────────────────
+
+  isArmed(): boolean {
+    return this.armed;
+  }
+
+  /** Start transmitting (frames go out on the next tick). */
+  arm(): void {
+    if (this.armed) return;
+    this.armed = true;
+    this.lastSent.clear();
+    this.flashGuard.clear();
+    this.log.info("lighting", "Lighting output ARMED — DMX is being transmitted");
+    this.emit("status", undefined);
+  }
+
+  /**
+   * Stop transmitting, with the configured safe behaviour: exit behaviour "blackout" sends one dark frame
+   * to every output first (fixtures go dark); "hold" just stops (most fixtures hold the last look).
+   */
+  disarm(): void {
+    if (!this.armed) return;
+    if (this.cfg.exitBehaviour === "blackout") {
+      const zero = new Uint8Array(DMX_SLOTS);
+      for (const io of this.cfg.universes) {
+        if (io.output === "usb-pro") void this.usb.zero();
+        else if (io.output !== "none") this.bridge?.frame(io.universe, zero);
+      }
+    }
+    this.armed = false;
+    this.lastSent.clear();
+    this.log.info("lighting", "Lighting output DISARMED — nothing is transmitted");
+    this.emit("status", undefined);
+  }
+
+  setArmAtStart(on: boolean): void {
+    this.update({ armAtStart: on });
+  }
+
+  /** The last frame actually transmitted for a universe (null: none since arming / disarmed). */
+  transmitted(u: number): Uint8Array | null {
+    return this.lastSent.get(u)?.data ?? null;
+  }
+
+  // ───────────────────────── Phase L1 configuration ─────────────────────────
+
+  /** Replace parts of the performance configuration (groups, colours, palettes, scenes, settings). */
+  patchPerformance(patch: Partial<LightingPerformanceConfig>): void {
+    this.update({ performance: { ...this.cfg.performance, ...patch } });
+  }
+
+  setSafety(patch: Partial<LightingSafety>): void {
+    // Changing the rapid-flashing switch yourself is an explicit choice: the new-default notice is done with.
+    const safety = { ...this.cfg.safety, ...patch, ...("noRapidFlashing" in patch ? { flashDefaultReviewed: true } : {}) };
+    safety.maxOutput = clamp01(safety.maxOutput);
+    this.update({ safety });
+  }
+
+  /**
+   * Phase L4D: a setup saved before rapid flashing was restricted by default, with flashing still allowed — tell
+   * the performer once (Lighting → Performance → Safety). The setting stays theirs; nothing changes by itself.
+   */
+  safetyNotice(): string | null {
+    const s = this.cfg.safety;
+    if (s.flashDefaultReviewed !== false || s.noRapidFlashing) return null;
+    return "New setups now start with \"Disable rapid flashing\" switched on. Your setup was saved before this change, so rapid flashing is still allowed (strobe, fast effects). Review the setting — it's a best-effort software restriction, not certified photosensitivity protection.";
+  }
+
+  /** Close the notice, optionally switching the restriction on (the performer's choice). */
+  dismissSafetyNotice(restrict: boolean): void {
+    this.setSafety(restrict ? { noRapidFlashing: true } : { flashDefaultReviewed: true });
   }
 
   // ───────────────────────── status ─────────────────────────
@@ -344,6 +541,12 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
     this.emit("status", undefined);
   }
 
+  /** Freeze: hold the current look (blackout and the master still apply on top). */
+  setFrozen(on: boolean): void {
+    this.engine.setFrozen(on);
+    this.emit("status", undefined);
+  }
+
   setSound(patch: Partial<SoundSettings>): void {
     this.update({ sound: { ...this.cfg.sound, ...patch } });
   }
@@ -363,8 +566,12 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
     this.setSound({ strobe: { ...this.cfg.sound.strobe, ...patch, rateHz: Math.max(1, Math.min(STROBE_MAX_HZ, patch.rateHz ?? this.cfg.sound.strobe.rateHz)) } });
   }
 
-  /** Manual STROBE (runtime only). */
+  /** Manual STROBE (runtime only). Refused while rapid flashing is disabled (Phase L1 safety). */
   strobe(on: boolean): void {
+    if (on && this.cfg.safety.noRapidFlashing) {
+      this.log.warn("lighting", "Strobe is off: rapid flashing is disabled (Lighting → Performance → Safety)");
+      return;
+    }
     this.sound.setManualStrobe(on);
     this.emit("status", undefined);
   }
@@ -469,6 +676,14 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
       if (v > 0) fn();
     };
     bus.handle("lighting.blackout", pressed(() => this.setBlackout(!this.engine.isBlackout())));
+    // Phase L1: explicit blackout on / off (a pad can switch it on instantly and need a deliberate release).
+    bus.handle("lighting.blackout.on", pressed(() => this.setBlackout(true)));
+    bus.handle("lighting.blackout.off", pressed(() => this.setBlackout(false)));
+    bus.handle("lighting.output.arm", pressed(() => this.arm()));
+    bus.handle("lighting.output.disarm", pressed(() => this.disarm()));
+    bus.handle("lighting.freeze", pressed(() => this.setFrozen(!this.engine.isFrozen())));
+    bus.handle("lighting.master.up", pressed(() => this.setMaster(Math.min(this.cfg.safety.maxOutput, Math.round((this.cfg.master + 0.05) * 100) / 100))));
+    bus.handle("lighting.master.down", pressed(() => this.setMaster(Math.round((this.cfg.master - 0.05) * 100) / 100)));
     bus.handle("lighting.master", (v) => this.setMaster(v));
     bus.handle("lighting.desk.clear", pressed(() => this.deskClear()));
     bus.handle("lighting.sound.enable", pressed(() => this.setSound({ enabled: !this.cfg.sound.enabled })));

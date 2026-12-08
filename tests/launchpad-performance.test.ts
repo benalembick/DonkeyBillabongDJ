@@ -8,6 +8,7 @@ import { padId, sideId, topId, TOP } from "../src/controllers/launchpad/surface"
 import { PROFILE_IDS, DJ_LOOP_ROW, factoryProfile, validateProfile } from "../src/controllers/launchpad/profiles";
 import { SEMANTIC } from "../src/controllers/launchpad/registry";
 import { actionCatalog } from "../src/core/actions";
+import { commandChoices } from "../src/controllers/launchpad/djActions";
 
 let h: Harness;
 const deck = (i: number) => h.engine.getState().decks[i];
@@ -365,7 +366,8 @@ describe("persistence, import and export", () => {
 
   it("factory profiles are valid", () => {
     for (const id of Object.values(PROFILE_IDS)) {
-      const env = { deckCount: 4, profileIds: Object.values(PROFILE_IDS), commandIds: new Set<string>() };
+      // The real application action list (the Hybrid Creative looper-mute pad is an application action).
+      const env = { deckCount: 4, profileIds: Object.values(PROFILE_IDS), commandIds: new Set<string>(commandChoices()) };
       expect(validateProfile(factoryProfile(id)!, h.lp.registry, env)).toEqual([]);
     }
   });

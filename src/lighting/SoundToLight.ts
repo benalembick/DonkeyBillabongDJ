@@ -209,6 +209,14 @@ export const FIXTURE_DRIVES: [FixtureDrive, string][] = [
 ];
 
 /** "#rrggbb" → 0..1 components (white when invalid). */
+/**
+ * A colour's value on one fixture colour channel (0..1): red/green/blue as given, white = the colour's
+ * white part (min of R, G, B), amber/UV 0. Shared by sound-to-light and the performance controls (L1).
+ */
+export function colourComponent(t: ChannelType, c: { r: number; g: number; b: number }): number {
+  return t === "red" ? c.r : t === "green" ? c.g : t === "blue" ? c.b : t === "white" ? Math.min(c.r, c.g, c.b) : 0;
+}
+
 export function hexColour(hex: string): { r: number; g: number; b: number } {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
   return m ? { r: parseInt(m[1], 16) / 255, g: parseInt(m[2], 16) / 255, b: parseInt(m[3], 16) / 255 } : { r: 1, g: 1, b: 1 };
@@ -375,6 +383,9 @@ export class SoundToLight extends Emitter<SoundEvents> {
   lastDrop: { from: "analysis" | "bass"; at: number } | null = null;
   /** Analysed drops in the source deck's track (null = no analysis). */
   dropsKnown: number | null = null;
+
+  /** Safety switch (Phase L1): false = no strobe of any kind (manual or on drops). */
+  flashingAllowed = true;
 
   /** Manual strobe on/off (works even while sound control is off). */
   setManualStrobe(on: boolean): void {
@@ -606,7 +617,8 @@ export class SoundToLight extends Emitter<SoundEvents> {
       const types = mode.channels.map((c) => c.type);
       const hasDimmer = types.includes("intensity");
       const look = { ...DEFAULT_LOOK, ...s.fixtureLooks?.[fx.id] };
-      const strobing = (this.manual && look.manualStrobe) || (dropOn && look.strobeOnDrop);
+      // Safety (Phase L1): with rapid flashing disabled, neither strobe can run.
+      const strobing = this.flashingAllowed && ((this.manual && look.manualStrobe) || (dropOn && look.strobeOnDrop));
       if (!s.enabled && !strobing) continue; // sound off: only the manual strobe
       // Movement: this head's pan/tilt (16-bit where the fixture has fine channels).
       let pan = -1;
@@ -623,7 +635,7 @@ export class SoundToLight extends Emitter<SoundEvents> {
       const lvl = Math.max(0, Math.min(1, look.level)) * s.brightness;
       const drive = look.drive === "global" ? this.valueFor("intensity", inputs) : look.drive === "downbeat" ? this.downEnv : Math.min(1, inputs[look.drive]);
       const fixed = look.colour !== "bands" ? hexColour(look.colour) : null;
-      const comp = (t: ChannelType, c: { r: number; g: number; b: number }) => (t === "red" ? c.r : t === "green" ? c.g : t === "blue" ? c.b : t === "white" ? Math.min(c.r, c.g, c.b) : 0);
+      const comp = colourComponent;
       const hasStrobeCh = types.includes("strobe");
       // Without a dimmer channel, the colour channels carry the intensity (beat flash etc.).
       const colourScale = hasDimmer ? lvl : lvl * drive;

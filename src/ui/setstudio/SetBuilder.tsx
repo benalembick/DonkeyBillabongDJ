@@ -13,6 +13,7 @@ import { CURVE_TEMPLATES, templatePoints } from "../../setstudio/curves";
 import { sequenceScore, type FillResult } from "../../setstudio/autofill";
 import type { SetView, SlotView } from "../../setstudio/SetStudioService";
 import type { CurveTemplateId, DJSet, SetTrack } from "../../setstudio/types";
+import { SetLightingPanel } from "./SetLightingPanel";
 
 export function SetBuilder({ onClose }: { onClose: () => void }) {
   const app = useApp(), studio = useStudio(), svc = app.setStudio;
@@ -69,6 +70,7 @@ export function SetBuilder({ onClose }: { onClose: () => void }) {
             <GroupSections set={set} view={view} onProposal={setProposal} />
             {origin && <ImprovePanel set={set} view={view} onSelect={setSelected} onProposal={setProposal} />}
             <Timeline set={set} view={view} selected={selected} setSelected={setSelected} inspect={inspect} setInspect={setInspect} />
+            <SetLightingPanel set={set} />
           </>}
         </div>
         <TrackDock set={set} view={view} slotIndex={set.mode === "groups" ? null : selected} groupId={set.mode === "groups" ? group ?? set.groups[0]?.id ?? null : null} onPick={pick} />

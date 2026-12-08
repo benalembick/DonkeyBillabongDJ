@@ -9,6 +9,8 @@
  */
 import { autoEqCurve, DEFAULT_AUTO_EQ } from "../autodj/autoEq";
 import { matchTempo } from "../transitions/planner";
+import type { TransitionLighting } from "../lighting/integration/types";
+import { sanitiseTransitionLighting } from "../lighting/integration/config";
 
 export type SyncMode = "off" | "beat" | "beat-phrase" | "manual";
 export type EqMode = "off" | "automatic" | "manual" | "preset";
@@ -21,6 +23,12 @@ export interface EchoOut { start: number; end: number; level: number }
 export const MAX_CUT_DB = -30;
 
 export interface TransitionConfig {
+  /**
+   * Lighting Phase L5B: optional lighting component, played alongside this transition when DJ lighting integration
+   * is on (and rehearsed in the lighting preview during the Lab preview). Absent in every transition saved before
+   * L5 — they load, preview and play exactly as before.
+   */
+  lighting?: TransitionLighting;
   presetId: string;
   /** Outgoing track position (s) where the overlap starts. */
   mixOut: number;
@@ -196,7 +204,7 @@ export function migrateTransition(raw: unknown): PreparedTransition {
   if (!r || typeof r.id !== "string" || typeof r.outgoingTrackId !== "string" || typeof r.incomingTrackId !== "string" || !Array.isArray(r.crossfader)) throw new Error("Not a prepared transition");
   return { schemaVersion: 1, name: "Transition", setId: null, fromSlotId: null, toSlotId: null, outRef: "", inRef: "", outTitle: "", inTitle: "", notes: "", version: 1, history: [], analysisVersion: { out: null, in: null },
     presetId: "custom", bars: null, seconds: 8, syncMode: "beat", targetBpm: null, keyLock: false, phraseAlign: false, maxTempoPct: 10, eqMode: "off", eq: { out: neutralLanes(), in: neutralLanes() }, effects: {}, mixOut: 0, mixIn: 0,
-    createdAt: Date.now(), updatedAt: Date.now(), ...r } as PreparedTransition;
+    createdAt: Date.now(), updatedAt: Date.now(), ...r, ...(r.lighting !== undefined ? { lighting: sanitiseTransitionLighting(r.lighting) } : {}) } as PreparedTransition;
 }
 export function migratePreset(raw: unknown): TransitionPreset {
   const r = raw as Partial<TransitionPreset> | null;

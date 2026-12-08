@@ -21,7 +21,9 @@
 .lpad-round { border-radius: 50%; font-size: 7px; font-weight: 700; }
 .lpad-round .lpad-label { white-space: nowrap; word-break: normal; font-size: 6.5px; letter-spacing: -0.01em; }
 .lpad-btn:active, .lpad-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lpad-label { display: block; padding: 2px; word-break: break-word; max-height: 100%; pointer-events: none; }
+.lpad-label { display: block; padding: 2px 1px; word-break: normal; overflow-wrap: normal; hyphens: none; max-height: 100%; max-width: 100%; pointer-events: none; }
+.lpad-label.tight { font-size: 7px; letter-spacing: -0.03em; }
+.lpad-label.tight2 { font-size: 6px; letter-spacing: -0.04em; }
 .lpad-unassigned { opacity: 0.55; }
 .lpad-unavailable::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent 0 4px, #00000055 4px 6px); pointer-events: none; }
 .lpad-selected { outline: 2px solid #fff !important; outline-offset: 1px; z-index: 1; }

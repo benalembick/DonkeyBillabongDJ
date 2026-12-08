@@ -65,6 +65,17 @@ export class AutoDJ extends Emitter<{ change: AutoDJState }> {
     this.unsub = [o.audio.on((e) => { if (e.type === "error") this.pause(`Audio error: ${e.message}`); })];
   }
   getState(): AutoDJState { return this.state; }
+  /**
+   * Read-only view of the transition actually executing (Lighting Phase L5B): which decks, how far (0..1 of the
+   * audio transition, from Auto DJ's own deck-position clock) and the saved transition in use. Null when no
+   * transition is running. Nothing outside Auto DJ can change the transition through this.
+   */
+  transitionProgress(): { outDeck: number; inDeck: number; progress: number; seconds: number; incoming: string; preparedId: string | null } | null {
+    const f = this.fade;
+    if (!f || (this.state.status !== "TRANSITIONING" && this.state.status !== "PAUSED")) return null;
+    const out = this.state.deck;
+    return { outDeck: out, inDeck: 1 - out, progress: f.duration > 0 ? Math.min(1, f.elapsed / f.duration) : 1, seconds: f.duration, incoming: f.incoming, preparedId: f.prepared?.id ?? null };
+  }
   /** FX unit Auto DJ's Echo Out is driving right now (it restores the unit afterwards), or null. */
   echoUnit(): number | null { return this.echo.unit; }
   private set(patch: Partial<AutoDJState>) {

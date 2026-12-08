@@ -5,6 +5,7 @@
  */
 import { useEffect, useState, type ComponentType } from "react";
 import { LaunchpadHelpArticle } from "./LaunchpadHelpArticle";
+import { LaunchpadLightingHelpArticle } from "./LaunchpadLightingHelpArticle";
 import "./help.css";
 
 export interface HelpArticle {
@@ -24,8 +25,15 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     title: "Using your Launchpad",
     summary: "Connect a Launchpad MK2, change profiles, play hot cues, samples and stems, and mix on the pads.",
     icon: "▦",
-    badge: "New",
     Component: LaunchpadHelpArticle,
+  },
+  {
+    id: "launchpad-lighting",
+    title: "Lighting with your Launchpad",
+    summary: "Colours, groups, levels, scenes, effects and moving heads; music-reactive lighting and the Lighting Director; blackout, output arming and preview.",
+    icon: "✺",
+    badge: "New",
+    Component: LaunchpadLightingHelpArticle,
   },
 ];
 

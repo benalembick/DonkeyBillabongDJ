@@ -24,6 +24,16 @@ export type ChannelType =
   | "speed"
   | "colorWheel"
   | "gobo"
+  // Phase L2 (from QLC+ presets / groups; the generic library doesn't invent them):
+  | "goboRotation"
+  | "prism"
+  | "prismRotation"
+  | "zoom"
+  | "focus"
+  | "iris"
+  | "frost"
+  | "colorTemp" // CTO / CTB / CTC mixer
+  | "maintenance" // reset, lamp, calibration — never driven by anything automatic or performance
   | "macro"
   | "laser" // laser on/pattern/colour — never driven automatically
   | "unknown" // function not known yet (no fixture definition imported) — never driven automatically
@@ -48,6 +58,15 @@ export const CHANNEL_LABELS: Record<ChannelType, string> = {
   speed: "SPEED",
   colorWheel: "COLOUR",
   gobo: "GOBO",
+  goboRotation: "GOBO ROT",
+  prism: "PRISM",
+  prismRotation: "PRISM ROT",
+  zoom: "ZOOM",
+  focus: "FOCUS",
+  iris: "IRIS",
+  frost: "FROST",
+  colorTemp: "CTO/CTB",
+  maintenance: "SERVICE",
   macro: "MACRO",
   laser: "LASER",
   unknown: "CH",
@@ -59,12 +78,21 @@ export interface ChannelCapability {
   min: number;
   max: number;
   name: string;
+  /** Slot colour from the definition (QLC+ Res1 on colour-wheel / colour-macro ranges), #rrggbb. */
+  colour?: string;
 }
 
 export interface FixtureChannelDef {
   name: string;
   type: ChannelType;
   capabilities?: ChannelCapability[];
+  /**
+   * The channel runs "backwards" for its function (QLC+ BeamZoomBigSmall, BeamFocusFarNear, ShutterIrisMaxToMin):
+   * performance controls flip it so 0 → 1 always means small → big / near → far / closed → open.
+   */
+  reversed?: boolean;
+  /** A speed channel documented as pan/tilt movement speed (QLC+ SpeedPan… / SpeedTilt… presets). */
+  panTiltSpeed?: boolean;
 }
 
 export interface FixtureModeDef {
@@ -129,7 +157,9 @@ export const GENERIC_FIXTURES: FixtureDef[] = [
     modes: [
       {
         name: "11-channel",
-        channels: [ch("pan"), ch("panFine"), ch("tilt"), ch("tiltFine"), ch("speed", "PAN/TILT SPEED"), ch("intensity"), ch("strobe"), ch("colorWheel"), ch("gobo"), ch("macro", "GOBO ROTATION"), ch("macro", "RESET")],
+        // The rotation and reset channels have no documented ranges in this generic definition: rotation stays
+        // an un-driven macro, reset is typed "maintenance" so nothing can ever send it.
+        channels: [ch("pan"), ch("panFine"), ch("tilt"), ch("tiltFine"), ch("speed", "PAN/TILT SPEED"), ch("intensity"), ch("strobe"), ch("colorWheel"), ch("gobo"), ch("macro", "GOBO ROTATION"), ch("maintenance", "RESET")],
       },
       { name: "8-channel (RGBW wash)", channels: [ch("pan"), ch("tilt"), ch("intensity"), ch("red"), ch("green"), ch("blue"), ch("white"), ch("strobe")] },
     ],

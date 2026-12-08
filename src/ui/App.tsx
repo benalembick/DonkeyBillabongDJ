@@ -22,6 +22,7 @@ import { About } from "./About";
 import { HelpCenter } from "./help/HelpCenter";
 import { WaveStylePicker } from "./WaveStylePicker";
 import { LightingWorkspace } from "./lighting/LightingWorkspace";
+import { DjLightingDashboard } from "./lighting/DjLightingDashboard";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
 import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
 import { CompactDeck, DeckModeSwitch, FourDeckBar, MicroDeck, useWorkspace } from "./FourDeck";
@@ -616,6 +617,7 @@ function Stage({ mode }: { mode: LayoutMode }) {
         {four && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
         <DeckColumn side={0} variant="full" />
         <div className="center-col">
+          <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>
           <Boundary name="Waveforms"><WaveformStack orientation="vertical" /></Boundary>
           <Boundary name="Mixer"><Mixer dense /></Boundary>
         </div>
@@ -628,6 +630,7 @@ function Stage({ mode }: { mode: LayoutMode }) {
     <main className={`stage ${mode}${four ? " four" : ""}`}>
       <Boundary name="Waveforms"><WaveformStack orientation="horizontal" /></Boundary>
       <WaveResizer mode={mode} />
+      <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>
       {four && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
       <div className={`deck-row-3${four ? " four" : ""}`}>
         <DeckColumn side={0} variant={compact ? "compact" : "full"} />
@@ -696,7 +699,7 @@ function Shell() {
   // Launchpad LEDs use the same deck identity and hot cue colours as the screen.
   useEffect(() => app.launchpad.setColours({ decks: [0, 1, 2, 3].map((d) => deckTheme(d).primary), hotcues: [...HOTCUE_COLORS], stems: STEM_NAMES.map((s) => STEM_COLORS[s]) }), [app.launchpad]);
   // Opt-in Launchpad studio following (Settings → Launchpad): Production Studio vs. the DJ decks.
-  useEffect(() => app.launchpad.setActiveStudio(navigation.area === "production" ? "production" : "dj"), [app.launchpad, navigation.area]);
+  useEffect(() => app.launchpad.setActiveStudio(navigation.area === "production" ? "production" : navigation.area === "lighting" ? "lighting" : "dj"), [app.launchpad, navigation.area]);
   const workspace = useWorkspace();
   const libraryH = layout.libraryHeight[layout.mode];
   useStageFit(appRef, libraryH ? Math.min(MIN_LIBRARY_H, libraryH) : MIN_LIBRARY_H, layout.waveHeight[waveKey(layout.mode, workspace.deckMode)] ?? 0);

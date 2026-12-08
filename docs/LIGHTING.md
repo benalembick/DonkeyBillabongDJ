@@ -2,7 +2,86 @@
 
 DonkeyBillabongDJ can drive DMX lighting directly, with no separate lighting software. The workflow follows QLC+: a fixture patch, universes with inputs and outputs, a simple desk, and a Virtual Console. It's all built around one DMX engine, so scenes, chases, MIDI control and DJ-aware (Auto DJ) lighting can be added later without rebuilding anything.
 
-Open it from **Lighting** in the main navigation. It replaces the library area, so the decks stay visible, and it has four tabs: **Virtual Console | DMX Desk | Fixtures | Inputs / Outputs**. The **MASTER** fader and **BLACKOUT** button sit in the Lighting bar on every tab.
+Open it from **Lighting** in the main navigation. It replaces the library area, so the decks stay visible, and it has seven tabs: **Virtual Console | Performance | Show Studio | DJ Integration | DMX Desk | Fixtures | Inputs / Outputs**. The **MASTER** fader and **BLACKOUT** button sit in the Lighting bar on every tab, with state chips (BLACKOUT ACTIVE, PREVIEW, FROZEN, MANUAL, OUTPUT ARMED/DISARMED).
+
+**Launchpad lighting control (Phase L1)** adds fixture groups, colours and palettes, scenes, a preview mode, output arming, freeze, a maximum-output limit and a no-rapid-flashing switch, played from a Novation Launchpad MK2 (five lighting profiles) or any mapped controller. See [architecture/lighting-performance-integration.md](architecture/lighting-performance-integration.md) and [user-guides/launchpad-lighting-guide.md](user-guides/launchpad-lighting-guide.md). Two behaviour changes to know:
+- **Output arming.** DMX is only transmitted while the output is ARMED. Setups saved before L1 start armed (as before); new setups start disarmed (Performance → Output & Safety → *Arm at start*).
+- **Layers.** A new `perform` layer claims (LTP) the channels the performance controls set, so a chosen colour isn't HTP-mixed with the desk or sound-to-light; AUTO / release gives them back.
+
+**Advanced lighting performance (Phase L2)** adds effects (34, latched or held, on the master deck's beat), fixture parameters from the definitions (colour-wheel slots, gobos, prism, zoom, focus, iris, frost, white / amber / UV / colour temperature), calibrated moving-head control (positions, patterns, presets — nothing moves until a head's calibration is enabled), effect presets and six more Launchpad profiles. Fixture-definition additions: channel types `goboRotation`, `prism`, `prismRotation`, `zoom`, `focus`, `iris`, `frost`, `colorTemp`, `maintenance` (reset / lamp — never sent), slot colours from QLC+ capabilities, reversed ranges and pan/tilt-speed hints. With *Disable rapid flashing* on, the transmitted light channels are also rate-limited (full swing ≥ 0.25 s).
+
+**Intelligent music-reactive lighting (Phase L3)** adds three sections to Performance: **Music reactive**, **Reactive
+mappings** and **Director**.
+
+* **Music analysis.**
+  * The analysis is shared and taken from what the audience hears: the master by default, or a deck, the dominant
+    deck, the Sampler / Production bus, the Looper or the microphone. Headphone cue audio is never used.
+  * It covers 8 frequency bands, the existing separated stems (only while they're audible) and master-deck timing
+    with phrases.
+  * Sections come from your confirmations or the track analysis.
+  * Energy has five states with hysteresis.
+  * Builds, drops and breakdowns come from known sections, or are inferred live and labelled as detected after they
+    happen.
+  * Every value shows its source and confidence.
+* **Reactive mappings.** Mappings connect a sound to a light parameter on chosen fixtures, using a visual editor,
+  presets, priorities, labelled fallbacks and a preview-only test.
+* **Lighting Director.**
+  * The Director is rule-based, not a trained model, and shows its reasons.
+  * It has four modes (Manual, Suggest, Assisted, Automatic) and 14 editable, importable styles.
+  * It assigns looks to sections and chooses from your existing palettes, effects and scenes.
+* **Stopped and silence behaviour.** Configurable; the default keeps the last tempo, and blackout happens only if you
+  choose it.
+* **Per-track preferences.** Saved in the track's preparation data.
+* **Overrides.** A manual change while automation runs becomes a per-parameter override, until released.
+* **Launchpad.** Six new Launchpad profiles.
+* **Rapid-flashing guard.** With *Disable rapid flashing* on, the guard now also limits alternating colours and many
+  fixtures changing together, to about 2½ flashes a second. This is a rate limit, not a certified photosensitivity
+  safeguard. Since Phase L4 it is **on by default for new setups** (see below).
+* **Start-up.** Nothing reactive runs at start-up: the Director starts in Manual and the mappings start off.
+* **Configuration.** It is stored in the lighting config's `performance.intelligence`.
+
+See the architecture document's Phase L3 part.
+
+**Lighting Show Studio (Phase L4)** adds the **Show Studio** tab, with five panels: **Library**, **Sequencer**,
+**Arrangement**, **Clip Launcher** and **Recorder**.
+
+* **Step patterns and chains.** Up to 8 lanes and 64 steps, launched live and quantised to the master deck.
+* **Arranged shows.** Shows have colour, brightness, scene, effect, pattern, movement, parameter, reactive and
+  Director clips, plus automation lanes. A show can be standalone (own tempo or the master deck), follow a track, or
+  be a live show.
+* **Clip launcher.** A grid of tracks × rows with per-slot timing, loop / one-shot and follow actions.
+* **Live recorder.** It records what you do as lighting actions, never DMX values, arming, blackout or safety
+  changes. Modes are live capture, overdub, replace and automation, plus "capture the last minute".
+* **Show library.** Categories, tags, search, track association and missing-resource warnings, plus versioned JSON
+  export / import with group remapping and capability reports. Importing never overwrites, never plays, never arms
+  output and never changes fixture addresses.
+* **Templates.** Nine conservative templates with generic roles and no fixtures until remapped; no strobe, no laser.
+* **Rehearsal.** An isolated preview and rehearsal, with an explicit GO LIVE.
+* **Controllers.** Six new Launchpad profiles, and catalogue actions for MIDI Learn and keyboard mappings.
+* **The DJ decks.** The lighting show transport never starts, stops or seeks a DJ deck.
+* **Behaviour change: rapid flashing.** *Disable rapid flashing* is now **on for new setups**. Existing setups keep
+  their stored choice; one that still allows flashing shows a one-time notice at the top of the Lighting workspace,
+  offering **Disable rapid flashing** or **Keep flashing allowed**. It remains a best-effort restriction, not
+  certified photosensitivity protection.
+
+See [architecture/lighting-show-studio.md](architecture/lighting-show-studio.md).
+
+**DJ ↔ lighting integration (Phase L5)** adds the **DJ Integration** tab. Everything in it is **off by default** and nothing in it arms output.
+
+* **Auto DJ lighting.** Six modes: off, track preferences, track shows, intelligent, set show and hybrid. The lighting follows the real Auto DJ transition (queued, running, held, resumed, completed, cancelled or taken over) using 13 transition presets. Continuous parameters blend; wheel slots, gobos, effects and scenes switch once; moving heads are handed over, never mixed. Brightness never drops below 35 %. **Lighting-only** hold, resume, release and finish never touch the audio transition.
+* **Cross-deck and four-deck focus.** The lighting can follow the master deck, the loudest deck, a pair, all playing decks, or per-group decks, weighted by what the audience hears.
+* **Transition Lab lighting.** Saved transitions can carry lighting lanes. Lab previews rehearse that lighting in the lighting preview only.
+* **DJ performance triggers.** Hot cue, loop, roll, beat jump, effect, sampler, stem, section, track and crossfader events can drive a look, dim, scene, Director style, reactive depth or effect intensity. Each trigger has quantised starts, cooldowns (minimum 250 ms), fades (minimum 120 ms) and at most 12 accents at once. Triggers are created disabled.
+* **AI Set Studio set lighting and Blend Steering Group lighting.** Generated set shows are ordinary, editable track shows that follow the deck that actually plays each track.
+* **Ownership.** A precedence list shows what drives the lighting: blackout, then manual overrides, then triggers, then transitions, then shows, then Director / reactive, then the desk.
+* **Rehearsal mode.** Everything the integration does is heard in the preview only.
+* **Combined DJ + lighting recording.** A DJ event timeline plus a semantic lighting take, replayed in the preview. **The app has no DJ mix audio recorder, so audio isn't recorded.**
+* **Latency calibration.** Timing diagnostics (jitter, missed frames, scheduler delay), per-protocol / per-universe output delay, and a slow bar-locked test pulse. The delay only advances content known ahead of time; live-detected events can't be sent early.
+* **Dashboard.** A collapsible strip in the DJ workspace while the integration is on.
+* **Event detection.** Live musical event detection was corrected (absolute level and bass evidence, confidence classes). It is validated on synthetic material only.
+* **Editing.** The Show Studio arrangement has drag-and-drop clip and keyframe editing.
+
+See [architecture/dj-lighting-integration.md](architecture/dj-lighting-integration.md).
 
 ## Architecture
 
@@ -11,7 +90,9 @@ Control sources                          DmxEngine (src/lighting/DmxEngine.ts)
   DMX Desk ─────────── layer "desk"  ──►  universe → channel (1–512) → value (0–255)
   Sound-to-Light ───── layer "sound" ──►  · output = HTP merge of all layers
   Art-Net input ────── layer "input" ──►  · grand master scales light-output channels only
-  later: scenes, chases, MIDI,           · blackout zeroes the output, layers untouched
+  Launchpad / performance ─ "perform" ─►  · claims (LTP) by priority: identify > perform > sound
+  identification ──────── "identify" ─►  · freeze holds the merged look
+  later: chases, Auto DJ lighting        · blackout zeroes the output, layers untouched
   Auto DJ lighting → more layers                     │ compute() at 40 Hz
                                                      ▼
 Fixture patch (fixtures.ts)            Output providers (one per universe)
@@ -27,6 +108,7 @@ Fixture patch (fixtures.ts)            Output providers (one per universe)
   - `lighting.blackout`, `lighting.master`, `lighting.desk.clear`
   - `lighting.sound.enable`, `lighting.sound.beatFlash`, `lighting.sound.downbeatAccent`
   - `lighting.sound.brightness`, `lighting.sound.sensitivity`, `lighting.sound.speed`
+  - Phase L1: `lighting.blackout.on` / `.off`, `lighting.output.arm` / `.disarm`, `lighting.freeze`, `lighting.master.up` / `.down`, and the "Lighting performance" group (groups, colours, palettes, levels, scenes, preview, manual) — see [CONTROLLER-MAPPINGS.md](CONTROLLER-MAPPINGS.md)
 
 ## Inputs / Outputs
 
@@ -39,7 +121,7 @@ Fixture patch (fixtures.ts)            Output providers (one per universe)
 | None | — | Disabled |
 
 - **Input:** Art-Net. Received ArtDmx for a chosen port-address feeds the universe's input layer.
-- **Refresh:** frames go out when values change, with a keep-alive at least once a second.
+- **Refresh:** frames go out when values change, with a keep-alive at least once a second — only while the output is **armed** (Phase L1). Disarming sends one dark frame (exit behaviour "DMX output → 0") or just stops ("Hold last look").
 - **Exit behaviour** (default **DMX output → 0**): on quit, network outputs are zeroed three times before the app exits, and USB gets a zero frame. The alternative is **Hold last look**.
 - **Browser version:** browsers can't send UDP, so Art-Net and sACN show as unavailable there and need the desktop app.
 - **USB port choice:** the app picks the interface automatically, and only FTDI-based or DMX-named USB serial ports; it never opens an arbitrary COM port. There's no port-picker yet if several interfaces are connected.
@@ -183,7 +265,6 @@ Not tested with real hardware here: a physical Art-Net/sACN node and a USB DMX P
 
 ## Next steps
 
-**Scenes, Chases and BPM Sync** fit straight into this design:
-- A scene is a stored layer.
+**Scenes** are implemented (Phase L1) as stored performance-layer states — see the Lighting Performance docs. **Chases and BPM Sync** fit straight into this design:
 - A chase steps scenes on `beat`/`bar` events from the deck's grid, e.g. a 4-colour chase locked to 128 BPM.
-- Auto DJ can later pick scenes from the track's analysed sections (build-ups, drops, breakdowns) and phrase boundaries, and prepare the next deck's lighting before the transition.
+- Section-aware looks (build-ups, drops, breakdowns, phrase boundaries) now exist through the L3 Lighting Director and section looks. Auto DJ integration — preparing the next deck's lighting before a transition — is planned for L5 (see the lighting roadmap).

@@ -50,6 +50,12 @@ export interface TrackPreparation {
   setOverrides?: TrackOverrides;
   /** AI Set Studio Phase 2: generated hot cue suggestions (staging — separate from `cues`) and mix regions. */
   autoCues?: CueSuggestionSet;
+  /**
+   * Lighting Phase L3: per-track lighting preferences and user-confirmed sections (absent = none).
+   * Shape: TrackLightingMeta (src/lighting/intelligence/types.ts); kept loose here so preparation doesn't
+   * depend on the lighting module. Sanitised when read.
+   */
+  lighting?: Record<string, unknown>;
 }
 export interface WaveformRecord {
   schemaVersion: number;

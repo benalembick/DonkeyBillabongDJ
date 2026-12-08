@@ -6,6 +6,9 @@
 | 2A | Beat jump, slip, beat rolls, deck effects, Four Deck and Beat Roll profiles, shared performance timing | **Implemented** — physical checklist §G outstanding |
 | 2B | Stems Performance, stem swapping, blend presets, Stem Mixer, stem send FX, quantised-action scheduler | **Implemented** — physical checklist §H outstanding |
 | 2C | Hardware Mixer and Audio Control: scheduler fix, channel pan, mixer registry, virtual faders, six mixer profiles, pad meters | **Implemented** — physical checklist §I outstanding |
+| L1 | Lighting: core Launchpad lighting control (see the [lighting roadmap](lighting-development-roadmap.md)) | **Implemented** — physical checklist §J outstanding |
+| L2–L4 | Lighting: advanced performance, reactive, Show Studio profiles | **Implemented** — physical checklists §K–§M outstanding |
+| L5 | Six hybrid DJ + lighting profiles (Hybrid category, selector page 6), Auto DJ / DJ-lighting / set-lighting pad actions ([dj-lighting-integration.md](../architecture/dj-lighting-integration.md) §9) | **Implemented** — physical checklist §N outstanding |
 | 2D | Intelligent Mixing | Planned |
 | 2E | Performance Timing and Sampling | Planned |
 | 3 | Production and Live Looping | Planned |
@@ -103,6 +106,10 @@ Studio effect/harmony pages. The MK2 has no velocity: fixed per-pad velocity, an
 buttons, clip recording, performance capture to the arrangement); **zones** — `ProfileBank.zones[]`, rectangles each
 with its own adapter and bank, e.g. top-left 4 × 4 hot cues, top-right samples, bottom-left looping, bottom-right
 stems/FX; shareable templates = exported profiles with zones (same import validator).
+
+**L5 note:** Hybrid Creative Performance already arranges four fixed quadrants (DJ, Sampler, Live Looper, lighting)
+using ordinary pads, with no zone model. Users customise it by copying and editing the profile. Real `zones[]` (with
+per-zone banks) and Live Looper pad actions remain Phase 3/4 work.
 
 **Acceptance:** clip launch exact to the bar on the audio clock; queued clips flash amber; scenes launch atomically;
 zones validate and persist; each zone's LEDs come only from its own adapter.

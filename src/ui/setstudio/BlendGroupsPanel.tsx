@@ -9,6 +9,7 @@ import { MOOD_TAGS, NEXT_MOVES, type NextMove, type SetTrack } from "../../setst
 import { curveFromEnergies, fromEnergy } from "../../setstudio/curves";
 import type { CandidateScore } from "../../setstudio/scoring";
 import { openStudio } from "./nav";
+import type { BlendGroupLighting } from "../../lighting/integration/types";
 
 function useGroups() {
   const app = useApp();
@@ -81,6 +82,31 @@ function GroupEditor({ g, onDelete }: { g: BlendGroup; onDelete: () => void }) {
         <label>Order <select value={g.orderingMode} onChange={(e) => up({ orderingMode: e.target.value as BlendGroup["orderingMode"] })} aria-label="Ordering"><option value="flexible">Flexible — pick live</option><option value="ordered">Ordered sequence</option><option value="suggested">Suggested order (you decide)</option></select></label>
       </div>
       <div className="ss-mood-pick">{MOOD_TAGS.map((m) => <button key={m} className={`tiny${g.moods.includes(m) ? " on" : ""}`} onClick={() => up({ moods: g.moods.includes(m) ? g.moods.filter((x) => x !== m) : [...g.moods, m] })}>{m}</button>)}</div>
+      <GroupLighting g={g} onChange={(lighting) => up({ lighting })} />
+    </div>
+  );
+}
+
+/** Lighting Phase L5C: optional lighting for transitions between this group's tracks (never arms output). */
+function GroupLighting({ g, onChange }: { g: BlendGroup; onChange: (l: BlendGroupLighting) => void }) {
+  const app = useApp();
+  const l: BlendGroupLighting = g.lighting ?? { enabled: false, presetId: "smooth-colour", colour: "preset", brightness: "preset", effects: "preset", reactive: "preset", movement: "preset", directorStyle: null, triggers: "normal" };
+  const set = (p: Partial<BlendGroupLighting>) => onChange({ ...l, ...p });
+  const sel = <K extends keyof BlendGroupLighting>(k: K, label: string, opts: [string, string][]) => (
+    <label>{label} <select value={String(l[k] ?? "")} onChange={(e) => set({ [k]: e.target.value } as Partial<BlendGroupLighting>)} disabled={!l.enabled}>{opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+  );
+  return (
+    <div className="ss-gprops ss-glight">
+      <label className="ss-inline"><input type="checkbox" checked={l.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Lighting for transitions inside this group</label>
+      <label>Preset <select value={l.presetId} onChange={(e) => set({ presetId: e.target.value })} disabled={!l.enabled}>{app.djLighting.presets().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      {sel("colour", "Colour", [["preset", "Preset"], ["blend", "Blend"], ["exchange", "Exchange at midpoint"], ["hold", "Hold outgoing"]])}
+      {sel("brightness", "Brightness", [["preset", "Preset"], ["steady", "Steady"], ["dip", "Gentle dip"], ["lift", "Lift"]])}
+      {sel("effects", "Effects", [["preset", "Preset"], ["keep", "Keep"], ["ease", "Ease through"]])}
+      {sel("reactive", "Reactive", [["preset", "Preset"], ["keep", "Keep"], ["ease", "Ease through"]])}
+      {sel("movement", "Movement", [["preset", "Preset"], ["handover", "Handover"], ["hold", "Hold"]])}
+      <label>Director style <select value={l.directorStyle ?? ""} onChange={(e) => set({ directorStyle: e.target.value || null })} disabled={!l.enabled}><option value="">Tracks' own</option>{app.intelligentLighting.styles().map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      {sel("triggers", "DJ triggers", [["normal", "As configured"], ["suppressed", "Held back during transitions"]])}
+      <span className="hint">Used by Auto DJ lighting when both tracks are in this group and the pair has no Transition Lab lighting. Never arms output.</span>
     </div>
   );
 }

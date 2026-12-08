@@ -13,6 +13,7 @@ import { useWaveform, WaveCanvas } from "./WaveCanvas";
 import { laneAt, MAX_CUT_DB, ratesFor, type AutomationPoint, type Band, type EqMode, type SyncMode, type TransitionConfig } from "../../setstudio/transitionModel";
 import type { LabTrack } from "../../setstudio/TransitionLabService";
 import { fixGridFor } from "../gridEditorStore";
+import { TransitionLightingPanel } from "./TransitionLightingPanel";
 
 const BARS = [4, 8, 16, 32];
 const SYNC: [SyncMode, string][] = [["off", "Sync off"], ["beat", "Beat sync"], ["beat-phrase", "Beat + phrase sync"], ["manual", "Manual tempo"]];
@@ -66,6 +67,7 @@ export function TransitionLab({ request }: { request: { outRef?: string; inRef?:
         <Controls config={c.config} out={s.out} inc={s.in} />
         <Lanes config={c.config} />
       </div>
+      <TransitionLightingPanel config={c.config} outRef={s.out.ref} inRef={s.in.ref} />
       <PreviewBar />
       <SavePanel />
     </div>

@@ -790,17 +790,19 @@ export class WebAudioEngine implements AudioEngine {
   private taps = new Map<string, AnalyserNode>();
 
   /**
-   * Analyser on the master mix or a deck (after EQ/filter/FX, before the channel fader) for
-   * sound-to-light and similar consumers. Created on first use; recreated after an audio
-   * rebuild. Costs nothing on the audio thread beyond a buffer copy.
+   * Analyser on the master mix, a deck (after EQ/filter/FX, before the channel fader) or a studio bus
+   * ("studio" = Sampler + Production Studio, which share one bus; "looper") for sound-to-light and
+   * music-reactive lighting. Created on first use; recreated after an audio rebuild. Costs nothing on
+   * the audio thread beyond a buffer copy. A studio bus has no tap until that source has been opened.
    */
-  getAnalysisTap(source: "master" | number): AnalyserNode | null {
+  getAnalysisTap(source: "master" | number | StudioBus): AnalyserNode | null {
     const ctx = this.ctx;
     if (!ctx) return null;
     const key = String(source);
     const existing = this.taps.get(key);
     if (existing && existing.context === ctx) return existing;
-    const node = source === "master" ? this.masterGain : this.decks[source]?.post;
+    const bus = typeof source === "string" && source !== "master" ? this.studioBuses.get(source) : undefined;
+    const node = source === "master" ? this.masterGain : typeof source === "number" ? this.decks[source]?.post : bus && bus.sum.context === ctx ? bus.sum : null;
     if (!node) return null;
     const a = ctx.createAnalyser();
     a.fftSize = 2048;

@@ -23,6 +23,39 @@ export const PROFILE_IDS = {
   performanceMixer: "performance-mixer",
   meterBridge: "audio-meter-bridge",
   diagnostics: "hardware-diagnostics",
+  lightingDiagnostics: "lighting-diagnostics",
+  lightingPerformance: "lighting-performance",
+  lightingColours: "lighting-colours",
+  lightingDimmer: "lighting-dimmer",
+  lightingScenes: "lighting-scenes",
+  // Phase L2
+  lightingMixer: "lighting-mixer",
+  lightingEffects: "lighting-effects",
+  lightingFxMixer: "lighting-fx-mixer",
+  movingHeadPosition: "moving-head-position",
+  movingHeadPatterns: "moving-head-patterns",
+  fixtureParameters: "fixture-parameters",
+  // Phase L3
+  spectrumReactive: "spectrum-reactive",
+  stemReactive: "stem-reactive",
+  musicalStructure: "musical-structure",
+  intelligentLighting: "intelligent-lighting",
+  reactiveMixer: "reactive-mixer",
+  reactivePerformance: "reactive-performance",
+  // Phase L4
+  stepSequencer: "lighting-step-sequencer",
+  patternPerformance: "lighting-pattern-performance",
+  automation: "lighting-automation",
+  clipLauncher: "lighting-clip-launcher",
+  liveRecorder: "lighting-live-recorder",
+  showPerformance: "lighting-show-performance",
+  // Phase L5D (hybrid DJ + lighting)
+  djLighting: "dj-lighting-performance",
+  autoDjLighting: "autodj-lighting",
+  stemsLighting: "stems-lighting",
+  transitionLighting: "transition-lighting",
+  setLighting: "set-lighting-performance",
+  hybridCreative: "hybrid-creative-performance",
 } as const;
 
 /**
@@ -46,6 +79,34 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.performanceMixer]: 1,
   [PROFILE_IDS.meterBridge]: 1,
   [PROFILE_IDS.diagnostics]: 1,
+  [PROFILE_IDS.lightingDiagnostics]: 1,
+  // v2 (Phase L2): row 4 = real effects (sound-to-light toggles moved to Lighting Effects row 3).
+  [PROFILE_IDS.lightingPerformance]: 2,
+  // v2 (Phase L2): a second bank — colour-wheel slots, amber, UV, colour temperature, more saved palettes.
+  [PROFILE_IDS.lightingColours]: 2,
+  [PROFILE_IDS.lightingDimmer]: 1,
+  [PROFILE_IDS.lightingScenes]: 1,
+  [PROFILE_IDS.lightingMixer]: 1,
+  [PROFILE_IDS.lightingEffects]: 1,
+  [PROFILE_IDS.lightingFxMixer]: 1,
+  [PROFILE_IDS.movingHeadPosition]: 1,
+  [PROFILE_IDS.movingHeadPatterns]: 1,
+  [PROFILE_IDS.fixtureParameters]: 1,
+  [PROFILE_IDS.spectrumReactive]: 1,
+  [PROFILE_IDS.stemReactive]: 1,
+  [PROFILE_IDS.musicalStructure]: 1,
+  [PROFILE_IDS.intelligentLighting]: 1,
+  [PROFILE_IDS.reactiveMixer]: 1,
+  [PROFILE_IDS.reactivePerformance]: 1,
+  [PROFILE_IDS.stepSequencer]: 1,
+  [PROFILE_IDS.patternPerformance]: 1,
+  [PROFILE_IDS.automation]: 1,
+  [PROFILE_IDS.djLighting]: 1,
+  [PROFILE_IDS.autoDjLighting]: 1,
+  [PROFILE_IDS.stemsLighting]: 1,
+  [PROFILE_IDS.transitionLighting]: 1,
+  [PROFILE_IDS.setLighting]: 1,
+  [PROFILE_IDS.hybridCreative]: 1,
 };
 
 /** Loop lengths on DJ Performance rows 3–4 (⅛ … 16 beats) — also the roll row lengths. */
@@ -535,9 +596,1036 @@ export function meterBridgeProfile(): LaunchpadProfile {
     [{ name: "Meters", pads, side, rows: ["0 dBFS — clip", "−3 dBFS", "−6 dBFS", "−12 dBFS", "−21 dBFS", "−30 dBFS", "−39 dBFS", "−48 dBFS"] }]);
 }
 
-/** Profile categories (selector pages and the profile list): page 1 = DJ, Sampler and Stems, page 2 = Mixer + Diagnostics. */
-export type ProfileCategory = "dj" | "sampler" | "stems" | "mixer" | "production" | "diagnostics";
-export const CATEGORY_LABELS: Record<ProfileCategory, string> = { dj: "DJ", sampler: "Sampler", stems: "Stems", mixer: "Mixer", production: "Production", diagnostics: "Diagnostics" };
+// ───────────── Phase L1: lighting profiles (src/controllers/launchpad/lightingActions.ts) ─────────────
+
+const lc = (control: string): ActionBinding => ({ action: "lighting.control", params: { control } });
+/** Blackout on every lighting profile: press = ON instantly; Mixer + press = release (deliberate). */
+const blackoutPad = (): PadAssignment => ({ ...lc("blackout.on"), modifier: lc("blackout.off") });
+/** Output: press = DISARM (the safe direction); Mixer + press = ARM (deliberate). */
+const outputPad = (): PadAssignment => ({ ...lc("output.disarm"), modifier: lc("output.arm") });
+const groupPad = (group: number, bank: "bank" | "fixed" = "bank"): PadAssignment => ({ action: "lighting.group", params: { group, bank, mode: "only" }, modifier: { action: "lighting.group", params: { group, bank, mode: "toggle" } } });
+const LIGHT_LEVELS = [0, 15, 30, 45, 60, 75, 90, 100];
+
+/** Lighting Performance: colours, palettes, groups, effects, timing, levels, scenes, global controls. `version` 1 = the Phase L1 layout. */
+export function lightingPerformanceProfile(version = FACTORY_VERSIONS[PROFILE_IDS.lightingPerformance]): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "white"].forEach((colour, c) => at(0, c, { action: "lighting.colour", params: { colour } }));
+  ["warm", "cool", "pastel", "neon", "sunset", "ocean", "fire", "custom1"].forEach((palette, c) => at(1, c, { action: "lighting.palette", params: { palette } }));
+  for (let c = 0; c < 7; c++) at(2, c, groupPad(c + 1));
+  at(2, 7, groupPad(0));
+  if (version >= 2) {
+    // Row 4 (v2): real effects — static, pulse, chase, colour fade, rainbow, sweep (calibrated heads), bounce, sparkle.
+    ["static", "pulse", "chase", "colourFade", "rainbow", "sweepH", "bounce", "sparkle"].forEach((effect, c) => at(3, c, lfxPad(effect)));
+  } else {
+    // Row 4 (v1): only effects that existed (sound-to-light and its parts).
+    (["static", "sound", "beatFlash", "downbeat", "movement", "intensityDown", "intensityUp"] as const).forEach((effect, c) => at(3, c, { action: "lighting.effect", params: { effect } }));
+  }
+  // Row 5: launch timing (shared scheduler) and sound-to-light speed.
+  (["immediate", "1", "1bar", "2bar", "4bar", "8bar"] as const).forEach((quantize, c) => at(4, c, { action: "lighting.quantize", params: { quantize } }));
+  at(4, 6, { action: "lighting.effect", params: { effect: "speedDown" } });
+  at(4, 7, { action: "lighting.effect", params: { effect: "speedUp" } });
+  LIGHT_LEVELS.forEach((level, c) => at(5, c, { action: "lighting.level", params: { level } }));
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" }, modifier: { action: "lighting.scene", params: { scene: c + 1, mode: "alt" } } });
+  at(7, 0, lc("manual"));
+  at(7, 1, { ...lc("release"), modifier: lc("release.all") });
+  at(7, 2, lc("restore"));
+  at(7, 3, { ...lc("preview"), modifier: lc("preview.apply") });
+  at(7, 4, outputPad());
+  at(7, 5, lc("freeze"));
+  at(7, 6, { ...lc("fade"), modifier: lc("quantize.cycle") });
+  at(7, 7, blackoutPad());
+  const side: (PadAssignment | null)[] = [lc("restore"), { ...lc("group.bank.next"), modifier: lc("group.bank.prev") }, lc("select.all"), lc("select.clear"), lc("master.down"), lc("master.up"), { ...lc("release"), modifier: lc("release.all") }, blackoutPad()];
+  return {
+    schema: PROFILE_SCHEMA,
+    id: PROFILE_IDS.lightingPerformance,
+    name: "Lighting Performance",
+    kind: "performance",
+    factory: PROFILE_IDS.lightingPerformance,
+    factoryVersion: version,
+    colour: "#ff40ff",
+    studio: null,
+    description:
+      version >= 2
+        ? "DJ Lighting from the Launchpad. Row 1 colours · 2 palettes (last = your first saved palette) · 3 fixture groups 1–7 + All (Mixer + pad adds/removes) · 4 effects on the selection: static, pulse, chase, colour fade, rainbow, sweep (calibrated moving heads), bounce, sparkle — press = on / off, Mixer + press = while held (sound-to-light toggles are on Lighting Effects row 3) · 5 launch timing (now, beat, bar, 2/4/8 bars) and sound-to-light speed −/+ · 6 level 0–100 % · 7 scenes 1–8 (Mixer + empty pad captures) · 8 MANUAL, AUTO (release; Mixer: all), RESTORE, PREVIEW (Mixer: go live), OUTPUT (press disarms, Mixer + press ARMS), FREEZE, FADE (Mixer: timing), BLACKOUT (press = on, Mixer + press = release). Side: restore, next group bank, select all, clear, master −/+, release, blackout."
+        : "DJ Lighting from the Launchpad. Row 1 colours · 2 palettes (last = your first saved palette) · 3 fixture groups 1–7 + All (Mixer + pad adds/removes) · 4 existing effects: static, sound-to-light, beat pulse, downbeat accent, moving heads, brightness −/+ · 5 launch timing (now, beat, bar, 2/4/8 bars) and speed −/+ · 6 level 0–100 % · 7 scenes 1–8 (Mixer + empty pad captures) · 8 MANUAL, AUTO (release; Mixer: all), RESTORE, PREVIEW (Mixer: go live), OUTPUT (press disarms, Mixer + press ARMS), FREEZE, FADE (Mixer: timing), BLACKOUT (press = on, Mixer + press = release). Side: restore, next group bank, select all, clear, master −/+, release, blackout.",
+    banks: [{ name: "Performance", pads, side, rows: ["Colours", "Palettes", "Groups · All", version >= 2 ? "Effects" : "Effects (existing)", "Timing · speed", "Level 0–100 %", "Scenes 1–8", "Manual · Auto · Restore · Preview · Output · Freeze · Fade · Blackout"] }],
+  };
+}
+
+/** Lighting Colours: 32 colours, 16 palettes, groups, fade / white / restore options; v2 adds the "Wheel · special" bank. */
+export function lightingColoursProfile(version = FACTORY_VERSIONS[PROFILE_IDS.lightingColours]): LaunchpadProfile {
+  const pads = emptyPads();
+  const colours = ["red", "orange", "amber", "yellow", "lime", "green", "mint", "cyan", "turquoise", "sky", "blue", "indigo", "violet", "purple", "magenta", "pink", "warm-white", "neutral-white", "cool-white", "white", "rose", "coral", "gold", "chartreuse", "emerald", "teal", "azure", "lavender", "deep-red", "deep-blue", "uv-purple", "off"];
+  colours.forEach((colour, i) => (pads[i] = { action: "lighting.colour", params: { colour } }));
+  const palettes = ["fire", "ocean", "neon", "sunset", "ice", "tropical", "underground", "festival", "warm-ambient", "cool-ambient", "monochrome", "warm", "cool", "pastel", "custom1", "custom2"];
+  palettes.forEach((palette, i) => (pads[32 + i] = { action: "lighting.palette", params: { palette } }));
+  for (let c = 0; c < 7; c++) pads[48 + c] = groupPad(c + 1);
+  pads[55] = groupPad(0);
+  pads[56] = { ...lc("fade"), modifier: lc("quantize.cycle") };
+  pads[57] = { action: "lighting.colour", params: { colour: "warm-white" } };
+  pads[58] = { action: "lighting.colour", params: { colour: "cool-white" } };
+  pads[59] = { ...lc("release"), modifier: lc("release.all") };
+  pads[60] = lc("restore");
+  pads[61] = { ...lc("preview"), modifier: lc("preview.apply") };
+  pads[62] = lc("manual");
+  pads[63] = blackoutPad();
+  const side: (PadAssignment | null)[] = [1, 2, 3, 4, 5, 6].map((n) => ({ action: "lighting.colour", params: { colour: `custom${n}` } }) as PadAssignment);
+  side.push({ ...lc("group.bank.next"), modifier: lc("group.bank.prev") }, blackoutPad());
+  return {
+    schema: PROFILE_SCHEMA,
+    id: PROFILE_IDS.lightingColours,
+    name: "Lighting Colours",
+    kind: "performance",
+    factory: PROFILE_IDS.lightingColours,
+    factoryVersion: version,
+    colour: "#ff9020",
+    studio: null,
+    description:
+      version >= 2
+        ? "Colours for the selected fixtures. Rows 1–4: 32 colours (whites light an RGBW fixture's white channel too; colour-wheel fixtures take the nearest documented slot, marked approximate) · rows 5–6: 16 palettes (spread in patch order; the last two are your saved palettes 1–2) · row 7: groups 1–7 + All · row 8: FADE time (Mixer: launch timing), warm white, cool white, AUTO (release; Mixer: all), RESTORE, PREVIEW (Mixer: go live), MANUAL, BLACKOUT. Side 1–6: your saved colours 1–6; side 7: next group bank; side 8: blackout. ▼ Bank 2 (wheel · special): colour-wheel slots 1–16, amber, UV (capped by the UV limit) and colour temperature levels, your saved palettes 3–10, groups, controls."
+        : "Colours for the selected fixtures. Rows 1–4: 32 colours (whites light an RGBW fixture's white channel too) · rows 5–6: 16 palettes (spread in patch order; the last two are your saved palettes 1–2) · row 7: groups 1–7 + All · row 8: FADE time (Mixer: launch timing), warm white, cool white, AUTO (release; Mixer: all), RESTORE, PREVIEW (Mixer: go live), MANUAL, BLACKOUT. Side 1–6: your saved colours 1–6; side 7: next group bank; side 8: blackout.",
+    banks: [{ name: "Colours", pads, side, rows: ["Colours 1–8", "Colours 9–16", "Whites · more", "More colours", "Palettes 1–8", "Palettes 9–16", "Groups · All", "Fade · whites · Auto · Restore · Preview · Manual · Blackout"] }, ...(version >= 2 ? [lightingColoursSpecialBank()] : [])],
+  };
+}
+
+/** Lighting Colours bank 2 (v2): colour-wheel slots, amber / UV / colour-temperature levels, more palettes. */
+function lightingColoursSpecialBank(): ProfileBank {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let i = 0; i < 16; i++) at(Math.floor(i / 8), i % 8, optionPad("colorWheel", i + 1));
+  // Horizontal level rows: pad c = 0 % … 100 % (the lighting.param fader's positions).
+  for (let c = 0; c < 8; c++) at(2, c, paramPad("amber", c));
+  for (let c = 0; c < 8; c++) at(3, c, paramPad("uv", c));
+  for (let c = 0; c < 8; c++) at(4, c, paramPad("colorTemp", c));
+  for (let c = 0; c < 8; c++) at(5, c, { action: "lighting.palette", params: { palette: `custom${c + 3}` } });
+  for (let c = 0; c < 7; c++) at(6, c, groupPad(c + 1));
+  at(6, 7, groupPad(0));
+  at(7, 0, { action: "lighting.paramControl", params: { param: "colorWheel", op: "reset" }, modifier: paramCtl("colorWheel", "release") });
+  at(7, 1, paramCtl("amber", "release"));
+  at(7, 2, paramCtl("uv", "release"));
+  at(7, 3, paramCtl("colorTemp", "release"));
+  at(7, 4, { ...lc("fade"), modifier: lc("quantize.cycle") });
+  at(7, 5, { ...lc("preview"), modifier: lc("preview.apply") });
+  at(7, 6, lc("manual"));
+  at(7, 7, blackoutPad());
+  const side: (PadAssignment | null)[] = [7, 8].map((n) => ({ action: "lighting.colour", params: { colour: `custom${n}` } }) as PadAssignment);
+  side.push(lc("select.all"), lc("select.clear"), { ...lc("release"), modifier: lc("release.all") }, lc("restore"), { ...lc("group.bank.next"), modifier: lc("group.bank.prev") }, blackoutPad());
+  return { name: "Wheel · special", pads, side, rows: ["Colour wheel 1–8", "Colour wheel 9–16", "Amber 0–100 %", "UV 0–100 % (limited)", "Colour temperature", "Saved palettes 3–10", "Groups · All", "Wheel default · amber / UV / CT auto · fade · preview · manual · blackout"] };
+}
+
+/** Lighting Dimmer: group / fixture level faders + the grand master. */
+export function lightingDimmerProfile(): LaunchpadProfile {
+  const bank = (name: string, target: "group" | "fixture", first: number): ProfileBank => {
+    const pads = emptyPads();
+    const fader = (col: number, t: string, index: number) => {
+      for (let r = 0; r < GRID_SIZE; r++) {
+        const pad = GRID_SIZE - 1 - r;
+        pads[r * GRID_SIZE + col] = { action: "lighting.fader", params: { target: t, index, pad, mode: "set" }, modifier: { action: "lighting.fader", params: { target: t, index, pad, mode: "fine" } } };
+      }
+    };
+    for (let c = 0; c < 7; c++) fader(c, target, first + c);
+    fader(7, "master", 1);
+    const side: (PadAssignment | null)[] = [];
+    for (let c = 0; c < 7; c++)
+      side.push(target === "group" ? { action: "lighting.groupMute", params: { group: first + c, bank: "fixed" } } : { action: "lighting.fixture", params: { fixture: first + c, mode: "select" } });
+    side.push(blackoutPad());
+    return { name, pads, side, rows: ["100 %", "90 %", "75 %", "60 %", "45 %", "30 %", "15 %", "0 %"] };
+  };
+  return {
+    schema: PROFILE_SCHEMA,
+    id: PROFILE_IDS.lightingDimmer,
+    name: "Lighting Dimmer",
+    kind: "performance",
+    factory: PROFILE_IDS.lightingDimmer,
+    factoryVersion: FACTORY_VERSIONS[PROFILE_IDS.lightingDimmer],
+    colour: "#ffd060",
+    studio: null,
+    description:
+      "Eight faders: columns 1–7 = fixture groups on group pads 1–7 (▼: pads 8–14, then fixtures 1–7 and 8–14 in patch order), column 8 = the grand master (its top pad = the configured maximum output). Bottom pad = 0 %, top = 100 %; Mixer + pad = small step. A group whose fixtures differ shows its range in amber. Side 1–7: hold that group dark (fixture banks: select it); side 8: blackout. The master scales the output — it never changes the stored levels.",
+    banks: [bank("Groups 1–7", "group", 1), bank("Groups 8–14", "group", 8), bank("Fixtures 1–7", "fixture", 1), bank("Fixtures 8–14", "fixture", 8)],
+  };
+}
+
+/** Lighting Scenes: 64 scene pads per bank (two banks). */
+export function lightingScenesProfile(): LaunchpadProfile {
+  const bank = (name: string, first: number): ProfileBank => {
+    const pads = emptyPads();
+    for (let i = 0; i < PAD_COUNT; i++) pads[i] = { action: "lighting.scene", params: { scene: first + i, mode: "launch" }, modifier: { action: "lighting.scene", params: { scene: first + i, mode: "alt" } } };
+    const side: (PadAssignment | null)[] = [lc("scene.prev"), lc("scene.next"), lc("restore"), { ...lc("preview"), modifier: lc("preview.apply") }, lc("quantize.cycle"), lc("freeze"), { ...lc("release.all") }, blackoutPad()];
+    return { name, pads, side };
+  };
+  return {
+    schema: PROFILE_SCHEMA,
+    id: PROFILE_IDS.lightingScenes,
+    name: "Lighting Scenes",
+    kind: "performance",
+    factory: PROFILE_IDS.lightingScenes,
+    factoryVersion: FACTORY_VERSIONS[PROFILE_IDS.lightingScenes],
+    colour: "#30e0ff",
+    studio: null,
+    description:
+      "64 scene pads (▼: scenes 65–128). Press = launch at the launch timing (queued = amber flashing; press again to cancel). Mixer + empty pad = capture the current look into it; Mixer + saved scene = preview it (never reaches the fixtures). Bright = active, red = it refers to fixtures that no longer exist. Rename, replace and delete in Lighting → Performance. Side: previous / next scene, restore, preview (Mixer: go live), timing, freeze, release all, blackout.",
+    banks: [bank("Scenes 1–64", 1), bank("Scenes 65–128", 65)],
+  };
+}
+
+/** Lighting Diagnostics: one pad per patched fixture; identify safely. */
+export function lightingDiagnosticsProfile(): LaunchpadProfile {
+  const bank = (name: string, first: number): ProfileBank => {
+    const pads = emptyPads();
+    for (let i = 0; i < PAD_COUNT; i++) pads[i] = { action: "lighting.fixture", params: { fixture: first + i, mode: "select" }, modifier: { action: "lighting.fixture", params: { fixture: first + i, mode: "identify" } } };
+    const side: (PadAssignment | null)[] = [lc("identify.stop"), outputPad(), lc("select.clear"), null, null, null, null, blackoutPad()];
+    return { name, pads, side };
+  };
+  return {
+    schema: PROFILE_SCHEMA,
+    id: PROFILE_IDS.lightingDiagnostics,
+    name: "Lighting Diagnostics",
+    kind: "performance",
+    factory: PROFILE_IDS.lightingDiagnostics,
+    factoryVersion: FACTORY_VERSIONS[PROFILE_IDS.lightingDiagnostics],
+    colour: "#60c060",
+    studio: null,
+    description:
+      "One pad per patched fixture in patch order (▼: 65–128). Green = its universe is sending, amber = no definition, red = address conflict or output error, violet = laser, grey = no output, white = selected. Press = select (details in Tools → Launchpad → Lighting; no output change). Mixer + pad = identify: a low, steady light for 15 s — only with the output armed, never flashing or moving. Side 1: stop identifying; 2: OUTPUT (press disarms, Mixer + press arms); 3: clear selection; 8: blackout. Opening this profile changes nothing on the rig.",
+    banks: [bank("Fixtures 1–64", 1), bank("Fixtures 65–128", 65)],
+  };
+}
+
+// ───────────── Phase L2: advanced lighting profiles ─────────────
+
+const lfxPad = (effect: string): PadAssignment => ({ action: "lighting.fx", params: { effect, mode: "latch" }, modifier: { action: "lighting.fx", params: { effect, mode: "hold" } } });
+const fxParamPad = (key: string, pad: number): PadAssignment => ({ action: "lighting.fxParam", params: { key, pad, mode: "set" }, modifier: { action: "lighting.fxParam", params: { key, pad, mode: "fine" } } });
+const paramPad = (param: string, pad: number): PadAssignment => ({ action: "lighting.param", params: { param, pad, mode: "set" }, modifier: { action: "lighting.param", params: { param, pad, mode: "fine" } } });
+const optionPad = (param: string, option: number): PadAssignment => ({ action: "lighting.option", params: { param, option } });
+const paramCtl = (param: string, op: string): ActionBinding => ({ action: "lighting.paramControl", params: { param, op } });
+const FADER_ROWS = ["Top (100 %)", "", "", "", "", "", "", "Bottom (0 %)"];
+/** Vertical faders: column c = params[c]; row 0 = top pad. */
+function paramFaders(pads: (PadAssignment | null)[], cols: readonly string[], pad: (param: string, p: number) => PadAssignment): void {
+  cols.forEach((param, col) => {
+    for (let r = 0; r < GRID_SIZE; r++) pads[r * GRID_SIZE + col] = pad(param, GRID_SIZE - 1 - r);
+  });
+}
+const lpProfile = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({
+  schema: PROFILE_SCHEMA,
+  id,
+  name,
+  kind: "performance",
+  factory: id,
+  factoryVersion: FACTORY_VERSIONS[id],
+  colour,
+  studio: null,
+  description,
+  banks,
+});
+const lightingSide = (): (PadAssignment | null)[] => [lc("select.all"), lc("select.clear"), { ...lc("release"), modifier: lc("release.all") }, { ...lc("preview"), modifier: lc("preview.apply") }, lc("manual"), lc("master.down"), lc("master.up"), blackoutPad()];
+
+/** Lighting Mixer: parameter faders on pages (colour mix, beam / position). */
+export function lightingMixerProfile(): LaunchpadProfile {
+  const page = (name: string, cols: readonly string[]): ProfileBank => {
+    const pads = emptyPads();
+    paramFaders(pads, cols, paramPad);
+    return { name, pads, side: lightingSide(), rows: FADER_ROWS };
+  };
+  return lpProfile(
+    PROFILE_IDS.lightingMixer,
+    "Lighting Mixer",
+    "#ffb000",
+    "Parameter faders for the selected fixtures (eight columns, bottom = 0 %, top = 100 % of each fixture's documented range; Mixer + pad = small step; amber = the fixtures differ). Page 1: brightness, red, green, blue, white, amber, UV (capped by the UV limit), colour temperature. ▼ Page 2: zoom, focus, iris, frost, movement-speed channel, pan, tilt (calibrated heads only), brightness. Fixtures without a parameter are skipped; a column with no supporting fixture stays dark. Side: select all, clear, AUTO (Mixer: all), PREVIEW (Mixer: go live), MANUAL, master −/+, blackout.",
+    [page("Colour mix", ["dimmer", "red", "green", "blue", "white", "amber", "uv", "colorTemp"]), page("Beam · position", ["zoom", "focus", "iris", "frost", "movementSpeed", "pan", "tilt", "dimmer"])],
+  );
+}
+
+/** Lighting Effects: colour / brightness / combined effects, speed, intensity, spread, groups, controls. */
+export function lightingEffectsProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  ["static", "colourFade", "colourCycle", "rainbow", "alternate", "gradient", "paletteChase", "colourWave"].forEach((e, c) => at(0, c, lfxPad(e)));
+  ["pulse", "sine", "chase", "centreOut", "outsideIn", "bounce", "scanner", "sparkle"].forEach((e, c) => at(1, c, lfxPad(e)));
+  ["randomLevel", "buildUp", "fadeOut", "dropAccent", "mirrorChase", "altGroups"].forEach((e, c) => at(2, c, lfxPad(e)));
+  // Row 3 ends with the existing sound-to-light toggles (moved here from Lighting Performance row 4 in v2).
+  at(2, 6, { action: "lighting.effect", params: { effect: "sound" } });
+  at(2, 7, { action: "lighting.effect", params: { effect: "beatFlash" } });
+  for (let c = 0; c < 8; c++) at(3, c, fxParamPad("speed", c));
+  for (let c = 0; c < 8; c++) at(4, c, fxParamPad("intensity", c));
+  for (let c = 0; c < 8; c++) at(5, c, fxParamPad("spread", c));
+  for (let c = 0; c < 7; c++) at(6, c, groupPad(c + 1));
+  at(6, 7, groupPad(0));
+  at(7, 0, { ...lc("fx.stop"), modifier: lc("fx.stop.all") });
+  at(7, 1, lc("fx.focus.prev"));
+  at(7, 2, lc("fx.focus.next"));
+  at(7, 3, lc("fx.direction"));
+  at(7, 4, lc("fx.speed.half"));
+  at(7, 5, lc("fx.speed.double"));
+  at(7, 6, { ...lc("quantize.cycle"), modifier: lc("fade") });
+  at(7, 7, outputPad());
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), { ...lc("release"), modifier: lc("release.all") }, { ...lc("preview"), modifier: lc("preview.apply") }, lc("manual"), lc("master.down"), lc("master.up"), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.lightingEffects,
+    "Lighting Effects",
+    "#ff60c0",
+    "Effects on the selected fixtures, in time with the master deck. Press = latch on / off (at the launch timing; queued = amber flashing); Mixer + press = run while held. Row 1 colour effects: static, fade, cycle, rainbow, alternate, gradient, palette chase, colour wave · 2 brightness: pulse, wave, chase, centre-out, outside-in, bounce, scanner, sparkle · 3 combined: random, build-up, fade-out, drop accent, mirrored chase, alternating halves + sound-to-light, beat pulse · 4 speed (left = 32 beats … right = ¼ beat) · 5 intensity · 6 spread · 7 groups 1–7 + All · 8 FX STOP (Mixer: all), focus ◀ ▶, reverse, half / double speed, launch timing (Mixer: fade), OUTPUT. Rows 4–6 change the FOCUSED effect (bright = running on the selection). No effect strobes. Side: select all, clear, AUTO, PREVIEW, MANUAL, master −/+, blackout.",
+    [{ name: "Effects", pads, side, rows: ["Colour effects", "Brightness effects", "Combined · sound-to-light", "Speed", "Intensity", "Spread", "Groups · All", "Stop · focus · direction · speed · timing · output"] }],
+  );
+}
+
+/** Lighting FX Mixer: eight faders for the focused effect's settings (two pages). */
+export function lightingFxMixerProfile(): LaunchpadProfile {
+  const side = (): (PadAssignment | null)[] => [lc("fx.focus.prev"), lc("fx.focus.next"), lc("fx.direction"), { ...lc("fx.stop"), modifier: lc("fx.stop.all") }, lc("fx.speed.half"), lc("fx.speed.double"), { ...lc("preview"), modifier: lc("preview.apply") }, blackoutPad()];
+  const page = (name: string, keys: readonly string[]): ProfileBank => {
+    const pads = emptyPads();
+    paramFaders(pads, keys, fxParamPad);
+    return { name, pads, side: side(), rows: ["Top", "", "", "", "", "", "", "Bottom"] };
+  };
+  return lpProfile(
+    PROFILE_IDS.lightingFxMixer,
+    "Lighting FX Mixer",
+    "#c060ff",
+    "Faders for the FOCUSED effect (the last one started; side 1–2 change focus). Page 1: speed (bottom = 32 beats per cycle, top = ¼ beat), intensity, spread, phase, minimum, maximum, fade-in, fade-out. ▼ Page 2 (movement): size, tilt size, centre pan, centre tilt, smoothing, speed, intensity, spread. With no effect running the faders set the defaults for the next effect. Mixer + pad = half-way step. Side: focus ◀ ▶, reverse, FX STOP (Mixer: all), half / double speed, PREVIEW (Mixer: go live), blackout.",
+    [page("Effect settings", ["speed", "intensity", "spread", "phase", "min", "max", "fadeIn", "fadeOut"]), page("Movement", ["size", "sizeTilt", "centrePan", "centreTilt", "smoothing", "speed", "intensity", "spread"])],
+  );
+}
+
+/** Moving Head Position: an 8 × 8 pan / tilt surface inside the calibrated envelope. */
+export function movingHeadPositionProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  for (let r = 0; r < GRID_SIZE; r++)
+    for (let c = 0; c < GRID_SIZE; c++) pads[r * GRID_SIZE + c] = { action: "lighting.position", params: { x: c, y: GRID_SIZE - 1 - r, mode: "set" }, modifier: { action: "lighting.position", params: { x: c, y: GRID_SIZE - 1 - r, mode: "fine" } } };
+  const side: (PadAssignment | null)[] = [lc("move.centre"), lc("move.park"), lc("move.stop"), lc("select.all"), lc("select.clear"), { ...lc("release"), modifier: lc("release.all") }, outputPad(), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.movingHeadPosition,
+    "Moving Head Position",
+    "#30e060",
+    "Pan (left → right) and tilt (bottom → top) for the selected moving heads, inside each head's CALIBRATED envelope — uncalibrated heads never move. Heads travel at their calibrated speed limit (no jumps); Mixer + pad = a quarter of the way (fine). Bright green = where the heads are heading, amber = held at the envelope edge or a restricted area, red = restricted area, white = centre. Needs the output armed. DMX gives no position feedback: the pads show the target. Side: CENTRE, PARK, HOLD (stop movement effects), select all, clear, AUTO, OUTPUT, blackout.",
+    [{ name: "Position", pads, side, rows: ["Tilt top", "", "", "", "", "", "", "Tilt bottom"] }],
+  );
+}
+
+/** Moving Head Patterns: movement effects, size, speed, spread, position presets, groups, controls. */
+export function movingHeadPatternsProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  ["circle", "ellipse", "figure8", "sweepH", "sweepV", "sweepDiag", "rectangle", "diamond"].forEach((e, c) => at(0, c, lfxPad(e)));
+  ["fan", "mirror", "follow", "randomMove"].forEach((e, c) => at(1, c, lfxPad(e)));
+  at(1, 4, lc("move.centre"));
+  at(1, 5, lc("move.park"));
+  at(1, 6, lc("move.stop"));
+  at(1, 7, { ...lc("fx.stop"), modifier: lc("fx.stop.all") });
+  for (let c = 0; c < 8; c++) at(2, c, fxParamPad("size", c));
+  for (let c = 0; c < 8; c++) at(3, c, fxParamPad("speed", c));
+  for (let c = 0; c < 8; c++) at(4, c, fxParamPad("spread", c));
+  for (let c = 0; c < 8; c++) at(5, c, { action: "lighting.positionPreset", params: { slot: c + 1, mode: "recall" }, modifier: { action: "lighting.positionPreset", params: { slot: c + 1, mode: "alt" } } });
+  for (let c = 0; c < 7; c++) at(6, c, groupPad(c + 1));
+  at(6, 7, groupPad(0));
+  at(7, 0, lc("fx.focus.prev"));
+  at(7, 1, lc("fx.focus.next"));
+  at(7, 2, lc("fx.direction"));
+  at(7, 3, lc("fx.speed.half"));
+  at(7, 4, lc("fx.speed.double"));
+  at(7, 5, { ...lc("quantize.cycle"), modifier: lc("fade") });
+  at(7, 6, { ...lc("preview"), modifier: lc("preview.apply") });
+  at(7, 7, outputPad());
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), { ...lc("release"), modifier: lc("release.all") }, lc("manual"), null, null, null, blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.movingHeadPatterns,
+    "Moving Head Patterns",
+    "#20c0a0",
+    "Movement patterns for the selected CALIBRATED moving heads, inside their envelopes, at their speed limit, in time with the master deck. Press = latch, Mixer + press = while held. Row 1: circle, ellipse, figure 8, horizontal / vertical / diagonal sweep, rectangle, diamond · 2 fan, mirror, follow, bounded random, CENTRE, PARK, HOLD, FX STOP (Mixer: all) · 3 size · 4 speed · 5 spread (phase between heads) · 6 position presets 1–8 (Mixer + empty pad stores) · 7 groups 1–7 + All · 8 focus ◀ ▶, reverse, half / double speed, timing (Mixer: fade), PREVIEW, OUTPUT. Movement needs the output armed. Side: select all, clear, AUTO, MANUAL, blackout.",
+    [{ name: "Patterns", pads, side, rows: ["Patterns", "More · centre · park · hold · stop", "Size", "Speed", "Spread", "Position presets 1–8", "Groups · All", "Focus · direction · speed · timing · preview · output"] }],
+  );
+}
+
+/** Fixture Parameters: colour-wheel slots, gobos, rotation and prism options (from the fixture definitions). */
+export function fixtureParametersProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let i = 0; i < 16; i++) at(Math.floor(i / 8), i % 8, optionPad("colorWheel", i + 1));
+  for (let i = 0; i < 16; i++) at(2 + Math.floor(i / 8), i % 8, optionPad("gobo", i + 1));
+  for (let c = 0; c < 8; c++) at(4, c, optionPad("goboRotation", c + 1));
+  for (let c = 0; c < 8; c++) at(5, c, optionPad("prism", c + 1));
+  for (let c = 0; c < 8; c++) at(6, c, optionPad("prismRotation", c + 1));
+  at(7, 0, { action: "lighting.paramControl", params: { param: "colorWheel", op: "reset" }, modifier: paramCtl("colorWheel", "release") });
+  at(7, 1, { action: "lighting.paramControl", params: { param: "gobo", op: "reset" }, modifier: paramCtl("gobo", "release") });
+  at(7, 2, { action: "lighting.paramControl", params: { param: "goboRotation", op: "reset" }, modifier: paramCtl("goboRotation", "release") });
+  at(7, 3, { action: "lighting.paramControl", params: { param: "prism", op: "reset" }, modifier: paramCtl("prism", "release") });
+  at(7, 4, { action: "lighting.paramControl", params: { param: "prismRotation", op: "reset" }, modifier: paramCtl("prismRotation", "release") });
+  at(7, 5, { ...lc("quantize.cycle"), modifier: lc("fade") });
+  at(7, 6, { ...lc("preview"), modifier: lc("preview.apply") });
+  at(7, 7, { ...lc("release"), modifier: lc("release.all") });
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), { ...lc("group.bank.next"), modifier: lc("group.bank.prev") }, groupPad(1), groupPad(2), groupPad(3), lc("manual"), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.fixtureParameters,
+    "Fixture Parameters",
+    "#ffe040",
+    "Documented options of the selected fixtures (option N of each fixture's OWN definition; service, auto-program, random and strobe ranges are never offered; a pad with no such option stays dark). Rows 1–2: colour-wheel slots 1–16 (pad = the slot colour when the definition gives one) · 3–4 gobos 1–16 · 5 gobo rotation · 6 prism · 7 prism rotation · 8 safe default (open / no effect) of wheel, gobo, gobo rotation, prism, prism rotation (Mixer: release to the desk), launch timing (Mixer: fade), PREVIEW, AUTO. Changes follow the launch timing and switch directly — never sweeping through other slots. Side: select all, clear, group bank, groups 1–3, MANUAL, blackout.",
+    [{ name: "Parameters", pads, side, rows: ["Colour wheel 1–8", "Colour wheel 9–16", "Gobo 1–8", "Gobo 9–16", "Gobo rotation", "Prism", "Prism rotation", "Defaults · timing · preview · auto"] }],
+  );
+}
+
+// ───────────── Phase L3: music-reactive lighting profiles (src/controllers/launchpad/reactiveActions.ts) ─────────────
+
+const rx = (control: string): ActionBinding => ({ action: "lighting.reactive.control", params: { control } });
+const dc = (control: string): ActionBinding => ({ action: "lighting.director.control", params: { control } });
+const sc = (control: string): ActionBinding => ({ action: "lighting.structure.control", params: { control } });
+const rxToggle = (): PadAssignment => ({ ...rx("toggle"), modifier: rx("disable") });
+const overridePad = (): PadAssignment => ({ ...rx("override.release"), modifier: rx("override.release.all") });
+const mappingPad = (): PadAssignment => ({ ...rx("mapping.toggle"), modifier: rx("mapping.remove") });
+const previewPad = (): PadAssignment => ({ ...lc("preview"), modifier: lc("preview.apply") });
+const releasePad = (): PadAssignment => ({ ...lc("release"), modifier: lc("release.all") });
+const bandPad = (band: string): PadAssignment => ({ action: "lighting.reactive.band", params: { band, mode: "select" }, modifier: { action: "lighting.reactive.band", params: { band, mode: "add" } } });
+const targetPad = (target: string, mode: "select" | "stem" = "select"): PadAssignment => ({ action: "lighting.reactive.target", params: { target, mode }, modifier: { action: "lighting.reactive.target", params: { target, mode: "focused" } } });
+const sourcePad = (source: string): PadAssignment => ({ action: "lighting.reactive.source", params: { source, scope: "global" }, modifier: { action: "lighting.reactive.source", params: { source, scope: "focused" } } });
+const stemPad = (stem: string, group: number): PadAssignment => ({ action: "lighting.reactive.stem", params: { stem, group, bank: "bank", mode: "latch" }, modifier: { action: "lighting.reactive.stem", params: { stem, group, bank: "bank", mode: "hold" } } });
+const rxFader = (key: string, pad: number): PadAssignment => ({ action: "lighting.reactive.fader", params: { key, pad, mode: "set" }, modifier: { action: "lighting.reactive.fader", params: { key, pad, mode: "fine" } } });
+const responsePad = (step: number): PadAssignment => ({ action: "lighting.reactive.response", params: { step } });
+const modePad = (mode: string): PadAssignment => ({ action: "lighting.director.mode", params: { mode } });
+const energyPad = (pad: number): PadAssignment => ({ action: "lighting.director.energy", params: { pad } });
+const sectionPad = (section: string): PadAssignment => ({ action: "lighting.structure.section", params: { section } });
+/** Stem rows of Stem Reactive (top → bottom) — the spec's order: drums, bass, vocals, instruments. */
+export const STEM_ROWS = ["drums", "bass", "vocals", "instruments"] as const;
+/** Spectrum Reactive row 3 / Reactive Performance targets. */
+export const SPECTRUM_TARGETS = ["dimmer", "colourIntensity", "hue", "palette", "white", "fxIntensity", "fxSpeed", "movement"] as const;
+export const SPECTRUM_SOURCES = ["master", "deck0", "deck1", "deck2", "deck3", "dominant", "combined", "mic"] as const;
+export const REACTIVE_MIXER_PAGES = [
+  ["sensitivity", "depth", "attackMs", "releaseMs", "smoothing", "threshold", "movement", "master"],
+  ["outMin", "outMax", "inMin", "inMax", "priority", "depth", "movement", "master"],
+] as const;
+
+/** Spectrum Reactive: frequency bands → lighting parameters on the selected groups. */
+export function spectrumReactiveProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  ["sub", "bass", "lowMid", "mid", "upperMid", "presence", "high", "air"].forEach((b, c) => at(0, c, bandPad(b)));
+  for (let c = 0; c < 7; c++) at(1, c, groupPad(c + 1));
+  at(1, 7, groupPad(0));
+  SPECTRUM_TARGETS.forEach((t, c) => at(2, c, targetPad(t)));
+  for (let c = 0; c < 8; c++) at(3, c, rxFader("sensitivity", c));
+  for (let c = 0; c < 8; c++) at(4, c, responsePad(c));
+  ["warm", "cool", "pastel", "neon", "sunset", "ocean", "fire", "custom1"].forEach((palette, c) => at(5, c, { action: "lighting.palette", params: { palette } }));
+  SPECTRUM_SOURCES.forEach((s, c) => at(6, c, sourcePad(s)));
+  at(7, 0, rxToggle());
+  at(7, 1, { ...rx("add"), modifier: rx("mapping.remove") });
+  at(7, 2, { action: "lighting.director.control", params: { control: "hold" } });
+  at(7, 3, lc("manual"));
+  at(7, 4, previewPad());
+  at(7, 5, lc("freeze"));
+  at(7, 6, lc("restore"));
+  at(7, 7, blackoutPad());
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), rx("mapping.prev"), rx("mapping.next"), mappingPad(), overridePad(), outputPad(), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.spectrumReactive,
+    "Spectrum Reactive",
+    "#ff6020",
+    "Frequency bands drive lighting parameters on the selected fixtures. Row 1 bands: sub-bass, bass, low mids, mids, upper mids, presence, highs, air (press = choose, Mixer + press = add / toggle that band → parameter on the selection) · 2 groups 1–7 + All · 3 parameter: brightness, colour intensity, hue, palette position, white, effect intensity, effect speed, movement size (Mixer + press = change the focused mapping) · 4 sensitivity of the focused mapping · 5 response: instant … slow · 6 palettes · 7 audio source: master (default), deck A–D, dominant audible deck, all audible decks, external input (Mixer + press = the focused mapping only) · 8 REACT on / off (Mixer: off), ADD (Mixer: remove the focused mapping), HOLD, MANUAL, PREVIEW (Mixer: go live), FREEZE, RESTORE, BLACKOUT. Several mappings can run at once; the Reactive Mixer edits the focused one. Nothing reacts until you switch REACT on; output is never armed from here. Side: select all, clear, mapping ◀ ▶, focused mapping on / off (Mixer: remove), OVERRIDE release (Mixer: all), OUTPUT, blackout.",
+    [{ name: "Spectrum", pads, side, rows: ["Bands", "Groups · All", "Parameter", "Sensitivity", "Response", "Palettes", "Audio source", "React · add · hold · manual · preview · freeze · restore · blackout"] }],
+  );
+}
+
+/** Stem Reactive: separated stems → fixture groups (the STEMS service's own data). */
+export function stemReactiveProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  STEM_ROWS.forEach((stem, r) => {
+    for (let c = 0; c < 7; c++) at(r, c, stemPad(stem, c + 1));
+    at(r, 7, stemPad(stem, 0));
+  });
+  ["dimmer", "colourIntensity", "hue", "palette", "white", "fxIntensity", "fxSpeed", "movement"].forEach((t, c) => at(4, c, targetPad(t, "stem")));
+  [1, 3, 5, 7].forEach((p, c) => at(5, c, rxFader("sensitivity", p)));
+  [1, 3, 5, 7].forEach((s, c) => at(5, 4 + c, responsePad(s)));
+  ["master", "deck0", "deck1", "deck2", "deck3", "masterDeck", "dominant", "combined"].forEach((s, c) => at(6, c, sourcePad(s)));
+  at(7, 0, rxToggle());
+  at(7, 1, rx("stems.prepare"));
+  at(7, 2, rx("mapping.prev"));
+  at(7, 3, rx("mapping.next"));
+  at(7, 4, mappingPad());
+  at(7, 5, overridePad());
+  at(7, 6, previewPad());
+  at(7, 7, outputPad());
+  const side: (PadAssignment | null)[] = [7, 8, 9, 10].map((slot) => ({ action: "lighting.reactive.preset", params: { slot } }) as PadAssignment);
+  side.push(lc("select.all"), lc("select.clear"), lc("manual"), blackoutPad());
+  return lpProfile(
+    PROFILE_IDS.stemReactive,
+    "Stem Reactive",
+    "#ffc830",
+    "Separated stems drive fixture groups — the STEMS service's own data (no second separation). Rows 1–4: drums, bass, vocals, instruments → groups 1–7 + All (press = mapping on / off, Mixer + press = only while held; a stem can drive several groups). Pads use the stem colours; dim red = stems unsupported / failed, amber flashing = preparing, dim = not prepared, red = the stem is muted. Stems only drive lights while audible (mute, solo, stem volume, fader and crossfader). Row 5: parameter for new stem mappings (Mixer + press = change the focused mapping) · 6 sensitivity (left) and response (right) of the focused mapping · 7 audio source / deck: master, deck A–D, tempo master, dominant, combined · 8 REACT (Mixer: off), PREP stems for the master deck, mapping ◀ ▶, focused mapping on / off (Mixer: remove), OVERRIDE release (Mixer: all), PREVIEW (Mixer: go live), OUTPUT. Side: stem presets (drums pulse, bass level, vocal colour, instrument texture), select all, clear, MANUAL, blackout.",
+    [{ name: "Stems", pads, side, rows: ["Drums → groups", "Bass → groups", "Vocals → groups", "Instruments → groups", "Parameter", "Sensitivity · response", "Source · deck", "React · prep · mapping · override · preview · output"] }],
+  );
+}
+
+/** Musical Structure: a lighting look per musical section (existing scenes, effect presets and palettes). */
+export function musicalStructureProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  ["intro", "verse", "chorus", "build", "drop", "breakdown", "bridge", "outro"].forEach((s, c) => at(0, c, sectionPad(s)));
+  for (let c = 0; c < 8; c++) at(1, c, { action: "lighting.structure.assign", params: { what: "scene", slot: c + 1 } });
+  for (let c = 0; c < 8; c++) at(2, c, { action: "lighting.structure.assign", params: { what: "effect", slot: c + 1 } });
+  for (let c = 0; c < 8; c++) at(3, c, { action: "lighting.structure.assign", params: { what: "palette", slot: c + 1 } });
+  ["immediate", "beat", "bar", "phrase"].forEach((timing, c) => at(4, c, { action: "lighting.structure.timing", params: { timing } }));
+  at(4, 4, sc("clear"));
+  at(4, 5, sc("apply"));
+  at(4, 6, sc("prev"));
+  at(4, 7, sc("next"));
+  for (let c = 0; c < 8; c++) at(5, c, { action: "lighting.structure.intensity", params: { pad: c } });
+  [-1, 0, 1, 2, 3].forEach((deck, c) => at(6, c, { action: "lighting.structure.deck", params: { deck } }));
+  at(6, 5, sc("confirm"));
+  at(6, 6, dc("hold"));
+  at(6, 7, dc("release"));
+  ["manual", "suggest", "assisted", "automatic"].forEach((m, c) => at(7, c, modePad(m)));
+  at(7, 4, previewPad());
+  at(7, 5, lc("freeze"));
+  at(7, 6, overridePad());
+  at(7, 7, outputPad());
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), releasePad(), lc("manual"), lc("restore"), lc("master.down"), lc("master.up"), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.musicalStructure,
+    "Musical Structure",
+    "#a070ff",
+    "A lighting look for each musical section, built from your existing scenes, effect presets and palettes. Row 1: intro, verse, chorus, build, drop, breakdown, bridge, outro (press = select; pulsing = the section at the playhead — user-confirmed, analysed or estimated; ◀ ▶ reach pre-chorus and instrumental) · 2 scenes 1–8 · 3 effect presets 1–8 · 4 palettes → the selected section's look (press again to clear) · 5 change on: now, beat, bar, phrase · CLEAR · APPLY now · section ◀ ▶ · 6 intensity · 7 structure from: auto, deck A–D · CONFIRM (corrects the section at the playhead, saved with the track) · Director HOLD · RELEASE automation · 8 Director mode: Manual, Suggest, Assisted, Automatic · PREVIEW (Mixer: go live) · FREEZE · OVERRIDE release (Mixer: all) · OUTPUT. Section looks follow the music only with the Director in Assisted / Automatic (and its permissions). Side: select all, clear, AUTO, MANUAL, RESTORE, master −/+, blackout.",
+    [{ name: "Structure", pads, side, rows: ["Sections", "Scenes", "Effect presets", "Palettes", "Timing · clear · apply · ◀ ▶", "Intensity", "Deck · confirm · hold · release", "Director mode · preview · freeze · override · output"] }],
+  );
+}
+
+/** Intelligent Lighting: the rule-based Lighting Director (styles, energy, palettes, permissions, modes). */
+export function intelligentLightingProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let c = 0; c < 8; c++) at(0, c, { action: "lighting.director.style", params: { slot: c + 1 } });
+  for (let c = 0; c < 8; c++) at(1, c, { action: "lighting.director.style", params: { slot: c + 9 } });
+  for (let c = 0; c < 8; c++) at(2, c, energyPad(c));
+  for (let c = 0; c < 8; c++) at(3, c, { action: "lighting.director.palette", params: { slot: c } });
+  ["auto", "colour", "brightness", "combined", "movement"].forEach((family, c) => at(4, c, { action: "lighting.director.family", params: { family } }));
+  at(4, 5, dc("accept"));
+  at(4, 6, dc("reject"));
+  at(4, 7, dc("next"));
+  for (let c = 0; c < 8; c++) at(5, c, rxFader("movement", c));
+  ["colour", "dimmer", "effects", "scenes", "movement"].forEach((perm, c) => at(6, c, { action: "lighting.director.permission", params: { perm } }));
+  at(6, 5, dc("hold"));
+  at(6, 6, dc("release"));
+  at(6, 7, rxToggle());
+  ["manual", "suggest", "assisted", "automatic"].forEach((m, c) => at(7, c, modePad(m)));
+  at(7, 4, previewPad());
+  at(7, 5, lc("freeze"));
+  at(7, 6, lc("manual"));
+  at(7, 7, overridePad());
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), releasePad(), lc("restore"), outputPad(), lc("master.down"), lc("master.up"), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.intelligentLighting,
+    "Intelligent Lighting",
+    "#00e0ff",
+    "The Lighting Director: transparent rules (not a trained AI model) that choose your existing palettes, effects and scenes from the music's energy, structure and stems. Rows 1–2: lighting styles 1–16 (built-ins, then yours) · 3 energy target: calm … as measured (pad 4) … hot; the measured level pulses · 4 palette: the style's own, then 7 palettes · 5 effect family: auto, colour, brightness, combined, movement · ACCEPT (flashing = a suggestion waits) · REJECT · NEXT suggestion · 6 movement intensity · 7 permissions in the current mode (green = allowed): colour, brightness, effects, scenes, movement · HOLD the look · RELEASE automation · REACT on / off · 8 mode: Manual, Suggest, Assisted, Automatic · PREVIEW (Mixer: go live) · FREEZE · MANUAL override · OVERRIDE release (Mixer: all). Selecting this profile or a mode never arms output, leaves preview or clears blackout. Side: select all, clear, AUTO, RESTORE, OUTPUT, master −/+, blackout.",
+    [{ name: "Director", pads, side, rows: ["Styles 1–8", "Styles 9–16", "Energy target", "Palette", "Effect family · accept · reject · next", "Movement intensity", "Permissions · hold · release · react", "Mode · preview · freeze · manual · override"] }],
+  );
+}
+
+/** Reactive Mixer: virtual faders for the focused reactive mapping (two pages). */
+export function reactiveMixerProfile(): LaunchpadProfile {
+  const side = (): (PadAssignment | null)[] => [rx("mapping.prev"), rx("mapping.next"), mappingPad(), rx("mapping.reset"), rx("mapping.duplicate"), rx("mapping.savePreset"), rxToggle(), blackoutPad()];
+  const page = (name: string, keys: readonly string[]): ProfileBank => {
+    const pads = emptyPads();
+    paramFaders(pads, keys, rxFader);
+    return { name, pads, side: side(), rows: ["Top", "", "", "", "", "", "", "Bottom"] };
+  };
+  return lpProfile(
+    PROFILE_IDS.reactiveMixer,
+    "Reactive Mixer",
+    "#ff8040",
+    "Faders for the FOCUSED reactive mapping (side ◀ ▶ change focus; dark = no mapping). Page 1: sensitivity, intensity (depth), attack, release, smoothing, threshold, Director movement intensity, reactive master amount. ▼ Page 2: output minimum / maximum, input minimum / maximum, priority, intensity, movement, master. Mixer + pad = a small step. The reactive master scales every mapping without changing their own settings; the lighting grand master stays a separate final limit. Choose a mapping's source and parameter on Spectrum Reactive (Mixer + pad). Side: mapping ◀ ▶, focused mapping on / off (Mixer: remove), RESET, DUPLICATE, SAVE as preset, REACT (Mixer: off), blackout.",
+    REACTIVE_MIXER_PAGES.map((keys, i) => page(i === 0 ? "Response" : "Range · priority", keys)),
+  );
+}
+
+/** Reactive Performance: the most used reactive, structure, effect, scene and Director controls together. */
+export function reactivePerformanceProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  ["master", "deck0", "deck1", "dominant"].forEach((s, c) => at(0, c, sourcePad(s)));
+  ["vocals", "drums", "bass", "instruments"].forEach((stem, c) => at(0, 4 + c, stemPad(stem, 0)));
+  ["pulse", "chase", "sine", "sparkle", "colourFade", "rainbow", "colourWave", "dropAccent"].forEach((e, c) => at(1, c, lfxPad(e)));
+  ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "white"].forEach((colour, c) => at(2, c, { action: "lighting.colour", params: { colour } }));
+  for (let c = 0; c < 7; c++) at(3, c, groupPad(c + 1));
+  at(3, 7, groupPad(0));
+  ["intro", "verse", "chorus", "build", "drop", "breakdown", "outro"].forEach((s, c) => at(4, c, sectionPad(s)));
+  at(4, 7, sc("apply"));
+  for (let c = 0; c < 8; c++) at(5, c, energyPad(c));
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" }, modifier: { action: "lighting.scene", params: { scene: c + 1, mode: "alt" } } });
+  ["manual", "suggest", "assisted", "automatic"].forEach((m, c) => at(7, c, modePad(m)));
+  at(7, 4, dc("hold"));
+  at(7, 5, rxToggle());
+  at(7, 6, previewPad());
+  at(7, 7, outputPad());
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), releasePad(), overridePad(), lc("manual"), lc("freeze"), { ...dc("accept"), modifier: dc("reject") }, blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.reactivePerformance,
+    "Reactive Performance",
+    "#ff2080",
+    "Music-reactive lighting in one page. Row 1: audio source (master, deck A, deck B, dominant; Mixer + press = the focused mapping only) and stems → all fixtures (vocals, drums, bass, instruments; Mixer + press = while held) · 2 effects: pulse, chase, wave, sparkle, colour fade, rainbow, colour wave, drop accent (press = on / off, Mixer + press = while held) · 3 colours · 4 groups 1–7 + All · 5 sections: intro, verse, chorus, build, drop, breakdown, outro (pulsing = now) + APPLY the selected section's look · 6 energy target · 7 scenes 1–8 · 8 Director mode: Manual, Suggest, Assisted, Automatic, HOLD, REACT (Mixer: off), PREVIEW (Mixer: go live), OUTPUT. Customise it with the mapping editor like any profile. Side: select all, clear, AUTO, OVERRIDE release (Mixer: all), MANUAL, FREEZE, ACCEPT suggestion (Mixer: reject), blackout.",
+    [{ name: "Reactive", pads, side, rows: ["Source · stems", "Effects", "Colours", "Groups · All", "Sections · apply", "Energy target", "Scenes 1–8", "Director mode · hold · react · preview · output"] }],
+  );
+}
+
+// ───────────── Phase L4: Lighting Show Studio ─────────────
+const seqLane = (lane: number, mode: "mute" | "focus" = "mute"): ActionBinding => ({ action: "lighting.seq.lane", params: { lane, mode } });
+const seqControl = (control: string): ActionBinding => ({ action: "lighting.seq.control", params: { control } });
+/** Step Sequencer side column: lanes 1–7 mute (Mixer + side 7 = lane 8 mute), side 8 = blackout. */
+const seqSide = (): (PadAssignment | null)[] => [0, 1, 2, 3, 4, 5].map((l) => ({ ...seqLane(l) }) as PadAssignment).concat([{ ...seqLane(6), modifier: seqLane(7) }, blackoutPad()]);
+
+/** Lighting Step Sequencer: 8 lanes × 8 steps per page of the focused pattern, plus a pattern / tools page. */
+export function stepSequencerProfile(): LaunchpadProfile {
+  const steps = emptyPads();
+  for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) steps[r * GRID_SIZE + c] = { action: "lighting.seq.step", params: { lane: r, col: c }, modifier: seqLane(r, "focus") };
+  const tools = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (tools[r * GRID_SIZE + c] = p);
+  for (let c = 0; c < 8; c++) at(0, c, { action: "lighting.pattern.launch", params: { slot: c + 1, mode: "focus" }, modifier: { action: "lighting.pattern.launch", params: { slot: c + 1, mode: "create" } } });
+  for (let c = 0; c < 8; c++) at(1, c, { action: "lighting.pattern.launch", params: { slot: c + 9, mode: "focus" }, modifier: { action: "lighting.pattern.launch", params: { slot: c + 9, mode: "create" } } });
+  for (let c = 0; c < 8; c++) at(2, c, { action: "lighting.seq.page", params: { page: c } });
+  ["toggle", "intensity", "probability", "duration"].forEach((mode, c) => at(3, c, { action: "lighting.seq.edit", params: { mode } }));
+  ["forward", "reverse", "pingpong", "random"].forEach((dir, c) => at(3, 4 + c, { action: "lighting.seq.direction", params: { dir } }));
+  [4, 8, 12, 16, 24, 32, 48, 64].forEach((length, c) => at(4, c, { action: "lighting.seq.length", params: { length } }));
+  ["1/16", "1/8", "1/4", "1/2", "1"].forEach((res, c) => at(5, c, { action: "lighting.seq.resolution", params: { res } }));
+  at(5, 5, seqControl("seed"));
+  at(5, 6, seqControl("new"));
+  at(5, 7, seqControl("duplicate"));
+  ["clear", "shift.left", "shift.right", "copy.prev", "undo", "redo", "play", "stop.all"].forEach((control, c) => at(6, c, seqControl(control)));
+  for (let c = 0; c < 8; c++) at(7, c, { ...seqLane(c), modifier: seqLane(c, "focus") });
+  return lpProfile(
+    PROFILE_IDS.stepSequencer,
+    "Lighting Step Sequencer",
+    "#ff9030",
+    "Program lighting step patterns. Page 1 (Steps): rows = lanes 1–8 of the focused pattern, columns = 8 steps of the current step page (press = step on / off — or its intensity, probability or gate in those edit modes; Mixer + pad = focus that lane; white column = playhead while it plays live). Each lane drives its own groups / fixtures (set in Lighting → Show Studio; a lane with none uses nothing). ▼ Page 2 (Pattern): rows 1–2 focus patterns 1–16 (Mixer + empty pad = new blank pattern there) · 3 step pages 1–8 (steps 1–8 … 57–64) · 4 edit mode: on / off, intensity, probability, gate · direction: forward, reverse, ping-pong, random · 5 length 4 … 64 · 6 resolution 1/16 … 1 bar · SEED · NEW · DUPLICATE · 7 CLEAR lane · SHIFT ◀ ▶ · COPY previous page · UNDO · REDO · PLAY live (quantised) · STOP all · 8 lane mute 1–8 (Mixer: focus). Patterns only change looks through the normal lighting path: the grand master, safety limits, the no-rapid-flashing guard and blackout always apply; nothing here arms output. Side: lane 1–7 mute (Mixer + side 7 = lane 8), blackout.",
+    [
+      { name: "Steps", pads: steps, side: seqSide(), rows: ["Lane 1", "Lane 2", "Lane 3", "Lane 4", "Lane 5", "Lane 6", "Lane 7", "Lane 8"] },
+      { name: "Pattern", pads: tools, side: seqSide(), rows: ["Patterns 1–8", "Patterns 9–16", "Step pages", "Edit mode · direction", "Length", "Resolution · seed · new · duplicate", "Lane tools · undo · play · stop", "Lane mute 1–8"] },
+    ],
+  );
+}
+
+/** Lighting Pattern Performance: launch patterns and chains live, quantised to the master deck. */
+export function patternPerformanceProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) {
+    const slot = r * 8 + c + 1;
+    at(r, c, { action: "lighting.pattern.launch", params: { slot, mode: "launch" }, modifier: { action: "lighting.pattern.launch", params: { slot, mode: "layer" } } });
+  }
+  for (let c = 0; c < 8; c++) at(4, c, { action: "lighting.pattern.chain", params: { slot: c + 1, mode: "launch" }, modifier: { action: "lighting.pattern.chain", params: { slot: c + 1, mode: "advance" } } });
+  ["immediate", "1", "1bar", "2bar", "4bar"].forEach((q, c) => at(5, c, { action: "lighting.pattern.quantize", params: { q } }));
+  at(5, 5, { action: "lighting.pattern.control", params: { control: "layer" } });
+  at(5, 6, { action: "lighting.pattern.control", params: { control: "stop" } });
+  at(5, 7, previewPad());
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.pattern.intensity", params: { pad: c } });
+  for (let c = 0; c < 8; c++) at(7, c, { ...seqLane(c), modifier: seqLane(c, "focus") });
+  const side: (PadAssignment | null)[] = [seqControl("undo"), seqControl("redo"), releasePad(), overridePad(), lc("freeze"), lc("restore"), outputPad(), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.patternPerformance,
+    "Lighting Pattern Performance",
+    "#ffb040",
+    "Launch step patterns and chains live. Rows 1–4: patterns 1–32 (press = launch at the launch timing, replacing the running patterns; again = stop; Mixer + press = add as a layer; amber flashing = queued — press again to cancel; pulsing = live) · 5 chains 1–8 (Mixer + press = next entry now) · 6 launch timing: now, beat, bar, 2 bars, 4 bars (the master deck's grid through the shared scheduler; nothing playing = now) · LAYER mode · STOP all · PREVIEW (Mixer: go live) · 7 live pattern intensity · 8 lane mute 1–8 of the focused pattern (Mixer: focus the lane). Live patterns sit above the arranged show and under your manual changes; overrides you make while they run hold until released. Nothing here arms output. Side: UNDO, REDO, AUTO, OVERRIDE release (Mixer: all), FREEZE, RESTORE, OUTPUT, blackout.",
+    [{ name: "Patterns", pads, side, rows: ["Patterns 1–8", "Patterns 9–16", "Patterns 17–24", "Patterns 25–32", "Chains", "Timing · layer · stop · preview", "Intensity", "Lane mute 1–8"] }],
+  );
+}
+
+const autoControl = (control: string): ActionBinding => ({ action: "lighting.automation.control", params: { control } });
+
+/** Lighting Automation: keyframe values across eight time positions of the focused lane. */
+export function automationProfile(): LaunchpadProfile {
+  const grid = emptyPads();
+  for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) grid[r * GRID_SIZE + c] = { action: "lighting.automation.cell", params: { col: c, row: r, mode: "set" }, modifier: { action: "lighting.automation.cell", params: { col: c, row: r, mode: "fine" } } };
+  const lanes = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (lanes[r * GRID_SIZE + c] = p);
+  for (let c = 0; c < 8; c++) at(0, c, { action: "lighting.automation.track", params: { slot: c + 1 } });
+  for (let c = 0; c < 8; c++) at(1, c, { action: "lighting.automation.lane", params: { slot: c + 1 } });
+  for (let c = 0; c < 8; c++) at(2, c, { action: "lighting.automation.param", params: { slot: c + 1 } });
+  ["hold", "linear", "smooth", "easeIn", "easeOut", "easeInOut"].forEach((interp, c) => at(3, c, { action: "lighting.automation.interp", params: { interp } }));
+  at(3, 6, autoControl("key.add"));
+  at(3, 7, autoControl("remove"));
+  [0.5, 1, 2, 4, 8, 16].forEach((beats, c) => at(4, c, { action: "lighting.automation.res", params: { beats } }));
+  at(4, 6, autoControl("page.prev"));
+  at(4, 7, autoControl("page.next"));
+  ["preview", "play", "stop", "undo", "redo", "clear"].forEach((control, c) => at(5, c, autoControl(control)));
+  at(5, 6, autoControl("lane.prev"));
+  at(5, 7, autoControl("lane.next"));
+  at(7, 4, previewPad());
+  at(7, 5, releasePad());
+  at(7, 6, overridePad());
+  at(7, 7, outputPad());
+  const side = (): (PadAssignment | null)[] => [autoControl("page.prev"), autoControl("page.next"), autoControl("lane.prev"), autoControl("lane.next"), autoControl("remove"), autoControl("undo"), autoControl("redo"), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.automation,
+    "Lighting Automation",
+    "#c060ff",
+    "Draw automation for the focused lane of a lighting show. Page 1 (Values): columns = 8 time positions (resolution and time page on page 2 or the side ◀ ▶), rows = values: top 100 % … bottom 0 % (colour lanes: red, orange, yellow, green, cyan, blue, purple, white; discrete lanes: the fixtures' documented options only — gobos and wheels switch, never sweep). Press = keyframe; Mixer + press = a small step towards that row; the lit cell per column = the lane's value there (bright = a keyframe on that column). ▼ Page 2 (Lane): row 1 tracks 1–8 · 2 lanes of the track · 3 parameters the track's fixtures support (press = focus / add that lane; movement only on calibrated heads) · 4 interpolation: hold, linear, smooth, ease in / out / in-out · + KEY at the playhead · REMOVE mode · 5 time resolution ½ beat … 4 bars · PAGE ◀ ▶ · 6 PREVIEW (isolated), PLAY / pause, STOP the show (never a deck), UNDO, REDO, CLEAR (press twice), LANE ◀ ▶ · 8 PREVIEW (Mixer: go live), AUTO, OVERRIDE release, OUTPUT. No lane can drive arming, blackout, strobe or service channels. Side: page ◀ ▶, lane ◀ ▶, REMOVE, UNDO, REDO, blackout.",
+    [
+      { name: "Values", pads: grid, side: side(), rows: ["100 %", "86 %", "71 %", "57 %", "43 %", "29 %", "14 %", "0 %"] },
+      { name: "Lane", pads: lanes, side: side(), rows: ["Tracks", "Lanes", "Parameters", "Interpolation · key · remove", "Resolution · page", "Preview · play · stop · undo · redo · clear · lane", "", "Preview · auto · override · output"] },
+    ],
+  );
+}
+
+const clipCtl = (control: string): ActionBinding => ({ action: "lighting.clip.control", params: { control } });
+const clipRow = (row: number): ActionBinding => ({ action: "lighting.clip.row", params: { row } });
+const showCtl = (control: string): ActionBinding => ({ action: "lighting.show.transport", params: { control } });
+const recCtl = (control: string): ActionBinding => ({ action: "lighting.record.control", params: { control } });
+/** Clip Launcher side column: rows 1–7 (Mixer + side 7 = row 8), side 8 = blackout. */
+const clipSide = (): (PadAssignment | null)[] => [0, 1, 2, 3, 4, 5].map((r) => ({ ...clipRow(r) }) as PadAssignment).concat([{ ...clipRow(6), modifier: clipRow(7) }, blackoutPad()]);
+
+/** Lighting Clip Launcher: a session grid of lighting clips (columns = show tracks, rows = clip rows). */
+export function clipLauncherProfile(): LaunchpadProfile {
+  const grid = emptyPads();
+  for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) grid[r * GRID_SIZE + c] = { action: "lighting.clip.slot", params: { row: r, col: c, mode: "launch" }, modifier: { action: "lighting.clip.slot", params: { row: r, col: c, mode: "stop" } } };
+  const tools = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (tools[r * GRID_SIZE + c] = p);
+  for (let c = 0; c < 8; c++) at(0, c, { action: "lighting.clip.track", params: { col: c, mode: "stop" } });
+  for (let c = 0; c < 8; c++) at(1, c, { action: "lighting.clip.track", params: { col: c, mode: "arm" } });
+  for (let c = 0; c < 8; c++) at(2, c, { action: "lighting.clip.track", params: { col: c, mode: "mute" } });
+  for (let c = 0; c < 8; c++) at(3, c, { action: "lighting.show.select", params: { slot: c + 1 }, modifier: { action: "lighting.show.select", params: { slot: c + 9 } } });
+  ["rows.up", "rows.down", "tracks.left", "tracks.right"].forEach((control, c) => at(4, c, clipCtl(control)));
+  at(4, 7, clipCtl("stop.all"));
+  ["play", "stop", "restart", "preview"].forEach((control, c) => at(5, c, showCtl(control)));
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.clip.slot", params: { row: 0, col: c, mode: "duplicate" } });
+  at(7, 4, previewPad());
+  at(7, 5, releasePad());
+  at(7, 6, overridePad());
+  at(7, 7, lc("freeze"));
+  return lpProfile(
+    PROFILE_IDS.clipLauncher,
+    "Lighting Clip Launcher",
+    "#40e0a0",
+    "A session grid of lighting clips. Page 1 (Clips): columns = the launcher show's tracks, rows = clip rows (8 per bank). Press = launch at the clip's launch timing (the master deck's grid through the shared scheduler — the track's clip is replaced at that moment; nothing playing = now); press a playing clip = stop it; press a queued clip = cancel. Mixer + pad = stop that track. Dark = empty, clip colour = available, amber flashing = queued, bright = playing (pulsing = your manual change holds some of its fixtures), red = recording, dim = stopped, dark red = can't play (the reason shows on screen). A clip whose slot, show or resources change before it launches is not launched. Loop clips repeat; one-shots play once; follow actions move to the next / previous / first / a random clip, again, or stop. ▼ Page 2 (Tracks): row 1 stop track 1–8 · 2 track record arm · 3 track mute · 4 launcher show 1–8 (Mixer: 9–16) · 5 clip rows ▲ ▼, tracks ◀ ▶, STOP ALL · 6 show PLAY, STOP, RESTART, PREVIEW (never a deck) · 7 duplicate row 1's clips to the next empty row · 8 PREVIEW (Mixer: go live), AUTO, OVERRIDE release, FREEZE. Nothing here arms output. Side: launch rows 1–7 (Mixer + side 7 = row 8), blackout.",
+    [
+      { name: "Clips", pads: grid, side: clipSide(), rows: ["Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6", "Row 7", "Row 8"] },
+      { name: "Tracks", pads: tools, side: clipSide(), rows: ["Stop track", "Record arm", "Mute", "Launcher show", "Banks · stop all", "Show transport", "Duplicate row 1", "Preview · auto · override · freeze"] },
+    ],
+  );
+}
+
+/** Lighting Live Recorder: record lighting performances into shows (never DJ audio, never output arming). */
+export function liveRecorderProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  ["arm", "capture", "overdub", "replace", "automation", "stop", "recent", "marker"].forEach((control, c) => at(0, c, recCtl(control)));
+  ["save", "discard", "undo", "redo"].forEach((control, c) => at(1, c, recCtl(control)));
+  ["off", "beat", "bar", "step"].forEach((q, c) => at(1, 4 + c, { action: "lighting.record.quantise", params: { q } }));
+  for (let c = 0; c < 8; c++) at(2, c, { action: "lighting.clip.track", params: { col: c, mode: "arm" } });
+  ["dimmer", "colour", "zoom", "pan", "tilt", "fx.intensity", "rx.depth", "director.intensity"].forEach((param, c) => at(3, c, { action: "lighting.record.param", params: { param } }));
+  ["play", "stop", "restart", "preview"].forEach((control, c) => at(4, c, showCtl(control)));
+  at(4, 4, recCtl("resolved"));
+  at(4, 5, lc("manual"));
+  at(4, 6, releasePad());
+  at(4, 7, lc("freeze"));
+  ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "white"].forEach((colour, c) => at(5, c, { action: "lighting.colour", params: { colour } }));
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
+  ["pulse", "chase", "sine", "sparkle", "colourFade", "rainbow", "colourWave", "dropAccent"].forEach((e, c) => at(7, c, lfxPad(e)));
+  const side: (PadAssignment | null)[] = [lc("select.all"), lc("select.clear"), groupPad(1), groupPad(2), groupPad(3), groupPad(0), { ...lc("master.up"), modifier: lc("master.down") }, blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.liveRecorder,
+    "Lighting Live Recorder",
+    "#ff3050",
+    "Record your lighting performance while music or a show plays. Row 1: record ARM (starts when the show plays) · ● REC live capture (a new show in Recorded performances) · OVERDUB into the loaded show · REPLACE the loop region (press twice to confirm) · AUTO REC the chosen parameter on armed tracks · ■ STOP · RECENT (turn the last minute of recent actions into a recording) · MARKER · 2 SAVE · DISCARD (press twice) · UNDO · REDO · recording quantise: as played, beat, bar, step (non-destructive — the original stays with the show) · 3 track record arm 1–8 · 4 parameter for AUTO REC: brightness, colour, zoom, pan, tilt, effect intensity, reactive depth (focused mapping), Director intensity · 5 show PLAY, STOP, RESTART, PREVIEW · RESOLVED capture on / off · MANUAL · AUTO · FREEZE · 6 colours · 7 scenes 1–8 · 8 effects (Mixer + press = while held). Records semantic actions from every control (this Launchpad, the virtual one, the lighting screen, MIDI and keyboard mappings) with musical timestamps — never DMX values, output arming, blackout release or safety settings. Independent of DJ audio recording; recording never arms output. Side: select all, clear, groups 1–3, All, master + (Mixer: −), blackout.",
+    [{ name: "Recorder", pads, side, rows: ["Record", "Save · undo · quantise", "Track arm", "Parameter", "Show · resolved · manual · auto · freeze", "Colours", "Scenes 1–8", "Effects"] }],
+  );
+}
+
+/** Lighting Show Performance: run arranged shows live — sections, loops, intensity and the usual overrides. */
+export function showPerformanceProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let c = 0; c < 8; c++) at(0, c, { action: "lighting.show.select", params: { slot: c + 1 }, modifier: { action: "lighting.show.select", params: { slot: c + 9 } } });
+  ["play", "pause", "stop", "restart", "prev", "next", "loop", "unloop"].forEach((control, c) => at(1, c, showCtl(control)));
+  for (let c = 0; c < 8; c++) at(2, c, { action: "lighting.show.section", params: { slot: c + 1, mode: "jump" }, modifier: { action: "lighting.show.section", params: { slot: c + 1, mode: "loop" } } });
+  for (let c = 0; c < 8; c++) at(3, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
+  ["pulse", "chase", "sine", "sparkle", "colourFade", "rainbow", "colourWave", "dropAccent"].forEach((e, c) => at(4, c, lfxPad(e)));
+  for (let c = 0; c < 8; c++) at(5, c, { action: "lighting.show.intensity", params: { pad: c } });
+  at(6, 0, lc("manual"));
+  at(6, 1, dc("hold"));
+  at(6, 2, releasePad());
+  at(6, 3, lc("freeze"));
+  at(6, 4, showCtl("preview"));
+  at(6, 5, overridePad());
+  at(6, 6, lc("restore"));
+  at(6, 7, clipCtl("stop.all"));
+  for (let c = 0; c < 7; c++) at(7, c, groupPad(c + 1));
+  at(7, 7, groupPad(0));
+  const side: (PadAssignment | null)[] = [showCtl("prev"), showCtl("next"), showCtl("play"), showCtl("stop"), showCtl("loop"), showCtl("unloop"), lc("freeze"), blackoutPad()];
+  return lpProfile(
+    PROFILE_IDS.showPerformance,
+    "Lighting Show Performance",
+    "#40c0ff",
+    "Run arranged lighting shows live. Row 1: shows 1–8 (Mixer: 9–16; white = loaded, pulsing green = playing) · 2 PLAY / pause, PAUSE (holds the look), STOP (releases it), RESTART, ◀ section, section ▶ (at the next bar — amber flashing = queued, again = cancel), LOOP the current section, UNLOOP · 3 sections 1–8 of the show (pulsing = now; press = jump at the next bar; Mixer + press = loop it) · 4 scenes 1–8 · 5 effects (Mixer + press = while held) · 6 show intensity 0 … 100 % · 7 MANUAL override, HOLD the automation's look, AUTO release, FREEZE, PREVIEW (the show in the isolated preview), OVERRIDE release (Mixer: all), RESTORE, STOP ALL clips · 8 groups 1–7, All. The show transport never starts, stops or seeks a DJ deck (track shows follow their deck and can't be moved from here). Your manual changes win over the show and hold until released. Nothing here arms output. Side: ◀ ▶ section, play, stop, loop, unloop, freeze, blackout.",
+    [{ name: "Show", pads, side, rows: ["Shows 1–8", "Transport · sections · loop", "Sections 1–8", "Scenes 1–8", "Effects", "Show intensity", "Manual · hold · auto · freeze · preview · override · restore · stop clips", "Groups · All"] }],
+  );
+}
+
+// ───────────── Phase L5D: hybrid DJ + lighting profiles (src/controllers/launchpad/integrationActions.ts) ─────────────
+// Built only from actions already in the shared registry. Side button 8 is always lighting BLACKOUT (lighting
+// only — DJ audio and every audio pad keep working). Functions with no controller action stay dark.
+
+const adj = (control: string): ActionBinding => ({ action: "autodj.transport", params: { control } });
+const adjSet = (setting: string): ActionBinding => ({ action: "autodj.setting", params: { setting } });
+const djl = (control: string): ActionBinding => ({ action: "djlight.control", params: { control } });
+/** Auto DJ HOLD; Mixer + press STOPS Auto DJ (two-handed — never a single ambiguous press). */
+const adjHoldPad = (): PadAssignment => ({ ...adj("hold"), modifier: { action: "autodj.stop" } });
+const trackLxPad = (which: "current" | "next"): PadAssignment => ({ action: "setlight.track", params: { which, target: "live" }, modifier: { action: "setlight.track", params: { which, target: "preview" } } });
+const lxPresetPad = (preset: string): PadAssignment => ({ action: "djlight.preset", params: { preset } });
+const lxModePad = (mode: string): PadAssignment => ({ action: "djlight.mode", params: { mode } });
+const styleSlotPad = (slot: number): PadAssignment => ({ action: "lighting.director.style", params: { slot } });
+const HYBRID_COLOURS = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "white"];
+const HYBRID_EFFECTS = ["pulse", "chase", "sine", "sparkle", "colourFade", "rainbow", "colourWave", "dropAccent"];
+const LX_PRESETS = ["smooth-colour", "brightness-crossfade", "palette-exchange", "bass-exchange", "vocal-carryover", "drum-exchange", "build-release", "breakdown", "ambient-handover", "coordinated-drop", "movement-handover", "hold-current"];
+const STEM_BLENDS = ["vocal-swap", "drum-swap", "bass-swap", "acapella-blend", "instrumental-blend", "double-drop", "clean-transition", "restore-all"];
+const LX_MODES = ["disabled", "trackPreferences", "trackShows", "intelligent", "setShow", "hybrid"];
+
+/** DJ + Lighting Performance: bank 1 = decks A / B, bank 2 = decks C / D (lighting rows identical). */
+function djLightingBank(a: number, b: number, bankIndex: number): ProfileBank {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let c = 0; c < 8; c++) {
+    at(0, c, hotcuePad(a, c + 1));
+    at(1, c, hotcuePad(b, c + 1));
+  }
+  [1, 2, 4, 8].forEach((beats, c) => {
+    at(2, c, loopPad(a, beats, true));
+    at(2, 4 + c, loopPad(b, beats, true));
+  });
+  (["echo", "reverb", "filter"] as const).forEach((effect, c) => {
+    at(3, c, fxPad(a, effect));
+    at(3, 4 + c, fxPad(b, effect));
+  });
+  at(3, 3, { action: "deck.fx.off", params: { deck: a } });
+  at(3, 7, { action: "deck.fx.off", params: { deck: b } });
+  HYBRID_COLOURS.forEach((colour, c) => at(4, c, { action: "lighting.colour", params: { colour } }));
+  HYBRID_EFFECTS.forEach((e, c) => at(5, c, lfxPad(e)));
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" }, modifier: { action: "lighting.scene", params: { scene: c + 1, mode: "alt" } } });
+  at(7, 0, dc("accept"));
+  at(7, 1, dc("next"));
+  at(7, 2, modePad("assisted"));
+  at(7, 3, lc("manual"));
+  at(7, 4, releasePad());
+  at(7, 5, previewPad());
+  at(7, 6, lc("freeze"));
+  at(7, 7, overridePad());
+  const side: (PadAssignment | null)[] = [
+    { action: "deck.play", params: { deck: a } },
+    { action: "deck.play", params: { deck: b } },
+    { action: "deck.sync", params: { deck: a } },
+    { action: "deck.sync", params: { deck: b } },
+    { ...lc("group.bank.next"), modifier: lc("group.bank.prev") },
+    { action: "controller.bank.select", params: { bank: bankIndex === 0 ? 2 : 1 } },
+    dc("hold"),
+    blackoutPad(),
+  ];
+  const A = L(a);
+  const B = L(b);
+  return { name: `Decks ${A} / ${B}`, pads, side, rows: [`Deck ${A} hot cues`, `Deck ${B} hot cues`, `Loops ${A} 1·2·4·8 | ${B} 1·2·4·8 (Mixer: roll)`, `FX ${A} echo·reverb·filter·off | ${B}`, "Lighting colours", "Lighting effects", "Lighting scenes 1–8", "Director accept·next·assisted · manual · auto · preview · freeze · override"] };
+}
+
+export function djLightingProfile(): LaunchpadProfile {
+  return lpHybrid(
+    PROFILE_IDS.djLighting,
+    "DJ + Lighting Performance",
+    "#9070ff",
+    "DJ decks and lighting on one page. Rows 1–2: deck hot cues 1–8 · 3: loops 1, 2, 4, 8 beats per deck (Mixer + pad = roll) · 4: deck effects echo, reverb, filter (hold; Mixer latches) and FX off · 5: lighting colours · 6: lighting effects (Mixer + press = while held) · 7: lighting scenes 1–8 · 8: Director ACCEPT, NEXT, ASSISTED mode, MANUAL, AUTO (release), PREVIEW (Mixer: go live), FREEZE, OVERRIDE release. Side: play / sync for both decks, next fixture group bank, BANK (decks C / D ↔ A / B), HOLD the lighting look, BLACKOUT (lighting only — the decks keep playing). Nothing here arms output.",
+    [djLightingBank(0, 1, 0), djLightingBank(2, 3, 1)],
+  );
+}
+
+export function autoDjLightingProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  at(0, 0, adjHoldPad());
+  at(0, 1, adj("resume"));
+  at(0, 2, adj("launch"));
+  at(0, 3, djl("status"));
+  at(0, 4, trackLxPad("current"));
+  at(0, 5, trackLxPad("next"));
+  at(0, 6, adjSet("autoEq"));
+  at(0, 7, adjSet("prepared"));
+  ["style.smart", "style.beat-mix", "style.crossfade", "style.quick-fade", "bars.auto", "bars.8", "bars.16", "bars.32"].forEach((s, c) => at(1, c, adjSet(s)));
+  LX_MODES.forEach((m, c) => at(2, c, lxModePad(m)));
+  at(2, 6, djl("enable"));
+  at(2, 7, djl("triggers"));
+  LX_PRESETS.slice(0, 8).forEach((p, c) => at(3, c, lxPresetPad(p)));
+  for (let c = 0; c < 8; c++) at(4, c, styleSlotPad(c + 1));
+  (["intro", "verse", "build", "drop", "chorus", "breakdown", "bridge", "outro"] as const).forEach((s, c) => at(5, c, sectionPad(s)));
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
+  (["manual", "suggest", "assisted", "automatic"] as const).forEach((m, c) => at(7, c, modePad(m)));
+  at(7, 4, dc("hold"));
+  at(7, 5, releasePad());
+  at(7, 6, previewPad());
+  at(7, 7, lc("freeze"));
+  const side: (PadAssignment | null)[] = [djl("light.hold"), djl("light.resume"), djl("light.release"), djl("light.finish"), djl("rehearsal"), lc("manual"), overridePad(), blackoutPad()];
+  return lpHybrid(
+    PROFILE_IDS.autoDjLighting,
+    "Auto DJ + Lighting",
+    "#40e0ff",
+    "Auto DJ and its lighting. Row 1: Auto DJ HOLD (Mixer + HOLD = STOP Auto DJ — two-handed), RESUME, MIX NOW, transition STATUS (amber flashing = queued, pulsing green = running, amber = held, red = cancelled / takeover), NOW LX / NEXT LX (the playing / upcoming track's lighting readiness — press loads its show stopped; Mixer: into the preview), AUTO EQ, PREPARED transitions · 2: transition style (smart, beat mix, crossfade, quick) and length (auto, 8, 16, 32 bars) · 3: Auto DJ lighting mode (off, track preferences, track shows, intelligent, set show, hybrid), DJ LIGHT on / off, TRIGGERS · 4: lighting transition presets · 5: lighting styles 1–8 · 6: musical section looks · 7: scenes 1–8 · 8: Director mode (manual, suggest, assisted, automatic), HOLD look, AUTO (release override), PREVIEW, FREEZE. Side: transition LIGHTING hold, resume, release, finish (the audio transition is never paused or cancelled by these), REHEARSE (preview only), MANUAL, OVERRIDE release, BLACKOUT (lighting only). Stopping Auto DJ never blacks out; lighting never stops Auto DJ.",
+    [{ name: "Auto DJ", pads, side, rows: ["Auto DJ hold (Mixer: stop) · resume · mix now · status · now / next lighting · Auto EQ · prepared", "Transition style · length", "Lighting mode · DJ light · triggers", "Lighting transition presets", "Lighting styles 1–8", "Section looks", "Scenes 1–8", "Director mode · hold · auto · preview · freeze"] }],
+  );
+}
+
+/** Stems + Lighting: bank 1 = decks A / B, bank 2 = decks C / D. Stem order V D B I (the app's stem colours). */
+function stemsLightingBank(a: number, b: number, pair: "ab" | "cd", bankIndex: number): ProfileBank {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let k = 0; k < 4; k++) {
+    at(0, k, { action: "stem.mute", params: { deck: a, stem: k, mode: "toggle", quantize: "default" }, modifier: prepare(a) });
+    at(0, 4 + k, { action: "stem.mute", params: { deck: b, stem: k, mode: "toggle", quantize: "default" }, modifier: prepare(b) });
+    at(1, k, { action: "stem.solo", params: { deck: a, stem: k, quantize: "default" }, modifier: prepare(a) });
+    at(1, 4 + k, { action: "stem.solo", params: { deck: b, stem: k, quantize: "default" }, modifier: prepare(b) });
+    at(2, k, { action: "stem.source", params: { pair, stem: k, source: "a", quantize: "default" } });
+    at(2, 4 + k, { action: "stem.source", params: { pair, stem: k, source: "b", quantize: "default" } });
+  }
+  STEM_BLENDS.forEach((preset, c) => at(3, c, { action: "stem.blend", params: { pair, preset, quantize: "default" } }));
+  (["vocals", "drums", "bass", "instruments"] as const).forEach((stem, k) => {
+    at(4, k, stemPad(stem, 1));
+    at(4, 4 + k, stemPad(stem, 2));
+  });
+  HYBRID_EFFECTS.forEach((e, c) => at(5, c, lfxPad(e)));
+  for (let c = 0; c < 7; c++) at(6, c, groupPad(c + 1));
+  at(6, 7, groupPad(0));
+  for (let c = 0; c < 4; c++) at(7, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
+  at(7, 4, rxToggle());
+  at(7, 5, modePad("manual"));
+  at(7, 6, modePad("automatic"));
+  at(7, 7, overridePad());
+  const side: (PadAssignment | null)[] = [
+    { action: "stems.toggle", params: { deck: a } },
+    { action: "stems.toggle", params: { deck: b } },
+    { action: "stem.pair.cancel", params: { pair } },
+    { action: "controller.bank.select", params: { bank: bankIndex === 0 ? 2 : 1 } },
+    lc("manual"),
+    previewPad(),
+    lc("freeze"),
+    blackoutPad(),
+  ];
+  const A = L(a);
+  const B = L(b);
+  return { name: `Decks ${A} / ${B}`, pads, side, rows: [`Stem mute ${A} V D B I | ${B}`, `Stem solo ${A} | ${B}`, `Stem source: from ${A} | from ${B}`, "Stem swap presets", "Stem-reactive lighting: group 1 V D B I | group 2", "Lighting effects", "Fixture groups · All", "Scenes 1–4 · reactive · Director manual / automatic · override"] };
+}
+
+export function stemsLightingProfile(): LaunchpadProfile {
+  return lpHybrid(
+    PROFILE_IDS.stemsLighting,
+    "Stems + Lighting",
+    "#ff60c0",
+    "Stem performance with stem-reactive lighting. Row 1: stem mute for both decks (vocals, drums, bass, instruments — the app's stem colours; Mixer + pad prepares the deck's stems) · 2: stem solo · 3: stem source for the pair (from the first | second deck) · 4: stem swap presets · 5: stem-reactive lighting — each stem drives fixture group 1 or 2 (press = latch; Mixer + press = while held) · 6: lighting effects · 7: fixture groups 1–7, All · 8: scenes 1–4, REACTIVE on / off, Director MANUAL / AUTOMATIC, OVERRIDE release. Side: stems on / off per deck, cancel queued stem swaps, BANK (decks C / D ↔ A / B), MANUAL, PREVIEW, FREEZE, BLACKOUT (lighting only — stems and decks keep playing).",
+    [stemsLightingBank(0, 1, "ab", 0), stemsLightingBank(2, 3, "cd", 1)],
+  );
+}
+
+export function transitionLightingProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  at(0, 0, adjHoldPad());
+  at(0, 1, adj("resume"));
+  at(0, 2, adj("launch"));
+  at(0, 3, djl("status"));
+  ["style.smart", "style.beat-mix", "style.crossfade", "style.quick-fade"].forEach((s, c) => at(0, 4 + c, adjSet(s)));
+  ["bars.auto", "bars.4", "bars.8", "bars.16", "bars.32"].forEach((s, c) => at(1, c, adjSet(s)));
+  at(1, 5, adjSet("autoEq"));
+  at(1, 6, adjSet("prepared"));
+  at(1, 7, { action: "lighting.quantize", params: { quantize: "1bar" } });
+  LX_PRESETS.slice(0, 8).forEach((p, c) => at(2, c, lxPresetPad(p)));
+  LX_PRESETS.slice(8, 12).forEach((p, c) => at(3, c, lxPresetPad(p)));
+  at(3, 4, djl("light.hold"));
+  at(3, 5, djl("light.resume"));
+  at(3, 6, djl("light.release"));
+  at(3, 7, djl("light.finish"));
+  STEM_BLENDS.forEach((preset, c) => at(4, c, { action: "stem.blend", params: { pair: "ab", preset, quantize: "default" } }));
+  LX_MODES.forEach((m, c) => at(5, c, lxModePad(m)));
+  at(5, 6, djl("enable"));
+  at(5, 7, djl("rehearsal"));
+  for (let c = 0; c < 8; c++) at(6, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
+  at(7, 0, lc("manual"));
+  at(7, 1, dc("hold"));
+  at(7, 2, releasePad());
+  at(7, 3, previewPad());
+  at(7, 4, lc("freeze"));
+  at(7, 5, overridePad());
+  at(7, 6, lc("restore"));
+  at(7, 7, djl("triggers"));
+  const side: (PadAssignment | null)[] = [adjHoldPad(), adj("resume"), adj("launch"), djl("status"), djl("light.hold"), djl("light.release"), djl("light.finish"), blackoutPad()];
+  return lpHybrid(
+    PROFILE_IDS.transitionLighting,
+    "Transition + Lighting",
+    "#ffb040",
+    "Perform Auto DJ transitions and their lighting. Row 1: Auto DJ HOLD (Mixer + HOLD = STOP — two-handed), RESUME, MIX NOW (launch the next transition), lifecycle STATUS (amber flashing = queued, pulsing green = running, amber = held, red = cancelled / manual takeover), transition style · 2: transition length (auto, 4, 8, 16, 32 bars), AUTO EQ, PREPARED (Transition Lab) transitions, lighting launch timing (next bar) · 3–4: lighting transition presets, then transition LIGHTING hold, resume, release, finish — lighting only: these never pause, cancel or finish the audio · 5: stem transition options (swap presets, decks A / B) · 6: Auto DJ lighting mode, DJ LIGHT on / off, REHEARSE (preview only) · 7: scenes 1–8 · 8: MANUAL takeover, HOLD look, AUTO (release), PREVIEW, FREEZE, OVERRIDE release, RESTORE, TRIGGERS. Saved Transition Lab transitions are used automatically when Auto DJ plays a prepared pair (no pad picks one). Side: hold (Mixer: stop), resume, mix now, status, lighting hold / release / finish, BLACKOUT (lighting only).",
+    [{ name: "Transition", pads, side, rows: ["Auto DJ hold · resume · mix now · status · style", "Length · Auto EQ · prepared · launch timing", "Lighting transition presets 1–8", "Presets 9–12 · lighting hold · resume · release · finish", "Stem transition options (A / B)", "Lighting mode · DJ light · rehearse", "Scenes 1–8", "Manual · hold · auto · preview · freeze · override · restore · triggers"] }],
+  );
+}
+
+export function setLightingPerformanceProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  for (let c = 0; c < 8; c++) at(0, c, { action: "lighting.show.select", params: { slot: c + 1 }, modifier: { action: "lighting.show.select", params: { slot: c + 9 } } });
+  at(1, 0, trackLxPad("current"));
+  at(1, 1, trackLxPad("next"));
+  at(1, 2, djl("status"));
+  ["play", "stop", "restart", "prev", "next"].forEach((control, c) => at(1, 3 + c, showCtl(control)));
+  for (let c = 0; c < 8; c++) at(2, c, { action: "lighting.show.section", params: { slot: c + 1, mode: "jump" }, modifier: { action: "lighting.show.section", params: { slot: c + 1, mode: "loop" } } });
+  for (let c = 0; c < 8; c++) at(3, c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
+  for (let c = 0; c < 8; c++) at(4, c, styleSlotPad(c + 1));
+  for (let c = 0; c < 8; c++) at(5, c, { action: "lighting.show.intensity", params: { pad: c } });
+  at(6, 0, dc("hold"));
+  at(6, 1, rxToggle());
+  at(6, 2, lc("manual"));
+  at(6, 3, releasePad());
+  at(6, 4, previewPad());
+  at(6, 5, lc("freeze"));
+  at(6, 6, overridePad());
+  at(6, 7, lxModePad("setShow"));
+  for (let c = 0; c < 7; c++) at(7, c, groupPad(c + 1));
+  at(7, 7, groupPad(0));
+  const side: (PadAssignment | null)[] = [showCtl("prev"), showCtl("next"), showCtl("play"), showCtl("stop"), djl("enable"), djl("rehearsal"), lc("freeze"), blackoutPad()];
+  return lpHybrid(
+    PROFILE_IDS.setLighting,
+    "Set Lighting Performance",
+    "#60ffa0",
+    "Run a prepared set's lighting. Row 1: lighting shows 1–8 (Mixer: 9–16 — generated set shows are in the show library; selecting one only LOADS it, it never starts a DJ set or a deck) · 2: NOW LX / NEXT LX (the playing / upcoming Auto DJ track's lighting readiness: green ready, amber partial, red missing — press loads its show; Mixer: into the preview), transition STATUS, show PLAY, STOP, RESTART, ◀ section, section ▶ · 3: sections 1–8 (press = jump at the next bar; Mixer = loop) · 4: prepared looks (scenes 1–8) · 5: lighting styles 1–8 · 6: show intensity 0 … 100 % · 7: HOLD look, REACTIVE on / off, MANUAL override, AUTO (release), PREVIEW, FREEZE, OVERRIDE release, SET SHOW mode · 8: groups 1–7, All. Side: ◀ ▶ section, play, stop, DJ LIGHT on / off, REHEARSE (preview only), FREEZE, BLACKOUT (lighting only).",
+    [{ name: "Set", pads, side, rows: ["Shows 1–8 (Mixer: 9–16)", "Now / next lighting · status · play · stop · restart · ◀ ▶", "Sections 1–8", "Prepared looks (scenes)", "Lighting styles 1–8", "Show intensity", "Hold · reactive · manual · auto · preview · freeze · override · set mode", "Groups · All"] }],
+  );
+}
+
+export function hybridCreativeProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const at = (r: number, c: number, p: PadAssignment | null) => (pads[r * GRID_SIZE + c] = p);
+  // Top-left: DJ hot cues 1–4 and loops (decks A / B).
+  for (let c = 0; c < 4; c++) {
+    at(0, c, hotcuePad(0, c + 1));
+    at(1, c, hotcuePad(1, c + 1));
+  }
+  [1, 2, 4, 8].forEach((beats, c) => {
+    at(2, c, loopPad(0, beats, true));
+    at(3, c, loopPad(1, beats, true));
+  });
+  // Top-right: Sampler slots A1–A16.
+  for (let i = 0; i < 16; i++) at(Math.floor(i / 4), 4 + (i % 4), { action: "sampler.pad", params: { pad: i + 1 }, modifier: { action: "sampler.pad.stop", params: { pad: i + 1 } }, colour: SAMPLER_ROWS[Math.floor(i / 8)].colour });
+  // Bottom-left: Live Looper. The looper has no controller actions yet — only its output mute is a shared
+  // application action; the other pads stay dark (no new looper engine is introduced to fill them).
+  at(7, 0, { action: "app.command", params: { command: "mixer.looper.mute" }, colour: "#30e0c0" });
+  // Bottom-right: lighting colours, scenes, effects and controls.
+  ["red", "blue", "green", "white"].forEach((colour, c) => at(4, 4 + c, { action: "lighting.colour", params: { colour } }));
+  for (let c = 0; c < 4; c++) at(5, 4 + c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
+  ["pulse", "chase", "colourFade", "sparkle"].forEach((e, c) => at(6, 4 + c, lfxPad(e)));
+  at(7, 4, lc("manual"));
+  at(7, 5, releasePad());
+  at(7, 6, previewPad());
+  at(7, 7, lc("freeze"));
+  const side: (PadAssignment | null)[] = [{ action: "deck.play", params: { deck: 0 } }, { action: "deck.play", params: { deck: 1 } }, { action: "deck.sync", params: { deck: 0 } }, { action: "deck.sync", params: { deck: 1 } }, { action: "sampler.stopall" }, dc("hold"), overridePad(), blackoutPad()];
+  return lpHybrid(
+    PROFILE_IDS.hybridCreative,
+    "Hybrid Creative Performance",
+    "#ffe040",
+    "Four zones. Top-left: DJ — deck A / B hot cues 1–4 and loops 1, 2, 4, 8 beats (Mixer + pad = roll). Top-right: Sampler slots A1–A16 (Mixer + pad stops). Bottom-left: Live Looper — only LOOPER MUTE exists as a controller action today; the other pads stay dark until the looper has controller actions. Bottom-right: lighting colours, scenes 1–4, effects (Mixer = while held), MANUAL, AUTO, PREVIEW, FREEZE. Customise the zones by copying this profile in Launchpad → Edit (every pad can take any action). Side: play / sync A and B, sampler STOP ALL, HOLD look, OVERRIDE release, BLACKOUT (lighting only).",
+    [{ name: "Zones", pads, side, rows: ["DJ hot cues A · Sampler A1–A4", "DJ hot cues B · Sampler A5–A8", "Loops A · Sampler A9–A12", "Loops B · Sampler A13–A16", "Looper (dark) · lighting colours", "Looper (dark) · scenes 1–4", "Looper (dark) · lighting effects", "Looper mute · manual · auto · preview · freeze"] }],
+  );
+}
+
+const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });
+
+/** Profile categories (selector pages and the profile list): page 1 = DJ, Sampler and Stems; page 2 = Mixer, Hardware and Lighting Diagnostics; page 3 = Lighting. */
+export type ProfileCategory = "dj" | "sampler" | "stems" | "mixer" | "lighting" | "hybrid" | "production" | "diagnostics";
+export const CATEGORY_LABELS: Record<ProfileCategory, string> = { dj: "DJ", sampler: "Sampler", stems: "Stems", mixer: "Mixer", lighting: "Lighting", hybrid: "Hybrid DJ + lighting", production: "Production", diagnostics: "Diagnostics" };
 const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.dj]: "dj",
   [PROFILE_IDS.fourDeck]: "dj",
@@ -554,7 +1642,70 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.performanceMixer]: "mixer",
   [PROFILE_IDS.meterBridge]: "mixer",
   [PROFILE_IDS.diagnostics]: "diagnostics",
+  [PROFILE_IDS.lightingPerformance]: "lighting",
+  [PROFILE_IDS.lightingColours]: "lighting",
+  [PROFILE_IDS.lightingDimmer]: "lighting",
+  [PROFILE_IDS.lightingScenes]: "lighting",
+  [PROFILE_IDS.lightingDiagnostics]: "lighting",
+  [PROFILE_IDS.lightingMixer]: "lighting",
+  [PROFILE_IDS.lightingEffects]: "lighting",
+  [PROFILE_IDS.lightingFxMixer]: "lighting",
+  [PROFILE_IDS.movingHeadPosition]: "lighting",
+  [PROFILE_IDS.movingHeadPatterns]: "lighting",
+  [PROFILE_IDS.fixtureParameters]: "lighting",
+  [PROFILE_IDS.spectrumReactive]: "lighting",
+  [PROFILE_IDS.stemReactive]: "lighting",
+  [PROFILE_IDS.musicalStructure]: "lighting",
+  [PROFILE_IDS.intelligentLighting]: "lighting",
+  [PROFILE_IDS.reactiveMixer]: "lighting",
+  [PROFILE_IDS.reactivePerformance]: "lighting",
+  [PROFILE_IDS.stepSequencer]: "lighting",
+  [PROFILE_IDS.patternPerformance]: "lighting",
+  [PROFILE_IDS.automation]: "lighting",
+  [PROFILE_IDS.clipLauncher]: "lighting",
+  [PROFILE_IDS.liveRecorder]: "lighting",
+  [PROFILE_IDS.showPerformance]: "lighting",
+  [PROFILE_IDS.djLighting]: "hybrid",
+  [PROFILE_IDS.autoDjLighting]: "hybrid",
+  [PROFILE_IDS.stemsLighting]: "hybrid",
+  [PROFILE_IDS.transitionLighting]: "hybrid",
+  [PROFILE_IDS.setLighting]: "hybrid",
+  [PROFILE_IDS.hybridCreative]: "hybrid",
 };
+
+/** Phase L4: lighting profiles split further for filtering (the selector pages and categories don't change). */
+export type LightingSubcategory = "performance" | "parameters" | "reactive" | "sequencing" | "diagnostics";
+export const LIGHTING_SUBCATEGORY_LABELS: Record<LightingSubcategory, string> = { performance: "Lighting performance", parameters: "Lighting parameters & movement", reactive: "Lighting reactive", sequencing: "Lighting sequencing & shows", diagnostics: "Lighting diagnostics" };
+const SUBCATEGORY_BY_FACTORY: Record<string, LightingSubcategory> = {
+  [PROFILE_IDS.lightingDiagnostics]: "diagnostics",
+  [PROFILE_IDS.lightingPerformance]: "performance",
+  [PROFILE_IDS.lightingColours]: "performance",
+  [PROFILE_IDS.lightingDimmer]: "performance",
+  [PROFILE_IDS.lightingScenes]: "performance",
+  [PROFILE_IDS.lightingMixer]: "performance",
+  [PROFILE_IDS.lightingEffects]: "performance",
+  [PROFILE_IDS.lightingFxMixer]: "performance",
+  [PROFILE_IDS.movingHeadPosition]: "parameters",
+  [PROFILE_IDS.movingHeadPatterns]: "parameters",
+  [PROFILE_IDS.fixtureParameters]: "parameters",
+  [PROFILE_IDS.spectrumReactive]: "reactive",
+  [PROFILE_IDS.stemReactive]: "reactive",
+  [PROFILE_IDS.musicalStructure]: "reactive",
+  [PROFILE_IDS.intelligentLighting]: "reactive",
+  [PROFILE_IDS.reactiveMixer]: "reactive",
+  [PROFILE_IDS.reactivePerformance]: "reactive",
+  [PROFILE_IDS.stepSequencer]: "sequencing",
+  [PROFILE_IDS.patternPerformance]: "sequencing",
+  [PROFILE_IDS.automation]: "sequencing",
+  [PROFILE_IDS.clipLauncher]: "sequencing",
+  [PROFILE_IDS.liveRecorder]: "sequencing",
+  [PROFILE_IDS.showPerformance]: "sequencing",
+};
+/** A lighting profile's sub-category (custom profiles inherit their factory's), or null for non-lighting profiles. */
+export function lightingSubcategory(p: Pick<LaunchpadProfile, "id" | "factory" | "kind" | "studio">): LightingSubcategory | null {
+  if (profileCategory(p) !== "lighting") return null;
+  return SUBCATEGORY_BY_FACTORY[p.factory ?? ""] ?? SUBCATEGORY_BY_FACTORY[p.id] ?? "performance";
+}
 /** A profile's category: its factory's (custom profiles inherit the one they started from). */
 export function profileCategory(p: Pick<LaunchpadProfile, "id" | "factory" | "kind" | "studio">): ProfileCategory {
   if (p.kind === "diagnostics") return "diagnostics";
@@ -579,6 +1730,40 @@ export function factoryProfiles(): LaunchpadProfile[] {
     performanceMixerProfile(),
     meterBridgeProfile(),
     diagnosticsProfile(),
+    // Phase L1. Selector page 2 ends with the two diagnostics profiles; page 3 is the lighting performance profiles.
+    lightingDiagnosticsProfile(),
+    lightingPerformanceProfile(),
+    lightingColoursProfile(),
+    lightingDimmerProfile(),
+    lightingScenesProfile(),
+    // Phase L2 (selector page 3 continues, then page 4).
+    lightingEffectsProfile(),
+    lightingFxMixerProfile(),
+    lightingMixerProfile(),
+    fixtureParametersProfile(),
+    movingHeadPositionProfile(),
+    movingHeadPatternsProfile(),
+    // Phase L3 (selector page 4 continues: 32 profiles = four full pages).
+    spectrumReactiveProfile(),
+    stemReactiveProfile(),
+    musicalStructureProfile(),
+    intelligentLightingProfile(),
+    reactiveMixerProfile(),
+    reactivePerformanceProfile(),
+    // Phase L4 (selector page 5).
+    stepSequencerProfile(),
+    patternPerformanceProfile(),
+    automationProfile(),
+    clipLauncherProfile(),
+    liveRecorderProfile(),
+    showPerformanceProfile(),
+    // Phase L5D (selector page 6): hybrid DJ + lighting.
+    djLightingProfile(),
+    autoDjLightingProfile(),
+    stemsLightingProfile(),
+    transitionLightingProfile(),
+    setLightingPerformanceProfile(),
+    hybridCreativeProfile(),
   ];
 }
 
@@ -603,6 +1788,8 @@ export function factoryProfileList(): readonly LaunchpadProfile[] {
 /** A factory profile — the current defaults (shared, read-only), or an older `version` of them (for migrating saved edits). */
 export function factoryProfile(id: string, version?: number): LaunchpadProfile | null {
   if (id === PROFILE_IDS.dj && version !== undefined) return djPerformanceProfile(Math.max(1, Math.min(version, FACTORY_VERSIONS[id])));
+  if (id === PROFILE_IDS.lightingPerformance && version !== undefined) return lightingPerformanceProfile(Math.max(1, Math.min(version, FACTORY_VERSIONS[id])));
+  if (id === PROFILE_IDS.lightingColours && version !== undefined) return lightingColoursProfile(Math.max(1, Math.min(version, FACTORY_VERSIONS[id])));
   return factoryProfileList().find((p) => p.id === id) ?? null;
 }
 
@@ -632,6 +1819,8 @@ export function migrateProfile(p: LaunchpadProfile): LaunchpadProfile {
       rows: bank.rows?.map((r, i) => (same(r, ob.rows?.[i]) ? nb.rows?.[i] ?? r : r)) ?? nb.rows,
     };
   });
+  // Banks the new version adds are appended (only when the user hasn't added or removed banks themselves).
+  if (p.banks.length === old.banks.length && now.banks.length > old.banks.length) banks.push(...structuredClone(now.banks.slice(old.banks.length)));
   return { ...p, banks, factoryVersion: current, description: same(p.description, old.description) ? now.description : p.description };
 }
 

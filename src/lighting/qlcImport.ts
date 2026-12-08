@@ -98,6 +98,15 @@ export function parseQlcFixtureList(xml: string): QlcFixtureList {
 }
 
 const PRESET_TYPES: [RegExp, ChannelType][] = [
+  // Phase L2: beam, prism and colour-temperature presets (before the broader Shutter / Gobo / Color rules).
+  [/^ShutterIris/, "iris"],
+  [/^BeamZoom(SmallBig|BigSmall)$/, "zoom"],
+  [/^BeamFocus(NearFar|FarNear)$/, "focus"],
+  [/^PrismRotation/, "prismRotation"],
+  [/^Prism/, "prism"],
+  [/^GoboIndex/, "goboRotation"],
+  [/^GoboRotation/, "goboRotation"],
+  [/^ColorCT[OBC]Mixer$/, "colorTemp"],
   [/^Intensity(Master)?Dimmer$/, "intensity"],
   [/^IntensityRed$/, "red"],
   [/^IntensityGreen$/, "green"],
@@ -128,6 +137,8 @@ export function qlcChannelType(c: Obj): ChannelType {
   const group = text(c.Group);
   const colour = text(c.Colour).toLowerCase();
   const fine = /fine/i.test(name);
+  // Fine bytes of beam/prism/gobo functions stay un-driven macros (only pan/tilt fine are paired).
+  if (fine && /^(Beam|Prism|Gobo|Colour)$/.test(group)) return "macro";
   switch (group) {
     case "Intensity":
       if (fine) return "macro";
@@ -150,9 +161,19 @@ export function qlcChannelType(c: Obj): ChannelType {
     case "Colour":
       return "colorWheel";
     case "Gobo":
-      return "gobo";
+      return /rotat|index|spin/i.test(name) ? "goboRotation" : "gobo";
+    case "Prism":
+      return /rotat|spin/i.test(name) ? "prismRotation" : "prism";
+    case "Beam":
+      if (/zoom/i.test(name)) return "zoom";
+      if (/focus/i.test(name)) return "focus";
+      if (/iris/i.test(name)) return "iris";
+      if (/frost/i.test(name)) return "frost";
+      return "macro";
+    case "Maintenance":
+      return "maintenance";
     default:
-      return "macro"; // Effect, Maintenance, Prism, Beam, Nothing…
+      return /frost/i.test(name) ? "frost" : "macro"; // Effect, Nothing…
   }
 }
 
@@ -167,8 +188,14 @@ export function parseQlcDefinition(xml: string, fileName = "definition.qxf"): Fi
   const channels = new Map<string, FixtureChannelDef>();
   for (const c of (d.Channel as Obj[] | undefined) ?? []) {
     const name = String(c["@_Name"] ?? "");
-    const caps: ChannelCapability[] = ((c.Capability as Obj[] | undefined) ?? []).map((k) => ({ min: num(k["@_Min"]), max: num(k["@_Max"], 255), name: text(k) }));
-    channels.set(name, { name, type: qlcChannelType(c), ...(caps.length ? { capabilities: caps } : {}) });
+    const caps: ChannelCapability[] = ((c.Capability as Obj[] | undefined) ?? []).map((k) => {
+      const res = String(k["@_Res1"] ?? k["@_Res"] ?? "");
+      return { min: num(k["@_Min"]), max: num(k["@_Max"], 255), name: text(k), ...(/^#[0-9a-f]{6}$/i.test(res) ? { colour: res.toLowerCase() } : {}) };
+    });
+    const preset = String(c["@_Preset"] ?? "");
+    const reversed = /BigSmall$|FarNear$|MaxToMin$/.test(preset) || /^Speed(Pan|Tilt).*FastSlow$/.test(preset);
+    const panTiltSpeed = /^Speed(Pan|Tilt)/.test(preset);
+    channels.set(name, { name, type: qlcChannelType(c), ...(caps.length ? { capabilities: caps } : {}), ...(reversed ? { reversed: true } : {}), ...(panTiltSpeed ? { panTiltSpeed: true } : {}) });
   }
   const modes: FixtureModeDef[] = ((d.Mode as Obj[] | undefined) ?? []).map((m) => {
     const list = ((m.Channel as Obj[] | undefined) ?? []).map((ch) => ({ n: num(ch["@_Number"]), name: text(ch) })).sort((a, b) => a.n - b.n);

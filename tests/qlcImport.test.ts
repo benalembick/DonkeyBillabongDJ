@@ -66,7 +66,9 @@ describe("QLC+ import", () => {
     const d = parseQlcDefinition(lm70, "Betopper-LM70.qxf");
     expect(d.id).toBe("qlc/betopper/lm70");
     const m14 = d.modes.find((m) => m.name === "14 Channel")!;
-    expect(m14.channels.map((c) => c.type)).toEqual(["pan", "panFine", "tilt", "tiltFine", "speed", "macro", "red", "green", "blue", "white", "colorWheel", "speed", "macro", "macro"]);
+    // Phase L2: the Maintenance "Reset" channel is typed so nothing can ever drive it.
+    expect(m14.channels.map((c) => c.type)).toEqual(["pan", "panFine", "tilt", "tiltFine", "speed", "macro", "red", "green", "blue", "white", "colorWheel", "speed", "macro", "maintenance"]);
+    expect(m14.channels[10].capabilities?.find((c) => c.name === "Yellow")?.colour).toBe("#ffff00");
     expect(m14.channels[5].capabilities?.find((c) => c.min === 135)?.name).toMatch(/Strobe/);
     expect(d.laser).toBeUndefined();
     expect(parseQlcDefinition(LASER_QXF).laser).toBe(true);

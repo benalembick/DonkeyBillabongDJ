@@ -7,6 +7,7 @@ import { downloadText, importProfileFile } from "./LaunchpadProfiles";
 import { modifierName } from "./VirtualLaunchpad";
 import { ALL_BUTTONS, type ButtonId } from "../../controllers/launchpad/surface";
 import { METER_FPS_OPTIONS, type BeatLighting, type MeterFps } from "../../controllers/launchpad/LaunchpadPerformance";
+import { CATEGORY_LABELS, LIGHTING_SUBCATEGORY_LABELS, lightingSubcategory, profileCategory } from "../../controllers/launchpad/profiles";
 import { openHelp } from "../help/HelpCenter";
 import "./launchpad.css";
 
@@ -18,6 +19,14 @@ export function LaunchpadSettings() {
   const snap = useLaunchpad();
   const p = snap.prefs;
   const [message, setMessage] = useState<string | null>(null);
+  // Phase L4D: narrow the profile list by category, or by lighting sub-category ("lighting:sequencing"…).
+  const [filter, setFilter] = useState("");
+  const matches = (x: (typeof snap.profiles)[number]) => {
+    if (!filter) return true;
+    const [cat, sub] = filter.split(":");
+    if (profileCategory(x) !== cat) return false;
+    return !sub || lightingSubcategory(x) === sub;
+  };
   const performanceProfiles = snap.profiles.filter((x) => x.kind === "performance");
   const connectedPorts = snap.devices.filter((d) => d.connected);
   const openWorkspace = () => window.dispatchEvent(new CustomEvent("dbdj:open-tool", { detail: "Launchpad" }));
@@ -38,10 +47,28 @@ export function LaunchpadSettings() {
           </select>
         </label>
       )}
+      <label title="Narrow the profile list (the Lighting profiles also by sub-category)">
+        Show profiles
+        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">All</option>
+          {Object.entries(CATEGORY_LABELS)
+            .filter(([c]) => c !== "diagnostics")
+            .map(([c, label]) => (
+              <option key={c} value={c}>
+                {label}
+              </option>
+            ))}
+          {Object.entries(LIGHTING_SUBCATEGORY_LABELS).map(([s, label]) => (
+            <option key={s} value={`lighting:${s}`}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <label>
         Active profile
         <select value={snap.profile.id} disabled={p.locked || snap.diagnostics.active} onChange={(e) => launchpad.selectProfile(e.target.value, "ui")}>
-          {snap.profiles.filter((x) => x.kind === "performance" || x.id === snap.profile.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          {snap.profiles.filter((x) => (x.kind === "performance" && matches(x)) || x.id === snap.profile.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </label>
       <label>
@@ -60,9 +87,9 @@ export function LaunchpadSettings() {
       </label>
       {p.followStudio && (
         <div className="lpad-indent">
-          {(["dj", "production"] as const).map((s) => (
+          {(["dj", "production", "lighting"] as const).map((s) => (
             <label key={s}>
-              {s === "dj" ? "DJ decks" : "Production Studio"} →
+              {s === "dj" ? "DJ decks" : s === "production" ? "Production Studio" : "DJ Lighting"} →
               <select value={p.studioProfiles[s]} onChange={(e) => launchpad.updatePrefs({ studioProfiles: { ...p.studioProfiles, [s]: e.target.value } })}>
                 {performanceProfiles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>

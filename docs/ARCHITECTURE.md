@@ -119,6 +119,53 @@ Sampler launching, looping, sequencing and clip launching are meant to reuse it.
 cancellable until the renderer reaches it, and the engine keeps the heard stem state separate from the queued
 timeline, so immediate changes never make a queued one early (Phase 2C, §6.1).
 
+`src/lighting/performance/` (Phase L1) puts DJ Lighting on the Launchpad: a capability-aware fixture registry derived from
+the existing patch, persisted fixture groups / colours / palettes / scenes inside the existing lighting config, and
+`LightingPerformance`, which renders a `perform` layer (LTP claims) into the existing `DmxEngine`, keeps an isolated preview
+state, schedules timed changes on the shared scheduler and enforces ownership (sound-to-light vs MANUAL). Output arming is a
+gate in the existing 40 Hz output loop; blackout and the maximum-output limit stay above everything. Phase L2 adds, in
+the same controller and layer: a parameter registry from the fixture definitions (`parameters.ts`), a deterministic
+effects layer composed per tick on the master deck's beat phase (`effects.ts`), calibrated moving-head movement with an
+envelope and slew (`movement.ts`), presets, fades from the resolved desk state (`DmxEngine.merged`) and a final-output
+rapid-flashing guard in `LightingService`. Phase L3 adds `src/lighting/intelligence/`, which builds on the same controller and tick:
+* **Shared music analysis.** One `AnalysisFrame` per tick, built from the existing analyser taps, stem envelopes,
+  master-deck timing and track analysis, read through `MusicPorts`. It carries its sources, confidence and
+  audible-mix awareness.
+* **Reactive mapping engine.** It plugs into `LightingPerformance` through a single `ReactiveLayer` hook.
+* **Lighting Director.** A deterministic, rule-based Director that applies looks with `LightingPerformance.automate()`.
+* **Overrides.** Parameter-level manual overrides.
+* **Flash guard.** An aggregate `FlashGuard` (`src/lighting/flashGuard.ts`) on the transmit path.
+
+L3 adds no second lighting engine, audio engine, stem separator or clock. See
+docs/architecture/lighting-performance-integration.md.
+
+Phase L4 adds `src/lighting/show/` (the Lighting Show Studio):
+* **Studio data.** Shows, patterns and chains live in the lighting config's `performance.shows`, with undo / redo by
+  structural sharing.
+* **Evaluation.** A pure `ShowEvaluator` computes per-fixture looks from (show, position). It plugs into
+  `LightingPerformance` through a single `ShowLayer` hook, under everything the performer launches and through the
+  same safety and output path.
+* **Timing.** Timing is read from the master deck / the deck playing a track show (`timing.ts`). Quantised launches
+  go through the shared `ActionScheduler`, and no deck is ever driven.
+* **Recorder and library.** A semantic-action recorder fed by taps in `LightingPerformance` and
+  `IntelligentLighting`, plus a pure library module for export / import, remapping and capability compatibility.
+
+L4 adds no second clock, engine or output path. See docs/architecture/lighting-show-studio.md.
+
+Phase L5 adds `src/lighting/integration/` (DJ ↔ lighting integration, `app.djLighting`):
+* **Output.** It contributes weighted looks to the ShowStudio frame through `ShowStudio.setIntegration()`, on the same 40 Hz tick and through the same safety and output path. Rehearsal and Lab previews use a separate preview-only frame.
+* **DJ inputs.** It reads DJ state from the command bus (`dispatched`), the shared scheduler (completed stem actions) and a per-tick deck-state diff. Auto DJ is read through `AutoDJ.transitionProgress()`.
+* **Supporting modules:**
+  * `TriggerEngine` (bounded accents and history, no per-trigger timers);
+  * set-lighting generation for AI Set Studio;
+  * Blend Steering Group lighting;
+  * `ownership.ts`;
+  * `CombinedRecorder` (DJ event timeline + the L4 semantic recorder; there is no mix audio recorder);
+  * `latency.ts` (advance-only compensation of known-ahead content via `ShowStudio.setLookahead`).
+* **Launchpad.** The pad actions are in `src/controllers/launchpad/integrationActions.ts`, and six hybrid factory profiles are in `profiles.ts` (category `hybrid`).
+
+L5 adds no second DJ engine, lighting engine, clock, scheduler or controller system. See docs/architecture/dj-lighting-integration.md.
+
 `src/core/mixer/` (Phase 2C) is the shared **mixer channel registry**: providers describe the real channels (decks A–D,
 master, headphones, crossfader, Sampler, Live Looper and its tracks, Vocal monitor) and their controls, read state from
 the owning engine/studio and write through its existing actions — no parallel mixer. `virtualFader.ts` (8-pad

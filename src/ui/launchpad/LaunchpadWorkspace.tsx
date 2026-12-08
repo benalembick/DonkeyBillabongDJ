@@ -9,6 +9,7 @@ import { VirtualLaunchpad } from "./VirtualLaunchpad";
 import { LaunchpadMappingEditor } from "./LaunchpadMappingEditor";
 import { LaunchpadProfiles } from "./LaunchpadProfiles";
 import { LaunchpadMixerPanel } from "./LaunchpadMixerPanel";
+import { LaunchpadLightingPanel } from "./LaunchpadLightingPanel";
 import { DIAGNOSTIC_TESTS } from "../../controllers/launchpad/diagnostics";
 import type { ButtonId } from "../../controllers/launchpad/surface";
 import type { InputEvent } from "../../controllers/launchpad/LaunchpadPerformance";
@@ -129,7 +130,7 @@ export function LaunchpadWorkspace() {
   const snap = useLaunchpad();
   const [mode, setMode] = useState<"play" | "edit">("play");
   const [selected, setSelected] = useState<ButtonId | null>(null);
-  const [panel, setPanel] = useState<"mapping" | "profiles" | "mixer" | "diagnostics" | "monitor">("mapping");
+  const [panel, setPanel] = useState<"mapping" | "profiles" | "mixer" | "lighting" | "diagnostics" | "monitor">("mapping");
   const [compact, setCompact] = useState(() => {
     try {
       return localStorage.getItem(COMPACT_KEY) === "1";
@@ -164,15 +165,16 @@ export function LaunchpadWorkspace() {
       </section>
       <section className="lpad-right">
         <nav className="tabs">
-          {(["mapping", "profiles", "mixer", "diagnostics", "monitor"] as const).map((p) => (
+          {(["mapping", "profiles", "mixer", "lighting", "diagnostics", "monitor"] as const).map((p) => (
             <button key={p} className={panel === p ? "active" : ""} onClick={() => setPanel(p)}>
-              {p === "mapping" ? "Mapping" : p === "profiles" ? "Profiles" : p === "mixer" ? "Mixer" : p === "diagnostics" ? "Diagnostics" : "Input monitor"}
+              {p === "mapping" ? "Mapping" : p === "profiles" ? "Profiles" : p === "mixer" ? "Mixer" : p === "lighting" ? "Lighting" : p === "diagnostics" ? "Diagnostics" : "Input monitor"}
             </button>
           ))}
         </nav>
         {panel === "mapping" && <LaunchpadMappingEditor selected={mode === "edit" ? selected : null} />}
         {panel === "profiles" && <LaunchpadProfiles />}
         {panel === "mixer" && <LaunchpadMixerPanel />}
+        {panel === "lighting" && <LaunchpadLightingPanel />}
         {panel === "diagnostics" && <DiagnosticsPanel />}
         {panel === "monitor" && <LaunchpadMonitor />}
       </section>

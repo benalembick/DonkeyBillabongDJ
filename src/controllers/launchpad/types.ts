@@ -7,6 +7,11 @@ import type { ButtonId } from "./surface";
 import type { StemPerformance } from "../../stems/StemPerformance";
 import type { MixerRegistry } from "../../core/mixer/registry";
 import type { MeterBank } from "../../core/mixer/meters";
+import type { LightingPerformance } from "../../lighting/performance/LightingPerformance";
+import type { IntelligentLighting } from "../../lighting/intelligence/IntelligentLighting";
+import type { ShowStudio } from "../../lighting/show/ShowStudio";
+import type { DjLightingIntegration } from "../../lighting/integration/DjLightingIntegration";
+import type { AutoDjControl } from "./integrationActions";
 
 export type LedMode = "static" | "flash" | "pulse";
 
@@ -170,6 +175,16 @@ export interface PerformanceHost {
   readonly meters?: MeterBank | null;
   /** An FX unit's state (FX Mixer), or null. */
   fx?(unit: number): FxUnitView | null;
+  /** Lighting performance controls (Phase L1), when the app provides them. */
+  readonly lighting?: LightingPerformance | null;
+  /** Music-reactive lighting and the Lighting Director (Phase L3), when the app provides them. */
+  readonly intel?: IntelligentLighting | null;
+  /** Lighting Show Studio: sequencer, patterns, shows, clips, recording (Phase L4), when the app provides it. */
+  readonly show?: ShowStudio | null;
+  /** DJ ↔ lighting integration (Phase L5), when the app provides it. */
+  readonly dj?: DjLightingIntegration | null;
+  /** Auto DJ transport (Phase L5 hybrid profiles), when the app provides it. */
+  readonly autoDj?: AutoDjControl | null;
   /** A controller went away: cancel what it queued and release its momentary holds. */
   releaseOwner?(owner: string): void;
 }

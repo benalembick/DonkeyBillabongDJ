@@ -112,7 +112,7 @@ function SelectorPicture({ page }: { page: 0 | 1 }) {
       topColours={[page === 1 ? WHITE : null, page === 0 ? WHITE : null, null, null, WHITE, null, null, null]}
       highlight={page === 0 ? ["top:4", "top:1"] : ["top:0"]}
       rowLabels={fill(8, (r) => (shown[r] ? `${shown[r].name}` : null))}
-      caption={page === 0 ? "Page 1: DJ, Sampler and Stems profiles. ▼ shows page 2." : "Page 2: the Mixer profiles and Hardware Diagnostics. ▲ goes back."}
+      caption={page === 0 ? "Page 1: DJ, Sampler and Stems profiles. ▼ shows page 2." : "Page 2: the Mixer profiles and the two Diagnostics profiles. ▼ again: page 3, the Lighting profiles (see Lighting with your Launchpad)."}
     />
   );
 }
@@ -452,7 +452,7 @@ export function LaunchpadHelpArticle() {
             Press any pad in a row to switch to that profile. The selector closes by itself.
           </li>
           <li>
-            Profiles that aren't on this page? Press <b>▼</b> for page 2 (the Mixer profiles), <b>▲</b> to come back. Press <b>Session</b> again to close without changing.
+            Profiles that aren't on this page? Press <b>▼</b> for page 2 (the Mixer profiles) and again for page 3 (Lighting), <b>▲</b> to come back. Press <b>Session</b> again to close without changing.
           </li>
         </Steps>
         <div className="help-pair">

@@ -161,6 +161,16 @@ export class PreparationStore extends Emitter<{ change: PreparationStatus; recor
     if (JSON.stringify(next.intel) === JSON.stringify(r.intel) && JSON.stringify(next.setOverrides) === JSON.stringify(r.setOverrides) && JSON.stringify(next.autoCues) === JSON.stringify(r.autoCues)) return r;
     return this.commit(next);
   }
+  /** Lighting Phase L3: store (or clear, with null) a track's lighting preferences. Never touches cues, grids or analysis. */
+  updateLightingData(id: string, lighting: Record<string, unknown> | null): TrackPreparation | null {
+    const r = this.get(id);
+    if (!r) return null;
+    if (JSON.stringify(lighting ?? undefined) === JSON.stringify(r.lighting)) return r;
+    const next: TrackPreparation = { ...r };
+    if (lighting === null) delete next.lighting;
+    else next.lighting = lighting;
+    return this.commit(next);
+  }
   /**
    * AI Set Studio Auto Cue: put one hot cue into a slot of this app's cue database (the "Suggested" cue
    * source), or clear it. Callers decide (with the user's confirmation) whether replacing is allowed;

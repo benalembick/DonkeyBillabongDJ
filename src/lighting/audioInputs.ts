@@ -12,19 +12,37 @@ import { EQ_HIGH_HZ, EQ_LOW_HZ } from "../core/engine/mixerMath";
 import type { AudioProbe, BandReading, BeatSource, SoundSource } from "./SoundToLight";
 
 export interface AnalysisTapProvider {
-  getAnalysisTap(source: "master" | number): AnalyserNode | null;
+  getAnalysisTap(source: "master" | number | "studio" | "looper"): AnalyserNode | null;
   getLevels(): { channels: number[]; master: number };
 }
 
-const scratch = new WeakMap<AnalyserNode, { freq: Float32Array<ArrayBuffer>; time: Float32Array<ArrayBuffer> }>();
+const scratch = new WeakMap<AnalyserNode, { freq: Float32Array<ArrayBuffer>; time: Float32Array<ArrayBuffer>; at: number; rms: number }>();
+/** Reads of one analyser within this window share one FFT copy (sound-to-light and music-reactive lighting). */
+const SHARE_MS = 4;
+
+/**
+ * One FFT + RMS read of an analyser (dB per bin), shared by every consumer in the same frame.
+ * The returned arrays are reused: copy anything you keep.
+ */
+export function readSpectrum(an: AnalyserNode, now = performance.now()): { db: Float32Array; time: Float32Array; binHz: number; rms: number } {
+  let s = scratch.get(an);
+  if (!s) scratch.set(an, (s = { freq: new Float32Array(an.frequencyBinCount), time: new Float32Array(an.fftSize), at: -Infinity, rms: 0 }));
+  if (now - s.at >= SHARE_MS || now < s.at) {
+    an.getFloatFrequencyData(s.freq);
+    an.getFloatTimeDomainData(s.time);
+    let sq = 0;
+    for (let i = 0; i < s.time.length; i++) sq += s.time[i] * s.time[i];
+    s.rms = Math.sqrt(sq / s.time.length);
+    s.at = now;
+  }
+  return { db: s.freq, time: s.time, binHz: an.context.sampleRate / an.fftSize, rms: s.rms };
+}
 
 /** Band magnitudes (√ of summed FFT power) and RMS of one analyser. */
 export function readBands(an: AnalyserNode): BandReading {
-  let s = scratch.get(an);
-  if (!s) scratch.set(an, (s = { freq: new Float32Array(an.frequencyBinCount), time: new Float32Array(an.fftSize) }));
-  an.getFloatFrequencyData(s.freq);
-  an.getFloatTimeDomainData(s.time);
-  const binHz = an.context.sampleRate / an.fftSize;
+  const r = readSpectrum(an);
+  const s = { freq: r.db };
+  const binHz = r.binHz;
   let lo = 0;
   let md = 0;
   let hi = 0;
@@ -37,9 +55,7 @@ export function readBands(an: AnalyserNode): BandReading {
     else if (f < EQ_HIGH_HZ) md += p;
     else hi += p;
   }
-  let sq = 0;
-  for (let i = 0; i < s.time.length; i++) sq += s.time[i] * s.time[i];
-  return { low: Math.sqrt(lo), mid: Math.sqrt(md), high: Math.sqrt(hi), amplitude: Math.sqrt(sq / s.time.length) };
+  return { low: Math.sqrt(lo), mid: Math.sqrt(md), high: Math.sqrt(hi), amplitude: r.rms };
 }
 
 export type MicState = "off" | "starting" | "on" | "denied" | "error";

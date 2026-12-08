@@ -218,6 +218,11 @@ its Echo Out is using show **violet** and are refused. Hold **Mixer** to take an
 that band alone for this transition). Everything else — volume, pan, filter, mute, all of decks C/D, the studio
 channels — keeps working, and no pad stops Auto DJ.
 
+## Lighting profiles
+
+Lighting Performance, Lighting Colours, Lighting Dimmer, Lighting Scenes and Lighting Diagnostics control the DJ Lighting rig
+(selector page 3; Lighting Diagnostics on page 2). See the [Launchpad Lighting Guide](launchpad-lighting-guide.md).
+
 ## Sampler Performance profile
 
 All 64 Sampler slots (Production Studio → Sampler, banks A–D) at once, two rows per Sampler bank:

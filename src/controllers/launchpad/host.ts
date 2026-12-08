@@ -9,6 +9,11 @@ import type { ProductionState } from "../../production/types";
 import type { BeatClock, DeckView, FxUnitView, PerformanceHost, SamplerSlotView } from "./types";
 import type { MixerRegistry } from "../../core/mixer/registry";
 import type { MeterBank } from "../../core/mixer/meters";
+import type { LightingPerformance } from "../../lighting/performance/LightingPerformance";
+import type { IntelligentLighting } from "../../lighting/intelligence/IntelligentLighting";
+import type { ShowStudio } from "../../lighting/show/ShowStudio";
+import type { DjLightingIntegration } from "../../lighting/integration/DjLightingIntegration";
+import type { AutoDjControl } from "./integrationActions";
 import { PerformanceClock } from "../../core/engine/timing";
 import { gridReliable } from "../../preparation/beatGrid";
 import type { StemPerformance } from "../../stems/StemPerformance";
@@ -38,9 +43,16 @@ export interface HostDeps {
   meters?: MeterBank;
   /** Why an FX unit is owned by automation (Auto DJ's Echo Out), or null. */
   fxOwner?: (unit: number) => string | null;
+  /** Lighting performance controls (Phase L1). */
+  lighting?: LightingPerformance;
+  intel?: IntelligentLighting;
+  show?: ShowStudio;
+  /** Phase L5: DJ ↔ lighting integration and the Auto DJ transport. */
+  dj?: DjLightingIntegration;
+  autoDj?: AutoDjControl & { on(event: "change", listener: () => void): () => void };
 }
 
-export function createPerformanceHost({ bus, engine, production, workspace, outputLatency, now, stems, mixer, meters, fxOwner }: HostDeps): PerformanceHost {
+export function createPerformanceHost({ bus, engine, production, workspace, outputLatency, now, stems, mixer, meters, fxOwner, lighting, intel, show, dj, autoDj }: HostDeps): PerformanceHost {
   // The shared master clock (no Launchpad-specific clock): master deck playhead + beat grid.
   const clock = new PerformanceClock(engine, now, outputLatency);
   let slotsKey: [unknown, unknown] | null = null;
@@ -102,6 +114,11 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
     stems: stems ?? null,
     mixer: mixer ?? null,
     meters: meters ?? null,
+    lighting: lighting ?? null,
+    intel: intel ?? null,
+    show: show ?? null,
+    dj: dj ?? null,
+    autoDj: autoDj ?? null,
     fx(unit): FxUnitView | null {
       const f = engine.getState().fx[unit];
       if (!f) return null;
@@ -111,11 +128,22 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
       // A controller that disappears takes its queued actions and momentary stem holds with it.
       stems?.scheduler.cancelOwner(owner);
       engine.releaseStemHolds(owner);
+      // Phase L2: momentary lighting effects held by that controller stop (never restoring old values).
+      lighting?.releaseOwner(owner);
+      // Phase L3: momentary reactive mappings held by that controller stop.
+      intel?.releaseOwner(owner);
+      // Phase L4: queued pattern / clip launches and held show actions from that controller.
+      show?.releaseOwner(owner);
     },
     subscribe(listener) {
       const offs = [engine.on("state", () => listener()), production.subscribe(() => listener()), workspace.on("change", () => listener())];
       if (stems) offs.push(stems.on("change", () => listener()));
       if (mixer) offs.push(mixer.on("change", () => listener()));
+      if (lighting) offs.push(lighting.on("change", () => listener()));
+      if (intel) offs.push(intel.on("change", () => listener()));
+      if (show) offs.push(show.on("change", () => listener()));
+      if (dj) offs.push(dj.on("change", () => listener()));
+      if (autoDj) offs.push(autoDj.on("change", () => listener()));
       return () => offs.forEach((off) => off());
     },
   };

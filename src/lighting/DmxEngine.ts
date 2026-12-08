@@ -19,6 +19,10 @@ export type LayerId = string;
 export const LAYER_DESK = "desk";
 export const LAYER_SOUND = "sound";
 export const LAYER_INPUT = "input";
+/** Launchpad / performance controls (colours, levels, scenes): claims what it sets (Phase L1). */
+export const LAYER_PERFORM = "perform";
+/** Diagnostics fixture identification (low-intensity, steady). Highest claim priority below blackout. */
+export const LAYER_IDENTIFY = "identify";
 
 export class DmxEngine extends Emitter<{ change: void }> {
   private universes = new Set<number>([1]);
@@ -32,6 +36,10 @@ export class DmxEngine extends Emitter<{ change: void }> {
   private claims = new Map<LayerId, Map<number, Uint8Array>>();
   /** universe → channel indexes (0-based) whose output is inverted (255 − v). */
   private inverted = new Map<number, Set<number>>();
+  /** Claim priority per layer (higher is applied later, so it wins). Default 0. */
+  private claimPriority = new Map<LayerId, number>();
+  /** Freeze: the merged look (before master/blackout) held per universe; null = live. */
+  private frozen: Map<number, Uint8Array> | null = null;
   /** Bumped on every change: cheap "did anything change" check for UIs and outputs. */
   version = 0;
 
@@ -132,6 +140,44 @@ export class DmxEngine extends Emitter<{ change: void }> {
     this.touch();
   }
 
+  /**
+   * When two layers claim the same channel, the higher priority wins (applied last). Used so the
+   * performance layer (a deliberate manual look) beats sound-to-light's channel links, and
+   * identification beats both.
+   */
+  setClaimPriority(layer: LayerId, priority: number): void {
+    this.claimPriority.set(layer, priority);
+    this.touch();
+  }
+
+  /** Channels a layer has claimed in a universe (1-based), for diagnostics. */
+  claimedChannels(layer: LayerId, u: number): number[] {
+    const m = this.claims.get(layer)?.get(u);
+    const out: number[] = [];
+    if (m) for (let i = 0; i < DMX_SLOTS; i++) if (m[i]) out.push(i + 1);
+    return out;
+  }
+
+  // ─────────────── freeze ───────────────
+
+  /**
+   * Freeze holds the current merged look of every universe (layers keep changing underneath, but
+   * nothing new reaches the output). Master, inversion and blackout still apply on top — blackout always wins.
+   */
+  setFrozen(on: boolean): void {
+    if (on === (this.frozen !== null)) return;
+    if (on) {
+      const snap = new Map<number, Uint8Array>();
+      for (const u of this.universes) snap.set(u, this.merge(u, new Uint8Array(DMX_SLOTS)));
+      this.frozen = snap;
+    } else this.frozen = null;
+    this.touch();
+  }
+
+  isFrozen(): boolean {
+    return this.frozen !== null;
+  }
+
   clearLayer(layer: LayerId, u?: number): void {
     const l = this.layers.get(layer);
     if (!l) return;
@@ -180,23 +226,47 @@ export class DmxEngine extends Emitter<{ change: void }> {
   compute(u: number, out: Uint8Array = new Uint8Array(DMX_SLOTS)): Uint8Array {
     out.fill(0);
     if (this.blackout || !this.universes.has(u)) return out;
-    for (const l of this.layers.values()) {
-      const b = l.get(u);
-      if (!b) continue;
-      for (let i = 0; i < DMX_SLOTS; i++) if (b[i] > out[i]) out[i] = b[i];
-    }
-    for (const [layer, byU] of this.claims) {
-      const mask = byU.get(u);
-      if (!mask) continue;
-      const b = this.layers.get(layer)?.get(u);
-      for (let i = 0; i < DMX_SLOTS; i++) if (mask[i]) out[i] = b ? b[i] : 0;
-    }
+    const held = this.frozen?.get(u);
+    if (held) out.set(held);
+    else this.merge(u, out);
     if (this.master < 1) {
       const mask = this.masterMask.get(u);
       for (let i = 0; i < DMX_SLOTS; i++) if (!mask || mask[i]) out[i] = Math.round(out[i] * this.master);
     }
     const inv = this.inverted.get(u);
     if (inv) for (const i of inv) out[i] = 255 - out[i];
+    return out;
+  }
+
+  /** Which channels the grand master scales (light output), or null if not set. */
+  intensityMask(u: number): Uint8Array | null {
+    return this.masterMask.get(u) ?? null;
+  }
+
+  /**
+   * Phase L2: the merged look of a universe before master / inversion / blackout, optionally WITHOUT some layers
+   * (e.g. what the desk and sound-to-light alone would show: the start point of a performance fade).
+   */
+  merged(u: number, exclude: readonly LayerId[] = []): Uint8Array {
+    return this.merge(u, new Uint8Array(DMX_SLOTS), exclude);
+  }
+
+  /** HTP merge of every layer, then claims (LTP) in priority order. `out` must be zeroed. */
+  private merge(u: number, out: Uint8Array, exclude: readonly LayerId[] = []): Uint8Array {
+    for (const [id, l] of this.layers) {
+      if (exclude.length && exclude.includes(id)) continue;
+      const b = l.get(u);
+      if (!b) continue;
+      for (let i = 0; i < DMX_SLOTS; i++) if (b[i] > out[i]) out[i] = b[i];
+    }
+    const ordered = [...this.claims].sort((a, b) => (this.claimPriority.get(a[0]) ?? 0) - (this.claimPriority.get(b[0]) ?? 0));
+    for (const [layer, byU] of ordered) {
+      if (exclude.length && exclude.includes(layer)) continue;
+      const mask = byU.get(u);
+      if (!mask) continue;
+      const b = this.layers.get(layer)?.get(u);
+      for (let i = 0; i < DMX_SLOTS; i++) if (mask[i]) out[i] = b ? b[i] : 0;
+    }
     return out;
   }
 
