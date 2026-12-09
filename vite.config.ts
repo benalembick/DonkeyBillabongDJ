@@ -40,8 +40,10 @@ export default defineConfig({
     // after the parallel group has finished, so they measure the code rather than CPU contention from ~90
     // other test files on a hybrid laptop CPU. `npm test` runs both; `npm run test:perf` runs the serial group.
     projects: [
-      { extends: true, test: { name: "unit", include: ["tests/**/*.test.ts"], exclude: [...SERIAL_TESTS, "**/node_modules/**"] } },
-      { extends: true, test: { name: "serial", include: SERIAL_TESTS, fileParallelism: false, sequence: { groupOrder: 1 } } },
+      { extends: true, test: { name: "unit", include: ["tests/**/*.test.ts"], exclude: [...SERIAL_TESTS, "**/node_modules/**"], testTimeout: 15_000 } },
+      // Serial benchmarks enforce their own numeric budgets. The longer wall-clock allowance prevents setup,
+      // JIT and fixture construction from masking a passing measured budget on slower/thermally limited hosts.
+      { extends: true, test: { name: "serial", include: SERIAL_TESTS, fileParallelism: false, testTimeout: 20_000, sequence: { groupOrder: 1 } } },
     ],
   },
 });

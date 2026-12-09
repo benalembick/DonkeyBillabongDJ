@@ -25,6 +25,15 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke("dbdj:openExternal", url),
   saveTextFile: (name: string, text: string, ext: string): Promise<boolean> => ipcRenderer.invoke("dbdj:file:saveText", name, text, ext),
   saveAudioFile: (name: string, data: ArrayBuffer, ext: string): Promise<string | null> => ipcRenderer.invoke("dbdj:file:saveAudio", name, data, ext),
+  mixRecording: {
+    start: (config: unknown) => ipcRenderer.invoke("dbdj:mixrec:start", config),
+    chunk: (id: string, data: ArrayBuffer, frames: number) => ipcRenderer.send("dbdj:mixrec:chunk", id, data, frames),
+    status: (id: string) => ipcRenderer.invoke("dbdj:mixrec:status", id),
+    stop: (id: string, metadata: unknown) => ipcRenderer.invoke("dbdj:mixrec:stop", id, metadata),
+    list: () => ipcRenderer.invoke("dbdj:mixrec:list"),
+    remove: (id: string) => ipcRenderer.invoke("dbdj:mixrec:remove", id),
+    reveal: (id?: string) => ipcRenderer.invoke("dbdj:mixrec:reveal", id),
+  },
   readTags: (paths: string[]) => ipcRenderer.invoke("dbdj:tags:read", paths),
   writeTags: (filePath: string, patch: Record<string, unknown>) => ipcRenderer.invoke("dbdj:tags:write", filePath, patch),
   cues: {

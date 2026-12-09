@@ -189,7 +189,7 @@ export function sanitiseSessions(raw: unknown): CombinedSession[] {
       name: str(x.name, 80) ?? "Performance",
       createdAt: finite(x.createdAt) ?? 0,
       durationMs: Math.max(0, finite(x.durationMs) ?? 0),
-      audio: a && a.kind === "file" && typeof a.name === "string" ? { kind: "file", name: a.name.slice(0, 200), offsetMs: finite(a.offsetMs) ?? 0 } : { kind: "none" },
+      audio: a && a.kind === "file" && typeof a.name === "string" ? { kind: "file", name: a.name.slice(0, 200), ...(typeof a.path === "string" ? { path: a.path.slice(0, 1000) } : {}), ...(typeof a.recordingId === "string" ? { recordingId: a.recordingId.slice(0, 80) } : {}), offsetMs: finite(a.offsetMs) ?? 0 } : { kind: "none" },
       lightingShowId: str(x.lightingShowId, 64) ?? null,
       events,
       sync,

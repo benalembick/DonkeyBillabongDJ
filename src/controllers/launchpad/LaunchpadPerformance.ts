@@ -66,6 +66,12 @@ export interface LaunchpadPrefs {
   /** Meter scale bottom (dBFS) and release speed (dB/s) — see core/mixer/meters.ts. */
   meterFloorDb: -60 | -48 | -36;
   meterDecay: number;
+  /** L6 profile discovery. These are stable profile ids; missing/deleted ids are ignored. */
+  favouriteProfileIds: string[];
+  pinnedProfileIds: string[];
+  recentProfileIds: string[];
+  shortcutProfileIds: string[];
+  lastProfileId: string | null;
 }
 
 export type MeterFps = 10 | 15 | 20 | 30;
@@ -90,6 +96,11 @@ export const DEFAULT_PREFS: LaunchpadPrefs = {
   meterFps: 20,
   meterFloorDb: -48,
   meterDecay: 24,
+  favouriteProfileIds: [],
+  pinnedProfileIds: [],
+  recentProfileIds: [],
+  shortcutProfileIds: [],
+  lastProfileId: null,
 };
 
 export interface PrefsStorage {
@@ -216,12 +227,19 @@ function migratePrefs(raw: unknown): LaunchpadPrefs {
     meterFps: METER_FPS_OPTIONS.includes(r.meterFps as MeterFps) ? (r.meterFps as MeterFps) : DEFAULT_PREFS.meterFps,
     meterFloorDb: r.meterFloorDb === -60 || r.meterFloorDb === -36 ? r.meterFloorDb : -48,
     meterDecay: typeof r.meterDecay === "number" && r.meterDecay >= 6 && r.meterDecay <= 60 ? r.meterDecay : DEFAULT_PREFS.meterDecay,
+    favouriteProfileIds: Array.isArray(r.favouriteProfileIds) ? r.favouriteProfileIds.filter((x): x is string => typeof x === "string").slice(0, 128) : [],
+    pinnedProfileIds: Array.isArray(r.pinnedProfileIds) ? r.pinnedProfileIds.filter((x): x is string => typeof x === "string").slice(0, 32) : [],
+    recentProfileIds: Array.isArray(r.recentProfileIds) ? r.recentProfileIds.filter((x): x is string => typeof x === "string").slice(0, 16) : [],
+    shortcutProfileIds: Array.isArray(r.shortcutProfileIds) ? r.shortcutProfileIds.filter((x): x is string => typeof x === "string").slice(0, 8) : [],
+    lastProfileId: typeof r.lastProfileId === "string" ? r.lastProfileId : null,
     // Saved edits of factory profiles move to the current factory defaults (pads the user changed are kept).
     profiles: Array.isArray(r.profiles) ? r.profiles.filter((p) => p && p.schema === PROFILE_SCHEMA).map(migrateProfile) : [],
   };
 }
 
 export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFrame; input: InputEvent; devicePrefs: void }> {
+  /** L6 decorative surface; it deliberately reuses this mapping engine and its one MIDI connection. */
+  private pixelDisplay: { colours: string[]; mode: "dedicated" | "hybrid"; cells: Set<number> } | null = null;
   readonly registry: PadActionRegistry;
   private readonly host: PerformanceHost;
   private readonly log: EventLog | null;
@@ -280,7 +298,8 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
     // Persist a factory-profile migration straight away (so it happens once).
     const before = (stored as Partial<LaunchpadPrefs> | null)?.profiles;
     if (Array.isArray(before) && before.some((p, i) => p !== undefined && JSON.stringify(p) !== JSON.stringify(this.prefs.profiles[i]))) this.persist();
-    this.profileId = this.getProfiles().some((p) => p.id === this.prefs.defaultProfileId && p.kind === "performance") ? this.prefs.defaultProfileId : PROFILE_IDS.dj;
+    const restore = this.prefs.lastProfileId ?? this.prefs.defaultProfileId;
+    this.profileId = this.getProfiles().some((p) => p.id === restore && p.kind === "performance") ? restore : this.getProfiles().some((p) => p.id === this.prefs.defaultProfileId && p.kind === "performance") ? this.prefs.defaultProfileId : PROFILE_IDS.dj;
     this.applyMeterPrefs();
     this.frame = this.computeFrame();
     this.unsubscribeHost = this.host.subscribe(() => this.scheduleFrame());
@@ -316,6 +335,12 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
 
   getFrame(): LedFrame {
     return this.frame;
+  }
+
+  /** Explicitly enter/leave pixel display. Passing null restores normal controller feedback immediately. */
+  setPixelDisplay(colours: string[] | null, mode: "dedicated" | "hybrid" = "dedicated", cells: Iterable<number> = []): void {
+    this.pixelDisplay = colours ? { colours: colours.slice(0, 64), mode, cells: new Set(cells) } : null;
+    this.refreshNow();
   }
 
   getEvents(): readonly InputEvent[] {
@@ -399,6 +424,10 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
     }
     if (this.activeProfile().kind === "diagnostics" && origin !== "system") this.previousProfileId = null;
     this.profileId = id;
+    if (target.kind === "performance" && origin !== "system") {
+      this.prefs = { ...this.prefs, lastProfileId: id, recentProfileIds: [id, ...this.prefs.recentProfileIds.filter((x) => x !== id)].slice(0, 16) };
+      this.persist();
+    }
     this.selectorOpen = false;
     this.diag.test = null;
     // Phase L2: a profile change releases momentary lighting effects held from the Launchpad.
@@ -1000,6 +1029,14 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
       const a = this.assignmentFor(id);
       return !!(a && this.registry.get(a.action)?.live);
     });
+    if (this.pixelDisplay) {
+      for (let i = 0; i < 64; i++) {
+        const id = `pad:${Math.floor(i / 8)}:${i % 8}`;
+        const decorative = this.pixelDisplay.mode === "dedicated" || this.pixelDisplay.cells.has(i);
+        // Hybrid pixels never cover an assigned controller action. Dedicated takeover is always explicit.
+        if (decorative && (this.pixelDisplay.mode === "dedicated" || out[id]?.colour === "#000000")) out[id] = { colour: this.pixelDisplay.colours[i] ?? "#000000", mode: "static" };
+      }
+    }
     if (this.prefs.beatLighting === "software" && this.rawHasBlink) return this.softwareBlink(out);
     return out;
   }

@@ -39,6 +39,7 @@ import { dropWatchedFile, runSpotifyLocalSmoke, spotifyLocalFixtures } from "./s
 import { runLooksSmoke } from "./looksSmoke";
 import { runDeckThemeSmoke } from "./deckThemeSmoke";
 import { runDrumsSmoke } from "./drumsSmoke";
+import { registerMixRecorderIpc } from "./recording/mixRecorder";
 
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".m4a", ".aac", ".mp4", ".flac", ".ogg", ".opus", ".aif", ".aiff"]);
 // "media" (microphone/camera) is deliberately NOT here: granting it made Chromium touch the
@@ -112,6 +113,7 @@ async function scanFolder(root: string, maxDepth = 6): Promise<{ path: string; n
 }
 
 function registerIpc(): void {
+  registerMixRecorderIpc();
   ipcMain.handle("dbdj:preparation:load", () => libraryDb.loadPreparation());
   ipcMain.handle("dbdj:preparation:save", (_e, r) => libraryDb.savePreparation(r));
   ipcMain.handle("dbdj:preparation:waveform", (_e, id: string) => libraryDb.loadWaveform(String(id)));

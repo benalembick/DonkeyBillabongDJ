@@ -65,7 +65,7 @@ export function LightingStateChips() {
 }
 
 /** Compact, collapsible Launchpad strip shown above every Lighting tab. */
-export function LaunchpadLightingStrip() {
+export function LaunchpadLightingStrip({ right }: { right?: ReactNode } = {}) {
   const { launchpad } = useApp();
   const lx = useLightingPerformance();
   const snap = useLaunchpad();
@@ -114,6 +114,7 @@ export function LaunchpadLightingStrip() {
           <button onClick={() => openHelp("launchpad-lighting")}>? Help</button>
         </>
       )}
+      {right && <div className="lx-lp-right">{right}</div>}
     </div>
   );
 }
@@ -222,7 +223,9 @@ function OutputControls({ lx }: { lx: LightingPerformance }) {
 
 /** 2D rig preview: each fixture's live output colour, and its preview colour while previewing. */
 function RigPreview({ lx }: { lx: LightingPerformance }) {
-  const { lighting } = useApp();
+  const { lighting, virtualStage: stage } = useApp();
+  /** Patched ids the virtual stage should show: the explicit selection plus selected groups' members (all lights when nothing is selected). */
+  const rigTargets = () => [...new Set([...lx.selection().fixtures, ...lx.targets().map((f) => f.id)])];
   const [frames, setFrames] = useState(new Map<number, Uint8Array>());
   const last = useRef(0);
   useAnimationFrame((t) => {
@@ -268,7 +271,19 @@ function RigPreview({ lx }: { lx: LightingPerformance }) {
   };
   return (
     <section className="lx-panel">
-      <h4>RIG {lx.isPreview() ? "— live | preview" : "— live output"}</h4>
+      <h4>
+        RIG {lx.isPreview() ? "— live | preview" : "— live output"}
+        <span className="lx-spacer" />
+        <button className="tiny" title="Create a new virtual stage containing the selected lights (or all lights when none are selected) and open it in a floating window" onClick={() => {
+          const made = stage.createFromPatched(rigTargets(), "Rig demo");
+          if (made) stage.setDemoOpen(true);
+        }}>◎ New virtual stage from selection</button>
+        <button className="tiny" title="Add the selected lights to the virtual stage that is currently open" onClick={() => {
+          stage.addPatchedToActive(rigTargets());
+          stage.setDemoOpen(true);
+        }}>＋ Add selection to stage</button>
+        {stage.demoOpen && <button className="tiny" onClick={() => stage.setDemoOpen(false)}>Hide stage</button>}
+      </h4>
       {lx.fixtures().length === 0 && <p className="hint">No fixtures patched yet — add them on the Fixtures tab.</p>}
       <div className="lx-rig">
         {lx.fixtures().map((f) => (

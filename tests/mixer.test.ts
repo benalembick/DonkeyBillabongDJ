@@ -126,7 +126,8 @@ describe("pan in the Web Audio graph", () => {
   it("post-fader balance: post → splitter → L/R gains → merger → fader; PFL taken before it; mono up-mixed", async () => {
     const { ctx } = await engine();
     const worklets = ctx.nodes.filter((n) => n.kind === "worklet");
-    expect(worklets).toHaveLength(2);
+    // Two deck processors plus the post-master recording tap. The tap is not in the cue graph.
+    expect(worklets).toHaveLength(3);
     const splitters = ctx.nodes.filter((n) => n.kind === "splitter");
     // One balance splitter per deck feeds two gains that meet in a merger.
     const balance = splitters.filter((s) => s.out.length === 2 && s.out.every((c) => c.to.kind === "gain" && c.to.out[0]?.to.kind === "merger"));

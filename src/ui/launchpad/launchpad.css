@@ -64,6 +64,8 @@
 .lpad-profiles td .hint { white-space: normal; overflow-wrap: anywhere; }
 .lpad-profiles td, .lpad-profiles th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .lpad-profiles tr.active td { background: #ffffff08; }
+.lpad-profile-filter { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 7px; }
+.lpad-profile-filter input { min-width: 220px; }
 .lpad-profile-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .lpad-profile-actions button { font-size: 11px; padding: 2px 6px; }
 .lpad-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }

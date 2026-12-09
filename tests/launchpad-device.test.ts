@@ -119,6 +119,58 @@ describe("Launchpad MK2 discovery and identity", () => {
     expect(lp.isLit(sideId(0))).toBe(true);
   });
 
+  it("asks again when the first identity reply is lost, and confirms on a retry", async () => {
+    await start();
+    const late = new SimulatedLaunchpadMk2("2- Launchpad MK2", "lp2");
+    late.answersIdentity = false;
+    access.plug(late.input, late.output);
+    await settle(400); // the first request (on connect) went unanswered
+    late.answersIdentity = true;
+    await settle(2000);
+    expect(late.inquiries).toBeGreaterThanOrEqual(2);
+    expect(perf.getSnapshot().devices.find((d) => d.portName === "2- Launchpad MK2")?.identity).toBe("confirmed");
+  });
+
+  it("macOS case: SysEx never arrives — trusted by name, the LEDs light through MIDI notes", async () => {
+    await start();
+    access.unplug(lp.input, lp.output);
+    await settle(400);
+    lp.dropsSysex = true;
+    lp.leds.clear();
+    const fromReplug = lp.output.sent.length;
+    access.plug(lp.input, lp.output);
+    await settle(2000);
+    expect(perf.getSnapshot().devices[0].identity).toBe("unconfirmed");
+    perf.updatePrefs({ assumeMk2: true });
+    await settle();
+    expect(perf.getSnapshot().devices[0]).toMatchObject({ identity: "assumed", active: true, feedback: true });
+    expect(lp.isLit(sideId(0))).toBe(true); // DJ profile play button, lit by a palette note
+    expect(lp.isLit(padId(0, 0))).toBe(true);
+    const sysexAfterTrust = lp.output.sent.slice(fromReplug).filter((s) => s.bytes[0] === 0xf0 && s.bytes[6] === 0x0b);
+    expect(sysexAfterTrust).toHaveLength(0); // no RGB SysEx sent to a unit that never answered SysEx
+    lp.tap("side", 0);
+    expect(deck(0).playing).toBe(true);
+    await settle();
+    expect(lp.led(sideId(0)).colour).not.toBe("#000000");
+  });
+
+  it("a trusted unit that later answers switches its LEDs to full RGB", async () => {
+    await start();
+    const slow = new SimulatedLaunchpadMk2("2- Launchpad MK2", "lp2");
+    slow.answersIdentity = false;
+    perf.updatePrefs({ assumeMk2: true, preferredPort: "2- Launchpad MK2" });
+    access.plug(slow.input, slow.output);
+    await settle(2000);
+    expect(perf.getSnapshot().devices.find((d) => d.portName === "2- Launchpad MK2")).toMatchObject({ identity: "assumed", active: true });
+    const before = slow.output.sent.length;
+    slow.answersIdentity = true;
+    const probe = perf.measureLatency();
+    await settle();
+    await probe;
+    expect(perf.getSnapshot().devices.find((d) => d.portName === "2- Launchpad MK2")?.identity).toBe("confirmed");
+    expect(slow.output.sent.slice(before).some((s) => s.bytes[0] === 0xf0 && s.bytes[6] === 0x0b)).toBe(true);
+  });
+
   it("restores Session layout if the unit reports notes from a User layout", async () => {
     await start();
     lp.layout = 1;

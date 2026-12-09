@@ -7,6 +7,16 @@ sound-to-light effects — while the DDJ-SB keeps playing the music. The Launchp
 
 > This is entertainment lighting control, **not** an emergency, exit or safety lighting system.
 
+## L6 pixel display and quick profile access
+
+The Profiles page supports search, categories, favourites, pins, recent profiles, user shortcuts and a quick-access bank. These preferences do not change the active profile automatically; restoration uses the existing profile-selection path.
+
+The **Pixel Display**, **Pixel Artist** and **Pixel Animator** profiles explicitly transfer eligible grid cells to the pixel system. Dedicated display uses the grid for visuals; hybrid editing leaves mapped performance controls authoritative. **Exit** or a profile change restores ordinary controller feedback. Hardware diagnostics and active controls take priority over decorative frames.
+
+Music-reactive Spectrum, VU, Beat and Energy modes reuse the lighting analysis frame and are capped at 20 frames per second. There is no additional FFT and no strobe preset. Side-button blackout conventions remain unchanged and blackout never stops audio recording or playback.
+
+**Virtual Stage Control** selects stage modes and camera presets without arming output. **Audio-Visual Performance** exposes recording/replay actions; physical lighting replay defaults to isolated preview.
+
 ## Before you start
 
 1. **Lighting → Fixtures**: patch your fixtures (as before). **Inputs / Outputs**: choose an output per universe.

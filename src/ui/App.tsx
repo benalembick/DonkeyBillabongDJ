@@ -32,6 +32,7 @@ import { keyBindingLabel } from "../input/keyboard";
 import { LaunchpadWorkspace } from "./launchpad/LaunchpadWorkspace";
 import { LaunchpadPerformancePopup } from "./launchpad/LaunchpadPerformancePopup";
 import { StemBlendPanel } from "./StemBlendPanel";
+import { MixRecorderBar } from "./MixRecorderBar";
 import { deckTheme } from "./deckTheme";
 
 /** 4 DECK mode on a narrow or short window: decks A/B use the compact deck design so all four decks and channels fit. */
@@ -273,6 +274,7 @@ function TopTools() {
   );
   return (
     <div className={`top-tools${showFx ? " fx-open" : ""}`}>
+      <Boundary name="Mix recorder"><MixRecorderBar /></Boundary>
       <Boundary name="Sampler"><LiveSamplerBar leading={fxLeading} afterHead={(showFx || blendOpen) && <>{showFx && <div id="fx-bar" className="fx-bar-slot"><Boundary name="FX"><FxBar /></Boundary></div>}{blendOpen && <div id="stem-blend" className="fx-bar-slot"><Boundary name="Stem blend"><StemBlendPanel /></Boundary></div>}</>} /></Boundary>
     </div>
   );

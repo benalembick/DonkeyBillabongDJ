@@ -56,6 +56,11 @@ export const PROFILE_IDS = {
   transitionLighting: "transition-lighting",
   setLighting: "set-lighting-performance",
   hybridCreative: "hybrid-creative-performance",
+  pixelDisplay: "pixel-display",
+  pixelArtist: "pixel-artist",
+  pixelAnimator: "pixel-animator",
+  virtualStage: "virtual-stage-control",
+  avPerformance: "audio-visual-performance",
 } as const;
 
 /**
@@ -107,6 +112,11 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.transitionLighting]: 1,
   [PROFILE_IDS.setLighting]: 1,
   [PROFILE_IDS.hybridCreative]: 1,
+  [PROFILE_IDS.pixelDisplay]: 1,
+  [PROFILE_IDS.pixelArtist]: 1,
+  [PROFILE_IDS.pixelAnimator]: 1,
+  [PROFILE_IDS.virtualStage]: 1,
+  [PROFILE_IDS.avPerformance]: 1,
 };
 
 /** Loop lengths on DJ Performance rows 3–4 (⅛ … 16 beats) — also the roll row lengths. */
@@ -1600,9 +1610,9 @@ export function hybridCreativeProfile(): LaunchpadProfile {
   });
   // Top-right: Sampler slots A1–A16.
   for (let i = 0; i < 16; i++) at(Math.floor(i / 4), 4 + (i % 4), { action: "sampler.pad", params: { pad: i + 1 }, modifier: { action: "sampler.pad.stop", params: { pad: i + 1 } }, colour: SAMPLER_ROWS[Math.floor(i / 8)].colour });
-  // Bottom-left: Live Looper. The looper has no controller actions yet — only its output mute is a shared
-  // application action; the other pads stay dark (no new looper engine is introduced to fill them).
-  at(7, 0, { action: "app.command", params: { command: "mixer.looper.mute" }, colour: "#30e0c0" });
+  // Bottom-left: shared actions on the existing Live Looper (no duplicate looping engine).
+  ["record", "overdub", "play", "stop", "mute", "solo", "undo", "redo"].forEach((control, i) => at(4 + Math.floor(i / 4), i % 4, { action: "app.command", params: { command: `looper.${control}` }, colour: "#30e0c0" }));
+  at(7, 0, { action: "app.command", params: { command: "looper.clear" }, colour: "#ff5030" });
   // Bottom-right: lighting colours, scenes, effects and controls.
   ["red", "blue", "green", "white"].forEach((colour, c) => at(4, 4 + c, { action: "lighting.colour", params: { colour } }));
   for (let c = 0; c < 4; c++) at(5, 4 + c, { action: "lighting.scene", params: { scene: c + 1, mode: "launch" } });
@@ -1616,9 +1626,31 @@ export function hybridCreativeProfile(): LaunchpadProfile {
     PROFILE_IDS.hybridCreative,
     "Hybrid Creative Performance",
     "#ffe040",
-    "Four zones. Top-left: DJ — deck A / B hot cues 1–4 and loops 1, 2, 4, 8 beats (Mixer + pad = roll). Top-right: Sampler slots A1–A16 (Mixer + pad stops). Bottom-left: Live Looper — only LOOPER MUTE exists as a controller action today; the other pads stay dark until the looper has controller actions. Bottom-right: lighting colours, scenes 1–4, effects (Mixer = while held), MANUAL, AUTO, PREVIEW, FREEZE. Customise the zones by copying this profile in Launchpad → Edit (every pad can take any action). Side: play / sync A and B, sampler STOP ALL, HOLD look, OVERRIDE release, BLACKOUT (lighting only).",
-    [{ name: "Zones", pads, side, rows: ["DJ hot cues A · Sampler A1–A4", "DJ hot cues B · Sampler A5–A8", "Loops A · Sampler A9–A12", "Loops B · Sampler A13–A16", "Looper (dark) · lighting colours", "Looper (dark) · scenes 1–4", "Looper (dark) · lighting effects", "Looper mute · manual · auto · preview · freeze"] }],
+    "Four zones. Top-left: DJ — deck A / B hot cues 1–4 and loops 1, 2, 4, 8 beats. Top-right: Sampler slots A1–A16. Bottom-left: the existing Live Looper's record, overdub, play, stop, mute, solo, undo, redo and confirmed clear actions. Bottom-right: lighting colours, scenes, effects, MANUAL, AUTO, PREVIEW and FREEZE. Side 8 is BLACKOUT (lighting only).",
+    [{ name: "Zones", pads, side, rows: ["DJ hot cues A · Sampler A1–A4", "DJ hot cues B · Sampler A5–A8", "Loops A · Sampler A9–A12", "Loops B · Sampler A13–A16", "Looper record/overdub/play/stop · lighting colours", "Looper mute/solo/undo/redo · scenes 1–4", "Looper · lighting effects", "Looper clear · manual · auto · preview · freeze"] }],
   );
+}
+
+const commandPad = (command: string, colour = "#30d8ff"): PadAssignment => ({ action: "app.command", params: { command }, colour });
+export function pixelDisplayProfile(): LaunchpadProfile {
+  const pads = emptyPads(); ["spectrum", "vu", "beat", "energy"].forEach((x, i) => pads[i] = commandPad(`pixel.preset.${x}`));
+  return lpProfile(PROFILE_IDS.pixelDisplay, "Pixel Display", "#20d8ff", "Explicit dedicated 8×8 RGB display. The main grid is decorative only after a preset is selected. Side 8 exits and restores normal controller feedback; no pad arms lighting output.", [{ name: "Display", pads, side: [commandPad("pixel.preset.spectrum"), commandPad("pixel.preset.vu"), commandPad("pixel.preset.beat"), commandPad("pixel.preset.energy"), null, null, commandPad("pixel.stop", "#ff8030"), commandPad("pixel.exit", "#ff3040")], rows: ["Reactive presets", "Display", "Display", "Display", "Display", "Display", "Display", "Display"] }]);
+}
+export function pixelArtistProfile(): LaunchpadProfile {
+  const pads = emptyPads(); for (let i = 0; i < 64; i++) pads[i] = commandPad(`pixel.cell.${i}`, "#b040ff");
+  return lpProfile(PROFILE_IDS.pixelArtist, "Pixel Artist", "#b040ff", "Draw on the saved 8×8 pixel canvas with physical pads. Side controls clear, undo, redo, save and exit. Hybrid ownership never obscures an assigned performance control.", [{ name: "Canvas", pads, side: [commandPad("pixel.clear"), commandPad("pixel.undo"), commandPad("pixel.redo"), commandPad("pixel.save"), null, null, null, commandPad("pixel.exit", "#ff3040")], rows: Array(8).fill("Pixel canvas") }]);
+}
+export function pixelAnimatorProfile(): LaunchpadProfile {
+  const pads = emptyPads(); ["play", "pause", "stop", "new", "frame.add", "frame.duplicate", "frame.delete"].forEach((x, i) => pads[i] = commandPad(`pixel.animation.${x}`, "#ff40b0"));
+  return lpProfile(PROFILE_IDS.pixelAnimator, "Pixel Animator", "#ff40b0", "Bounded pixel animation playback and editing controls. Animation output is capped and exiting restores controller feedback.", [{ name: "Animator", pads, side: [commandPad("pixel.animation.play"), commandPad("pixel.animation.pause"), commandPad("pixel.animation.stop"), null, null, null, null, commandPad("pixel.exit", "#ff3040")], rows: ["Transport and frames", "Animation", "Animation", "Animation", "Animation", "Animation", "Animation", "Animation"] }]);
+}
+export function virtualStageProfile(): LaunchpadProfile {
+  const pads = emptyPads(); ["perspective", "top", "front", "side"].forEach((x, i) => pads[i] = commandPad(`stage.view.${x}`, "#39dca0")); ["design", "preview", "rehearsal", "live", "replay"].forEach((x, i) => pads[8 + i] = commandPad(`stage.mode.${x}`, "#39dca0"));
+  return lpProfile(PROFILE_IDS.virtualStage, "Virtual Stage Control", "#39dca0", "Camera views and virtual-stage modes. All controls are visual only and never move physical fixtures or arm output.", [{ name: "Stage", pads, side: [commandPad("stage.view.perspective"), commandPad("stage.view.top"), commandPad("stage.view.front"), commandPad("stage.view.side"), null, null, null, blackoutPad()], rows: ["Views", "Modes", "Virtual only", "Virtual only", "Virtual only", "Virtual only", "Virtual only", "Virtual only"] }]);
+}
+export function avPerformanceProfile(): LaunchpadProfile {
+  const pads = emptyPads(); ["record", "pause", "resume", "stop"].forEach((x, i) => pads[i] = commandPad(`mixrec.${x}`, "#ff3050")); ["replay", "pause", "stop"].forEach((x, i) => pads[8 + i] = commandPad(`performance.${x}`, "#40c0ff"));
+  return lpHybrid(PROFILE_IDS.avPerformance, "Audio-Visual Performance", "#ff6050", "Master recording and isolated performance-replay controls. Blackout affects lighting only and never stops audio recording or DJ playback.", [{ name: "A/V", pads, side: [commandPad("mixrec.record"), commandPad("mixrec.pause"), commandPad("mixrec.resume"), commandPad("mixrec.stop"), commandPad("performance.replay"), commandPad("performance.pause"), commandPad("performance.stop"), blackoutPad()], rows: ["Master recorder", "Preview replay", "Performance", "Performance", "Performance", "Performance", "Performance", "Performance"] }]);
 }
 
 const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });
@@ -1671,6 +1703,11 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.transitionLighting]: "hybrid",
   [PROFILE_IDS.setLighting]: "hybrid",
   [PROFILE_IDS.hybridCreative]: "hybrid",
+  [PROFILE_IDS.pixelDisplay]: "lighting",
+  [PROFILE_IDS.pixelArtist]: "lighting",
+  [PROFILE_IDS.pixelAnimator]: "lighting",
+  [PROFILE_IDS.virtualStage]: "lighting",
+  [PROFILE_IDS.avPerformance]: "hybrid",
 };
 
 /** Phase L4: lighting profiles split further for filtering (the selector pages and categories don't change). */
@@ -1700,6 +1737,10 @@ const SUBCATEGORY_BY_FACTORY: Record<string, LightingSubcategory> = {
   [PROFILE_IDS.clipLauncher]: "sequencing",
   [PROFILE_IDS.liveRecorder]: "sequencing",
   [PROFILE_IDS.showPerformance]: "sequencing",
+  [PROFILE_IDS.pixelDisplay]: "performance",
+  [PROFILE_IDS.pixelArtist]: "performance",
+  [PROFILE_IDS.pixelAnimator]: "sequencing",
+  [PROFILE_IDS.virtualStage]: "performance",
 };
 /** A lighting profile's sub-category (custom profiles inherit their factory's), or null for non-lighting profiles. */
 export function lightingSubcategory(p: Pick<LaunchpadProfile, "id" | "factory" | "kind" | "studio">): LightingSubcategory | null {
@@ -1764,6 +1805,11 @@ export function factoryProfiles(): LaunchpadProfile[] {
     transitionLightingProfile(),
     setLightingPerformanceProfile(),
     hybridCreativeProfile(),
+    pixelDisplayProfile(),
+    pixelArtistProfile(),
+    pixelAnimatorProfile(),
+    virtualStageProfile(),
+    avPerformanceProfile(),
   ];
 }
 

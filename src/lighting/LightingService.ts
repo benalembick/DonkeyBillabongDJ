@@ -64,6 +64,15 @@ export interface LightingConfig {
   armAtStart: boolean;
 }
 
+/** Gate for standards-based external DMX input. It cannot arm output or clear blackout. */
+export interface ExternalControlConfig {
+  enabled: boolean;
+  allowedUniverses: number[];
+  allowedGroups: string[];
+  timeoutMs: number;
+  loss: "release" | "hold";
+}
+
 export interface QlcImportReport {
   fixtures: number;
   withDefinition: string[];
@@ -143,6 +152,9 @@ export const FLASH_GUARD_S = 0.25;
 
 export class LightingService extends Emitter<{ config: LightingConfig; status: void; tick: number }> {
   readonly engine = new DmxEngine();
+  private external: ExternalControlConfig = { enabled: false, allowedUniverses: [], allowedGroups: [], timeoutMs: 1500, loss: "release" };
+  private externalSeen = new Map<number, number>();
+  private externalTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private defsCache: { custom: FixtureDef[]; all: FixtureDef[] } | null = null;
   /** Built-in generic fixtures + imported definitions. */
   get defs(): FixtureDef[] {
@@ -182,14 +194,40 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
       this.emit("status", undefined);
     });
     this.bridge?.onInput((u, data) => {
+      if (!this.external.enabled || (this.external.allowedUniverses.length && !this.external.allowedUniverses.includes(u))) return;
       const f = new Uint8Array(DMX_SLOTS);
       f.set(data.subarray(0, DMX_SLOTS));
+      if (this.external.allowedGroups.length) {
+        const ids = new Set(this.cfg.performance.groups.filter((g) => this.external.allowedGroups.includes(g.id)).flatMap((g) => g.fixtureIds));
+        const mask = new Uint8Array(DMX_SLOTS);
+        for (const fixture of this.cfg.fixtures) if (fixture.universe === u && ids.has(fixture.id)) for (let i = 0; i < fixture.channelCount && fixture.address - 1 + i < DMX_SLOTS; i++) mask[fixture.address - 1 + i] = 1;
+        f.forEach((_, i) => { if (!mask[i]) f[i] = 0; });
+      }
       this.engine.writeLayer(LAYER_INPUT, u, f);
+      this.externalSeen.set(u, performance.now());
+      const old = this.externalTimers.get(u); if (old) clearTimeout(old);
+      if (this.external.loss === "release") this.externalTimers.set(u, setTimeout(() => { this.engine.writeLayer(LAYER_INPUT, u, new Uint8Array(DMX_SLOTS)); this.externalTimers.delete(u); this.emit("status", undefined); }, this.external.timeoutMs));
     });
     // Phase L1: a deliberate performance look beats sound-to-light links; identification beats both.
     this.engine.setClaimPriority(LAYER_PERFORM, 10);
     this.engine.setClaimPriority(LAYER_IDENTIFY, 20);
     this.registerActions(opts.bus);
+  }
+
+  externalControl(): ExternalControlConfig & { lastInput: Record<string, number> } {
+    return { ...this.external, allowedUniverses: [...this.external.allowedUniverses], allowedGroups: [...this.external.allowedGroups], lastInput: Object.fromEntries(this.externalSeen) };
+  }
+
+  setExternalControl(patch: Partial<ExternalControlConfig>): void {
+    this.external = {
+      enabled: patch.enabled ?? this.external.enabled,
+      allowedUniverses: (patch.allowedUniverses ?? this.external.allowedUniverses).filter((x) => Number.isInteger(x) && x > 0 && x <= 32767),
+      allowedGroups: (patch.allowedGroups ?? this.external.allowedGroups).filter((x) => this.cfg.performance.groups.some((g) => g.id === x)),
+      timeoutMs: Math.max(250, Math.min(30_000, patch.timeoutMs ?? this.external.timeoutMs)),
+      loss: patch.loss === "hold" ? "hold" : patch.loss === "release" ? "release" : this.external.loss,
+    };
+    if (!this.external.enabled) for (const u of this.engine.getUniverses()) this.engine.writeLayer(LAYER_INPUT, u, new Uint8Array(DMX_SLOTS));
+    this.emit("status", undefined);
   }
 
   // ───────────────────────── lifecycle ─────────────────────────

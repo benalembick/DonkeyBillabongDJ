@@ -347,4 +347,12 @@ to the track's long-term level, and a faster energy class.
   the API. A drag-and-drop clip editor is an L5 / L6 UI item.
 * **Set-based shows.** Set-based show preparation (category "set", an AI Set Studio reference) is modelled, but not
   generated from a set. That is part of L5.
-* **Auto DJ.** Auto DJ lighting transitions are intentionally not in L4.
+* **Auto DJ.** Auto DJ lighting remains intentionally limited to decks A/B.
+
+## 15. L6 visual-performance integration
+
+Show Studio recordings remain semantic and backward compatible. New combined sessions may add a WAV reference plus exact application-time/audio-frame mappings; older event-only sessions remain labelled as such. Performance Studio replays the recorded audio and semantic lighting timeline in isolated preview, with seeking and event markers. It does not rebuild audio from deck commands.
+
+Virtual Stage rehearsal reads the existing logical or preview state and the existing fixture registry. Venue coordinates never alter patch addresses or fixture calibration. Pixel artwork and bounded frame animations use the same Launchpad adapter; per-LED MIDI messages are not stored in the performance timeline.
+
+Pixel clip authoring, custom review layouts/notes and offline video export remain deferred. Reliable video export needs an approved media/rendering dependency and a cancellable offline renderer that cannot touch physical output.

@@ -79,6 +79,8 @@ export class SimulatedLaunchpadMk2 {
   leds = new Map<number, SimLed>();
   layout = 0;
   answersIdentity = true;
+  /** SysEx from the host never arrives (seen on macOS: every SysEx reached the MK2 in broken pieces). */
+  dropsSysex = false;
   inquiries = 0;
   clockTicks = 0;
   firmware = [0, 1, 7, 1]; // 171, the current Novation updater
@@ -94,6 +96,7 @@ export class SimulatedLaunchpadMk2 {
       this.clockTicks++;
       return;
     }
+    if (b[0] === 0xf0 && this.dropsSysex) return;
     if (b[0] === 0xf0 && b[1] === 0x7e && b[3] === 0x06 && b[4] === 0x01) {
       this.inquiries++;
       // Real hardware answers asynchronously.

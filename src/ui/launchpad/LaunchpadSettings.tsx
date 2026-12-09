@@ -145,7 +145,7 @@ export function LaunchpadSettings() {
         <input type="range" min={250} max={1500} step={50} value={p.longPressMs} onChange={(e) => launchpad.updatePrefs({ longPressMs: Number(e.target.value) })} />
         <span>{p.longPressMs} ms</span>
       </label>
-      <label title="Use a port named “Launchpad MK2” even when it doesn't answer the identity request (for example when MIDI SysEx is blocked). Leave off unless the status above says the identity can't be confirmed.">
+      <label title="Use a port named “Launchpad MK2” even when it doesn't answer the identity request (for example when MIDI SysEx is blocked or doesn't reach the unit, as seen on some Macs). The LEDs then use the MK2's 128 built-in colours instead of full RGB. Leave off unless the status above says the identity can't be confirmed.">
         <input type="checkbox" checked={p.assumeMk2} onChange={(e) => launchpad.updatePrefs({ assumeMk2: e.target.checked })} />
         Trust the port name if the identity can't be confirmed
       </label>

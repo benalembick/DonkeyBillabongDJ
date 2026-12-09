@@ -26,6 +26,8 @@ Streaming: Library → MUSIC → **Spotify** or **Apple Music** walks you throug
 
 ## What works now (Phase 1)
 
+- **Phase L6 creative lighting:** native desktop master-WAV recording; audio-backed semantic performance replay; saved Virtual Stage venues and logical fixture visualisation; an 8×8 Launchpad pixel editor, bounded animations and shared-analysis reactive displays; Lighting Academy; safer external Art-Net ownership; profile favourites/search/recents/pins and five visual-performance profiles. These reuse the existing audio, lighting, analysis and MIDI paths. Physical acceptance remains outstanding; virtual output is approximate. See [Phase L6 architecture](docs/architecture/phase-l6.md).
+
 - **Playlists + Auto DJ:** persistent ordered playlists, multi-select additions, drag ordering, duplication, artwork and a temporary editable Auto DJ queue. Start a playlist to load, analyse, prepare, Sync and crossfade through the existing decks. Manual control pauses automation. See [the playlist and Auto DJ guide](docs/auto-dj.md).
 
 - Electron desktop app (Windows verified by an automated smoke test with real audio output; macOS build configured).

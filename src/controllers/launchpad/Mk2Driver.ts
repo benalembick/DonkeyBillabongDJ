@@ -7,6 +7,9 @@
  *    notes from a User layout, so a hardware layout change can't silently invalidate pad mappings.
  *  - LEDs: diffs each frame against what the unit already shows and sends only the changes — static
  *    colours as one batched RGB SysEx, flash/pulse as palette notes on channels 2/3 — at most every 20 ms.
+ *    RGB SysEx is used only once the unit has answered the identity request (SysEx proven both ways);
+ *    a unit trusted by port name gets palette notes, which work wherever plain MIDI does (on macOS the
+ *    host's SysEx reached the MK2 in broken pieces and was ignored, while notes lit it).
  *  - Optional MIDI clock at the master tempo so hardware flashing/pulsing follows the music.
  *  - Disconnect: releases held momentary actions; never touches audio. Reconnect: identity again, then
  *    the current profile's LEDs are restored. Nothing is triggered by a (re)connection.
@@ -20,6 +23,8 @@ import type { LedFrame, LedState } from "./types";
 import { isOff } from "./palette";
 
 export const IDENTITY_TIMEOUT_MS = 1500;
+/** The identity request is repeated at these times (ms after connecting) while no reply has arrived. */
+export const IDENTITY_RETRY_MS = [500, 1000] as const;
 const FLUSH_MS = 20;
 const LAYOUT_REASSERT_MS = 1000;
 const CLOCK_TICK_MS = 60;
@@ -60,6 +65,7 @@ export class Mk2Session implements DeviceSession {
   private pending: LedFrame | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private identityTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimers: ReturnType<typeof setTimeout>[] = [];
   private inquiryAt: number | null = null;
   private latencyWaiters: ((ms: number | null) => void)[] = [];
   private lastLayoutAssert = -Infinity;
@@ -80,6 +86,11 @@ export class Mk2Session implements DeviceSession {
     return this.connected && (this.identity === "confirmed" || this.identity === "assumed");
   }
 
+  /** RGB SysEx for LEDs only when the unit has answered over SysEx; otherwise palette notes. */
+  get ledSysex(): boolean {
+    return this.transport.sysex && this.identity === "confirmed";
+  }
+
   start(): void {
     if (!this.transport.hasOutput || !this.transport.sysex) {
       // Without an output or SysEx the identity can't be asked for.
@@ -90,11 +101,15 @@ export class Mk2Session implements DeviceSession {
       return;
     }
     this.sendInquiry();
+    // A reply can be lost (port still opening, SysEx mangled on the way): ask again before giving up.
+    this.retryTimers = IDENTITY_RETRY_MS.map((ms) => this.timers.setTimeout(() => {
+      if (this.identity === "checking" && this.connected) this.sendInquiry();
+    }, ms));
     this.identityTimer = this.timers.setTimeout(() => {
       this.identityTimer = null;
       if (this.identity !== "checking") return;
       this.identity = this.perf.getPrefs().assumeMk2 ? "assumed" : "unconfirmed";
-      this.log?.warn("controllers", `${this.transport.portName} didn't answer the identity request — ${this.identity === "assumed" ? "treating it as a Launchpad MK2 (your setting)" : "it stays idle. Settings → Launchpad can trust the port name"}`);
+      this.log?.warn("controllers", `${this.transport.portName} didn't answer the identity request — ${this.identity === "assumed" ? "treating it as a Launchpad MK2 (your setting); LEDs use MIDI note colours because SysEx isn't getting through" : "it stays idle. Settings → Launchpad can trust the port name"}`);
       this.onStatus(this);
       if (this.ready) this.initialise();
     }, IDENTITY_TIMEOUT_MS);
@@ -105,6 +120,7 @@ export class Mk2Session implements DeviceSession {
     const assume = this.perf.getPrefs().assumeMk2;
     if (this.identity === "unconfirmed" && assume) {
       this.identity = "assumed";
+      this.perf.noteDeviceEvent("Trusted by port name — LEDs use MIDI note colours (no SysEx reply)");
       this.initialise();
     } else if (this.identity === "assumed" && !assume) {
       this.clearUnit();
@@ -143,8 +159,7 @@ export class Mk2Session implements DeviceSession {
         if (rtt !== null) this.latencyMs = rtt;
         for (const w of this.latencyWaiters.splice(0)) w(rtt);
         if (this.identity === "confirmed") return this.onStatus(this);
-        if (this.identityTimer) this.timers.clearTimeout(this.identityTimer);
-        this.identityTimer = null;
+        this.clearIdentityTimers();
         const wasReady = this.ready;
         this.identity = "confirmed";
         this.firmware = msg.identity.firmware;
@@ -153,6 +168,7 @@ export class Mk2Session implements DeviceSession {
         this.perf.noteDeviceEvent(`Identity confirmed: Launchpad MK2, firmware ${msg.identity.firmware}, device ID ${msg.identity.deviceId + 1}`);
         this.onStatus(this);
         if (!wasReady) this.initialise();
+        else this.resync(); // was trusted by name: SysEx now proven, switch LEDs to full RGB
         return;
       }
       case "button":
@@ -178,7 +194,7 @@ export class Mk2Session implements DeviceSession {
   /** Session layout, blank unit, then the current frame. */
   private initialise(): void {
     if (!this.transport.hasOutput) return;
-    if (this.transport.sysex) {
+    if (this.ledSysex) {
       this.transport.send(selectLayoutMessage(MK2_LAYOUT.session));
       this.transport.send(setAllMessage(0));
     } else {
@@ -232,7 +248,7 @@ export class Mk2Session implements DeviceSession {
     this.blank = false;
     const rgb: RgbLed[] = [];
     const shorts: number[][] = [];
-    const opts = { sysex: this.transport.sysex, brightness: prefs.brightness };
+    const opts = { sysex: this.ledSysex, brightness: prefs.brightness };
     for (const id of ALL_BUTTONS) {
       const s = frame[id] ?? { colour: "#000000", mode: "static" as const };
       const k = keyOf(s);
@@ -260,7 +276,7 @@ export class Mk2Session implements DeviceSession {
       const stop = paletteMessage(id, 0, "static");
       if (stop) this.transport.send(stop);
     }
-    if (this.transport.sysex) this.transport.send(setAllMessage(0));
+    if (this.ledSysex) this.transport.send(setAllMessage(0));
     else for (const id of ALL_BUTTONS) {
       const m = paletteMessage(id, 0, "static");
       if (m) this.transport.send(m);
@@ -307,12 +323,20 @@ export class Mk2Session implements DeviceSession {
 
   disconnect(): void {
     this.connected = false;
-    for (const t of [this.flushTimer, this.identityTimer, this.clockTimer]) if (t) this.timers.clearTimeout(t);
-    this.flushTimer = this.identityTimer = this.clockTimer = null;
+    for (const t of [this.flushTimer, this.clockTimer]) if (t) this.timers.clearTimeout(t);
+    this.flushTimer = this.clockTimer = null;
+    this.clearIdentityTimers();
     for (const w of this.latencyWaiters.splice(0)) w(null);
     if (this.active) this.perf.releaseAll("hardware");
     this.active = false;
     this.onStatus(this);
+  }
+
+  private clearIdentityTimers(): void {
+    if (this.identityTimer) this.timers.clearTimeout(this.identityTimer);
+    for (const t of this.retryTimers) this.timers.clearTimeout(t);
+    this.identityTimer = null;
+    this.retryTimers = [];
   }
 
   shutdown(): void {

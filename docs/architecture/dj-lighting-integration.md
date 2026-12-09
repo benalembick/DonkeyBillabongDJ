@@ -346,7 +346,7 @@ Measured 2026-12-08 on the development machine with the fake bridge (no network 
 
 Audio-thread work is unchanged: lighting never runs on the audio thread. Four-deck / stems / keylock audio benchmarks are the existing mixer and stem-mix perf tests, and they still pass.
 
-## 15. Known limitations
+## 15. L5 known limitations (superseded by L6)
 
 - **No DJ mix audio recording.** Sessions have no audio and replay is lighting-only.
 - **Event detection is validated on synthetic material only.**
@@ -355,3 +355,11 @@ Audio-thread work is unchanged: lighting never runs on the audio thread. Four-de
 - **Per-universe compensation** is a single advance (the largest offset).
 - **Launchpad:** no favourites / recent profiles, and no pad for picking a saved Lab transition. The Live Looper has no pad actions.
 - **Physical timing, fixture response and real-hardware behaviour** are unverified until checklist §N is run.
+
+## 16. L6 integration update
+
+L6 keeps this integration on the same 40 Hz logical-lighting path. Combined sessions can reference the post-master WAV and carry monotonic audio-frame synchronization points. Transition automation also accepts defined effect-selection, effect-intensity and calibrated movement-intensity values. It never interpolates arbitrary DMX channels.
+
+The Launchpad pixel display consumes the existing shared analysis frame and MIDI connection. Controller feedback and diagnostics retain ownership of assigned pads; decorative output is limited to explicitly available cells and stops on display exit. External Art-Net input is disabled by default and is admitted only through the configured universe/group ownership gate. It cannot arm output or clear blackout.
+
+Current L6 limits are real-music validation (awaiting authorised tracks), Auto DJ decks C/D, physical acceptance, and independent output timing. The output layer still has one logical future state per tick; independent per-protocol advancement requires future-state evaluation and queue invalidation below that shared state. Blackout, disarm and ownership loss continue to bypass or invalidate delayed work.

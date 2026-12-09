@@ -137,7 +137,7 @@ export function RehearsalPanel({ dj }: { dj: DjLightingIntegration }) {
 
 /** §41–§43: combined DJ + lighting recordings, timeline inspection and preview replay. */
 export function CombinedRecordingPanel() {
-  const { combinedRecorder: rec, showStudio: shows } = useApp();
+  const { combinedRecorder: rec, mixRecorder: mix, showStudio: shows } = useApp();
   const [, setV] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -152,13 +152,17 @@ export function CombinedRecordingPanel() {
   }, [rec]);
   const sessions = rec.sessions();
   const sel = open ? rec.session(open) : null;
+  const startCombined = async () => { await mix.start(name); rec.start(name); };
+  const stopCombined = async () => { const audio = await mix.stop(); rec.stop(audio); };
+  const pauseCombined = () => { rec.pause(); mix.pause(); };
+  const resumeCombined = () => { rec.resume(); mix.resume(); };
   return (
     <Collapsible id="dj-record" title="COMBINED DJ + LIGHTING RECORDING" defaultOpen={false}>
       <div className="lx-row wrap">
         {!rec.recording() ? (
           <>
             <input placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-            <button type="button" onClick={() => rec.start(name)}>
+            <button type="button" onClick={() => void startCombined()}>
               ● Record performance
             </button>
           </>
@@ -166,15 +170,15 @@ export function CombinedRecordingPanel() {
           <>
             <span className="lx-chip on">● REC {fmt(rec.elapsedMs())} · {rec.eventCount()} DJ event(s)</span>
             {rec.paused() ? (
-              <button type="button" onClick={() => rec.resume()}>
+              <button type="button" onClick={resumeCombined}>
                 Resume
               </button>
             ) : (
-              <button type="button" onClick={() => rec.pause()}>
+              <button type="button" onClick={pauseCombined}>
                 Pause
               </button>
             )}
-            <button type="button" onClick={() => rec.stop()}>
+            <button type="button" onClick={() => void stopCombined()}>
               ■ Stop & save
             </button>
           </>
@@ -182,8 +186,7 @@ export function CombinedRecordingPanel() {
         {rec.status() && <span className="hint">{rec.status()}</span>}
       </div>
       <p className="hint">
-        Records the DJ events (loads, starts, hot cues, loops, rolls, stems, sections, Auto DJ transitions) with time references (track positions, tempo, master deck, lighting beat) and the lighting actions as a semantic take — never raw DMX,
-        output arming, blackout release or safety settings. The app has no DJ mix audio recorder, so the audio itself isn't recorded. Timestamps are accurate to about one lighting tick (25 ms) plus output latency — not sample-accurate.
+        Records the audience master as a recoverable WAV together with DJ events, audio-sample time references and a semantic lighting take — never headphone cue audio, raw DMX, output arming, blackout release or safety settings. Lighting timestamps are accurate to about one lighting tick (25 ms) plus configured output latency; physical fixtures are not sample-accurate.
       </p>
       {sessions.length > 0 && (
         <table className="lx-dj-table">
@@ -194,7 +197,7 @@ export function CombinedRecordingPanel() {
                 <td className="hint">
                   {new Date(s.createdAt).toLocaleString()} · {fmt(s.durationMs)} · {s.events.length} event(s){s.truncated ? " (capped)" : ""}
                 </td>
-                <td className="hint">{s.lightingShowId ? (shows.show(s.lightingShowId)?.name ?? "lighting show deleted") : "DJ timeline only"}</td>
+                <td className="hint">{s.audio.kind === "file" ? `WAV · ${s.audio.name}` : "No audio (legacy/event-only)"} · {s.lightingShowId ? (shows.show(s.lightingShowId)?.name ?? "lighting show deleted") : "DJ timeline only"}</td>
                 <td>
                   <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)}>
                     {open === s.id ? "Close" : "Timeline"}
@@ -202,7 +205,7 @@ export function CombinedRecordingPanel() {
                   <button type="button" disabled={!s.lightingShowId || !shows.show(s.lightingShowId)} onClick={() => rec.replay(s.id)} title="Replays the lighting take in the isolated PREVIEW (seek / pause in Show Studio)">
                     ▶ Replay (preview)
                   </button>{" "}
-                  <button type="button" onClick={() => rec.remove(s.id)}>
+                  <button type="button" onClick={() => window.confirm(`Delete the combined timeline “${s.name}”? Its WAV and lighting show are kept.`) && rec.remove(s.id)}>
                     Delete
                   </button>
                 </td>
@@ -250,7 +253,7 @@ function SessionTimeline({ s }: { s: CombinedSession }) {
 
 /** §46: output latency compensation, timing diagnostics (measured logical delay, jitter, missed frames) and a test pulse. */
 export function LatencyPanel({ dj }: { dj: DjLightingIntegration }) {
-  const { lighting, lightingPerformance: lx } = useApp();
+  const { lighting, lightingPerformance: lx, virtualStage, pixelStudio, mixRecorder } = useApp();
   const [group, setGroup] = useState<string>("");
   const lat = dj.config().latency;
   const comp = dj.compensation();
@@ -291,6 +294,10 @@ export function LatencyPanel({ dj }: { dj: DjLightingIntegration }) {
           <tr><td>Scheduled action delay</td><td>mean {ms(rep.schedulerDelay.mean)} · p95 {ms(rep.schedulerDelay.p95)} (measured logical delay)</td></tr>
           <tr><td>Action → frame</td><td>mean {ms(rep.tickQuantisation.mean)} · immediate actions {ms(rep.immediateLatency.mean)}</td></tr>
           <tr><td>Output submit</td><td>{rep.submit.n ? `mean ${ms(rep.submit.mean)}` : "only measured while output is armed"}</td></tr>
+          <tr><td>Virtual stage</td><td>{virtualStage.list().length} layout(s) · {virtualStage.active().fixtures.length} fixture(s) · quality {virtualStage.quality}</td></tr>
+          <tr><td>Pixel rendering</td><td>{pixelStudio.snapshot().owner} · capped {pixelStudio.snapshot().fps} fps · 64 cells · incremental MIDI updates</td></tr>
+          <tr><td>Mix recorder</td><td>{mixRecorder.status().state} · {(mixRecorder.status().bufferedBytes / 1024).toFixed(0)} KiB queued · {mixRecorder.status().droppedSamples} dropped frame(s)</td></tr>
+          <tr><td>External input</td><td>{lighting.externalControl().enabled ? `enabled · ${lighting.externalControl().allowedUniverses.join(", ") || "configured universes"}` : "disabled by ownership gate"}</td></tr>
           <tr><td>Driver / fixture response</td><td>not measured — measure externally (below)</td></tr>
         </tbody>
       </table>
@@ -308,6 +315,12 @@ export function LatencyPanel({ dj }: { dj: DjLightingIntegration }) {
           <button type="button" onClick={() => dj.startTestSequence(group || null)}>Test pulse (16 bars)</button>
         )}
         <span className="hint">{lighting.isArmed() ? "Output armed — the pulse reaches the fixtures." : "Output not armed — the pulse shows in the visualiser only (arming is never changed here)."}</span>
+      </div>
+      <div className="lx-row wrap">
+        <label className="lx-check"><input type="checkbox" checked={lighting.externalControl().enabled} onChange={(e) => lighting.setExternalControl({ enabled: e.target.checked })}/> Allow configured Art-Net input</label>
+        <label>Input timeout <input type="number" min={250} max={30000} value={lighting.externalControl().timeoutMs} onChange={(e) => lighting.setExternalControl({ timeoutMs: Number(e.target.value) })} style={{ width: 70 }}/> ms</label>
+        <label>On loss <select value={lighting.externalControl().loss} onChange={(e) => lighting.setExternalControl({ loss: e.target.value as "release" | "hold" })}><option value="release">Release input</option><option value="hold">Hold last frame</option></select></label>
+        <span className="hint">External DMX can write only the input layer; it cannot arm output or clear blackout.</span>
       </div>
       <p className="hint">
         Measuring: play a track with a clear kick on the master deck, start the test pulse, and film the fixture and a speaker together at 120 fps or more (or use a light sensor and a microphone into one recording). Count the frames between

@@ -95,6 +95,23 @@ Not yet verified on hardware. The layer button and LED follow Mixxx's 4-deck DDJ
 8. Press **2 DECK**. The sides return to A/B, SHIFT + KEY LOCK is tempo range again, and a deck C that is still playing shows a dashed "PLAYING" row.
 9. Unplug and replug the DDJ-SB while four decks play. Playback must continue, and after reconnection every fader and knob waits for pickup (no jumps).
 
+## O. Phase L6 creative lighting and recording (outstanding)
+
+Use an isolated, low-intensity rig. Do not run this section without explicit permission to arm output.
+
+- [ ] Launchpad Pixel Display shows the 8×8 preview, respects the MK2 palette, and stays below the configured update rate.
+- [ ] Exit, profile switch, disconnect/reconnect and animation stop restore normal controller feedback.
+- [ ] Hybrid pixel mode never covers active performance or safety feedback; side 8 blackout leaves audio and recording running.
+- [ ] DDJ-SB and Launchpad operate simultaneously without dropped controls.
+- [ ] Virtual colour, dimmer and moving-head direction are compared with the real low-intensity rig; simulated position is not labelled confirmed.
+- [ ] Master WAV contains the audience mix and excludes headphone cue; pause/resume/finalisation/recovery and low-storage failure are tested.
+- [ ] Combined WAV and lighting markers are compared by camera; report observed alignment without claiming sample-accurate fixture timing.
+- [ ] Art-Net external input respects ownership and releases on timeout; it cannot arm or clear blackout.
+- [ ] Output disarm, blackout, preview isolation, movement envelopes and rapid-flashing restrictions win in every L6 mode.
+- [ ] Per-output timing: shared compensation only; independent scheduling was not implemented.
+
+Record OS, sample rate, fixture/interface models, Launchpad firmware, measured MIDI update rate and camera frame rate.
+
 ## Reporting
 
 - **Controller test** tab: operate every control, mark ✓ or ✗, add a note for failures, and use **Copy test report** to paste a Markdown table into an issue.

@@ -37,6 +37,7 @@ import { AUTO_DJ_LIGHTING_MODE_LABELS, DEFAULT_INTEGRATION, DISCRETE_LANES, type
 import { sampleLane } from "../show/automation";
 import { transitionKey, type SetLightingPlan, type SetLightingSettings } from "./setLighting";
 import type { SetLightingRecord } from "./types";
+import { effectDef, effectSettings, isEffectType } from "../performance/effects";
 
 /** A deck as the integration sees it (a snapshot; built by the app from DJEngine state). */
 export interface DjDeckSnapshot {
@@ -772,6 +773,7 @@ export class DjLightingIntegration extends Emitter<{ change: void; event: DjEven
     if (colourBlend) w = sample("colourBlend", w);
     const brightness = Math.max(0.35, sample("brightness", envelope(preset.brightness, raw)));
     const fx = sample("fxIntensity", envelope(preset.fx, raw));
+    const movementIntensity = sample("movementIntensity", 1);
     const rx = sample("rxDepth", envelope(preset.rx, raw));
     const allowMovement = this.cfg.autoDj.allowMovement;
     const allowed = this.allowed();
@@ -858,6 +860,19 @@ export class DjLightingIntegration extends Emitter<{ change: void; event: DjEven
       if (typeof v !== "string") continue;
       if (l.param === "directorStyle" && this.o.shows.styleExists(v)) frame.side.push(sideClip(`${TAG_BLEND}:lane:${l.id}`, { kind: "director", style: v, mode: null, energyBias: null }));
       if (l.param === "scene") any = this.sceneLook(frame, v, l.groupId, 1, TAG_BLEND) || any;
+      if ((l.param === "fxSelect" || l.param === "movement") && isEffectType(v)) {
+        const def = effectDef(v); const movement = def?.family === "movement";
+        if (movement && !allowMovement) continue;
+        const targets = l.groupId ? this.o.lx.membersOf(l.groupId) : this.o.lx.fixtures();
+        const usable = targets.filter((f) => !f.excluded && (!allowed || allowed.has(f.id)) && (!movement || !this.o.lx.moveReason(f)));
+        usable.forEach((f, i) => {
+          const intensity = Math.max(0, Math.min(1, movement ? movementIntensity : fx));
+          const settings = effectSettings(v, { intensity, movement: { ...effectSettings(v).movement, ampPan: effectSettings(v).movement.ampPan * intensity, ampTilt: effectSettings(v).movement.ampTilt * intensity } });
+          const cur = frame.looks.get(f.id) ?? { fx: [], tracks: [] };
+          frame.looks.set(f.id, { ...cur, fx: [...cur.fx, { type: v, settings, i, n: usable.length, cycles: raw, elapsed: raw, w: intensity }], tracks: [...cur.tracks, `${TAG_BLEND}:lane:${l.id}`] });
+          any = true;
+        });
+      }
     }
     return any;
   }

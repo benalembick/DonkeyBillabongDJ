@@ -74,6 +74,8 @@ export class ControllerManager extends Emitter<{
   private simRuntimes = new Map<string, MappingRuntime>();
   /** Button presses in flight: physical control → the deck action the press went to (its release goes there too). */
   private held = new Map<string, string>();
+  /** Output ports whose send failure was already logged. */
+  private sendErrors = new Set<string>();
   /** Where each binding's last message actually went (for the MIDI monitor). */
   private lastRouted = new WeakMap<InputBinding, string>();
   private drivers: DeviceDriver[];
@@ -426,8 +428,12 @@ export class ControllerManager extends Emitter<{
     try {
       if (timestamp !== undefined) output.send(bytes, timestamp);
       else output.send(bytes);
-    } catch {
-      /* device vanished mid-send; rescan will clean up */
+    } catch (err) {
+      // Usually the device vanished mid-send (rescan cleans up); anything else is worth one log line per port.
+      if (!this.sendErrors.has(output.id)) {
+        this.sendErrors.add(output.id);
+        this.log.warn("controllers", `${output.name ?? output.id}: MIDI send failed (${String(err)}) — further send errors on this port aren't logged`);
+      }
     }
   }
 

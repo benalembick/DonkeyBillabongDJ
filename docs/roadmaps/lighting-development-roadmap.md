@@ -159,6 +159,12 @@ lighting never delays audio actions.
 
 ## L6 — Creative Lighting and Expansion
 
+**Implemented 2026-12-08 (automated validation complete; physical checklist O outstanding).** Delivered native master WAV recording and sample-clock mappings, combined replay, event-validation tooling, profile navigation, shared looper/transition actions, safe effect/movement transition lanes, Virtual Stage layouts and logical-state visualisation, an 8×8 pixel studio with deterministic LED ownership, five new Launchpad profiles, Lighting Academy, external Art-Net input ownership, and expanded diagnostics. See [Phase L6 architecture](../architecture/phase-l6.md).
+
+**Virtual Stage usability follow-up (2026-12-09):** delivered stable camera/selection behavior, unobstructed left/right views, reliable floating-window lifecycle, visual surface aiming, virtual pan/tilt ownership, named tracking targets, scene-object placeholders and editing, fixture/object management, environment presets and an in-app getting-started guide. Advanced photorealistic fixture models, photometric files and certified real-world positioning feedback remain outside this lightweight previs scope.
+
+Deferred with explicit reasons: real-music accuracy results need authorised tracks; independent per-output advance needs a future-state output scheduler redesign; offline muxed video needs an approved rendering dependency; photometric simulation and physical acceptance remain future/hardware work. Auto DJ remains A/B.
+
 **Builds on L2:** the 2D preview's position paths / beam dots become a 3D stage; per-pixel effects for multi-segment
 fixtures (L2 drives the first channel of each kind); continuous rotation speeds where definitions document them.
 

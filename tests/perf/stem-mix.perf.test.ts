@@ -9,9 +9,11 @@ import { QUANTUM_S, add, audioClock, loadWorklet, makeDeck, sine } from "../help
 beforeAll(loadWorklet);
 
 function stemDeck(keylock: boolean) {
-  const v = Float32Array.from({ length: 48000 * 20 }, () => (Math.random() - 0.5) * 0.4);
-  const dr = sine(110, 20, 0.2);
-  const b = sine(55, 20, 0.2);
+  // Eight seconds covers the one-second warm-up plus five-second measurement at 1.04x.
+  // Keeping only the exercised window avoids GC of hundreds of MB affecting a later timed case.
+  const v = Float32Array.from({ length: 48000 * 8 }, () => (Math.random() - 0.5) * 0.4);
+  const dr = sine(110, 8, 0.2);
+  const b = sine(55, 8, 0.2);
   const d = makeDeck([add(v, dr, b), add(v, dr, b)]);
   d.stems(v, dr, b);
   d.send({ type: "stemsMix", enabled: true, gains: [0.7, 1, 0.5, 0.8] });

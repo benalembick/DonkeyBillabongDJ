@@ -257,6 +257,8 @@ by Lighting → Performance.
 
 Side button 8 is lighting BLACKOUT on every hybrid profile. It affects lighting only: deck, stem and sampler pads keep working. The DDJ-SB factory mapping is unchanged.
 
+**Phase L6 profiles:** Pixel Display, Pixel Artist, Pixel Animator, Virtual Stage Control and Audio-Visual Performance. They dispatch shared `pixel.*`, `stage.*`, `mixrec.*` and `performance.*` commands; they do not create another MIDI connection. Pixel Display is an explicit decorative takeover, Pixel Artist uses hybrid ownership, and exit/stop restores ordinary feedback. Side button 8 remains lighting blackout where applicable and never stops recording or decks.
+
 All of them act on the selection of the shared `LightingPerformance` controller (default: all fixtures), skip fixtures owned by
 sound-to-light unless manual override is on, and can't light anything during blackout or while the output is disarmed. The
 DDJ-SB factory mapping is unchanged; map these with MIDI Learn if you want them on the DDJ-SB.

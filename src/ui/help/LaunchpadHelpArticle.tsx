@@ -726,7 +726,7 @@ export function LaunchpadHelpArticle() {
             </tr>
             <tr>
               <td>"Identity not confirmed — idle"</td>
-              <td>Unplug and plug it back in. If it still says this, tick <i>Trust the port name</i> in Settings → Launchpad.</td>
+              <td>Unplug and plug it back in. If it still says this, tick <i>Trust the port name</i> in Settings → Launchpad. The pads and LEDs then work; the LEDs use the Launchpad's 128 built-in colours, because the identity reply (and full-RGB colour) needs MIDI SysEx, which doesn't reach the Launchpad on some Macs.</td>
             </tr>
             <tr>
               <td>Pads for decks C/D are dark</td>

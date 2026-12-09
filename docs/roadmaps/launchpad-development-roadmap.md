@@ -116,6 +116,8 @@ zones validate and persist; each zone's LEDs come only from its own adapter.
 
 ## Phase 5 — Training and Creative Expansion
 
+**L6 delivery note (2026-12-08):** Pixel Display, Pixel Artist, Pixel Animator, Virtual Stage Control and Audio-Visual Performance factory profiles are implemented. Pixel ownership reuses the existing LED engine/MIDI connection, is bounded to 20 fps, and restores normal feedback explicitly. Profile search, categories, favourites, recents, pins, shortcut banks and last-used restoration are implemented. Existing Live Looper actions are exposed in Hybrid Creative Performance; unsupported Production Studio work remains later-roadmap scope.
+
 **Dependencies:** Learn area (DJ Training, Teach Me: Live Looping), Practice scoring (exist).
 
 **Architecture:** lesson profiles inside the Learn framework (prompts light pads; hits scored from the same `input()`

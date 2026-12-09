@@ -14,6 +14,7 @@
  * automatic gain changes. The clip guard (clipGuard.ts) is linear below -1 dBFS and soft-limits above.
  */
 import deckProcessorUrl from "./deck-processor.ts?worker&url";
+import mixCaptureProcessorUrl from "./mix-capture-processor.ts?worker&url";
 import type {
   AudioConfig,
   AudioEngine,
@@ -120,6 +121,10 @@ export class WebAudioEngine implements AudioEngine {
   private lastError: string | undefined;
   private starting: Promise<void> | null = null;
   private clipShaper: WaveShaperNode | null = null;
+  private mixCapture: AudioWorkletNode | null = null;
+  private mixCaptureSilent: GainNode | null = null;
+  private mixCaptureListener: ((data: Float32Array, firstFrame: number) => void) | null = null;
+  private mixCaptureStop: (() => void) | null = null;
   private clipGuardOn = true;
   private perf = {
     timer: null as ReturnType<typeof setInterval> | null,
@@ -251,7 +256,7 @@ export class WebAudioEngine implements AudioEngine {
     ctx.onstatechange = () => this.emitStatus();
     try {
       await this.applySink(ctx);
-      await ctx.audioWorklet.addModule(deckProcessorUrl);
+      await Promise.all([ctx.audioWorklet.addModule(deckProcessorUrl), ctx.audioWorklet.addModule(mixCaptureProcessorUrl)]);
       this.buildGraph(ctx);
       this.startPerf(ctx);
       await ctx.resume().catch(() => undefined); // may stay suspended in a browser until a user gesture
@@ -290,6 +295,11 @@ export class WebAudioEngine implements AudioEngine {
       m.speed = 0;
     }
     this.decks = [];
+    this.mixCapture = null;
+    this.mixCaptureSilent = null;
+    this.mixCaptureListener = null;
+    this.mixCaptureStop?.();
+    this.mixCaptureStop = null;
     this.ctx = null;
     if (this.perf.timer) clearInterval(this.perf.timer);
     this.perf.timer = null;
@@ -322,6 +332,17 @@ export class WebAudioEngine implements AudioEngine {
     guardOut.gain.value = CLIP_RANGE;
     this.masterGain.connect(guardIn).connect(shaper).connect(guardOut);
     this.clipShaper = shaper;
+
+    // A permanently connected, silent-pulled tap after the clip guard. It costs only the worklet pass-through
+    // while idle and records the exact speaker mix; the separate cue bus never reaches it.
+    this.mixCapture = new AudioWorkletNode(ctx, "dbdj-mix-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
+    this.mixCaptureSilent = ctx.createGain();
+    this.mixCaptureSilent.gain.value = 0;
+    guardOut.connect(this.mixCapture).connect(this.mixCaptureSilent).connect(ctx.destination);
+    this.mixCapture.port.onmessage = (event: MessageEvent<{ type: string; data?: Float32Array; frame?: number }>) => {
+      if (event.data.type === "chunk" && event.data.data) this.mixCaptureListener?.(event.data.data, event.data.frame ?? 0);
+      if (event.data.type === "stopped") { this.mixCaptureStop?.(); this.mixCaptureStop = null; }
+    };
 
     if (quad) {
       const dest = ctx.destination;
@@ -774,6 +795,24 @@ export class WebAudioEngine implements AudioEngine {
   setMaster(dsp: MasterDsp): void {
     this.masterDsp = dsp;
     this.applyMaster();
+  }
+
+  /** Start the post-master, post-clip-guard stereo recorder tap. Headphone cue is structurally excluded. */
+  startMasterCapture(listener: (data: Float32Array, firstFrame: number) => void): void {
+    if (!this.mixCapture || !this.ctx) throw new Error("Master recording is unavailable until the audio engine is running");
+    if (this.mixCaptureListener) throw new Error("A master recording is already active");
+    this.mixCaptureListener = listener;
+    this.mixCapture.port.postMessage({ type: "start" });
+  }
+  pauseMasterCapture(): void { this.mixCapture?.port.postMessage({ type: "pause" }); }
+  resumeMasterCapture(): void { this.mixCapture?.port.postMessage({ type: "resume" }); }
+  stopMasterCapture(): Promise<void> {
+    if (!this.mixCapture || !this.mixCaptureListener) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.mixCaptureListener = null; this.mixCaptureStop = null; resolve(); }, 1000);
+      this.mixCaptureStop = () => { clearTimeout(timer); this.mixCaptureListener = null; resolve(); };
+      this.mixCapture!.port.postMessage({ type: "stop" });
+    });
   }
 
   private applyMaster(): void {

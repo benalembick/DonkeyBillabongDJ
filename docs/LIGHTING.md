@@ -263,6 +263,14 @@ Movement in the app (`DBDJ_SMOKE_MOVEMENT=track.wav`): two generic moving heads 
 
 Not tested with real hardware here: a physical Art-Net/sACN node and a USB DMX Pro interface.
 
+## Phase L6 creative tools
+
+Lighting now includes Virtual Stage, Pixel Studio, Performance Studio and Academy tabs. Venue layouts are separate from the physical patch; pixel output explicitly takes and releases decorative Launchpad LED ownership; performance replay defaults to isolated preview. External Art-Net input is disabled behind an ownership gate until enabled. Master recording and combined timing are documented in [master-audio-recording.md](architecture/master-audio-recording.md) and [combined-audio-visual-recording.md](architecture/combined-audio-visual-recording.md).
+
+The Virtual Stage now supports stable orbit/orthographic cameras, left/right views, a movable and resizable stage window, click/drag visual aiming, named targets that follow scene objects, moving-head virtual pan/tilt tests, an object library, fixture/object management lists and environment presets. See the in-app **Getting started with Virtual Stage** guide. These features are previs only and never alter the physical patch, arming state or fixture calibration.
+
+The visualiser is approximate, not photometric or confirmed fixture feedback. Training and replay never arm output. Hardware checklist O remains outstanding.
+
 ## Next steps
 
 **Scenes** are implemented (Phase L1) as stored performance-layer states — see the Lighting Performance docs. **Chases and BPM Sync** fit straight into this design:

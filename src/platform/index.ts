@@ -24,6 +24,7 @@ import type { PreparationPersistence, TrackPreparation, WaveformRecord } from ".
 import type { MashupPersistence, MashupRecipe } from "../mashup/types";
 import type { DJSet, SetPersistence } from "../setstudio/types";
 import { LocalStorageSets } from "../setstudio/SetStore";
+import type { MixRecordingBridge } from "../recording/types";
 import { LocalStorageDocs, type DocPersistence } from "../setstudio/DocStore";
 
 /**
@@ -112,6 +113,8 @@ export interface DesktopBridge {
   lighting?: LightingBridge;
   updates?: UpdateBridge;
   acquire?: AcquireBridge;
+  /** Native, recoverable master-output WAV writer (desktop only). */
+  mixRecording?: MixRecordingBridge;
 }
 
 /** Spotify → Local desktop services (electron/acquire). */
@@ -289,6 +292,8 @@ export interface Platform {
    * went (the path, or the file name for a download), or null when cancelled.
    */
   saveAudioFile(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): Promise<string | null>;
+  /** Recoverable streaming mix recorder. Null in browser mode. */
+  mixRecording: MixRecordingBridge | null;
 }
 
 /** Browser download of a text file (also the desktop fallback for older preloads). */
@@ -425,6 +430,7 @@ class DesktopPlatform implements Platform {
     this.bridge = bridge;
     this.os = bridge.platform;
   }
+  get mixRecording(): MixRecordingBridge | null { return this.bridge.mixRecording ?? null; }
   async pickAudioFiles(): Promise<AudioFileRef[]> {
     const paths = await this.bridge.openAudioFiles();
     return paths.map((p) => ({ ref: p, name: basename(p) }));
@@ -563,6 +569,7 @@ class BrowserPlatform implements Platform {
   readonly importJobs: ImportJobPersistence = new LocalStorageImportJobs();
   readonly djSets: SetPersistence = new LocalStorageSets();
   readonly setStudioDocs: DocPersistence = new LocalStorageDocs();
+  readonly mixRecording = null;
   async saveTextFile(name: string, text: string): Promise<boolean> { return downloadText(name, text); }
   async saveAudioFile(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): Promise<string | null> { return downloadAudio(name, data, ext); }
   /** The browser can't write back to a file picked via <input type=file>. */

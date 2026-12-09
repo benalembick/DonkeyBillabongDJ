@@ -195,6 +195,22 @@ export function buildActionCatalog(deckCount = MAX_DECKS): ActionMeta[] {
   add("mixer.sampler.volume", "Sampler pad volume (max 100%)", "absolute", "Mixer");
   add("mixer.looper.volume", "Live Looper output level", "absolute", "Mixer");
   add("mixer.looper.mute", "Live Looper output mute", "button", "Mixer");
+  for (const control of ["record", "overdub", "play", "stop", "mute", "solo", "undo", "redo", "clear"] as const)
+    add(`looper.${control}`, `Live Looper: ${control}`, "button", "Live Looper");
+  for (let track = 1; track <= 8; track++) add(`looper.track.${track}.select`, `Live Looper: select track ${track}`, "button", "Live Looper");
+  add("looper.track.next", "Live Looper: next track", "button", "Live Looper");
+  add("looper.playAll", "Live Looper: play all", "button", "Live Looper");
+  add("looper.stopAll", "Live Looper: stop all", "button", "Live Looper");
+  add("transition.saved.next", "Transition Lab: select next saved transition", "button", "Transitions");
+  add("transition.saved.previous", "Transition Lab: select previous saved transition", "button", "Transitions");
+  for (let cell = 0; cell < 64; cell++) add(`pixel.cell.${cell}`, `Pixel canvas: cell ${cell + 1}`, "button", "Pixel Lighting");
+  for (const control of ["clear", "undo", "redo", "save", "exit", "stop"] as const) add(`pixel.${control}`, `Pixel display: ${control}`, "button", "Pixel Lighting");
+  for (const preset of ["spectrum", "vu", "beat", "energy"] as const) add(`pixel.preset.${preset}`, `Pixel display: ${preset}`, "button", "Pixel Lighting");
+  for (const control of ["play", "pause", "stop", "new", "frame.add", "frame.duplicate", "frame.delete"] as const) add(`pixel.animation.${control}`, `Pixel animation: ${control}`, "button", "Pixel Lighting");
+  for (const view of ["perspective", "top", "front", "side"] as const) add(`stage.view.${view}`, `Virtual Stage: ${view} view`, "button", "Virtual Stage");
+  for (const mode of ["design", "preview", "rehearsal", "live", "replay"] as const) add(`stage.mode.${mode}`, `Virtual Stage: ${mode} mode`, "button", "Virtual Stage");
+  for (const control of ["record", "pause", "resume", "stop"] as const) add(`mixrec.${control}`, `Mix recording: ${control}`, "button", "Recording");
+  for (const control of ["replay", "pause", "stop"] as const) add(`performance.${control}`, `Performance replay: ${control}`, "button", "Recording");
   add("mixer.vocal.monitor.level", "Vocal Studio monitor level", "absolute", "Mixer");
   add("mixer.vocal.monitor.off", "Vocal Studio monitoring OFF (never switches it on)", "button", "Mixer");
 

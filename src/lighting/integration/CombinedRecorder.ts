@@ -10,12 +10,12 @@
  *    deck / tempo ↔ each deck's track position ↔ Auto DJ state (so pauses, transitions, master changes, beat
  *    jumps and loops are visible as discontinuities rather than hidden).
  *
- * BLOCKER (documented): the application has no DJ mix audio recorder ("recording.toggle" has no handler), so a
- * session's audio reference is "none". No new audio pipeline is introduced. Replay therefore re-runs the
- * LIGHTING take in the isolated preview, with the DJ event timeline for inspection.
+ * L6 can attach the native master WAV saved alongside this semantic timeline. Older L5 sessions retain
+ * `audio.kind = "none"` and remain valid.
  */
 import { Emitter } from "../../core/events";
 import type { DjEvent } from "./triggers";
+import type { MixRecordingEntry } from "../../recording/types";
 import { MAX_SESSIONS, MAX_SESSION_EVENTS, MAX_SESSION_SYNC, SYNC_EVERY_MS, type CombinedSession, type SessionEvent, type SessionSync } from "./types";
 
 export interface CombinedRecorderDeps {
@@ -35,12 +35,16 @@ export interface CombinedRecorderDeps {
     readonly config: { shows: readonly { id: string; recordings?: readonly { id: string }[] }[] };
     load(id: string, o?: { target?: "live" | "preview" }): string | null;
     play(id?: string): string | null;
+    pause(): void;
+    stop(): void;
+    seek(beat: number): void;
     show(id: string | null): { name: string } | null;
   };
   /** Track position (s) per deck, master deck and tempo — optional (sync points carry nulls without them). */
   positions?: () => (number | null)[];
   bpm?: () => number | null;
   master?: () => number | null;
+  audioClock?: () => { recordingId: string; fileFrame: number; contextFrame: number | null; sampleRate: number } | null;
   now?: () => number;
   /** Periodic timer (sync points + Auto DJ lifecycle sampling). */
   every?: (fn: () => void, ms: number) => () => void;
@@ -132,7 +136,7 @@ export class CombinedRecorder extends Emitter<{ change: void }> {
     this.offEvent = this.d.dj.on("event", (e) => this.onEvent(e));
     this.offTimer = (this.d.every ?? realEvery)(() => this.sample(), 250);
     this.sample(true);
-    return this.say(this.live.lighting ? "Recording DJ events and lighting actions on one timeline (no DJ mix audio recorder exists — audio isn't recorded)" : "Recording DJ events only — the lighting recorder is already in use");
+    return this.say(this.live.lighting ? "Recording DJ events and lighting actions on one timeline" : "Recording DJ events only — the lighting recorder is already in use");
   }
 
   /** Pause: DJ events stop being recorded; the gap is kept in the session (the lighting take keeps its own clock). */
@@ -150,7 +154,7 @@ export class CombinedRecorder extends Emitter<{ change: void }> {
   }
 
   /** Stop and keep the session (the lighting take is saved as a Recorded performance show). */
-  stop(): string | null {
+  stop(audio?: MixRecordingEntry | null): string | null {
     const l = this.live;
     if (!l) return null;
     this.sample(true);
@@ -165,10 +169,10 @@ export class CombinedRecorder extends Emitter<{ change: void }> {
       const take = this.d.shows.recorder.take;
       if (take && !this.d.shows.saveTake({ name: l.name })) lightingShowId = this.d.shows.config.shows.find((s) => s.recordings?.some((r) => r.id === take.id))?.id ?? null;
     }
-    const session: CombinedSession = { id: l.id, name: l.name, createdAt: l.createdAt, durationMs: Math.round(this.elapsedMs()), audio: { kind: "none" }, lightingShowId, events: l.events, sync: l.sync, pauses: l.pauses, truncated: l.truncated, resolutionMs: 25 };
+    const session: CombinedSession = { id: l.id, name: l.name, createdAt: l.createdAt, durationMs: Math.round(this.elapsedMs()), audio: audio ? { kind: "file", name: audio.name, path: audio.path, recordingId: audio.id, offsetMs: 0 } : { kind: "none" }, lightingShowId, events: l.events, sync: l.sync, pauses: l.pauses, truncated: l.truncated, resolutionMs: 25 };
     this.live = null;
     this.d.dj.update({ sessions: [session, ...this.sessions()].slice(0, MAX_SESSIONS) });
-    this.say(`Saved "${session.name}" — ${session.events.length} DJ event(s)${lightingShowId ? ", lighting take in Recorded performances" : ""}`);
+    this.say(`Saved "${session.name}" — ${session.events.length} DJ event(s)${audio ? ", master WAV" : ""}${lightingShowId ? ", lighting take in Recorded performances" : ""}`);
     return null;
   }
 
@@ -190,6 +194,13 @@ export class CombinedRecorder extends Emitter<{ change: void }> {
     if (!s.lightingShowId || !this.d.shows.show(s.lightingShowId)) return this.say("This recording has no lighting take to replay (its DJ timeline can still be reviewed)");
     const why = this.d.shows.load(s.lightingShowId, { target: "preview" }) ?? this.d.shows.play(s.lightingShowId);
     return why ?? this.say(`Replaying "${s.name}" in the lighting PREVIEW — the live output is untouched`);
+  }
+  pauseReplay(): void { this.d.shows.pause(); this.say("Performance replay paused"); }
+  stopReplay(): void { this.d.shows.stop(); this.say("Performance replay stopped; isolated preview released"); }
+  seekReplay(id: string, atMs: number): void {
+    const s = this.session(id); if (!s?.lightingShowId) return;
+    const point = CombinedRecorder.syncAt(s, Math.max(0, atMs));
+    if (point?.beat !== null && point?.beat !== undefined) this.d.shows.seek(point.beat);
   }
 
   /** The session's DJ events between two times (ms) — for the timeline inspector. */
@@ -252,7 +263,8 @@ export class CombinedRecorder extends Emitter<{ change: void }> {
     l.lastSync = t;
     const pos = this.d.positions?.() ?? [];
     const decks = this.d.dj.deckStates().map((d, i) => [d.ref, pos[i] ?? null, d.playing] as [string | null, number | null, boolean]);
-    l.sync.push({ at: Math.round(t), mono: Math.round(this.now()), beat: this.beat(), master: this.d.master ? this.d.master() : a.status === "OFF" ? null : a.deck, bpm: this.d.bpm?.() ?? null, decks, autoDj: a.status });
+    const audio = this.d.audioClock?.() ?? null;
+    l.sync.push({ at: Math.round(t), mono: Math.round(this.now()), beat: this.beat(), master: this.d.master ? this.d.master() : a.status === "OFF" ? null : a.deck, bpm: this.d.bpm?.() ?? null, decks, autoDj: a.status, ...(audio ? { audio } : {}) });
     this.emit("change", undefined);
   }
 }

@@ -80,3 +80,16 @@
 @media (prefers-reduced-motion: reduce) { .help-swatch.flash, .help-swatch.pulse { animation: none; } }
 
 .help-virtual { margin: 8px 0; max-width: 520px; }
+
+/* Categories in the index. */
+.help-search { width: 100%; margin: 6px 0 8px; box-sizing: border-box; }
+.help-cat { margin: 4px 0; }
+.help-cat-head { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 8px; background: transparent; border: 1px solid transparent; }
+.help-cat-head:hover { background: var(--panel-2); }
+.help-cat-head b { flex: 1; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.help-cat-head .help-index-icon { font-size: 15px; }
+.help-cat-caret { width: 10px; color: var(--muted); }
+.help-cat-count { color: var(--muted); font-size: 11px; }
+.help-cat ul { margin: 4px 0 6px 10px; }
+.help-cat-empty { margin: 2px 0 6px 28px; }
+.help-link { display: inline; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }

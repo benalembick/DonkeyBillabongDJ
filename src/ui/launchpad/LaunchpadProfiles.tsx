@@ -32,10 +32,24 @@ export function LaunchpadProfiles() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
   const locked = snap.prefs.locked;
+  const categories = [...new Set(snap.profiles.map((p) => profileCategory(p)))];
+  const ordered = [...snap.profiles].sort((a, b) => Number(snap.prefs.pinnedProfileIds.includes(b.id)) - Number(snap.prefs.pinnedProfileIds.includes(a.id)) || a.name.localeCompare(b.name));
+  const filtered = ordered.filter((p) => (category === "all" || profileCategory(p) === category) && `${p.name} ${p.description ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const toggle = (key: "favouriteProfileIds" | "pinnedProfileIds" | "shortcutProfileIds", id: string, cap = 128) => {
+    const old = snap.prefs[key], next = old.includes(id) ? old.filter((x) => x !== id) : [...old, id].slice(-cap);
+    launchpad.updatePrefs({ [key]: next });
+  };
 
   return (
     <div className="lpad-profiles">
+      <div className="lpad-profile-filter">
+        <input type="search" placeholder="Search profiles…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select value={category} onChange={(e) => setCategory(e.target.value)}><option value="all">All categories</option>{categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select>
+        <span className="hint">Recent: {snap.prefs.recentProfileIds.slice(0, 4).map((id) => snap.profiles.find((p) => p.id === id)?.name).filter(Boolean).join(" · ") || "none"}</span>
+      </div>
       <table>
         <thead>
           <tr>
@@ -45,7 +59,7 @@ export function LaunchpadProfiles() {
           </tr>
         </thead>
         <tbody>
-          {snap.profiles.map((p) => {
+          {filtered.map((p) => {
             const factory = launchpad.isFactory(p.id);
             const active = p.id === snap.profile.id;
             return (
@@ -65,7 +79,7 @@ export function LaunchpadProfiles() {
                     </form>
                   ) : (
                     <>
-                      <b>{p.name}</b> {active && <span className="lpad-chip ok">ACTIVE</span>} {p.id === snap.prefs.defaultProfileId && <span className="lpad-chip">DEFAULT</span>}
+                      <b>{p.name}</b> {active && <span className="lpad-chip ok">ACTIVE</span>} {p.id === snap.prefs.defaultProfileId && <span className="lpad-chip">DEFAULT</span>} {snap.prefs.favouriteProfileIds.includes(p.id) && <span className="lpad-chip">★ FAVOURITE</span>} {snap.prefs.pinnedProfileIds.includes(p.id) && <span className="lpad-chip">PINNED</span>}
                       {p.description && <div className="hint">{p.description}</div>}
                     </>
                   )}
@@ -74,6 +88,9 @@ export function LaunchpadProfiles() {
                   {CATEGORY_LABELS[profileCategory(p)]} · {factory ? (launchpad.isModified(p.id) ? "Factory (edited)" : "Factory") : "Custom"}
                 </td>
                 <td className="lpad-profile-actions">
+                  <button title="Favourite" className={snap.prefs.favouriteProfileIds.includes(p.id) ? "lit" : ""} onClick={() => toggle("favouriteProfileIds", p.id)}>★</button>
+                  <button title="Pin to the top" className={snap.prefs.pinnedProfileIds.includes(p.id) ? "lit" : ""} onClick={() => toggle("pinnedProfileIds", p.id, 32)}>⌖</button>
+                  <button title="Add to the eight-profile quick-access bank" className={snap.prefs.shortcutProfileIds.includes(p.id) ? "lit" : ""} onClick={() => toggle("shortcutProfileIds", p.id, 8)}>1–8</button>
                   {!active && (
                     <button disabled={locked && p.kind !== "diagnostics"} title={locked ? "Unlock the profile to switch" : undefined} onClick={() => (p.kind === "diagnostics" ? launchpad.enterDiagnostics() : launchpad.selectProfile(p.id, "ui"))}>
                       {p.kind === "diagnostics" ? "Start" : "Select"}

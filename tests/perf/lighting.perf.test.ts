@@ -453,7 +453,7 @@ describe("Phase L5 DJ ↔ lighting integration main-thread budget (same threshol
     rec.stop();
     console.log(`L5 colour + tick ${plain.toFixed(1)} µs → while combined-recording ${recording.toFixed(1)} µs (+${(recording - plain).toFixed(1)} µs) · ${rec.sessions()[0].events.length} events`);
     expect(recording).toBeLessThan(12000);
-  });
+  }, 15_000);
 
   it("an LED frame on each hybrid profile (64 fixtures, Auto DJ transition running)", async () => {
     const { q, show, dj, setSnap, getSnap } = await setup(16);
@@ -469,5 +469,5 @@ describe("Phase L5 DJ ↔ lighting integration main-thread budget (same threshol
       console.log(`LED frame + tick ${id}: ${us.toFixed(1)} µs`);
       expect(us).toBeLessThan(15000);
     }
-  });
+  }, 10_000);
 });

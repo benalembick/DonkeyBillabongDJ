@@ -153,6 +153,21 @@ export class TransitionLabService extends Emitter<{ change: LabState }> {
     const { out, in: inc } = this.s;
     return out && inc ? this.d.transitions.all().filter((t) => t.outgoingTrackId === out.trackId && t.incomingTrackId === inc.trackId) : [];
   }
+  /** Select an existing saved transition for the open pair. Selection never previews or launches it. */
+  selectSaved(id: string): boolean {
+    const saved = this.savedForPair().find((t) => t.id === id);
+    if (!saved) return false;
+    const candidate: Candidate = { id: newId("cand"), label: `Saved · ${saved.name}`, config: this.pick(saved), unavailable: null };
+    const existing = this.s.candidates.findIndex((c) => c.label === candidate.label);
+    if (existing >= 0) this.set({ selected: existing, savedId: saved.id, message: `Selected saved transition “${saved.name}”.` });
+    else { this.commit([...this.s.candidates, candidate], false); this.set({ selected: this.s.candidates.length - 1, savedId: saved.id, message: `Selected saved transition “${saved.name}”.` }); }
+    return true;
+  }
+  stepSaved(delta: 1 | -1): boolean {
+    const list = this.savedForPair(); if (!list.length) return false;
+    const at = Math.max(0, list.findIndex((t) => t.id === this.s.savedId));
+    return this.selectSaved(list[(at + delta + list.length) % list.length].id);
+  }
 
   // ── Editing (undoable, per candidate list) ──
   get current(): Candidate | null { return this.s.candidates[this.s.selected] ?? null; }

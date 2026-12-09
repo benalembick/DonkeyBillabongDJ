@@ -44,6 +44,10 @@ import { IntelligentLighting } from "../lighting/intelligence/IntelligentLightin
 import { ShowStudio } from "../lighting/show/ShowStudio";
 import { DjLightingIntegration } from "../lighting/integration/DjLightingIntegration";
 import { CombinedRecorder } from "../lighting/integration/CombinedRecorder";
+import { MasterRecorder } from "../recording/MasterRecorder";
+import { VirtualStage } from "../lighting/stage/VirtualStage";
+import { PixelStudio } from "../lighting/pixel/PixelStudio";
+import { LightingAcademy } from "../lighting/training/LightingAcademy";
 import { groupTransitionLighting } from "../lighting/integration/config";
 import { deckTiming as gridTiming } from "../core/engine/timing";
 import { sanitiseTrackLighting } from "../lighting/intelligence/config";
@@ -123,6 +127,10 @@ export interface App {
   /** Lighting Phase L5: DJ ↔ lighting integration (Auto DJ lighting, cross-deck blends, DJ triggers). Off by default. */
   djLighting: DjLightingIntegration;
   combinedRecorder: CombinedRecorder;
+  mixRecorder: MasterRecorder;
+  virtualStage: VirtualStage;
+  pixelStudio: PixelStudio;
+  lightingAcademy: LightingAcademy;
   transitions: TransitionService;
   training: TrainingService;
   keyboard: KeyboardShortcuts;
@@ -592,18 +600,35 @@ export function createApp(): App {
   });
   bus.on("dispatched", (cmd) => djLighting.onCommand(cmd));
   scheduler.on("action", (a) => djLighting.onScheduled(a));
-  // L5D: combined DJ + lighting recording (DJ event timeline + the semantic lighting take; no mix audio recorder exists).
+  // L6A: one post-master recorder tap. Desktop chunks stream to a recoverable WAV; browser mode stays disabled.
+  const mixRecorder = new MasterRecorder(audio, platform.mixRecording);
   const combinedRecorder = new CombinedRecorder({
     dj: djLighting,
     shows: showStudio,
     positions: () => engine.getState().decks.map((d, i) => (d.status === "ready" ? engine.getPosition(i) : null)),
     bpm: () => scheduler.masterTiming()?.bpm ?? null,
     master: () => engine.getState().masterDeck,
+    audioClock: () => mixRecorder.audioClock(),
   });
   const transitionLab = new TransitionLabService({
     engine, send: (action, value = 1) => bus.send(action, value, "system"), audioRouting: () => audio.getStatus().routing, autoDJ, library, preparation,
     transitions: preparedTransitions, presets: transitionPresets, log: (level, m) => log[level]("setstudio", m),
   });
+  // L6A shared controller actions expose the existing Live Looper and saved Transition Lab selection.
+  const looperPressed = (fn: () => void | Promise<void>) => (value: number) => { if (value > 0) void fn(); };
+  for (const control of ["record", "overdub", "play", "stop", "mute", "solo", "undo", "redo"] as const)
+    bus.handle(`looper.${control}`, looperPressed(() => looper.perform(control)));
+  let clearConfirmUntil = 0;
+  bus.handle("looper.clear", looperPressed(() => {
+    if (performance.now() > clearConfirmUntil) { clearConfirmUntil = performance.now() + 3000; log.warn("looper", "Press Live Looper clear again within 3 seconds to confirm"); return; }
+    clearConfirmUntil = 0; return looper.perform("clear");
+  }));
+  for (let track = 1; track <= 8; track++) bus.handle(`looper.track.${track}.select`, looperPressed(() => { const row = looper.session().tracks[track - 1]; if (row) looper.select(row.id); }));
+  bus.handle("looper.track.next", looperPressed(() => looper.perform("next-track")));
+  bus.handle("looper.playAll", looperPressed(() => looper.playAll()));
+  bus.handle("looper.stopAll", looperPressed(() => looper.stopAll()));
+  bus.handle("transition.saved.next", looperPressed(() => { transitionLab.stepSaved(1); }));
+  bus.handle("transition.saved.previous", looperPressed(() => { transitionLab.stepSaved(-1); }));
   // Grid edits (or any other preparation change) refresh the Lab's track cards: "grid unreliable", SYNCED.
   preparation.on("record", (r) => transitionLab.refreshTrack(r.trackId));
   // Four-deck workspace + controller deck layers (left side A/C, right side B/D) with soft takeover.
@@ -650,6 +675,17 @@ export function createApp(): App {
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
   const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
+  const virtualStage = new VirtualStage(lighting);
+  virtualStage.intel = intelligentLighting;
+  const pixelStudio = new PixelStudio((frame, owner) => launchpad.setPixelDisplay(frame, owner === "editor" ? "hybrid" : "dedicated"));
+  lighting.on("tick", () => {
+    const preset = pixelStudio.reactivePreset();
+    const f = intelligentLighting.analysis.frame;
+    if (!preset || !f) return;
+    const bands = Object.values(f.bands).map((band) => band.level);
+    pixelStudio.updateReactive(preset === "beat" ? [f.timing.beatCrossed ? 1 : 0] : preset === "energy" ? [f.energy.smoothed] : preset === "vu" ? [f.level] : bands);
+  });
+  const lightingAcademy = new LightingAcademy();
   const launchpadDriver = new LaunchpadMk2Driver(launchpad, log);
   const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover, drivers: [launchpadDriver] });
   // MIDI keyboards and drum controllers without a DJ mapping play the Sampler pads / chromatic instrument.
@@ -660,6 +696,34 @@ export function createApp(): App {
   let keymapOverrides = load<KeymapOverrides>(KEYMAP_KEY, {});
   const keyboard = new KeyboardShortcuts(bus, applyKeymapOverrides(DEFAULT_KEYMAP, keymapOverrides));
   const pressed = (fn: () => void) => (v: number) => { if (v > 0) fn(); };
+  const asyncPressed = (fn: () => Promise<unknown>) => (v: number) => { if (v > 0) void fn(); };
+  for (let i = 0; i < 64; i++) bus.handle(`pixel.cell.${i}`, pressed(() => pixelStudio.togglePixel(i)));
+  bus.handle("pixel.clear", pressed(() => pixelStudio.clear()));
+  bus.handle("pixel.undo", pressed(() => pixelStudio.undoEdit()));
+  bus.handle("pixel.redo", pressed(() => pixelStudio.redoEdit()));
+  bus.handle("pixel.save", pressed(() => pixelStudio.saveArtwork(`Launchpad art ${new Date().toLocaleTimeString()}`)));
+  bus.handle("pixel.exit", pressed(() => pixelStudio.setOwner("off")));
+  bus.handle("pixel.stop", pressed(() => pixelStudio.stop(true)));
+  for (const preset of ["spectrum", "vu", "beat", "energy"] as const) bus.handle(`pixel.preset.${preset}`, pressed(() => {
+    const f = intelligentLighting.analysis.frame; const bands = f ? Object.values(f.bands).map((b) => b.level) : [];
+    pixelStudio.reactive(preset, preset === "beat" ? [f?.timing.beatCrossed ? 1 : 0] : preset === "energy" ? [f?.energy.smoothed ?? 0] : preset === "vu" ? [f?.level ?? 0] : bands);
+  }));
+  bus.handle("pixel.animation.play", pressed(() => { const a = pixelStudio.snapshot().animations[0]; if (a) pixelStudio.play(a.id, scheduler.masterTiming()?.bpm ?? 120); }));
+  bus.handle("pixel.animation.pause", pressed(() => pixelStudio.pause()));
+  bus.handle("pixel.animation.stop", pressed(() => pixelStudio.stop(true)));
+  bus.handle("pixel.animation.new", pressed(() => pixelStudio.createAnimation("Launchpad animation")));
+  bus.handle("pixel.animation.frame.add", pressed(() => { const a = pixelStudio.snapshot().animations[0]; if (!a) return; a.frames.push({ pixels: Array(64).fill("#000000"), durationMs: 125, brightness: 1, transition: "cut" }); pixelStudio.updateAnimation(a); }));
+  bus.handle("pixel.animation.frame.duplicate", pressed(() => { const a = pixelStudio.snapshot().animations[0]; const frame = a?.frames.at(-1); if (!a || !frame) return; a.frames.push(structuredClone(frame)); pixelStudio.updateAnimation(a); }));
+  bus.handle("pixel.animation.frame.delete", pressed(() => { const a = pixelStudio.snapshot().animations[0]; if (!a || a.frames.length <= 1) return; a.frames.pop(); pixelStudio.updateAnimation(a); }));
+  for (const view of ["perspective", "top", "front", "side"] as const) bus.handle(`stage.view.${view}`, pressed(() => virtualStage.setView(view)));
+  for (const mode of ["design", "preview", "rehearsal", "live", "replay"] as const) bus.handle(`stage.mode.${mode}`, pressed(() => virtualStage.setMode(mode)));
+  bus.handle("mixrec.record", asyncPressed(() => mixRecorder.start()));
+  bus.handle("mixrec.pause", pressed(() => mixRecorder.pause()));
+  bus.handle("mixrec.resume", pressed(() => mixRecorder.resume()));
+  bus.handle("mixrec.stop", asyncPressed(() => mixRecorder.stop()));
+  bus.handle("performance.replay", pressed(() => { const s = combinedRecorder.sessions()[0]; if (s) combinedRecorder.replay(s.id); }));
+  bus.handle("performance.pause", pressed(() => combinedRecorder.pauseReplay()));
+  bus.handle("performance.stop", pressed(() => combinedRecorder.stopReplay()));
   bus.handle("workspace.bottomPanel.toggle", pressed(() => window.dispatchEvent(new CustomEvent("dbdj:toggle-bottom-panel"))));
   bus.handle("workspace.deckMode.toggle", pressed(() => workspace.toggleDeckMode()));
   bus.handle("workspace.deckMode.2", pressed(() => workspace.setDeckMode(2)));
@@ -885,6 +949,10 @@ export function createApp(): App {
     showStudio,
     djLighting,
     combinedRecorder,
+    mixRecorder,
+    virtualStage,
+    pixelStudio,
+    lightingAcademy,
     transitions,
     training,
     keyboard,

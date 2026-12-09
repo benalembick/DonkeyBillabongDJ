@@ -19,6 +19,7 @@ import { Emitter } from "../src/core/events";
 import { DEFAULT_AUTO_EQ } from "../src/autodj/autoEq";
 
 const HYBRID = [PROFILE_IDS.djLighting, PROFILE_IDS.autoDjLighting, PROFILE_IDS.stemsLighting, PROFILE_IDS.transitionLighting, PROFILE_IDS.setLighting, PROFILE_IDS.hybridCreative];
+const L6_HYBRID = [...HYBRID, PROFILE_IDS.avPerformance];
 
 class FakeAutoDj extends Emitter<{ change: void }> implements AutoDjControl {
   calls: string[] = [];
@@ -46,11 +47,11 @@ class FakeAutoDj extends Emitter<{ change: void }> implements AutoDjControl {
 }
 
 describe("hybrid factory profiles (pure)", () => {
-  it("six hybrid profiles, in their own category, on the last selector page; ids are new (existing ids unchanged)", () => {
+  it("keeps the six L5 hybrids and adds the L6 A/V profile in the same category", () => {
     const ids = factoryProfileList().map((p) => p.id);
-    expect(ids.slice(-6)).toEqual(HYBRID);
+    expect(ids.filter((id) => profileCategory(factoryProfile(id)!) === "hybrid")).toEqual(L6_HYBRID);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of HYBRID) expect(profileCategory(factoryProfile(id)!)).toBe("hybrid");
+    for (const id of L6_HYBRID) expect(profileCategory(factoryProfile(id)!)).toBe("hybrid");
     expect(CATEGORY_LABELS.hybrid).toMatch(/Hybrid/);
     expect(factoryProfile(PROFILE_IDS.dj)!.name).toBe("DJ Performance"); // untouched
   });
@@ -76,10 +77,10 @@ describe("hybrid factory profiles (pure)", () => {
     expect(sl.banks[1].pads[0]).toMatchObject({ action: "stem.mute", params: { deck: 2 } });
   });
 
-  it("Hybrid Creative: the Live Looper zone is dark apart from the real looper-mute action", () => {
+  it("Hybrid Creative exposes only the supported shared Live Looper actions", () => {
     const pads = factoryProfile(PROFILE_IDS.hybridCreative)!.banks[0].pads;
     const looper = [4, 5, 6, 7].flatMap((r) => [0, 1, 2, 3].map((c) => pads[r * 8 + c]));
-    expect(looper.filter(Boolean)).toEqual([expect.objectContaining({ action: "app.command", params: { command: "mixer.looper.mute" } })]);
+    expect(looper.filter(Boolean).map((p) => p?.params?.command)).toEqual(["looper.record", "looper.overdub", "looper.play", "looper.stop", "looper.mute", "looper.solo", "looper.undo", "looper.redo", "looper.clear"]);
   });
 });
 

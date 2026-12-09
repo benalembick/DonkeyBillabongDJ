@@ -407,6 +407,8 @@ export interface SessionSync {
   decks: [string | null, number | null, boolean][];
   /** Auto DJ status at the time (track transitions / takeovers are visible as changes). */
   autoDj: string;
+  /** L6: exact captured-file sample position and corresponding AudioContext frame, when audio was recording. */
+  audio?: { recordingId: string; fileFrame: number; contextFrame: number | null; sampleRate: number };
 }
 
 export interface CombinedSession {
@@ -418,7 +420,7 @@ export interface CombinedSession {
    * The audio reference. The application has no DJ mix recorder (L5 blocker, documented): sessions carry
    * the DJ event timeline and the lighting take, and the audio reference stays "none" unless one exists.
    */
-  audio: { kind: "none" } | { kind: "file"; name: string; offsetMs: number };
+  audio: { kind: "none" } | { kind: "file"; name: string; path?: string; recordingId?: string; offsetMs: number };
   /** The saved lighting take (a "Recorded performances" show), if the lighting part was kept. */
   lightingShowId: string | null;
   events: SessionEvent[];
