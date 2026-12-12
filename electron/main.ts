@@ -301,7 +301,9 @@ function runSmokeTest(win: BrowserWindow): void {
     }
   }, 100);
   win.webContents.on("console-message", (details) => {
-    if (details.level === "error") errors.push(details.message);
+    // Chromium reports this benign layout-cycle notification as an error while WebGL/canvas
+    // panes are resizing. It is not an application exception and should not fail smoke runs.
+    if (details.level === "error" && !/ResizeObserver loop (completed|limit exceeded)/i.test(details.message)) errors.push(details.message);
   });
   win.webContents.once("did-finish-load", () => {
     setTimeout(async () => {
@@ -746,6 +748,37 @@ function runSmokeTest(win: BrowserWindow): void {
             checks.updates = { final: await u.status(), seen: [...new Set(seen)] };
             document.querySelector(".statuses .utility-button:last-child")?.click();
             await sleep(400);
+          }
+          // Stage Capture Phase 2A.1: a real renderer journey using a generated, local JPEG.
+          // A mode ending in "wizard" leaves the split preview open for a screenshot;
+          // any other non-empty value completes generation and reselects the persisted scene.
+          const stageCaptureMode = ${JSON.stringify(process.env.DBDJ_SMOKE_STAGE_CAPTURE ?? "")};
+          if (stageCaptureMode) {
+            const clickText = (selector, text) => { const el = [...document.querySelectorAll(selector)].find((x) => x.textContent.includes(text)); el?.click(); return !!el; };
+            const textureCapture = stageCaptureMode.startsWith("texture");
+            const guidedCapture = stageCaptureMode.startsWith("guided") || textureCapture;
+            clickText(".main-navigation button", "Lighting"); await sleep(350);
+            clickText(".lx-tabs button", "Virtual Stage"); await sleep(500);
+            clickText("button", "+ Create stage"); await sleep(150);
+            clickText(".capture-start-grid > button", guidedCapture ? "Guided Photo-to-3D" : "Quick Photo Stage"); await sleep(200);
+            document.querySelector(".capture-walkthrough button")?.click();
+            if (guidedCapture) { document.querySelector(".capture-shell > footer button.primary")?.click(); await sleep(100); }
+            const canvas = document.createElement("canvas"); canvas.width = 1800; canvas.height = 1100; const cx = canvas.getContext("2d");
+            cx.fillStyle = "#182331"; cx.fillRect(0, 0, canvas.width, canvas.height); cx.fillStyle = "#31485e"; cx.fillRect(180, 170, 1440, 760); cx.fillStyle = "#171b22"; cx.fillRect(340, 690, 1120, 240); cx.fillStyle = "#d29b4b"; cx.fillRect(680, 570, 440, 170); cx.strokeStyle = "#cbd6df"; cx.lineWidth = 24; cx.beginPath(); cx.moveTo(300, 300); cx.lineTo(1500, 300); cx.stroke();
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .92)); const input = document.querySelector('.capture-file input[type="file"]'); const transfer = new DataTransfer(); transfer.items.add(new File([blob], "synthetic-mobile-dj.jpg", { type: "image/jpeg" })); input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true })); await sleep(900);
+            if (guidedCapture) clickText(".capture-shell > nav button", "Trace"); else document.querySelector(".capture-shell > footer button.primary")?.click(); await sleep(100);
+            const svg = document.querySelector(".capture-canvas svg"); const r = svg.getBoundingClientRect(); let pointer = 1; const point = async (x, y) => { const init = { bubbles: true, clientX: r.left + r.width * x, clientY: r.top + r.height * y, pointerId: pointer++ }; svg.dispatchEvent(new PointerEvent("pointerdown", init)); svg.dispatchEvent(new PointerEvent("pointerup", init)); await sleep(40); };
+            if (textureCapture) { clickText(".capture-tool-grid button", "DJ booth"); await point(.378,.518); await point(.622,.518); await point(.622,.673); await point(.378,.673); await point(.378,.518); }
+            else { await point(.2,.65); await point(.8,.65); await point(.9,.88); await point(.1,.88); }
+            await sleep(350);
+            if (textureCapture) { clickText(".capture-shell > nav button", "Textures"); await sleep(100); const mode = document.querySelector('.capture-tools select'); mode.value = 'textured'; mode.dispatchEvent(new Event('change', { bubbles: true })); await sleep(900); }
+            else { if (guidedCapture) clickText(".capture-shell > nav button", "Fixtures"); else document.querySelector(".capture-shell > footer button.primary")?.click(); await sleep(100); await point(.35,.32); await point(.65,.32); await sleep(500); }
+            checks.stageCapture = { photoStored: !!document.querySelector('.capture-canvas img'), annotations: document.querySelectorAll('.capture-canvas svg polygon,.capture-canvas svg circle').length, livePreview: !!document.querySelector('.capture-3d-pane canvas'), summary: document.querySelector('.stage-setup-summary')?.innerText, mode: stageCaptureMode };
+            if (!stageCaptureMode.endsWith("wizard")) {
+              if (guidedCapture) clickText(".capture-shell > nav button", "Review"); else document.querySelector(".capture-shell > footer button.primary")?.click(); await sleep(100); document.querySelector(".capture-shell > footer button.success")?.click(); await sleep(900);
+              const saved = a.virtualStage.active(); const savedId = saved.id; a.virtualStage.create("Empty custom venue"); a.virtualStage.select(savedId); const reopened = a.virtualStage.active();
+              checks.stageCapture.completed = { scene: reopened.name, objects: reopened.objects.length, fixtures: reopened.fixtures.length, capture: reopened.capture?.schemaVersion, assetId: reopened.capture?.sourcePhoto?.assetId, physicalLinks: reopened.fixtures.filter((f) => f.fixtureId).length, selectedAgain: reopened.id === savedId };
+            }
           }
           // Simulate what an OS file drop does by default: navigate to the file. Must be blocked.
           if (ref) location.href = "file:///" + ref.replace(/\\\\/g, "/");

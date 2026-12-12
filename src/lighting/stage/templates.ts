@@ -14,13 +14,19 @@ const base = (name: string, width: number, depth: number, height: number): Venue
 });
 
 export const VENUE_TEMPLATES = [
+  ["Small mobile DJ setup", 8, 6, 3], ["DJ booth with two lighting stands", 10, 8, 3.5], ["DJ booth with overhead truss", 12, 9, 4],
+  ["Wedding or function room", 16, 12, 4], ["Small pub or bar stage", 14, 10, 4], ["Small live band stage", 20, 15, 8],
+  ["Medium concert stage", 28, 20, 10], ["Club DJ booth", 18, 14, 5], ["Empty rectangular room", 10, 10, 4], ["Outdoor performance stage", 30, 22, 12],
   ["Bedroom DJ setup", 4, 4, 2.5], ["Mobile DJ booth", 8, 6, 3], ["Small party", 12, 10, 3.5],
   ["Small nightclub", 18, 14, 5], ["Club stage", 24, 18, 7], ["Festival stage", 42, 30, 14],
   ["Theatre stage", 28, 22, 12], ["Live band stage", 20, 15, 8], ["Empty custom venue", 10, 10, 4],
 ] as const;
 
+const ALIASES: Record<string, string> = { "Small mobile DJ setup": "Mobile DJ booth", "DJ booth with two lighting stands": "Mobile DJ booth", "DJ booth with overhead truss": "Small party", "Wedding or function room": "Small party", "Small pub or bar stage": "Live band stage", "Small live band stage": "Live band stage", "Medium concert stage": "Club stage", "Club DJ booth": "Small nightclub", "Empty rectangular room": "Empty custom venue", "Outdoor performance stage": "Festival stage" };
+
 export function stageTemplate(name: string): VenueLayout {
-  const t = VENUE_TEMPLATES.find((x) => x[0] === name) ?? VENUE_TEMPLATES[8];
+  const requestedName = name; const canonical = ALIASES[name] ?? name;
+  const t = VENUE_TEMPLATES.find((x) => x[0] === canonical) ?? VENUE_TEMPLATES.find((x) => x[0] === "Empty custom venue")!;
   const layout = base(t[0], t[1], t[2], t[3]);
   const { width, depth, height } = layout.room;
   const front = depth * .27;
@@ -78,6 +84,7 @@ export function stageTemplate(name: string): VenueLayout {
       layout.objects = []; layout.fixtures = []; layout.background = "#080a10"; layout.stage = { width: 6, depth: 3, height: .4 };
       break;
   }
+  if (requestedName !== canonical) layout.name = requestedName;
   return layout;
 }
 

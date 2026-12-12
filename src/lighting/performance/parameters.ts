@@ -152,7 +152,7 @@ const NAMED: Record<string, string> = {
   "dark blue": "#000080", "light green": "#80ff80", "dark green": "#008000", lavender: "#c0a0ff", turquoise: "#00e0c0",
 };
 
-function colourFromName(name: string): string | undefined {
+export function colourFromName(name: string): string | undefined {
   const n = name.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
   if (NAMED[n]) return NAMED[n];
   return undefined;

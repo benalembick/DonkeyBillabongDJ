@@ -5,17 +5,20 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useApp } from "../context";
+import { useLightingPerformance } from "./LightingPerformanceTab";
 import type { StageView } from "../../lighting/stage/types";
 
 const StageViewport3D = lazy(() => import("./StageViewport3D").then((m) => ({ default: m.StageViewport3D })));
 const VIEWS: StageView[] = ["perspective", "top", "front"];
 
 export function StageDemoWindow() {
-  const { virtualStage: stage, lighting, lightingPerformance: lx } = useApp();
+  const { virtualStage: stage, lighting } = useApp();
+  const lx = useLightingPerformance(); // re-renders when the Rig selection changes
   const [, redraw] = useState(0);
   const [pos, setPos] = useState({ x: 90, y: 120 });
   const [view, setView] = useState<StageView>("perspective");
   const [note, setNote] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number; id: number } | null>(null);
   useEffect(() => stage.on("change", () => redraw((x) => x + 1)), [stage]);
   // Follow the lighting engine (~25 fps) so colour, movement, gobo, brightness and strobe update live.
@@ -28,6 +31,16 @@ export function StageDemoWindow() {
   }, [lighting]);
   const layout = stage.active();
   const fixtures = stage.renderState();
+  /** Stage fixture linked to a patched fixture id. */
+  const stageIdOf = (patchedId: string | null) => (patchedId ? layout.fixtures.find((f) => f.fixtureId === patchedId)?.id ?? null : null);
+  const pick = (stageId: string | null) => {
+    setPicked(stageId);
+    const patched = stageId ? layout.fixtures.find((f) => f.id === stageId)?.fixtureId : null;
+    if (patched) lx.selectFixture(patched, "only"); // selecting here selects the light in Performance too
+  };
+  const rigSel = lx.selection().fixtures;
+  // Highlight: what the pointer is over in the Rig, else the single light selected there, else the last one clicked here.
+  const highlighted = stageIdOf(stage.hoverFixtureId) ?? (rigSel.length === 1 ? stageIdOf(rigSel[0]) : null) ?? picked;
   const rigIds = () => {
     const ids = new Set<string>(lx.selection().fixtures);
     for (const f of lx.targets()) ids.add(f.id);
@@ -64,12 +77,12 @@ export function StageDemoWindow() {
         <button aria-label="Close stage window" onClick={() => stage.setDemoOpen(false)}>Close</button>
       </div>
       <Suspense fallback={<div className="l7-stage-loading">Starting 3D renderer…</div>}>
-        <StageViewport3D popup layout={layout} fixtures={fixtures} view={view} quality={stage.quality} selected={null} editable={false} transformTool="translate" onSelect={() => undefined} onMove={() => undefined} />
+        <StageViewport3D popup layout={layout} fixtures={fixtures} view={view} quality={stage.quality} selected={highlighted} editable={false} transformTool="translate" onSelect={pick} onMove={() => undefined} />
       </Suspense>
       <ul className="l8-demo-values" aria-label="Live fixture values">
         {fixtures.length === 0 && <li className="hint">No lights on this stage yet — use “Add rig selection”.</li>}
         {fixtures.map((f) => (
-          <li key={f.id} title={f.name}>
+          <li key={f.id} title={`${f.name} — click to select`} className={f.id === highlighted ? "hl" : ""} onClick={() => pick(f.id)} onMouseEnter={() => stage.setHover(f.fixtureId)} onMouseLeave={() => stage.setHover(null)}>
             <i style={{ background: f.colour, opacity: Math.max(.15, f.brightness) }} />
             <b>{f.name}</b>
             <span>{Math.round(f.brightness * 100)}%</span>

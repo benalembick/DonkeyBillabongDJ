@@ -11,7 +11,7 @@ const SERIAL_TESTS = ["tests/perf/**/*.test.ts", "tests/keylock.test.ts", "tests
 // Production-only CSP. The dev server needs inline scripts for React Fast Refresh.
 const CSP =
   "default-src 'self'; script-src 'self' https://js-cdn.music.apple.com; style-src 'self' 'unsafe-inline'; frame-src https://*.apple.com; " +
-  "img-src 'self' data: blob: https: dbdj-art:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https:";
+  "img-src 'self' data: blob: https: dbdj-art:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: blob: data:";
 
 function productionCsp(): Plugin {
   return {

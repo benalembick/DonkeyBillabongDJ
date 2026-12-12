@@ -153,10 +153,35 @@ function renderStemTile(env: StemEnvelopes, norms: number[], muted: boolean[], s
   return c;
 }
 
+/**
+ * Canvas CSS sizes, kept current by a ResizeObserver. Reading clientWidth/clientHeight inside a frame forces a
+ * synchronous layout whenever anything else touched the DOM that frame (it cost ~20 % of a core with four lanes),
+ * so the per-frame path only reads this cache.
+ */
+const canvasSizes = new WeakMap<HTMLCanvasElement, { cw: number; ch: number }>();
+let canvasObserver: ResizeObserver | null = null;
+function cssSize(c: HTMLCanvasElement): { cw: number; ch: number } {
+  let s = canvasSizes.get(c);
+  if (!s) {
+    s = { cw: c.clientWidth, ch: c.clientHeight };
+    canvasSizes.set(c, s);
+    canvasObserver ??= new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const t = e.target as HTMLCanvasElement;
+        const cur = canvasSizes.get(t);
+        if (cur) { cur.cw = t.clientWidth; cur.ch = t.clientHeight; }
+      }
+    });
+    canvasObserver.observe(c);
+  }
+  return s;
+}
+
 function fitCanvas(c: HTMLCanvasElement): { w: number; h: number; dpr: number } {
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  const w = Math.max(1, Math.round(c.clientWidth * dpr));
-  const h = Math.max(1, Math.round(c.clientHeight * dpr));
+  const { cw, ch } = cssSize(c);
+  const w = Math.max(1, Math.round(cw * dpr));
+  const h = Math.max(1, Math.round(ch * dpr));
   if (c.width !== w) c.width = w;
   if (c.height !== h) c.height = h;
   return { w, h, dpr };

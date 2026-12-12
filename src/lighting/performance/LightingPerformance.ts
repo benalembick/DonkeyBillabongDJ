@@ -340,6 +340,8 @@ export interface ParamStatus {
   /** Highest / lowest performance value (continuous), null = not set (desk / sound decide). */
   value: number | null;
   min: number | null;
+  /** When `value` is null (desk / sound decide): what is actually being output right now (highest across the selection), 0..1. */
+  actual: number | null;
   mixed: boolean;
   /** Discrete: the option set on the first fixture that has one, and the first supported fixture's options. */
   option: string | null;
@@ -1873,9 +1875,20 @@ export class LightingPerformance extends Emitter<{ change: void }> {
     }
     const max = vals.length ? Math.max(...vals) : null;
     const min = vals.length ? Math.min(...vals) : null;
+    let actual: number | null = null;
+    if (max === null && supported.length && paramMeta(id).kind === "continuous") {
+      const frames = new Map<number, Uint8Array>();
+      for (const f of supported) {
+        let frame = frames.get(f.universe);
+        if (!frame) frames.set(f.universe, (frame = this.host.engine.merged(f.universe, [LAYER_PERFORM, LAYER_IDENTIFY])));
+        const p = this.paramOf(f, id);
+        if (p) actual = Math.max(actual ?? 0, dmxToContinuous(p, frame));
+      }
+    }
     return {
       id,
       supported,
+      actual,
       unsupported: targets.length - supported.length,
       owned,
       value: max,

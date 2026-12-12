@@ -260,6 +260,13 @@ export function MovingHeadsPanel({ lx }: { lx: LightingPerformance }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const heads = lx.movingHeads();
   const sel = lx.targets().filter((f) => lx.moveReason(f) === null);
+  const place = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const clamp = (n: number) => Math.max(0, Math.min(1, n));
+    setMsg(lx.setPosition(clamp((e.clientX - r.left) / r.width), clamp(1 - (e.clientY - r.top) / r.height)));
+  };
+  const first = sel.length ? lx.positionOf(sel[0].id, lx.isPreview() ? "preview" : "live") : null;
+  const blocked = heads.filter((f) => lx.moveReason(f) !== null);
   return (
     <>
       <section className="lx-panel">
@@ -279,11 +286,27 @@ export function MovingHeadsPanel({ lx }: { lx: LightingPerformance }) {
       <section className="lx-panel">
         <h4>POSITION — {sel.length} calibrated head(s) selected</h4>
         <Report msg={msg} />
+        {sel.length === 0 && (
+          <div className="help-callout warn">
+            {heads.length === 0 ? "No patched fixture has pan and tilt channels." : (
+              <>
+                No head can be positioned yet. {blocked[0] ? `${blocked[0].name}: ${lx.moveReason(blocked[0])}` : "Select the heads you want to move."}{" "}
+                Enable movement for each head under <b>Calibration</b>, then select the heads here or in the Rig.
+              </>
+            )}
+          </div>
+        )}
         <div className="lx-row wrap">
-          <div className="lx-pos-pad" onClick={(e) => {
-            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            setMsg(lx.setPosition((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height));
-          }} title="Click: move the selected calibrated heads here (inside their envelopes)">
+          <button className="tiny" disabled={!heads.length} onClick={() => heads.forEach((f, i) => lx.selectFixture(f.id, i === 0 ? "only" : "toggle"))}>Select all moving heads</button>
+          {first && (
+            <>
+              <label>Pan <input type="range" min={0} max={100} value={Math.round(first.u * 100)} onChange={(e) => setMsg(lx.setPosition(Number(e.target.value) / 100, first.v))} /> {Math.round(first.u * 100)}%</label>
+              <label>Tilt <input type="range" min={0} max={100} value={Math.round(first.v * 100)} onChange={(e) => setMsg(lx.setPosition(first.u, Number(e.target.value) / 100))} /> {Math.round(first.v * 100)}%</label>
+            </>
+          )}
+        </div>
+        <div className="lx-row wrap">
+          <div className="lx-pos-pad" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); place(e); }} onPointerMove={(e) => { if (e.buttons & 1) place(e); }} title="Click or drag: move the selected calibrated heads here (inside their envelopes)">
             {sel.map((f) => {
               const p = lx.positionOf(f.id, lx.isPreview() ? "preview" : "live");
               return p ? <span key={f.id} className={`lx-pos-dot${lx.isConstrained(f.id) ? " held" : ""}`} style={{ left: `${p.u * 100}%`, top: `${(1 - p.v) * 100}%` }} title={f.name} /> : null;
@@ -372,8 +395,10 @@ export function ParametersPanel({ lx }: { lx: LightingPerformance }) {
                 <td>
                   {meta.kind === "continuous" ? (
                     <>
-                      <input type="range" min={0} max={1} step={0.01} value={st.value ?? meta.reset} onChange={(e) => setMsg(lx.setParam(meta.id, Number(e.target.value)))} />
-                      <output>{st.value === null ? "desk" : `${Math.round(st.value * 100)}%`}</output>
+                      <input type="range" min={0} max={1} step={0.01} value={st.value ?? st.actual ?? meta.reset} onChange={(e) => setMsg(lx.setParam(meta.id, Number(e.target.value)))} />
+                      <output title={st.value === null ? "Not set here: the DMX desk or sound-to-light decide this value. The slider shows what is being output right now. Move it to take control; Release hands it back." : undefined}>
+                        {st.value === null ? `desk · ${Math.round((st.actual ?? 0) * 100)}%` : `${Math.round(st.value * 100)}%`}
+                      </output>
                     </>
                   ) : (
                     <span className="lx-options">

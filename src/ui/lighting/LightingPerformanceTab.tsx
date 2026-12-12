@@ -275,19 +275,20 @@ function RigPreview({ lx }: { lx: LightingPerformance }) {
         RIG {lx.isPreview() ? "— live | preview" : "— live output"}
         <span className="lx-spacer" />
         <button className="tiny" title="Create a new virtual stage containing the selected lights (or all lights when none are selected) and open it in a floating window" onClick={() => {
-          const made = stage.createFromPatched(rigTargets(), "Rig demo");
+          const d = new Date(); const pad = (n: number) => String(n).padStart(2, "0");
+          const made = stage.createFromPatched(rigTargets(), `Rig demo ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`);
           if (made) stage.setDemoOpen(true);
         }}>◎ New virtual stage from selection</button>
         <button className="tiny" title="Add the selected lights to the virtual stage that is currently open" onClick={() => {
           stage.addPatchedToActive(rigTargets());
           stage.setDemoOpen(true);
         }}>＋ Add selection to stage</button>
-        {stage.demoOpen && <button className="tiny" onClick={() => stage.setDemoOpen(false)}>Hide stage</button>}
+        <button className="tiny" title={stage.demoOpen ? "Close the floating stage window" : "Re-open the floating stage window"} onClick={() => stage.setDemoOpen(!stage.demoOpen)}>{stage.demoOpen ? "Hide stage window" : "Show stage window"}</button>
       </h4>
       {lx.fixtures().length === 0 && <p className="hint">No fixtures patched yet — add them on the Fixtures tab.</p>}
       <div className="lx-rig">
         {lx.fixtures().map((f) => (
-          <button key={f.id} className={`lx-rig-fixture${sel.has(f.id) ? " sel" : ""}${f.excluded ? " excluded" : ""}`} onClick={(e) => lx.selectFixture(f.id, e.ctrlKey || e.metaKey || e.shiftKey ? "toggle" : "only")} title={[f.name, `${f.manufacturer} ${f.model}`, `U${f.universe} · DMX ${f.address}`, ...f.warnings, lx.ownedBy(f.id) ?? ""].filter(Boolean).join("\n")}>
+          <button key={f.id} onMouseEnter={() => stage.setHover(f.id)} onMouseLeave={() => stage.setHover(null)} onFocus={() => stage.setHover(f.id)} onBlur={() => stage.setHover(null)} className={`lx-rig-fixture${sel.has(f.id) ? " sel" : ""}${f.excluded ? " excluded" : ""}`} onClick={(e) => lx.selectFixture(f.id, e.ctrlKey || e.metaKey || e.shiftKey ? "toggle" : "only")} title={[f.name, `${f.manufacturer} ${f.model}`, `U${f.universe} · DMX ${f.address}`, ...f.warnings, lx.ownedBy(f.id) ?? ""].filter(Boolean).join("\n")}>
             <span className="lx-rig-swatches">
               {swatch(f, "live")}
               {lx.isPreview() && swatch(f, "preview")}
