@@ -264,6 +264,7 @@ export function buildActionCatalog(deckCount = MAX_DECKS): ActionMeta[] {
   add("lighting.blackout", "Lighting blackout (toggle)", "button", "Lighting");
   add("lighting.master", "Lighting master brightness", "absolute", "Lighting");
   add("lighting.desk.clear", "Lighting desk clear", "button", "Lighting");
+  add("lighting.reset", "Reset all lighting (stop every lighting source)", "button", "Lighting");
   add("training.tap", "Training: tap a phrase start", "button", "Training");
   add("lighting.sound.enable", "Sound-to-light on/off", "button", "Lighting");
   add("lighting.sound.beatFlash", "Sound-to-light beat flash on/off", "button", "Lighting");

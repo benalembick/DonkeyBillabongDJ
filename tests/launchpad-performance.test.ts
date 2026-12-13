@@ -442,3 +442,35 @@ describe("profile selector edge cases", () => {
     expect(deck(0).playing).toBe(true);
   });
 });
+
+describe("Reset Launchpad", () => {
+  it("closes the selector, drops the modifier latch, puts banks back to the first and returns to DJ Performance", () => {
+    tap(topId(TOP.user2)); // Sampler
+    expect(h.lp.activeProfile().id).toBe(PROFILE_IDS.sampler);
+    h.lp.stepBank(1);
+    h.lp.toggleSelector();
+    h.lp.setModifierLatched(true);
+    const message = h.lp.resetSurface();
+    const snap = h.lp.getSnapshot();
+    expect(snap.profile.id).toBe(PROFILE_IDS.dj);
+    expect(snap.bank).toBe(0);
+    expect(snap.selectorOpen).toBe(false);
+    expect(snap.modifierLatched).toBe(false);
+    expect(h.lp.getPrefs().banks).toEqual({});
+    expect(message).toMatch(/Launchpad reset/);
+  });
+
+  it("leaves diagnostics, and keeps a locked profile where it is", () => {
+    h.lp.enterDiagnostics();
+    h.lp.resetSurface();
+    expect(h.lp.activeProfile().kind).toBe("performance");
+    tap(topId(TOP.user2));
+    h.lp.updatePrefs({ locked: true });
+    h.lp.resetSurface();
+    expect(h.lp.activeProfile().id).toBe(PROFILE_IDS.sampler);
+  });
+
+  it("is an assignable action", () => {
+    expect(h.lp.registry.get("controller.reset")).toBeTruthy();
+  });
+});

@@ -7,7 +7,7 @@ import { ControllerTest, LiveEvents, MidiMonitor } from "./ControllerPanels";
 import { Deck } from "./Deck";
 import { DownloadDesktopButton } from "./DownloadDesktop";
 import { UpdateBadge } from "./Updates";
-import { NavIcon, SaveMashupIcon, ToolsIcon } from "./NavIcons";
+import { NavIcon, ToolsIcon } from "./NavIcons";
 import { useFrameStore, useTick } from "./hooks";
 import { LibraryPanel, type MainBrowserArea } from "./LibraryPanel";
 import { MatchDialogHost } from "./MatchDialog";
@@ -31,6 +31,7 @@ import { KeyboardShortcutsPanel } from "./KeyboardShortcutsPanel";
 import { keyBindingLabel } from "../input/keyboard";
 import { LaunchpadWorkspace } from "./launchpad/LaunchpadWorkspace";
 import { LaunchpadPerformancePopup } from "./launchpad/LaunchpadPerformancePopup";
+import { useLaunchpad } from "./launchpad/hooks";
 import { StemBlendPanel } from "./StemBlendPanel";
 import { MixRecorderBar } from "./MixRecorderBar";
 import { deckTheme } from "./deckTheme";
@@ -58,6 +59,19 @@ class Boundary extends Component<{ name: string; children: ReactNode }, { error:
   }
 }
 
+/** Open Tools → Settings and scroll to a section (a CSS selector inside the Settings panel). */
+function openSettingsAt(selector: string) {
+  window.dispatchEvent(new CustomEvent("dbdj:open-tool", { detail: "Settings" }));
+  // The panel mounts after the tab opens; retry briefly until the section exists.
+  let tries = 0;
+  const go = () => {
+    const el = document.querySelector(selector);
+    if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
+    else if (++tries < 15) setTimeout(go, 50);
+  };
+  setTimeout(go, 50);
+}
+
 function ControllerStatus() {
   const { controllers } = useApp();
   const list = useFrameStore<ControllerInfo[]>(
@@ -67,12 +81,75 @@ function ControllerStatus() {
   useTick(1000);
   const mapped = list.filter((c) => c.mappingId);
   const connected = mapped.find((c) => c.connected);
-  if (controllers.getAvailability() === "unsupported") return <span className="status warn">▲ MIDI unavailable</span>;
-  if (controllers.getAvailability() === "denied") return <span className="status warn">▲ MIDI access denied</span>;
-  if (connected) return <span className="status ok">● {connected.mappingName} — Connected</span>;
+  const open = () => openSettingsAt("[data-settings='controllers']");
+  const title = "Open the controller settings";
+  if (controllers.getAvailability() === "unsupported") return <button className="status warn" title={title} onClick={open}>▲ MIDI unavailable</button>;
+  if (controllers.getAvailability() === "denied") return <button className="status warn" title={title} onClick={open}>▲ MIDI access denied</button>;
+  if (connected) return <button className="status ok" title={title} onClick={open}>● {connected.mappingName} — Connected</button>;
   const lost = mapped.find((c) => !c.connected);
-  if (lost) return <span className="status warn blink">▲ {lost.mappingName} disconnected — playback continues</span>;
-  return <span className="status idle">○ No DJ Controller Detected</span>;
+  if (lost) return <button className="status warn" title={title} onClick={open}>▲ {lost.mappingName} disconnected — playback continues</button>;
+  return <button className="status idle" title={title} onClick={open}>○ No DJ Controller Detected</button>;
+}
+
+/** Launchpad hardware link. The on-screen Launchpad works without it, so "none" is neutral, not an error. */
+function LaunchpadStatusBadge() {
+  const snap = useLaunchpad();
+  const open = () => openSettingsAt(".launchpad-settings");
+  const connected = snap.devices.filter((d) => d.connected);
+  const active = connected.find((d) => d.active) ?? connected[0];
+  if (active) {
+    return (
+      <button className={`status ${active.active ? "ok" : "warn"}`} title={`${active.portName} — click for the Launchpad connection settings`} onClick={open}>
+        {active.active ? "●" : "▲"} Launchpad — {active.active ? "Connected" : "Connected, idle"}
+      </button>
+    );
+  }
+  return <button className="status idle" title="No Launchpad detected — the on-screen Launchpad still works. Click for the Launchpad connection settings" onClick={open}>○ No Launchpad Detected</button>;
+}
+
+/** DMX lighting link: outputs configured, their state, and whether output is armed (nothing is sent while disarmed). */
+function LightsStatusBadge() {
+  const { lighting } = useApp();
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const refresh = () => bump((n) => n + 1);
+    const offs = [lighting.on("status", refresh), lighting.on("config", refresh)];
+    return () => offs.forEach((off) => off());
+  }, [lighting]);
+  useTick(1000);
+  const open = () => window.dispatchEvent(new CustomEvent("dbdj:open-lighting-io"));
+  const outs = lighting.getConfig().universes.filter((u) => u.output !== "none").map((u) => ({ u: u.universe, st: lighting.statusOf(u.universe) }));
+  const detail = outs.map((o) => `Universe ${o.u}: ${o.st.output}${o.st.detail ? ` (${o.st.detail})` : ""}`).join("\n");
+  const title = `${detail ? detail + "\n" : ""}Click for the lighting inputs / outputs settings`;
+  if (!outs.length) return <button className="status idle" title={title} onClick={open}>○ No DMX Lights Set Up</button>;
+  const bad = outs.find((o) => o.st.output === "error");
+  if (bad) return <button className="status warn" title={title} onClick={open}>▲ DMX error{bad.st.detail ? ` — ${bad.st.detail}` : ""}</button>;
+  const down = outs.find((o) => o.st.output === "disconnected" || o.st.output === "unavailable");
+  if (down) return <button className="status warn" title={title} onClick={open}>▲ DMX {down.st.output === "unavailable" ? "unavailable" : "disconnected"}</button>;
+  if (lighting.engine.isBlackout()) return <button className="status warn" title={title} onClick={open}>● DMX Connected — BLACKOUT</button>;
+  if (!lighting.isArmed()) return <button className="status warn" title={`${title}\nOutput is not armed: nothing is being sent to the lights (arm it in Lighting).`} onClick={open}>● DMX Connected — output OFF</button>;
+  return <button className="status ok" title={title} onClick={open}>● DMX Lights — Sending</button>;
+}
+
+/** One-click sound-responsive lights (bass / mids / highs and beats from the mix drive the selected fixtures). */
+function SoundLightsToggle() {
+  const { lighting, log } = useApp();
+  const [, bump] = useState(0);
+  useEffect(() => lighting.on("config", () => bump((n) => n + 1)), [lighting]);
+  const cfg = lighting.getConfig();
+  if (!cfg.fixtures.length) return null;
+  const on = cfg.sound.enabled;
+  const toggle = () => {
+    lighting.setSound({ enabled: !on });
+    if (on) return;
+    if (!lighting.isArmed()) log.warn("lighting", "Sound-responsive lights are on, but lighting output isn't armed — arm it in Lighting to send DMX.");
+    else if (!cfg.sound.fixtures.length) log.warn("lighting", "Sound-responsive lights are on, but no fixtures are selected for sound control (Lighting → Virtual Console).");
+  };
+  return (
+    <button className={`sound-lights-trigger${on ? " active" : ""}`} aria-pressed={on} onClick={toggle} title={on ? "Sound-responsive lights are ON — click to switch them off" : "Sound-responsive lights: click to let the music drive your fixtures"} aria-label="Toggle sound-responsive lights">
+      ♪
+    </button>
+  );
 }
 
 function AudioStatusBadge() {
@@ -142,25 +219,12 @@ const MODES: { id: LayoutMode; label: string; title: string }[] = [
 ];
 
 function LayoutSwitch() {
-  const { liveMashup, log } = useApp();
-  const engine = useEngineState();
-  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const { mode, zoomSeconds } = useLayout();
   const app = useApp();
   const ws = useWorkspace();
-  const canSave = engine.decks.slice(0, 2).every((d) => d.status === "ready" && d.track);
-  const saveManual = async () => {
-    setSaving(true);
-    try {
-      const recipe = await liveMashup.saveManualMashup();
-      if (recipe) log.info("mashup", `${recipe.name} saved to Mashup Projects`);
-      else log.warn("mashup", "Load a track into both decks before saving a Manual Mashup");
-    } catch (e) { log.error("mashup", `Could not save Manual Mashup: ${String(e)}`); }
-    finally { setSaving(false); }
-  };
-  useDismiss(open, useCallback(() => setOpen(false), []), menuRef);
+    useDismiss(open, useCallback(() => setOpen(false), []), menuRef);
   return (
     <div className="layout-actions">
       <DeckModeSwitch />
@@ -182,10 +246,6 @@ function LayoutSwitch() {
           <div className="view-zoom"><span>WAVEFORM ZOOM</span><button className="tiny" onClick={() => zoom(-1)} aria-label="Zoom in">＋</button><output>{zoomSeconds}s</output><button className="tiny" onClick={() => zoom(1)} aria-label="Zoom out">－</button></div>
         </div>}
       </div>
-      <button className="manual-mashup-save" disabled={!canSave || saving} title="Save the current tracks, positions, tempo, STEMS, mixer, filters and effects as an editable Mashup Project" onClick={() => void saveManual()}>
-        <SaveMashupIcon />
-        <span>{saving ? "SAVING…" : "SAVE MANUAL MASHUP"}</span>
-      </button>
     </div>
   );
 }
@@ -655,6 +715,19 @@ function Shell() {
     window.addEventListener("dbdj:open-tool", open);
     return () => window.removeEventListener("dbdj:open-tool", open);
   }, []);
+  // The top-bar DMX badge: open Lighting → Inputs / Outputs.
+  useEffect(() => {
+    const open = () => {
+      try { localStorage.setItem("dbdj.ui.lightingTab", "io"); } catch { /* preference only */ }
+      setTool(null);
+      setLowerMaximized(true);
+      setNavigation((n) => ({ area: "lighting", id: n.id + 1 }));
+      // Already on Lighting: the workspace is mounted, so tell it to switch tab.
+      setTimeout(() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "io" })), 0);
+    };
+    window.addEventListener("dbdj:open-lighting-io", open);
+    return () => window.removeEventListener("dbdj:open-lighting-io", open);
+  }, []);
   // Performance view: a live Launchpad reference that can sit beside the decks without covering them.
   useEffect(() => {
     const toggle = () => { setTool(null); setLaunchpadPopup((open) => !open); };
@@ -754,7 +827,8 @@ function Shell() {
         </nav>
         <LayoutSwitch />
         <div className="statuses">
-          <div className="system-status-stack"><AudioStatusBadge /><ControllerStatus /></div>
+          <div className="system-status-grid"><AudioStatusBadge /><ControllerStatus /><LaunchpadStatusBadge /><LightsStatusBadge /></div>
+          <SoundLightsToggle />
           {platform.kind === "desktop" ? <UpdateBadge onOpen={() => setTool("About")} /> : <DownloadDesktopButton />}
           <button className={`launchpad-popup-trigger${launchpadPopup ? " active" : ""}`} aria-pressed={launchpadPopup} onClick={() => setLaunchpadPopup((open) => !open)} title={launchpadPopup ? "Hide the Launchpad live reference" : "Show a movable Launchpad live reference over the decks"} aria-label="Toggle Launchpad live reference">▦</button>
           <UtilityMenu onOpen={setTool} />

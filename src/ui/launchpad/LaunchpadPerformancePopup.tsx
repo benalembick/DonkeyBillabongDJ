@@ -89,7 +89,8 @@ export function LaunchpadPerformancePopup({ onClose, onOpenTools }: { onClose: (
         </span>
       </header>
       <div className="lpad-popup-content">
-        {!compact && snap.profile.description && <p className="lpad-popup-description">{snap.profile.description}</p>}
+        {/* Always two lines tall, so the Launchpad below never shifts when profiles are changed. */}
+        {!compact && <p className="lpad-popup-description" title={snap.profile.description ?? ""}>{snap.profile.description ?? ""}</p>}
         <VirtualLaunchpad mode="play" compact={compact} />
         {!compact && <p className="lpad-popup-resize-hint">Drag the header to move · drag the bottom-right corner to resize · hover a pad for its exact action</p>}
       </div>

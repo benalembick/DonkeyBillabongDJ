@@ -61,6 +61,8 @@ export interface PerformanceNav {
   selectBank(index: number): boolean;
   toggleSelector(): void;
   enterDiagnostics(): void;
+  /** Reset the controller surface (selector, modifier, held pads, banks, home profile). Returns a summary. */
+  reset(): string;
 }
 
 export interface ActionContext {

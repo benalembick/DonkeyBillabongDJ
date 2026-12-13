@@ -39,6 +39,7 @@ import { AudiusStore, BrowserRouter } from "../providers/audius/AudiusStore";
 import { audiusIdFromRef } from "../providers/audius/audiusTracks";
 import { StemService } from "../stems/StemService";
 import { LightingService } from "../lighting/LightingService";
+import { resetAllLighting } from "../lighting/resetAll";
 import { LightingPerformance } from "../lighting/performance/LightingPerformance";
 import { IntelligentLighting } from "../lighting/intelligence/IntelligentLighting";
 import { ShowStudio } from "../lighting/show/ShowStudio";
@@ -126,6 +127,8 @@ export interface App {
   showStudio: ShowStudio;
   /** Lighting Phase L5: DJ ↔ lighting integration (Auto DJ lighting, cross-deck blends, DJ triggers). Off by default. */
   djLighting: DjLightingIntegration;
+  /** Stops every lighting source (desk, shows, Director, reactive, DJ integration, sound-to-light, effects) and clears all layers. Never arms output or clears blackout. */
+  resetLighting(): string;
   combinedRecorder: CombinedRecorder;
   mixRecorder: MasterRecorder;
   virtualStage: VirtualStage;
@@ -600,6 +603,12 @@ export function createApp(): App {
   });
   bus.on("dispatched", (cmd) => djLighting.onCommand(cmd));
   scheduler.on("action", (a) => djLighting.onScheduled(a));
+  const resetLighting = () => {
+    const message = resetAllLighting({ lighting, lx: lightingPerformance, intel: intelligentLighting, shows: showStudio, dj: djLighting });
+    log.info("lighting", message);
+    return message;
+  };
+  bus.handle("lighting.reset", (v) => { if (v > 0) resetLighting(); });
   // L6A: one post-master recorder tap. Desktop chunks stream to a recoverable WAV; browser mode stays disabled.
   const mixRecorder = new MasterRecorder(audio, platform.mixRecording);
   const combinedRecorder = new CombinedRecorder({
@@ -948,6 +957,7 @@ export function createApp(): App {
     intelligentLighting,
     showStudio,
     djLighting,
+    resetLighting,
     combinedRecorder,
     mixRecorder,
     virtualStage,

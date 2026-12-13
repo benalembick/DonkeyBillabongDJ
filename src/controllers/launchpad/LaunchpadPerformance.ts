@@ -662,6 +662,7 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
       selectBank: (b) => this.setBank(b),
       toggleSelector: () => this.toggleSelector(),
       enterDiagnostics: () => this.enterDiagnostics(),
+      reset: () => this.resetSurface(),
     };
   }
 
@@ -834,6 +835,36 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
   }
 
   // ───────────────────────────── diagnostics ─────────────────────────────
+
+  /**
+   * Get the Launchpad itself back to a known state: leave diagnostics, close the profile selector, drop the
+   * modifier latch, let go of every held pad and held lighting / reactive / show action, put every profile back on
+   * its first bank, and return to the DJ Performance profile (unless the profile is locked). Never touches audio,
+   * decks, the mixer or the lights themselves — it only resets the controller surface.
+   */
+  resetSurface(): string {
+    if (this.activeProfile().kind === "diagnostics") this.exitDiagnostics();
+    this.selectorOpen = false;
+    this.selectorPage = 0;
+    this.modifierLatched = false;
+    this.modifierUsed = true;
+    this.releaseAll("hardware");
+    this.releaseAll("virtual");
+    for (const owner of ["launchpad:hardware", "launchpad:virtual"]) {
+      this.host.lighting?.releaseOwner(owner);
+      this.host.intel?.releaseOwner(owner);
+      this.host.show?.releaseHolds(owner);
+    }
+    this.prefs = { ...this.prefs, banks: {} };
+    this.persist();
+    let note = "";
+    if (this.prefs.locked) note = " (the profile is locked, so it stayed on " + this.activeProfile().name + ")";
+    else if (this.profileId !== PROFILE_IDS.dj && this.getProfiles().some((p) => p.id === PROFILE_IDS.dj)) this.selectProfile(PROFILE_IDS.dj, "system");
+    this.diag.test = null;
+    this.log?.info("controllers", "Launchpad reset: first bank of every profile, DJ Performance profile, held pads released");
+    this.changed();
+    return `Launchpad reset — held pads released, every profile back on its first bank${note}`;
+  }
 
   /** Enter the Hardware Diagnostics profile (remembers the profile to come back to). */
   enterDiagnostics(): void {

@@ -6,7 +6,7 @@
  * Play mode: press/hold buttons with the mouse, touch or keyboard (Space/Enter).
  * Edit mode: clicking selects a button for the mapping editor instead of triggering it.
  */
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useApp, useEngineState } from "../context";
 import { beatsLabel } from "../../controllers/launchpad/djActions";
 import { useLaunchpad, useLaunchpadFrame } from "./hooks";
@@ -29,6 +29,17 @@ export function VirtualLaunchpad({ mode = "play", selected = null, onSelect, com
   const frame = useLaunchpadFrame();
   const decks = useEngineState().decks;
   const held = useRef(new Set<ButtonId>());
+  // Click the profile name to jump straight to any profile.
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const outside = (e: globalThis.PointerEvent) => { if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false); };
+    const escape = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setPickerOpen(false); } };
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", escape, true);
+    return () => { window.removeEventListener("pointerdown", outside); window.removeEventListener("keydown", escape, true); };
+  }, [pickerOpen]);
 
   // Never leave a virtual press hanging: losing the window or unmounting releases everything.
   useEffect(() => {
@@ -105,7 +116,22 @@ export function VirtualLaunchpad({ mode = "play", selected = null, onSelect, com
     <div className={`virtual-launchpad${compact ? " compact" : ""}${mode === "edit" ? " editing" : ""}`}>
       <div className="lpad-head">
         <span className="lpad-profile" style={{ borderColor: snap.profile.colour }}>
-          <b>{snap.profile.name}</b>
+          <div className="lpad-picker" ref={pickerRef}>
+            <button type="button" className="lpad-picker-trigger" aria-haspopup="listbox" aria-expanded={pickerOpen} onClick={() => setPickerOpen((v) => !v)} title="Choose a profile">
+              <b>{snap.profile.name}</b> <span aria-hidden>▾</span>
+            </button>
+            {pickerOpen && (
+              <ul className="lpad-picker-list" role="listbox" aria-label="Profiles">
+                {snap.profiles.filter((p) => p.kind === "performance").map((p) => (
+                  <li key={p.id} role="option" aria-selected={p.id === snap.profile.id}>
+                    <button type="button" className={p.id === snap.profile.id ? "active" : ""} onClick={() => { launchpad.selectProfile(p.id, "ui"); setPickerOpen(false); }} title={snap.prefs.locked && p.id !== snap.profile.id ? "The profile is locked (Settings → Launchpad)" : p.description}>
+                      <i style={{ background: p.colour }} aria-hidden /> {p.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {snap.profile.banks.length > 1 && <span className="hint"> · Bank {snap.bank + 1}/{snap.profile.banks.length}: {bank?.name}</span>}
           {snap.prefs.locked && <span className="lpad-chip warn" title="Profile locked (Settings → Launchpad)">🔒 LOCKED</span>}
           {snap.selectorOpen && <span className="lpad-chip">PROFILE SELECTOR{snap.profiles.length > GRID_SIZE ? ` · PAGE ${snap.selectorPage + 1}/${Math.ceil(snap.profiles.length / GRID_SIZE)} (▲ ▼)` : ""}</span>}
@@ -129,24 +155,42 @@ export function VirtualLaunchpad({ mode = "play", selected = null, onSelect, com
             button(sideId(row), "round", compact ? "" : `${row + 1}`),
           ])}
         </div>
-        {!compact && !snap.diagnostics.active && (snap.selectorOpen || bank?.rows) && (
+        {/* The caption column is always present (empty when a profile has no captions) so the pads never change size or position as profiles change. */}
+        {!compact && (
           <ol className="lpad-rows" aria-label={snap.selectorOpen ? "Profiles, one per row" : "Row captions"}>
             <li className="lpad-rows-spacer" aria-hidden />
-            {snap.selectorOpen
-              ? Array.from({ length: GRID_SIZE }, (_, i) => {
-                  const p = snap.profiles[snap.selectorPage * GRID_SIZE + i];
-                  return <li key={i} className={p?.id === snap.profile.id ? "active" : ""}>{p?.name ?? ""}</li>;
-                })
-              : bank!.rows!.map((r, i) => <li key={i}>{r}</li>)}
+            {snap.diagnostics.active
+              ? Array.from({ length: GRID_SIZE }, (_, i) => <li key={i} aria-hidden />)
+              : snap.selectorOpen
+                ? Array.from({ length: GRID_SIZE }, (_, i) => {
+                    const p = snap.profiles[snap.selectorPage * GRID_SIZE + i];
+                    return <li key={i} className={p?.id === snap.profile.id ? "active" : ""}>{p?.name ?? ""}</li>;
+                  })
+                : Array.from({ length: GRID_SIZE }, (_, i) => {
+                    // The side (scene) buttons are too small to carry a label: name what each one does here, next to its row.
+                    const side = launchpad.describe(sideId(i));
+                    const caption = bank?.rows?.[i] ?? "";
+                    return (
+                      <li key={i} title={side.assignment ? side.tooltip : undefined}>
+                        {caption && <span className="lpad-row-caption">{caption}</span>}
+                        {side.assignment && <span className={`lpad-side-caption${side.unavailable ? " off" : ""}`}>◂ {side.label || side.name}</span>}
+                      </li>
+                    );
+                  })}
           </ol>
         )}
       </div>
-      {mode === "play" && snap.prefs.modifierButton && !snap.diagnostics.active && (
+      {mode === "play" && (
         <div className="lpad-foot">
+          <button type="button" className="lpad-reset" onClick={() => launchpad.resetSurface()} title="Reset the Launchpad: close the profile selector, drop the modifier latch, release held pads, put every profile back on its first bank and return to DJ Performance. Audio, decks, mixer and lights are not touched.">
+            ↺ Reset Launchpad
+          </button>
+          {snap.prefs.modifierButton && !snap.diagnostics.active && <>
           <button type="button" className={snap.modifierLatched ? "lit" : ""} aria-pressed={snap.modifierLatched} onClick={() => launchpad.setModifierLatched(!snap.modifierLatched)} title="For the mouse: the next pad press uses its modifier action (e.g. delete a hot cue). On the hardware, hold the modifier button instead.">
             Modifier ({modifierName(snap.prefs.modifierButton)}) {snap.modifierLatched ? "ON for next press" : "latch"}
           </button>
           <span className="hint">Hold {modifierName(snap.prefs.modifierButton)} on the Launchpad + pad for secondary actions; tap it for the profile selector.</span>
+          </>}
         </div>
       )}
     </div>

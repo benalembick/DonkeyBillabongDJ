@@ -181,8 +181,15 @@ function SafetyNotice({ l }: { l: LightingService }) {
 function MasterStrip({ l, compact = false }: { l: LightingService; compact?: boolean }) {
   const cfg = useLightingConfig(l);
   useLightingStatus(l);
-  const send = useApp().bus;
+  const app = useApp();
+  const send = app.bus;
   const bo = l.engine.isBlackout();
+  const [resetNote, setResetNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!resetNote) return;
+    const t = setTimeout(() => setResetNote(null), 9000);
+    return () => clearTimeout(t);
+  }, [resetNote]);
   return (
     <div className={`lx-master ${compact ? "compact" : ""}`}>
       <label title="Grand master: scales all light output (not pan/tilt/strobe)">
@@ -193,6 +200,10 @@ function MasterStrip({ l, compact = false }: { l: LightingService; compact?: boo
       <button className={`lx-blackout ${bo ? "on" : ""}`} onClick={() => send.send("lighting.blackout")} title="Blackout: all DMX output to zero, programmed looks are kept">
         BLACKOUT
       </button>
+      <button className="lx-reset-all" onClick={() => setResetNote(app.resetLighting())} title="Reset ALL lighting: stops shows, the Director, reactive mappings, DJ integration, sound-responsive lights, effects and desk values, and clears every layer. Never arms output or clears blackout. Your patch, scenes and shows are kept.">
+        RESET ALL
+      </button>
+      {resetNote && <span className="lx-reset-note" role="status">{resetNote}</span>}
       <LightingStateChips />
     </div>
   );
@@ -730,7 +741,7 @@ function DmxDesk({ l }: { l: LightingService }) {
         <button onClick={() => l.deskFullOn(universe)} title="All light-output channels to full (not pan/tilt/strobe)">
           FULL ON
         </button>
-        <button onClick={() => l.deskClear(universe)}>RESET</button>
+        <button onClick={() => l.deskClear(universe)} title="Clears the desk faders only. Something else (a show, the Director, reactive mappings, DJ integration, sound lights) can still be controlling the lights — use RESET ALL (top of the Lighting page) to stop everything.">RESET</button>
       </div>
       {linking !== null && <SoundLinkEditor l={l} universe={universe} channel={linking} info={map[linking]} onClose={() => setLinking(null)} />}
       <div className="lx-faders">

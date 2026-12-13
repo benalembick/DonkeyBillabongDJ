@@ -2866,3 +2866,19 @@ button.tiny.queued { outline: 1px solid #ffb000; }
 .l9-columns p small { color: var(--muted); }
 .l9-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .l9-badge { display: inline-flex; gap: 3px; border: 1px solid; border-radius: 999px; padding: 0 6px; font-size: 10px; }
+
+/* Top-bar connection badges are buttons (they open the matching settings page). */
+button.status { font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.system-status-stack button.status { font-size: 10px; }
+button.status:hover { filter: brightness(1.25); }
+button.status:focus-visible { outline: 2px solid #63bfff; outline-offset: 1px; }
+.sound-lights-trigger { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 999px; border: 1px solid transparent; background: rgba(255,255,255,.06); color: #a9bacd; font-size: 18px; line-height: 1; cursor: pointer; }
+.sound-lights-trigger:hover { color: #fff; background: rgba(255,255,255,.12); }
+.sound-lights-trigger.active { color: #ffd166; box-shadow: inset 0 0 0 1px #ffd16688; background: #ffd16618; }
+.lx-reset-all { font-weight: 900; letter-spacing: 0.06em; border-color: #ffb020; color: #ffc860; }
+.lx-reset-note { font-size: 11px; color: var(--muted); max-width: 420px; }
+
+/* Four connection badges in one column: audio, controller, Launchpad, DMX. */
+.system-status-grid { display: flex; flex-direction: column; gap: 2px; width: 200px; }
+.system-status-grid .status { display: flex; align-items: center; justify-content: center; height: 16px; min-width: 0; padding: 0 8px; font-size: 10px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mix-rec-history .manual-mashup-save { margin-bottom: 6px; }

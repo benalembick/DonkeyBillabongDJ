@@ -489,7 +489,7 @@ export function Settings() {
         <p className="hint">Changing sample rate, latency or routing restarts the audio engine (loaded tracks are kept).</p>
       </fieldset>
 
-      <fieldset>
+      <fieldset data-settings="controllers">
         <legend>CONTROLLERS / JOG</legend>
         <label>
           Jog ticks per revolution

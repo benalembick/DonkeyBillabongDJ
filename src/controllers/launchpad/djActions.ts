@@ -238,6 +238,19 @@ export function registerDjActions(registry: PadActionRegistry): void {
   }
 
   registry.register({
+    id: "controller.reset",
+    label: "Reset Launchpad",
+    group: "Controller",
+    description: "Gets the Launchpad itself back to a known state: closes the profile selector, drops the modifier latch, lets go of held pads, puts every profile back on its first bank and returns to the DJ Performance profile. Audio, decks, mixer and lights are not touched.",
+    params: [],
+    behaviour: "press",
+    padLabel: () => "RESET",
+    availability: () => null,
+    feedback: () => lit(SEMANTIC.warning),
+    press: (ctx) => void ctx.nav.reset(),
+  });
+
+  registry.register({
     id: "controller.diagnostics",
     label: "Hardware diagnostics",
     group: "Controller",
