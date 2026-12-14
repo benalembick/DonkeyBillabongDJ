@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.56 — 2026-12-14
+
+- Fixed the release build: a portable-package test (packing aborted by a missing source file) could leave an unhandled stream error on CI (Node 22), which failed the test run on macOS and sometimes Windows, so 0.1.54 and 0.1.55 shipped without a macOS installer. `writePackage` now never writes to, or reports an error from, an abandoned archive. This release is 0.1.54 plus that fix and the macOS installer.
+
 ## 0.1.55 — 2026-12-14
 
 - Release pipeline fix: 0.1.54's build failed on flaky timing-sensitive tests on the CI runners, so its release shipped the Windows installer only. CI now retries failed tests (twice, CI only) and reports failing test names as annotations. This release is 0.1.54 plus that fix, with the macOS installer; no app changes.

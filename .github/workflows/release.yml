@@ -46,7 +46,7 @@ jobs:
           LOG="$RUNNER_TEMP/vitest.log"
           if ! npm test 2>&1 | tee "$LOG"; then
             # Surface the failures as public annotations (job logs need repo access to read).
-            grep -E "^ *(FAIL|×)|AssertionError|Error:" "$LOG" | head -25 | while IFS= read -r line; do echo "::error title=vitest::${line}"; done
+            sed -E 's/\x1b\[[0-9;]*m//g' "$LOG" | grep -E "^ *(FAIL|×)|AssertionError|Error:|Unhandled|originated in|last test to run" | head -25 | while IFS= read -r line; do echo "::error title=vitest::${line}"; done
             exit 1
           fi
       - run: npm run build

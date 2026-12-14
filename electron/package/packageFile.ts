@@ -31,9 +31,12 @@ export async function hashFile(p: string): Promise<string | null> {
 /** Writes `dest` atomically (`dest.part` then rename); returns the archive size. Throws on any read/write error and removes the partial file. */
 export async function writePackage(dest: string, manifest: string, data: string, files: PackFile[], progress?: Progress): Promise<number> {
   const part = `${dest}.part`, out = createWriteStream(part);
-  let needDrain = false, failure: Error | null = null;
+  let needDrain = false, failure: Error | null = null, closed = false;
   const finished = new Promise<void>((res, rej) => { out.on("finish", res); out.on("error", rej); });
+  // When packing fails early nothing awaits `finished`; a late stream error must not surface as an unhandled rejection.
+  finished.catch(() => undefined);
   const zip = new Zip((err, chunk, final) => {
+    if (closed) return; // the archive was abandoned (error path): never write to the destroyed stream
     if (err) { failure = err; return; }
     if (!out.write(chunk)) needDrain = true;
     if (final) out.end();
@@ -56,7 +59,7 @@ export async function writePackage(dest: string, manifest: string, data: string,
     await fs.rename(part, dest);
     return (await fs.stat(dest)).size;
   } catch (e) {
-    out.destroy(); await fs.rm(part, { force: true }).catch(() => undefined);
+    closed = true; out.destroy(); await fs.rm(part, { force: true }).catch(() => undefined);
     throw e;
   }
 }
