@@ -35,6 +35,9 @@ export default defineConfig({
   worker: { format: "es" },
   test: {
     environment: "node",
+    // On CI (shared runners, ~2,000 tests) the timing-sensitive tests occasionally miss a timeout or budget that passes
+    // on rerun, which failed a release build. Retry on CI only; locally a failure is always reported at once.
+    retry: process.env.CI ? 2 : 0,
     // Two groups. "unit": every functional test file, in parallel. "serial": wall-clock real-time budgets
     // (tests/perf/, the key lock budget) and the CPU-heavy separator tests — run one file at a time, and only
     // after the parallel group has finished, so they measure the code rather than CPU contention from ~90

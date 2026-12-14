@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.55 — 2026-12-14
+
+- Release pipeline fix: 0.1.54's build failed on flaky timing-sensitive tests on the CI runners, so its release shipped the Windows installer only. CI now retries failed tests (twice, CI only) and reports failing test names as annotations. This release is 0.1.54 plus that fix, with the macOS installer; no app changes.
+
 ## 0.1.54 — 2026-12-14
 
 - Added a **Grid** column to the music library: ✓ Auto (trusted analysis), ✎ Hand (set by hand), ⚠ Weak (not trusted — Beat Mix won't use it), ⚠ Off grid and ⚠ ×2 / ÷2?. The tooltip explains each; clicking a badge opens the beat grid editor (loading the track onto a free deck if needed). The column sorts tracks that need attention first and is in the DJ prep and Compact presets (tick "Beat grid" in the column picker otherwise).
