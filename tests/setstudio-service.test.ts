@@ -13,6 +13,7 @@ import { Emitter } from "../src/core/events";
 import { ops } from "../src/setstudio/editor";
 import { synth } from "./setstudio-helpers";
 import { isExcluded, scoreCandidate } from "../src/setstudio/scoring";
+import type { EventStageSnapshot } from "../src/library/events/snapshot";
 
 const keys = ["8A", "9A", "8A", "10A", "3B", "9A", "8B", "7A"];
 const lib: TrackInfo[] = keys.map((_, i) => ({ ref: `/m/${i}.mp3`, title: `Song ${i}`, artist: `Artist ${i}`, album: "", source: "local", bpm: 120 + i, key: null, genre: i % 2 ? "House / Deep House" : "House", durationMs: (240 + i * 20) * 1000 }));
@@ -101,7 +102,7 @@ describe("Library Intelligence", () => {
     expect(r.intel!.derivedFrom).toBe(r.analysedAt);
     expect(effectiveEnergy(r)).toBe(9.5);
     await Promise.resolve();
-    expect(studio.profile("/m/2.mp3")).toMatchObject({ energy: 9.5, energySource: "override", moods: ["dark"] });
+    expect(studio.profile("/m/2.mp3")).toMatchObject({ energy: 9.5, energySource: "legacy-override", moods: ["dark"] });
     intel.setOverrides("sha256:2", null);
     expect(effectiveEnergy(preparation.get("sha256:2")!)).toBe(derived);
   });
@@ -124,6 +125,29 @@ describe("Library Intelligence", () => {
 });
 
 describe("SetStudioService", () => {
+  it("creates one event-linked project, transfers targets, filters candidates and never starts Auto DJ", async () => {
+    const env = await setup(); await env.intel.analyse();
+    const snapshot: EventStageSnapshot = { schemaVersion: 1, id: "snap1", version: 1, createdAt: 1, eventId: "evt_1", stageId: "stg_1", eventRevision: 1, stageRevision: "a", sourceIds: ["collection:c"], sourceFingerprint: "x", candidates: [
+      { ref: "/m/0.mp3", contentId: "sha256:0", eligible: true, reasons: [], locked: false, selected: false, mustPlay: false },
+      { ref: "/m/1.mp3", contentId: "sha256:1", eligible: false, reasons: ["Explicit"], locked: true, selected: false, mustPlay: false },
+    ], invalidSources: [], durationMinutes: 45, energy: { min: 3, target: 5, max: 7 }, restrictions: { familyApprovedOnly: false, cleanOnly: false, excludeExplicit: true, excludeUnavailable: true, excludedArtists: [], excludedGenres: [], custom: null }, mustPlayRefs: [], exclusions: [], requestIds: [] };
+    const set = env.studio.openEventStage(snapshot, { event: "Party", stage: "Warm up" });
+    expect(set).toMatchObject({ durationTargetSec: 2700, energyMin: 3, energyMax: 7, eventLink: { eventId: "evt_1", stageId: "stg_1", currentSnapshotId: "snap1" } });
+    expect(env.studio.candidatePool(set).map((t) => t.ref)).toEqual(["/m/0.mp3"]);
+    expect(env.studio.openEventStage(snapshot, { event: "Party", stage: "Warm up" }, set.id).id).toBe(set.id);
+    expect(await env.studio.openInAutoDJ(set)).toBe(false); expect(env.autoDJ.start).not.toHaveBeenCalled();
+  });
+
+  it("appends snapshot versions without replacing a prepared sequence", async () => {
+    const env = await setup(); await env.intel.analyse();
+    const base = { schemaVersion: 1 as const, id: "s1", version: 1, createdAt: 1, eventId: "evt_1", stageId: "stg_1", eventRevision: 1, stageRevision: "a", sourceIds: [], sourceFingerprint: "x", candidates: [{ ref: "/m/0.mp3", contentId: "sha256:0", eligible: true, reasons: [], locked: false, selected: false, mustPlay: false }], invalidSources: [], durationMinutes: 30, energy: { min: 2, target: 4, max: 6 }, restrictions: { familyApprovedOnly: false, cleanOnly: false, excludeExplicit: true, excludeUnavailable: true, excludedArtists: [], excludedGenres: [], custom: null }, mustPlayRefs: [], exclusions: [], requestIds: [] } satisfies EventStageSnapshot;
+    let set = env.studio.openEventStage(base, { event: "E", stage: "S" });
+    env.studio.edit((s) => ops.assign(s, s.slots[0]!.id, env.studio.toRef(env.studio.profile("/m/0.mp3")!), 4));
+    const before = env.studio.current()!.slots[0]!.track;
+    const next = { ...base, id: "s2", version: 2, durationMinutes: 40, energy: { min: 3, target: 5, max: 8 } };
+    set = env.studio.refreshEventSnapshot(next)!;
+    expect(set.eventLink?.snapshots).toHaveLength(2); expect(set.eventLink?.currentSnapshotId).toBe("s2"); expect(set.durationTargetSec).toBe(2400); expect(set.slots[0]!.track).toEqual(before);
+  });
   it("creates a set and produces real ranked recommendations from the library", async () => {
     const { studio, intel } = await setup();
     await intel.analyse();

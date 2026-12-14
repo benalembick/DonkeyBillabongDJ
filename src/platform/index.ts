@@ -104,6 +104,14 @@ export interface DesktopBridge {
     loadPlaylists(): Promise<PlaylistRow[]>;
     savePlaylist(p: PlaylistRow): Promise<void>;
     removePlaylist(id: string): Promise<void>;
+    loadCollections?(): Promise<CollectionRow[]>;
+    saveCollection?(collection: CollectionRow): Promise<void>;
+    removeCollection?(id: string): Promise<void>;
+    loadIntelligence?(): Promise<IntelligenceSnapshot>;
+    saveIntelligenceRecords?(rows: TrackIntelligenceRow[]): Promise<void>;
+    saveIntelligenceTag?(tag: TagRow): Promise<void>;
+    removeIntelligenceTag?(id: string): Promise<void>;
+    mergeIntelligenceTags?(fromId: string, toId: string): Promise<void>;
     loadMappings(): Promise<MappingRow[]>;
     putMapping(row: MappingRow): Promise<void>;
     removeMapping(key: string): Promise<void>;
@@ -113,6 +121,8 @@ export interface DesktopBridge {
   lighting?: LightingBridge;
   updates?: UpdateBridge;
   acquire?: AcquireBridge;
+  /** AI Library Assistant provider calls (desktop; keys never leave the main process). */
+  ai?: import("../library/assistant/providers").AiBridge;
   /** Native, recoverable master-output WAV writer (desktop only). */
   mixRecording?: MixRecordingBridge;
 }
@@ -186,6 +196,27 @@ export interface PlaylistRow {
   updated_at: number;
   refs: string[];
 }
+export interface CollectionRow {
+  id: string;
+  kind: "folder" | "crate";
+  name: string;
+  parent_id: string | null;
+  position: number;
+  color: string | null;
+  icon: string | null;
+  description: string;
+  pinned: number;
+  favorite: number;
+  created_at: number;
+  updated_at: number;
+  refs: string[];
+  /** Smart Crate / saved-search definition (JSON) or null for manual collections. */
+  smart?: string | null;
+}
+export interface TrackIntelligenceRow { ref:string; genre:string|null; year:number|null; energy:number|null; danceability:number|null; familiarity:number|null; singalong:number|null; content_status:string; family_suitability:string; track_version:string|null; color:string|null; notes:string; review_notes:string; review_status:string; last_reviewed:number|null; updated_at:number; provenance:string; tag_ids:string[] }
+export interface TagRow { id:string; category:string; name:string; normalized_name:string; color:string|null; description:string; favorite:number; position:number; created_at:number; updated_at:number }
+export interface TrackTagRow { ref:string; tag_id:string; source:string; confidence:number|null; verified:number; assigned_at:number }
+export interface IntelligenceSnapshot { records:TrackIntelligenceRow[]; tags:TagRow[]; trackTags:TrackTagRow[] }
 export interface MappingRow {
   key: string;
   metadata_source: string;
@@ -203,6 +234,30 @@ export interface PlaylistPersistence {
   load(): Promise<PlaylistRow[]>;
   save(p: PlaylistRow): Promise<void>;
   remove(id: string): Promise<void>;
+}
+export interface CollectionPersistence {
+  load(): Promise<CollectionRow[]>;
+  save(collection: CollectionRow): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+export interface IntelligencePersistence { load():Promise<IntelligenceSnapshot>; saveRecords(rows:TrackIntelligenceRow[]):Promise<void>; saveTag(tag:TagRow):Promise<void>; removeTag(id:string):Promise<void>; mergeTags(fromId:string,toId:string):Promise<void> }
+
+class LocalStorageCollections implements CollectionPersistence {
+  private key = "dbdj.collections.v1";
+  private read(): CollectionRow[] { try { return JSON.parse(localStorage.getItem(this.key) ?? "[]"); } catch { return []; } }
+  async load(): Promise<CollectionRow[]> { return this.read(); }
+  async save(collection: CollectionRow): Promise<void> { const rows = this.read(), at = rows.findIndex((c) => c.id === collection.id); if (at < 0) rows.push(collection); else rows[at] = collection; localStorage.setItem(this.key, JSON.stringify(rows)); }
+  async remove(id: string): Promise<void> { const rows = this.read(), drop = new Set([id]); let changed = true; while (changed) { changed = false; for (const c of rows) if (c.parent_id && drop.has(c.parent_id) && !drop.has(c.id)) { drop.add(c.id); changed = true; } } localStorage.setItem(this.key, JSON.stringify(rows.filter((c) => !drop.has(c.id)))); }
+}
+class LocalStorageIntelligence implements IntelligencePersistence {
+  private key="dbdj.trackIntelligence.v1";
+  private read():IntelligenceSnapshot{try{return JSON.parse(localStorage.getItem(this.key)??'{"records":[],"tags":[],"trackTags":[]}')}catch{return{records:[],tags:[],trackTags:[]}}}
+  private write(s:IntelligenceSnapshot){localStorage.setItem(this.key,JSON.stringify(s));}
+  async load(){return this.read();}
+  async saveRecords(rows:TrackIntelligenceRow[]){const s=this.read(),m=new Map(s.records.map(r=>[r.ref,r]));for(const r of rows)m.set(r.ref,r);s.records=[...m.values()];const refs=new Set(rows.map(r=>r.ref));s.trackTags=s.trackTags.filter(a=>!refs.has(a.ref));for(const r of rows)for(const tag_id of r.tag_ids)s.trackTags.push({ref:r.ref,tag_id,source:"user-assigned",confidence:null,verified:0,assigned_at:Date.now()});this.write(s);}
+  async saveTag(tag:TagRow){const s=this.read(),i=s.tags.findIndex(t=>t.id===tag.id);if(i<0)s.tags.push(tag);else s.tags[i]=tag;this.write(s);}
+  async removeTag(id:string){const s=this.read();s.tags=s.tags.filter(t=>t.id!==id);s.trackTags=s.trackTags.filter(a=>a.tag_id!==id);this.write(s);}
+  async mergeTags(fromId:string,toId:string){const s=this.read();s.tags=s.tags.filter(t=>t.id!==fromId);s.trackTags=s.trackTags.map(a=>a.tag_id===fromId?{...a,tag_id:toId}:a).filter((a,i,x)=>x.findIndex(b=>b.ref===a.ref&&b.tag_id===a.tag_id)===i);this.write(s);}
 }
 
 /** Browser: playlists in localStorage (track files must be re-added after a reload, but names/order survive). */
@@ -278,6 +333,9 @@ export interface Platform {
   library: LibraryPersistence | null;
   /** Playlists: SQLite on desktop, localStorage in the browser. */
   playlists: PlaylistPersistence;
+  /** Virtual folders/crates: SQLite on desktop, localStorage in the browser. */
+  collections: CollectionPersistence;
+  trackIntelligence: IntelligencePersistence;
   mappingStorage: MappingStorage;
   /** Spotify → Local jobs: SQLite on desktop, localStorage in the browser. */
   importJobs: ImportJobPersistence;
@@ -285,6 +343,8 @@ export interface Platform {
   djSets: SetPersistence;
   /** AI Set Studio Phase 2 documents (prepared transitions, presets, blend groups). */
   setStudioDocs: DocPersistence;
+  /** AI Library Assistant provider bridge, or null in the browser build. */
+  ai: import("../library/assistant/providers").AiBridge | null;
   /** Save a text file (save dialog on desktop, a download in the browser). Resolves false when cancelled. */
   saveTextFile(name: string, text: string, ext: string): Promise<boolean>;
   /**
@@ -489,6 +549,16 @@ class DesktopPlatform implements Platform {
     const db = this.bridge.db;
     return { load: () => db.loadPlaylists(), save: (p) => db.savePlaylist(p), remove: (id) => db.removePlaylist(id) };
   }
+  get collections(): CollectionPersistence {
+    const db = this.bridge.db;
+    if (typeof db.loadCollections !== "function" || typeof db.saveCollection !== "function" || typeof db.removeCollection !== "function") return new LocalStorageCollections();
+    return { load: () => db.loadCollections!(), save: (c) => db.saveCollection!(c), remove: (id) => db.removeCollection!(id) };
+  }
+  get trackIntelligence(): IntelligencePersistence {
+    const db=this.bridge.db;
+    if(typeof db.loadIntelligence!=="function"||typeof db.saveIntelligenceRecords!=="function"||typeof db.saveIntelligenceTag!=="function"||typeof db.removeIntelligenceTag!=="function"||typeof db.mergeIntelligenceTags!=="function")return new LocalStorageIntelligence();
+    return{load:()=>db.loadIntelligence!(),saveRecords:r=>db.saveIntelligenceRecords!(r),saveTag:t=>db.saveIntelligenceTag!(t),removeTag:id=>db.removeIntelligenceTag!(id),mergeTags:(a,b)=>db.mergeIntelligenceTags!(a,b)};
+  }
   get preparation(): PreparationPersistence {
     const db = this.bridge.db;
     return { list: () => db.loadPreparation(), save: (r) => db.savePreparation(r), loadWaveform: (id) => db.loadWaveform(id), saveWaveform: (r) => db.saveWaveform(r) };
@@ -502,6 +572,7 @@ class DesktopPlatform implements Platform {
     if (typeof db.loadDjSets !== "function" || typeof db.saveDjSet !== "function" || typeof db.removeDjSet !== "function") return new LocalStorageSets();
     return { list: () => db.loadDjSets!(), save: (s) => db.saveDjSet!(s), remove: (id) => db.removeDjSet!(id) };
   }
+  get ai() { return this.bridge.ai ?? null; }
   get setStudioDocs(): DocPersistence {
     const db = this.bridge.db;
     if (typeof db.loadDocs !== "function" || typeof db.saveDoc !== "function" || typeof db.removeDoc !== "function") return new LocalStorageDocs();
@@ -566,9 +637,12 @@ class BrowserPlatform implements Platform {
   readonly mashups: MashupPersistence = new LocalStorageMashups();
   readonly mappingStorage: MappingStorage = new LocalStorageMappings();
   readonly playlists: PlaylistPersistence = new LocalStoragePlaylists();
+  readonly collections: CollectionPersistence = new LocalStorageCollections();
+  readonly trackIntelligence: IntelligencePersistence = new LocalStorageIntelligence();
   readonly importJobs: ImportJobPersistence = new LocalStorageImportJobs();
   readonly djSets: SetPersistence = new LocalStorageSets();
   readonly setStudioDocs: DocPersistence = new LocalStorageDocs();
+  readonly ai = null;
   readonly mixRecording = null;
   async saveTextFile(name: string, text: string): Promise<boolean> { return downloadText(name, text); }
   async saveAudioFile(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): Promise<string | null> { return downloadAudio(name, data, ext); }

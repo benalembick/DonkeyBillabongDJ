@@ -5,10 +5,12 @@ import { useApp, useEngineState, useLibraryState } from "./context";
 import { useStemStatus } from "./stemHooks";
 import { TrackDiscoveryActions } from "./TrackDiscoveryActions";
 import { PlaylistActions } from "./PlaylistPanel";
+import { CollectionActions } from "./CollectionPanel";
 import { useMenuPosition } from "./useMenuPosition";
 import { openStudio } from "./setstudio/nav";
 import { fixGridFor } from "./gridEditorStore";
 import { useWorkspace } from "./workspaceHooks";
+import { QuickIntelligenceActions } from "./TrackIntelligence";
 
 export function TrackMenu({ x, y, track, refs, cached, onInfo, onClose, extra }: {
   x: number;
@@ -67,6 +69,8 @@ export function TrackMenu({ x, y, track, refs, cached, onInfo, onClose, extra }:
       })()}
       <hr />
       <PlaylistActions refs={refs} onDone={onClose} />
+      <CollectionActions refs={refs} onDone={onClose} />
+      <QuickIntelligenceActions refs={refs} />
       <TrackDiscoveryActions compact track={track} tracks={libraryState.tracks} />
       <hr />
       <button onClick={act(onInfo)}>Track information</button>

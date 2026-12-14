@@ -1,7 +1,7 @@
 /**
  * AI Set Studio entities. See docs/architecture/AI_SET_STUDIO.md §3.
- * Track-level intelligence lives on the existing TrackPreparation record (`intel`, `setOverrides`);
- * sets are one versioned JSON document each (`dj_sets`).
+ * Audio-derived intelligence and legacy overrides remain on TrackPreparation. New manual DJ
+ * intelligence is canonical in TrackIntelligenceStore and is read through the resolver.
  */
 
 /** Derived set-intelligence features for one track (content hash). Unknown values stay null. */
@@ -62,7 +62,7 @@ export interface SetTrack {
   key: string | null;
   camelot: string | null;
   energy: number | null;
-  energySource: "override" | "intel" | "legacy" | null;
+  energySource: "manual" | "legacy-override" | "analysis" | "imported" | null;
   genre: string | null;
   subgenre: string | null;
   moods: string[];
@@ -70,6 +70,8 @@ export interface SetTrack {
   bassIntensity: number | null;
   vocalPresence: number | null;
   danceability: number | null;
+  /** User-assigned DJ rating (1–10), deliberately separate from audio `danceability` (0–1). */
+  djDanceability: number | null;
   introSec: number | null;
   outroSec: number | null;
   analysed: boolean;
@@ -170,6 +172,13 @@ export interface ImproveOrigin {
   transitionStates?: (TransitionState | null)[];
 }
 
+import type { EventStageSnapshot } from "../library/events/snapshot";
+/** Optional planning context. Snapshots are append-only; `currentSnapshotId` selects the active version. */
+export interface EventLinkedSetContext {
+  eventId: string; stageId: string; eventName: string; stageName: string;
+  currentSnapshotId: string; snapshots: EventStageSnapshot[];
+}
+
 export type SetMode = "curve" | "anchors" | "groups" | "improve";
 
 export const SET_SCHEMA = 1;
@@ -202,6 +211,8 @@ export interface DJSet {
   playlistIds?: string[];
   /** Phase 2: let Auto DJ use this set's prepared transitions (default on). */
   preparedTransitions?: boolean;
+  /** Present only for a project explicitly built from an Event stage. */
+  eventLink?: EventLinkedSetContext;
 }
 
 export interface SetPersistence {

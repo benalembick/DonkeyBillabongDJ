@@ -60,6 +60,14 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
     loadPlaylists: () => ipcRenderer.invoke("dbdj:playlists:load"),
     savePlaylist: (p: unknown) => ipcRenderer.invoke("dbdj:playlists:save", p),
     removePlaylist: (id: string) => ipcRenderer.invoke("dbdj:playlists:remove", id),
+    loadCollections: () => ipcRenderer.invoke("dbdj:collections:load"),
+    saveCollection: (collection: unknown) => ipcRenderer.invoke("dbdj:collections:save", collection),
+    removeCollection: (id: string) => ipcRenderer.invoke("dbdj:collections:remove", id),
+    loadIntelligence: () => ipcRenderer.invoke("dbdj:intelligence:load"),
+    saveIntelligenceRecords: (rows: unknown[]) => ipcRenderer.invoke("dbdj:intelligence:saveRecords", rows),
+    saveIntelligenceTag: (tag: unknown) => ipcRenderer.invoke("dbdj:intelligence:saveTag", tag),
+    removeIntelligenceTag: (id: string) => ipcRenderer.invoke("dbdj:intelligence:removeTag", id),
+    mergeIntelligenceTags: (fromId: string, toId: string) => ipcRenderer.invoke("dbdj:intelligence:mergeTags", fromId, toId),
     loadMappings: () => ipcRenderer.invoke("dbdj:mappings:load"),
     putMapping: (row: unknown) => ipcRenderer.invoke("dbdj:mappings:put", row),
     removeMapping: (key: string) => ipcRenderer.invoke("dbdj:mappings:remove", key),
@@ -104,6 +112,12 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
       ipcRenderer.on("dbdj:dmx:input", h);
       return () => ipcRenderer.removeListener("dbdj:dmx:input", h);
     },
+  },
+  ai: {
+    complete: (req: unknown) => ipcRenderer.invoke("dbdj:ai:complete", req),
+    hasKey: (provider: string) => ipcRenderer.invoke("dbdj:ai:hasKey", provider),
+    setKey: (provider: string, key: string | null) => ipcRenderer.invoke("dbdj:ai:setKey", provider, key),
+    lookup: (q: unknown) => ipcRenderer.invoke("dbdj:ai:mbLookup", q),
   },
   acquire: {
     capabilities: () => ipcRenderer.invoke("dbdj:acquire:capabilities"),

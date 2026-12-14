@@ -1,0 +1,79 @@
+# Changelog
+
+## Unreleased
+
+- AI Library Assistant → **Spreadsheet (CSV)**: download every track (or only those with something missing) as a UTF-8 CSV with every field the app needs, a plain-language guide to each column, then upload the filled-in file to preview and apply the differences. Blank cells never erase data, invalid cells are rejected individually, new tags are created on request, and values are stored as user-entered with provenance. Audio files and embedded tags are never modified.
+- MusicBrainz lookup now retries without mix text, treats a different mix of the same song as a limited-strength match, and falls back to artist tags when a recording has none.
+
+## 0.1.53 — 2026-12-14
+
+- Added provenance-aware Resolved Track Intelligence. Approved Music Library energy, genre and normalised mood/subgenre tags now reach AI Set Studio while audio estimates, DJ danceability (1–10), audio danceability (0–1) and legacy Set Studio overrides remain separate.
+- Corrected advanced-search/Smart-Crate energy provenance: “audio estimate” now means an audio-derived value, not a decorated legacy manual override.
+- New manual metadata edits from AI Set Studio now write through Track Intelligence. Existing preparation overrides are preserved and visibly identified; no automatic migration occurs.
+- Added **Build Stage in AI Set Studio**: creates or reopens one project per event stage with an immutable, versioned candidate snapshot, duration and energy targets, current eligibility and source diagnostics. Snapshot refresh never silently resequences tracks or removes prepared transitions.
+- Event-linked projects limit recommendations and Auto Fill to snapshot-eligible candidates and revalidate mandatory restrictions before playlist handoff. Direct event-linked Auto DJ start remains disabled pending Phase 6.5C.
+- Added a Legacy Review inventory with explicit adoption, conflict/identity safeguards, safe bulk review and undo. Original legacy values remain preserved.
+- Additive document changes only; no destructive database migration and no audio/playback/lighting algorithm changes.
+
+## 0.1.52 — 2026-12-14
+
+- Added the Live Performance Browser, a collapsible two-row toolbar in the embedded library: session timer, manual stage progression (extend / shorten / finish / skip optional), reference deck (Auto or A–D), search scope with Expand, 15 configurable quick actions (Raise / Maintain / Lower Energy, Floor Fillers, Sing-Alongs, Rescue Floor, Mixable Now, Change Genre / Decade, Surprise Me, Next Stage, Last Song, Requests, Must Play, Not Played), ranking profiles with explanations, related tracks, session played tracking, live requests with undo, must-play reminders and optional per-track session feedback.
+- Recommendations are advisory and deterministic. Every candidate passes the Phase 5 mandatory event restrictions first (family approval, verified clean, do-not-play …); Smart Crate overrides, locks, must-play, requests and wider search scopes never bypass them. Nothing is loaded, played or changed except by an explicit row button, which re-checks the restrictions.
+- Played tracking counts a track only after it has been audible on a deck (fader × crossfader × mute × master) for a meaningful time. Previews, loads, cues and muted decks never count; Mark / Undo Played are manual.
+- Performance: bulk-accepting AI suggestions is now transactional and chunked (6,000 tracks / 12,000 suggestions applied in about 1.5 s in the app, previously a per-field write each). Event evaluation re-evaluates only the stages an edit affects. Suggestion write-behind slows itself while a deck is playing.
+- Fixed: a quietly-monitored live deck is now recognised as audible (threshold matches the engine ON-AIR level).
+- Additive: no schema change. The live session and preferences are stored in the profile's local storage.
+
+## 0.1.51 — 2026-12-14
+
+- Optional MusicBrainz lookup in the AI Assistant (off by default, online, artist + title only) to fill missing genre and year as reviewable suggestions. The Analyse tab explains zero-result runs.
+- Added Event Sets in the Music Library: plan a performance with an event profile, 17 editable templates (including a Scouts Christmas Disco), ordered stages and a visually editable Energy Journey.
+- Added dynamic and snapshot candidate pools from crates, Smart Crates, saved searches and playlists, with refresh previews, "why is this track here?" and invalid-pool protection (never widened).
+- Added a shared event eligibility evaluator: family approval, verified-clean content, explicit, excluded artists/genres, do-not-play and unavailable files. Smart Crate overrides, must-play, locks and selection cannot bypass it.
+- Added must-play / do-not-play lists, requests with library matching, a readiness dashboard with music-coverage calculations, offline preparation proposals, and Preparation Queue / AI Set Studio hand-offs.
+- Added event activation with a compact stage bar in every library layout. Activation never starts playback or changes Auto DJ, recording or lighting.
+- Fixed: resuming an AI classification job immediately after pausing it could silently do nothing.
+- Fixed: Analyse-tab mode options were mis-aligned.
+- Additive: events reuse the existing document table; no schema change.
+
+## 0.1.50 — 2026-12-14
+
+- Added the AI Library Assistant inside the Music Library: Library Health, Analyse, Review Suggestions, Family Review, Ask AI, Smart Crate Assistant and Settings.
+- Suggestions never change your metadata until you accept them; your own values are protected, rejections are remembered and every accept can be undone.
+- Works fully offline with local rules; an optional Anthropic or OpenAI-compatible provider can be added with explicit consent. Audio, file paths and notes are never sent, and API keys stay in the main process.
+- Added pausable, resumable background jobs, natural-language search with an offline parser, event-based crate planning and transparent preference learning.
+- Playlists now use the same toolbar, search, filters and columns as the rest of the library while keeping manual order.
+- Additive: reuses existing document storage; no existing data changed.
+
+## 0.1.49 — 2026-12-13
+
+- Added Smart Crates: saved rules whose tracks are derived and kept up to date as metadata, tags, ratings and the library change.
+- Added a visual rule builder with Simple and Advanced modes, nested AND/OR/Not groups, live preview, sorting, ~45 editable templates and "Why is this track here?" explanations.
+- Added always-include / always-exclude overrides, dependency handling for tags (rename, merge, delete) and collections, and self-reference protection.
+- Added advanced library search: typo-tolerant text search, decade/mood/audience/occasion filters, active-filter chips, folder and library scope, saved searches and recent history.
+- Added deck-based BPM and harmonic matching, and saving results as static crates, playlists, M3U8 or Preparation Queue entries.
+- Introduced a single shared query engine and a versioned, validated query model for later AI-assistant, event and live-performance features. Additive SQLite migration; no existing data changed.
+
+## 0.1.48 — 2026-12-13
+
+- Redesigned the library as a compact three-panel browser: contextual resizable sidebar, track-first centre with a permanent search/filter toolbar, and an optional Preparation Queue panel.
+- Replaced the EXPAND control with a PERFORM / BROWSE / PREPARE switch in the separator; switching never interrupts audio or resets deck state, and the choice is remembered.
+- Added a dedicated Music Library main-nav item sharing the same library, data and state as the embedded browser.
+- Added filters, quick chips, column picker, collapsible panels, keyboard shortcuts (/, Alt+B, Alt+Q, Esc) and in-app naming dialogs (Electron has no window.prompt).
+- Preparation Queue is locked while Auto DJ runs from it and never alters a running Auto DJ.
+
+## 0.1.47 — 2026-12-13
+
+- Added local-first track intelligence with nullable 1–10 ratings, descriptive metadata, content/family review fields, notes and per-field provenance.
+- Added normalised multi-category tags, single-track and bulk editing, tag management, quick actions and review queues.
+- Kept analysis energy visibly separate from user energy; manual values take precedence in library display, filtering and sorting and survive reanalysis.
+- Added configurable library column presets, crate M3U8 export, explicit track copy/move controls, folder moves and keyboard tree navigation.
+- Added safe preparation staging while Auto DJ is live, historical SQLite migration coverage and browser persistence fallback.
+
+## 0.1.46 — 2026-12-13
+
+- Added non-destructive virtual crates and nested collection folders backed by the existing local library database.
+- Added multi-crate membership, manual ordering, favourites, pins, collection search and drag-and-drop organisation.
+- Added shared track actions for Add to Crate, Create Crate from Selection and collection membership inspection.
+- Reused the persistent Auto DJ queue for track preparation and added crate-to-playlist conversion.
+- Added crate Help/About documentation, architecture for all nine planned phases and collection integrity tests.

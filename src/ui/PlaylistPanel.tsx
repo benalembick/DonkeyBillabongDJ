@@ -5,6 +5,7 @@ import { PlaylistStore } from "../library/PlaylistStore";
 import type { AutoDJSettings } from "../autodj/transition";
 import type { AutoEqSettings } from "../autodj/autoEq";
 import { useApp, useEngineState, useLibraryState } from "./context";
+import { EnergyIndicator, TrackIntelligenceEditor, useTrackIntelligenceState } from "./TrackIntelligence";
 import { useFrameStore } from "./hooks";
 import { ArtTile } from "./ArtTile";
 import { PreviewArtTile } from "./PreviewArt";
@@ -51,10 +52,11 @@ export function useAutoDJ() {
   return useFrameStore(useCallback((cb) => autoDJ.on("change", cb), [autoDJ]), () => autoDJ.getState());
 }
 
-export function PlaylistNav({ mashipsSelected, playlistsSelected, activeArea, onMaships, onQueue, onArea, onManage, onDownloads, onMashups, onYourPlaylists }: { mashipsSelected: "auto" | "manual" | null; playlistsSelected: "your" | "queue" | "downloads" | "mashups" | null; activeArea: "playlists" | "mashups" | "practice" | null; onMaships: (kind: "auto" | "manual") => void; onQueue: () => void; onArea: (area: "playlists" | "mashups" | "practice") => void; onManage: () => void; onDownloads: () => void; onMashups: () => void; onYourPlaylists: () => void }) {
+export function PlaylistNav({ showPlaylists = true, mashipsSelected, playlistsSelected, activeArea, onMaships, onQueue, onArea, onManage, onDownloads, onMashups, onYourPlaylists }: { /** false = only the Mashup Projects block (the playlists live in the Music Library now). */ showPlaylists?: boolean; mashipsSelected: "auto" | "manual" | null; playlistsSelected: "your" | "queue" | "downloads" | "mashups" | null; activeArea: "playlists" | "mashups" | "practice" | null; onMaships: (kind: "auto" | "manual") => void; onQueue: () => void; onArea: (area: "playlists" | "mashups" | "practice") => void; onManage: () => void; onDownloads: () => void; onMashups: () => void; onYourPlaylists: () => void }) {
   const auto = useAutoDJ();
   const maships = useMashipProjects();
   return <>
+    {showPlaylists && <>
     <div className="browser-heading-row">
       <button data-nav-area="playlists" className={`browser-heading browser-section-link${activeArea === "playlists" ? " active" : ""}`} onClick={() => onArea("playlists")}>PLAYLISTS</button>
       <button className="playlist-heading-manage" title="Manage playlists" aria-label="Manage playlists" onClick={onManage}><span aria-hidden>✎</span></button>
@@ -63,6 +65,7 @@ export function PlaylistNav({ mashipsSelected, playlistsSelected, activeArea, on
     <button data-source="auto-dj" className={`pinned-playlist auto-dj-nav${playlistsSelected === "queue" ? " active" : ""}`} onClick={onQueue}><span><span className="nav-icon" aria-hidden>↝</span>Auto DJ Queue</span><span className={`auto-status ${auto.status.toLowerCase()}`}>{auto.status}</span></button>
     <button data-source="playlists-downloads" className={`pinned-playlist${playlistsSelected === "downloads" ? " active" : ""}`} onClick={onDownloads}><span><span className="nav-icon" aria-hidden>⇣</span>Downloads</span></button>
     <button data-source="playlists-mashups" data-nav-end="playlists" className={`pinned-playlist${playlistsSelected === "mashups" ? " active" : ""}`} onClick={onMashups}><span><span className="nav-icon" aria-hidden>⚡</span>Mashups</span></button>
+    </>}
     <button data-nav-area="mashups" className={`browser-heading browser-section-link${activeArea === "mashups" ? " active" : ""}`} onClick={() => onArea("mashups")}>MASHUP PROJECTS <span>›</span></button>
     <button data-source="auto-mashups" className={mashipsSelected === "auto" ? "active" : ""} onClick={() => onMaships("auto")}><span><span className="nav-icon" aria-hidden>⚡</span>Auto Mashups</span><span className="count">{maships.recipes.filter((r) => !r.manual).length}</span></button>
     <button data-source="manual-mashups" className={mashipsSelected === "manual" ? "active" : ""} onClick={() => onMaships("manual")}><span><span className="nav-icon" aria-hidden>✎</span>Manual Mashups</span><span className="count">{maships.recipes.filter((r) => !!r.manual).length}</span></button>
@@ -238,14 +241,14 @@ export function TrackDetails({ track, onClose }: { track: TrackInfo; onClose: ()
     </div>;
   }
 
-  return <div className="playlist-track-info"><ArtTile track={track} size={64} /><div><b>{track.title}</b><p>{track.artist} · {track.album}</p><span>{track.genre} · {track.bpm ?? "?"} BPM · {track.key ?? "Unknown key"} · {duration(track.durationMs)}</span>
+  return <div className="playlist-track-info track-info-with-intelligence"><ArtTile track={track} size={64} /><div><b>{track.title}</b><p>{track.artist} · {track.album}</p><span>{track.genre} · {track.bpm ?? "?"} BPM · {track.key ?? "Unknown key"} · {duration(track.durationMs)}</span>
     {format && <p className="track-format">
       {format.toUpperCase()} file{EMBEDDED_CUE_FORMATS.has(format) ? " · supports embedded hot cues" : " · embedded hot cues not supported for this format (MP3, WAV only)"}
     </p>}
     {track.source === "local" && <p className="track-path" title={track.ref}>{track.ref}</p>}
     {track.unavailableReason && <p>{track.unavailableReason}</p>}</div>
     {canEdit && <button onClick={() => setEditing(true)}>Edit</button>}
-    <button onClick={onClose}>Close</button></div>;
+    <button onClick={onClose}>Close</button><TrackIntelligenceEditor track={track} /></div>;
 }
 
 /** Stem badge state per ref: a deck actively loading/separating STEMS is the most current state for that ref — matches the Collection listing. */
@@ -269,8 +272,9 @@ const TRACK_COLUMN_HEADERS = <><th>Title</th><th>Artist</th><th>Album</th><th>Ge
 const TRACK_COLUMN_COUNT = 14;
 type MatchResult = ReturnType<typeof compatibility> | null;
 function TrackColumnCells({ trackRef, track, match, stems }: { trackRef: string; track: TrackInfo | null; match: MatchResult; stems: StemCells }) {
+  const intelligence=useTrackIntelligenceState(), userEnergy=intelligence.records[trackRef]?.energy;
   return <>
-    <td className="title-cell">{track?.title ?? trackRef}{track?.unavailableReason && <span className="warn"> · Reconnect file</span>}</td><td>{track?.artist}</td><td>{track?.album}</td><td>{track?.genre ?? ""}</td><td className="num">{track?.bpm?.toFixed(1) ?? "—"}</td><td>{track?.key ?? "—"}</td><td>{track?.camelot ?? "—"}</td><td className="num" title={track?.analysisConfidence === undefined ? "Not analysed" : `${Math.round(track.analysisConfidence * 100)}% confidence`}>{track?.energy ?? "—"}</td><td className="num" title={match?.reasons.join(" · ") ?? ""}>{match ? `${match.score}%` : "—"}</td><td className="num">{duration(track?.durationMs)}</td><td>{track && <PlaylistStars track={track} />}</td><td>{track && <span className="source-badge">LOCAL</span>}</td>
+    <td className="title-cell">{track?.title ?? trackRef}{track?.unavailableReason && <span className="warn"> · Reconnect file</span>}</td><td>{track?.artist}</td><td>{track?.album}</td><td>{intelligence.records[trackRef]?.genre ?? track?.genre ?? ""}</td><td className="num">{track?.bpm?.toFixed(1) ?? "—"}</td><td>{track?.key ?? "—"}</td><td>{track?.camelot ?? "—"}</td><td className="num"><EnergyIndicator value={userEnergy ?? track?.energy} estimated={userEnergy == null} confidence={userEnergy == null ? track?.analysisConfidence : undefined} compact /></td><td className="num" title={match?.reasons.join(" · ") ?? ""}>{match ? `${match.score}%` : "—"}</td><td className="num">{duration(track?.durationMs)}</td><td>{track && <PlaylistStars track={track} />}</td><td>{track && <span className="source-badge">LOCAL</span>}</td>
     <td className="stems-cell">{track && <StemBadge stem={stems.stemIdx[track.ref]} stemProgress={stems.stemProgress[track.ref]} liveStem={stems.liveStemByRef.get(track.ref)} />}</td>
     <td className="hint">{track?.addedAt ? new Date(track.addedAt).toLocaleDateString() : ""}</td>
   </>;
@@ -358,6 +362,7 @@ export function PlaylistView({ id, onOpen, onQueue, onOpenSpotifyLocal }: { id: 
       <span>{sum.count} tracks · {duration(sum.durationMs)}{sum.missing ? ` · ${sum.missing} missing` : ""}</span>
       <button onClick={() => setName(p.name)}>Rename</button>
       <button onClick={() => { const copy = playlists.duplicate(id); if (copy) onOpen(copy.id); }}>Duplicate</button>
+      <button onClick={() => app.collections.createCrate(p.name, p.refs)}>Create Crate</button>
       <button onClick={() => setDeleting(true)}>Delete playlist</button>
       {deleting && <div className="playlist-delete-confirm playlist-delete-confirm-inline" role="alert"><strong>Delete “{p.name}”?</strong><span>Tracks and audio files stay in your library.</span><button className="danger delete-confirm-action" onClick={() => void playlists.remove(id)}>🗑 Delete playlist</button><button className="cancel prominent-cancel" onClick={() => setDeleting(false)}>✕ Cancel — keep playlist</button></div>}
       <button onClick={() => void importFiles()}>+ Add local files</button>
@@ -405,6 +410,31 @@ export function PlaylistView({ id, onOpen, onQueue, onOpenSpotifyLocal }: { id: 
       : <div ref={fallbackMenuPos.ref} className="ctx-menu" style={fallbackMenuPos.style}><PlaylistActions refs={selected} onDone={() => setMenu(null)} /><hr/><button onClick={() => { playlists.removeAt(id, selected.map((r) => p.refs.indexOf(r))); setSelected([]); setMenu(null); }}>Remove from playlist</button><button onClick={() => setMenu(null)}>Close</button></div>
     )}
   </div>;
+}
+
+/** The playlist's own actions (rename, duplicate, delete, add files, Auto DJ), shown in the shared library toolbar row for a playlist. */
+export function PlaylistHeaderActions({ id, selected, onOpen, onQueue }: { id: string; selected: string[]; onOpen: (id: string) => void; onQueue: () => void }) {
+  const app = useApp(), { playlists, autoDJ } = app, { settings: autoSettings } = useAutoDJ(), ps = usePlaylists();
+  const p = ps.playlists.find((x) => x.id === id);
+  const [name, setName] = useState<string | null>(null), [deleting, setDeleting] = useState(false);
+  useEffect(() => { setName(null); setDeleting(false); }, [id]);
+  if (!p) return null;
+  const importFiles = async (reconnect = false) => {
+    try { const refs = await app.platform.pickAudioFiles(); await app.addFiles(refs); if (!reconnect) playlists.addTracks(id, refs.map((r) => r.ref)); }
+    catch (err) { app.log.warn("library", String(err)); }
+  };
+  return <span className="playlist-header-actions">
+    {name === null ? <button className="lib-tool" onClick={() => setName(p.name)}>Rename</button> : <form onSubmit={(e) => { e.preventDefault(); playlists.rename(id, name); setName(null); }}><input aria-label="Rename playlist" autoFocus value={name} onChange={(e) => setName(e.target.value)} /><button className="lib-tool">Save name</button><button type="button" className="lib-tool" onClick={() => setName(null)}>Cancel</button></form>}
+    <button className="lib-tool" onClick={() => { const copy = playlists.duplicate(id); if (copy) onOpen(copy.id); }}>Duplicate</button>
+    <button className="lib-tool" onClick={() => app.collections.createCrate(p.name, p.refs)}>Create Crate</button>
+    <button className="lib-tool" onClick={() => setDeleting(true)}>Delete…</button>
+    <button className="lib-tool" onClick={() => void importFiles()}>+ Add local files</button>
+    {app.platform.kind === "browser" && <button className="lib-tool" onClick={() => void importFiles(true)}>Reconnect files</button>}
+    <button className={`lib-tool shuffle-toggle${autoSettings.shuffle ? " active" : ""}`} aria-pressed={autoSettings.shuffle} title="Shuffle track order when Auto DJ starts or repeats this playlist" onClick={() => autoDJ.configure({ shuffle: !autoSettings.shuffle })}>🔀 Shuffle</button>
+    <button className="lib-tool primary" disabled={!p.refs.length} onClick={() => { void app.autoDJ.start(id); onQueue(); }}>▶ START AUTO DJ</button>
+    <button className="lib-tool" disabled={!selected.length} onClick={() => { void app.autoDJ.start(id, selected[0]); onQueue(); }}>Start from selected</button>
+    {deleting && <span className="playlist-delete-confirm playlist-delete-confirm-inline" role="alert"><strong>Delete “{p.name}”?</strong><span>Tracks and audio files stay in your library.</span><button className="danger delete-confirm-action" onClick={() => void playlists.remove(id)}>🗑 Delete playlist</button><button className="cancel prominent-cancel" onClick={() => setDeleting(false)}>Cancel</button></span>}
+  </span>;
 }
 
 export function AutoDJQueue() {

@@ -15,10 +15,11 @@ import { Mixer } from "./Mixer";
 import { Diagnostics, Settings } from "./SystemPanels";
 import { FxBar, FxSummary } from "./FxBar";
 import { LiveSamplerBar } from "./LiveSamplerBar";
-import { HOTCUE_COLORS, STEM_COLORS, getLayout, setLayout, useLayout, zoom, type LayoutMode } from "./layout";
+import { HOTCUE_COLORS, STEM_COLORS, getLayout, setLayout, useLayout, zoom, type LayoutMode, type LibraryViewMode } from "./layout";
 import { WaveformStack } from "./Waveforms";
 import brandLogo from "../assets/donkey-billabong-dj-logo.png";
 import { About } from "./About";
+import { CompactDecks } from "./library/CompactDecks";
 import { HelpCenter } from "./help/HelpCenter";
 import { WaveStylePicker } from "./WaveStylePicker";
 import { LightingWorkspace } from "./lighting/LightingWorkspace";
@@ -562,11 +563,9 @@ const HOME_SNAP_PX = 12;
  * slides the panel up over the decks (`raise`, not saved: the app always opens with the decks visible).
  * Off home, the EXPAND pill turns amber so it is obvious that part of the decks is covered.
  */
-function Splitter({ mode, maximized, raise, onRaise, onToggleMaximize }: { mode: LayoutMode; maximized: boolean; raise: number; onRaise: (px: number) => void; onToggleMaximize: () => void }) {
+function Splitter({ mode, viewMode, onViewMode, maximized, raise, onRaise, onToggleMaximize }: { mode: LayoutMode; viewMode: LibraryViewMode; onViewMode: (mode: LibraryViewMode) => void; maximized: boolean; raise: number; onRaise: (px: number) => void; onToggleMaximize: () => void }) {
   /** Ends the drag in progress (removes its window listeners). */
   const stopDrag = useRef<(() => void) | null>(null);
-  /** The pointer moved while held on the pill: its click is a drag release, not EXPAND. */
-  const suppressClick = useRef(false);
   useEffect(() => () => stopDrag.current?.(), []);
   const shortcut = useApp().keyboard.bindingFor("workspace.bottomPanel.toggle");
   const shortcutLabel = shortcut ? keyBindingLabel(shortcut) : null;
@@ -591,7 +590,6 @@ function Splitter({ mode, maximized, raise, onRaise, onToggleMaximize }: { mode:
     const maxRaise = Math.max(0, stage.getBoundingClientRect().height);
     app.style.setProperty("--lib-h", saved);
     if (savedMax) app.style.setProperty("--stage-max", savedMax);
-    suppressClick.current = false;
     stopDrag.current?.();
     stopDrag.current = followPointer(e, (dy) => {
       const h = Math.max(LIBRARY_BOTTOM_H, startH - dy);
@@ -606,17 +604,13 @@ function Splitter({ mode, maximized, raise, onRaise, onToggleMaximize }: { mode:
         onRaise(0);
         setLayout({ libraryHeight: { ...heights, [mode]: Math.round(h) } });
       }
-    }, () => { suppressClick.current = true; });
+    });
   };
-  const pillTitle = maximized
-    ? `Show the decks again (Esc, double-click${shortcutLabel ? `, or ${shortcutLabel}` : ""})`
-    : raised
-      ? `The panel is covering part of the decks. Click to expand fully · drag down, double-click the line or Esc to put it back`
-      : `Expand the bottom panel (double-click${keyHint}) · drag to resize`;
+  const modes = [["perform", "PERFORM", "Full decks and mixer, compact library underneath"], ["browse", "BROWSE", "Decks collapse to compact controls; the library gets most of the screen"], ["prepare", "PREPARE", "Maximised library for crates, playlists, tagging and preparation"]] as const;
   return (
     <div
       className={`splitter${maximized ? " maximized" : ""}${raised ? " raised" : ""}`}
-      title={maximized ? `Bottom panel is expanded (double-click${keyHint} to restore)` : raised ? "Drag down to uncover the decks · double-click to put the panel back" : `Drag to resize the bottom panel, or up over the decks (double-click${keyHint} to expand)`}
+      title={maximized ? `Library view: ${viewMode}. Double-click the line${keyHint ? ` (or ${shortcutLabel})` : ""} to return to the decks` : raised ? "Drag down to uncover the decks · double-click to put the panel back" : `Drag to resize the library, or up over the decks · double-click for Prepare${keyHint ? ` (${shortcutLabel})` : ""}`}
       onPointerDown={begin}
       onDoubleClick={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -624,21 +618,13 @@ function Splitter({ mode, maximized, raise, onRaise, onToggleMaximize }: { mode:
         else onToggleMaximize();
       }}
     >
-      {/* A slim pill centred on the line (the row stays 6 px): click to give the track list the screen, or grab it to drag. */}
-      <button
-        className={`panel-maximize${raised ? " off-home" : ""}`}
-        aria-label={maximized ? "Show the decks" : raised ? "Expand the bottom panel (it is covering part of the decks)" : "Expand the bottom panel"}
-        aria-pressed={maximized}
-        title={pillTitle}
-        onClick={(e) => {
-          if (suppressClick.current) { suppressClick.current = false; e.preventDefault(); return; }
-          onToggleMaximize();
-        }}
-      >
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{maximized ? <path d="m4 4 4 4 4-4M4 9l4 4 4-4" /> : <path d="m4 12 4-4 4 4M4 7l4-4 4 4" />}</svg>
-        <span>{maximized ? "SHOW DECKS" : "EXPAND"}</span>
-      </button>
-      <span className="splitter-hint" aria-hidden="true">{maximized ? `Esc${keyHint} to show decks` : raised ? "Covering the decks · drag down, double-click or Esc to put back" : `Drag to resize · double-click${shortcutLabel ? ` · ${shortcutLabel}` : ""} to expand`}</span>
+      {/* A slim three-way switch centred on the line (the row stays 6 px). Presentation only: decks, mixer and engine stay mounted and untouched. */}
+      <div className={`library-view-switch${raised ? " off-home" : ""}`} role="group" aria-label="Library view mode">
+        {modes.map(([value, label, hint]) => (
+          <button key={value} data-library-mode={value} className={viewMode === value && !raised ? "active" : ""} aria-pressed={viewMode === value && !raised} title={`${label} — ${hint}`}
+            onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onViewMode(value); }}>{label}</button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -734,13 +720,17 @@ function Shell() {
     window.addEventListener("dbdj:toggle-launchpad-popup", toggle);
     return () => window.removeEventListener("dbdj:toggle-launchpad-popup", toggle);
   }, []);
+  /** Another area (Learn, Lighting, AI Set Studio…) asked for the expanded lower pane. Independent of the library view mode. */
   const [lowerMaximized, setLowerMaximized] = useState(false);
+  /** The user's chosen library view (PERFORM / BROWSE / PREPARE), saved with the layout. */
+  const [libraryViewPref, setLibraryViewPref] = useState<LibraryViewMode>(() => getLayout().libraryViewMode);
   const appRef = useRef<HTMLDivElement>(null);
   /** px the bottom panel is dragged up over the decks (0 = home). Not saved: the app opens with the decks visible. */
   const [lowerRaise, setLowerRaise] = useState(0);
   const lowerRaised = lowerRaise > 0 && !lowerMaximized;
+  // The shortcut that used to expand the library: Perform <-> Prepare.
   useEffect(() => {
-    const toggle = () => setLowerMaximized((value) => !value);
+    const toggle = () => { if (stageHiddenRef.current) showDecksRef.current(); else setLibraryViewModeRef.current("prepare"); };
     window.addEventListener("dbdj:toggle-bottom-panel", toggle);
     return () => window.removeEventListener("dbdj:toggle-bottom-panel", toggle);
   }, []);
@@ -763,11 +753,29 @@ function Shell() {
     return () => window.removeEventListener("dbdj:show-decks", show);
   }, []);
   // `open: "all-tracks"` (DJ Deck) skips the Collections home and opens All Tracks directly.
-  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
+  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
   const libraryNavigation = useRef<{ area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
-  if (navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
-  /** DJ Deck: both decks on screen (leaves any expanded library / workspace) and All Tracks in the lower pane. */
-  const openDjDeck = () => { setTool(null); setLowerMaximized(false); setLowerRaise(0); setNavigation((n) => ({ area: "collections", id: n.id + 1, open: "all-tracks" })); };
+  if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
+  /**
+   * Library view mode. The dedicated Music Library module always lays out like Prepare (without touching the saved choice);
+   * everywhere else the saved choice applies. Presentation only: the decks, mixer and engine stay mounted in every mode.
+   */
+  const inModule = navigation.area === "musiclibrary";
+  const libraryViewMode: LibraryViewMode = inModule ? "prepare" : libraryViewPref;
+  /** The deck area is hidden (compact strip or nothing in its place). */
+  const stageHidden = lowerMaximized || libraryViewMode !== "perform";
+  const setLibraryViewMode = (next: LibraryViewMode) => {
+    setLibraryViewPref(next); setLayout({ libraryViewMode: next }); setLowerRaise(0); setLowerMaximized(false);
+    // Choosing Perform or Browse leaves the dedicated module (Prepare is what the module already is).
+    if (next !== "prepare") setNavigation((n) => (n.area === "musiclibrary" ? { area: "collections", id: n.id + 1 } : n));
+  };
+  /** "Show the decks": Perform, from wherever the lower pane was expanded. */
+  const showDecks = () => setLibraryViewMode("perform");
+  const stageHiddenRef = useRef(false), showDecksRef = useRef(showDecks), setLibraryViewModeRef = useRef(setLibraryViewMode);
+  stageHiddenRef.current = stageHidden; showDecksRef.current = showDecks; setLibraryViewModeRef.current = setLibraryViewMode;
+  /** DJ Deck: the decks come back if Prepare (or the module) was hiding them; Browse already is the deck view, so it is kept. */
+  const openDjDeck = () => { setTool(null); setLowerMaximized(false); setLowerRaise(0); if (libraryViewMode === "prepare") { setLibraryViewPref("perform"); setLayout({ libraryViewMode: "perform" }); } setNavigation((n) => ({ area: "collections", id: n.id + 1 })); };
+  const openMusicLibrary = () => { setTool(null); setLowerMaximized(false); setLowerRaise(0); setNavigation((n) => ({ area: "musiclibrary", id: n.id + 1 })); };
   const app = useApp();
   const { platform } = app;
   const layout = useLayout();
@@ -783,13 +791,21 @@ function Shell() {
   }, []);
   // AI Set Studio needs the room: entering it expands the lower pane ("Show decks" restores them).
   useEffect(() => { if (navigation.area === "setstudio") setLowerMaximized(true); }, [navigation.area, navigation.id]);
-  // Esc shows the decks: from expanded, or from a panel dragged up over them (back to home either way).
+  // Other parts of the app (e.g. Event Sets) can ask to open AI Set Studio. This only changes the screen; it never loads or plays anything.
+  useEffect(() => { const h = (e: Event) => { const d = (e as CustomEvent<{ area: string }>).detail; if (d?.area === "setstudio") setNavigation((n) => ({ area: "setstudio", id: n.id + 1 })); }; window.addEventListener("dbdj:open-area", h); return () => window.removeEventListener("dbdj:open-area", h); }, []);
+  // Esc shows the decks: from Browse/Prepare/expanded, or from a panel dragged up over them (back to home either way).
+  // Ignored while typing or while a popover/dialog consumed the key.
   useEffect(() => {
-    if (!lowerMaximized && !lowerRaised) return;
-    const restore = (e: KeyboardEvent) => { if (e.key === "Escape") { setLowerMaximized(false); setLowerRaise(0); } };
+    if (!stageHidden && !lowerRaised) return;
+    const restore = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.closest(".modal-backdrop, .lib-popover-panel"))) return;
+      showDecks();
+    };
     window.addEventListener("keydown", restore);
     return () => window.removeEventListener("keydown", restore);
-  }, [lowerMaximized, lowerRaised]);
+  }, [stageHidden, lowerRaised]); // eslint-disable-line react-hooks/exhaustive-deps
   // A different layout has a different home position: switching starts it with the decks visible.
   useEffect(() => setLowerRaise(0), [layout.mode]);
 
@@ -816,13 +832,14 @@ function Shell() {
   }, [platform, app]);
 
   return (
-    <div ref={appRef} className={`app layout-${layout.mode}${lowerMaximized ? " lower-maximized" : ""}${lowerRaised ? " lower-raised" : ""}`} style={{ ["--lib-h" as string]: `${layout.libraryHeight[layout.mode] || 100000}px`, ["--lib-raise" as string]: `${lowerRaised ? lowerRaise : 0}px` }}>
+    <div ref={appRef} className={`app layout-${layout.mode} library-mode-${libraryViewMode}${inModule ? " dedicated-library" : ""}${stageHidden ? " lower-maximized" : ""}${lowerRaised ? " lower-raised" : ""}`} style={{ ["--lib-h" as string]: `${layout.libraryHeight[layout.mode] || 100000}px`, ["--lib-raise" as string]: `${lowerRaised ? lowerRaise : 0}px` }}>
       <header className="topbar">
         <div className="brand">
           <img className="brand-logo" src={brandLogo} alt="Donkey Billabong DJ" width={800} height={267} draggable={false} />
         </div>
         <nav className="main-navigation" aria-label="Main browser areas">
           <button title="DJ Deck" className={`nav-decks ${navigation.area === "collections" || navigation.area === "playlists" ? "active" : ""}`} onClick={openDjDeck}><NavIcon area="decks"/><span className="nav-label">DJ Deck</span></button>
+          <button title="Music Library" className={`nav-musiclibrary ${inModule ? "active" : ""}`} onClick={openMusicLibrary}><NavIcon area="musiclibrary"/><span className="nav-label">Music Library</span></button>
           {([["mashups","Mashup Projects"],["setstudio","AI Set Studio"],["production","Production Studio"],["practice","Learn"],["streaming","Audio Sources"],["lighting","Lighting"]] as const).map(([area,label])=><button key={area} title={label} className={`nav-${area} ${navigation.area===area||(area==="practice"&&(navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"))?"active":""}`} onClick={()=>{ if(area==="practice"||area==="lighting") setLowerMaximized(true); /* Learn and Lighting open with the lower pane expanded ("Show decks" restores) */ setNavigation(n=>({area,id:n.id+1})); }}><NavIcon area={area}/><span className="nav-label">{label}</span></button>)}
         </nav>
         <LayoutSwitch />
@@ -837,11 +854,12 @@ function Shell() {
       {navigation.area === "production" ? <Boundary name="Production Studio"><ProductionStudioWorkspace /></Boundary> : <>
       <TopTools />
       <Stage mode={layout.mode} />
-      <Splitter mode={layout.mode} maximized={lowerMaximized} raise={lowerRaise} onRaise={setLowerRaise} onToggleMaximize={() => { if (lowerMaximized) setLowerRaise(0); setLowerMaximized((v) => !v); }} />
+      <Splitter mode={layout.mode} viewMode={libraryViewMode} onViewMode={setLibraryViewMode} maximized={stageHidden} raise={lowerRaise} onRaise={setLowerRaise} onToggleMaximize={() => (stageHidden ? showDecks() : setLibraryViewMode("prepare"))} />
       <section className="lower">
+        {libraryViewMode !== "perform" && <Boundary name="Deck status"><CompactDecks mode={libraryViewMode} onMode={setLibraryViewMode} /></Boundary>}
         {/* The library stays mounted (hidden) while Lighting is open, so it comes back exactly as it was. */}
         <div className="lower-pane" hidden={navigation.area === "lighting" || navigation.area === "setstudio"}>
-          <Boundary name="Library"><LibraryPanel navigation={libraryNavigation.current} onNavigateArea={(area) => setNavigation((n) => ({ area, id: n.id + 1 }))} expanded={lowerMaximized} onToggleExpanded={() => setLowerMaximized((v) => !v)} /></Boundary>
+          <Boundary name="Library"><LibraryPanel navigation={inModule ? { area: "collections", id: navigation.id } : libraryNavigation.current} onNavigateArea={(area) => setNavigation((n) => ({ area, id: n.id + 1 }))} expanded={stageHidden} onToggleExpanded={() => (stageHidden ? showDecks() : setLibraryViewMode("prepare"))} /></Boundary>
         </div>
         {navigation.area === "lighting" && <Boundary name="Lighting"><LightingWorkspace /></Boundary>}
         {navigation.area === "setstudio" && <Boundary name="AI Set Studio"><SetStudioWorkspace /></Boundary>}

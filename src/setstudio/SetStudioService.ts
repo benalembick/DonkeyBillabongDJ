@@ -19,6 +19,9 @@ import type { SetStore } from "./SetStore";
 import { newId } from "./editor";
 import type { DJSet, DJSetGroup, DJSetSlot, DJSetTransition, GroupSection, NextMove, SetTrack, SetTrackRef } from "./types";
 import { constraintMisses, type BlendGroupService } from "./BlendGroups";
+import type { ResolvedTrackIntelligenceService } from "../library/ResolvedTrackIntelligence";
+import type { TrackIntelligenceStore } from "../library/TrackIntelligenceStore";
+import type { EventStageSnapshot, SnapshotComparison } from "../library/events/snapshot";
 
 export type ResolveStatus = "ok" | "moved" | "missing";
 export interface SlotView { slot: DJSetSlot; index: number; track: SetTrack | null; status: ResolveStatus | "empty"; suggestion: SetTrack | null; target: number | null; start: number; end: number }
@@ -32,6 +35,10 @@ interface Deps {
   playlists: Pick<PlaylistStore, "get" | "create" | "setOrderedRefs" | "getState">;
   store: SetStore;
   intel: LibraryIntelligence;
+  resolved?: Pick<ResolvedTrackIntelligenceService, "resolve">;
+  trackIntelligence?: Pick<TrackIntelligenceStore, "on">;
+  eventEligibility?: (eventId: string, ref: string) => string[];
+  compareEventSnapshot?: (snapshot: EventStageSnapshot) => SnapshotComparison | null;
   engine?: { loadTrack(deck: number, t: TrackInfo, source?: "manual" | "auto-dj"): Promise<void>; seekTo?(deck: number, s: number): void; getState?(): { decks: { playing: boolean; track: TrackInfo | null; status: string; hotcues?: (number | null)[] }[]; mixer?: { crossfader: number; channels: { volume: number; mute: boolean }[] } } };
   /** Start/stop a deck (only used for auditions when there is no headphone output). */
   play?: (deck: number, on: boolean) => void;
@@ -62,6 +69,7 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     const soon = () => { if (pending) return; pending = true; queueMicrotask(() => { pending = false; bump(); }); };
     d.library.on("change", soon);
     d.preparation.on("record", soon);
+    d.trackIntelligence?.on("change", soon);
     d.store.on("change", () => this.set({ revision: this.state.revision + 1 }));
   }
   getState() { return this.state; }
@@ -71,15 +79,18 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
   // ── Profiles ───────────────────────────────────────────────────────────────
   private build(t: TrackInfo): SetTrack {
     const r = this.d.preparation.forRef(t.ref), intel = r?.intel, ov = r?.setOverrides, g = splitGenre(t.genre);
-    const energy = r ? effectiveEnergy(r) : t.energy ?? null;
+    const resolved = this.d.resolved?.resolve(t);
+    const energy = resolved?.energy.effective.value ?? (r ? effectiveEnergy(r) : t.energy ?? null);
     const intro = r?.sections.find((s) => s.kind === "intro"), outro = r ? [...r.sections].reverse().find((s) => s.kind === "outro") : undefined;
     const key = r?.key ?? t.key;
     return {
       ref: t.ref, trackId: r?.trackId ?? t.trackId ?? null, title: t.title, artist: t.artist, artworkUrl: t.artworkUrl,
       durationSec: r?.duration || (t.durationMs ? t.durationMs / 1000 : null), bpm: r?.beatGrid?.bpm ?? r?.bpm ?? t.bpm, key, camelot: camelotKey(key),
-      energy, energySource: ov?.energy !== undefined ? "override" : intel?.energy != null ? "intel" : energy !== null ? "legacy" : null,
-      genre: ov?.genre ?? g.genre, subgenre: ov?.subgenre ?? g.subgenre, moods: ov?.moods ?? intel?.moods ?? [],
-      brightness: intel?.brightness ?? null, bassIntensity: intel?.bassIntensity ?? null, vocalPresence: intel?.vocalPresence ?? null, danceability: intel?.danceability ?? null,
+      energy, energySource: resolved ? (resolved.energy.effective.origin === "user-approved" ? "manual" : resolved.energy.effective.origin === "legacy-set-override" ? "legacy-override" : resolved.energy.effective.origin === "audio-analysis" ? "analysis" : resolved.energy.effective.origin === "imported" ? "imported" : null)
+        : ov?.energy !== undefined ? "legacy-override" : intel?.energy != null ? "analysis" : energy !== null ? "imported" : null,
+      genre: resolved?.genre.value ?? ov?.genre ?? g.genre, subgenre: resolved?.subgenres.value?.[0] ?? ov?.subgenre ?? g.subgenre, moods: resolved?.moods.value ?? ov?.moods ?? intel?.moods ?? [],
+      brightness: resolved?.brightness01.value ?? intel?.brightness ?? null, bassIntensity: resolved?.bassIntensity01.value ?? intel?.bassIntensity ?? null, vocalPresence: resolved?.vocalPresence01.value ?? intel?.vocalPresence ?? null,
+      danceability: resolved?.audioDanceability01.value ?? intel?.danceability ?? null, djDanceability: resolved?.djDanceability10.value ?? null,
       introSec: intel?.introSec ?? (intro ? intro.end - intro.start : null), outroSec: intel?.outroSec ?? (outro ? outro.end - outro.start : null),
       analysed: r?.analysisVersion != null, available: !t.unavailableReason, addedAt: t.addedAt, rating: t.rating,
     };
@@ -89,6 +100,13 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     return this.profiles;
   }
   pool(): SetTrack[] { return [...this.map().values()]; }
+  /** Event-linked sets see only the immutable snapshot's eligible candidates; standalone sets keep the full library. */
+  candidatePool(set: DJSet | null = this.current()): SetTrack[] {
+    const snap = set ? this.eventSnapshot(set) : null;
+    if (!snap) return this.pool();
+    const refs = new Set(snap.candidates.filter((c) => c.eligible).map((c) => c.ref));
+    return this.pool().filter((t) => refs.has(t.ref));
+  }
   profile(ref: string): SetTrack | null { return this.map().get(ref) ?? null; }
   toRef(t: SetTrack): SetTrackRef { return { trackId: t.trackId, ref: t.ref, title: t.title, artist: t.artist, durationSec: t.durationSec }; }
 
@@ -153,6 +171,31 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     return true;
   }
   close(): void { this.flushSave(); this.history = null; this.set({ openId: null, canUndo: false, canRedo: false }); }
+
+  eventSnapshot(set: DJSet): EventStageSnapshot | null {
+    const link = set.eventLink; return link?.snapshots.find((s) => s.id === link.currentSnapshotId) ?? null;
+  }
+  eventFreshness(set: DJSet): SnapshotComparison | null { const snap = this.eventSnapshot(set); return snap ? this.d.compareEventSnapshot?.(snap) ?? null : null; }
+  eventValidation(set: DJSet): { ready: boolean; conflicts: { ref: string; reasons: string[] }[]; invalidSources: number } {
+    const snap = this.eventSnapshot(set), link = set.eventLink;
+    if (!snap || !link) return { ready: true, conflicts: [], invalidSources: 0 };
+    const conflicts = this.orderedRefs(set).map((ref) => ({ ref, reasons: this.d.eventEligibility?.(link.eventId, ref) ?? [] })).filter((x) => x.reasons.length);
+    return { ready: conflicts.length === 0 && snap.invalidSources.length === 0, conflicts, invalidSources: snap.invalidSources.length };
+  }
+  /** Creates or opens the single project associated with an event stage. It never starts playback. */
+  openEventStage(snapshot: EventStageSnapshot, names: { event: string; stage: string }, existingProjectId?: string | null): DJSet {
+    const existing = existingProjectId ? this.d.store.get(existingProjectId) : undefined;
+    if (existing?.eventLink?.eventId === snapshot.eventId && existing.eventLink.stageId === snapshot.stageId) { this.open(existing.id); return existing; }
+    const target = Math.max(snapshot.energy.min, Math.min(snapshot.energy.max, snapshot.energy.target));
+    let set = existing ?? createSet({ name: `${names.event} — ${names.stage}`, mode: "curve", durationTargetSec: Math.max(300, snapshot.durationMinutes * 60), energyMin: snapshot.energy.min, energyMax: snapshot.energy.max, curveTemplate: "freehand", curveControlPoints: [{ x: 0, y: (target - snapshot.energy.min) / Math.max(1, snapshot.energy.max - snapshot.energy.min) }, { x: 1, y: (target - snapshot.energy.min) / Math.max(1, snapshot.energy.max - snapshot.energy.min) }], slotCount: this.estimate(snapshot.durationMinutes * 60, 30, snapshot.energy.min, snapshot.energy.max).count });
+    set = { ...set, durationTargetSec: Math.max(300, snapshot.durationMinutes * 60), energyMin: snapshot.energy.min, energyMax: snapshot.energy.max, eventLink: { eventId: snapshot.eventId, stageId: snapshot.stageId, eventName: names.event, stageName: names.stage, currentSnapshotId: snapshot.id, snapshots: [snapshot] }, updatedAt: Date.now() };
+    this.d.store.save(set); this.open(set.id); this.say(`Opened event stage “${names.stage}” with ${snapshot.candidates.filter((c) => c.eligible).length} eligible candidates`); return set;
+  }
+  /** Explicit refresh: appends a version and updates planning targets; sequence and transitions are untouched. */
+  refreshEventSnapshot(snapshot: EventStageSnapshot): DJSet | null {
+    return this.edit((set) => !set.eventLink ? set : ({ ...set, durationTargetSec: Math.max(300, snapshot.durationMinutes * 60), energyMin: snapshot.energy.min, energyMax: snapshot.energy.max, eventLink: { ...set.eventLink, currentSnapshotId: snapshot.id, snapshots: [...set.eventLink.snapshots, snapshot] } }));
+  }
+  unlinkEvent(): DJSet | null { return this.edit((set) => { const { eventLink: _link, ...standalone } = set; return standalone as DJSet; }); }
 
   /** Moved files are re-pointed to their current path (same audio content); nothing else changes. */
   private heal(set: DJSet): DJSet {
@@ -280,7 +323,8 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     const rejected = this.rejected.get(sv.slot.id) ?? new Set();
     const q = opts.query?.trim().toLowerCase();
     const section = opts.groupOnly ? this.sectionAt(set, slotIndex) : null;
-    const pool = (section ? this.groupPool(section.groupId) : this.pool()).filter((t) => !rejected.has(t.ref) && (!q || `${t.title} ${t.artist} ${t.genre ?? ""}`.toLowerCase().includes(q)));
+    const eventRefs = set.eventLink ? new Set(this.candidatePool(set).map((t) => t.ref)) : null;
+    const pool = (section ? this.groupPool(section.groupId).filter((t) => !eventRefs || eventRefs.has(t.ref)) : this.candidatePool(set)).filter((t) => !rejected.has(t.ref) && (!q || `${t.title} ${t.artist} ${t.genre ?? ""}`.toLowerCase().includes(q)));
     return rankCandidates(pool, ctx, opts.limit ?? 40);
   }
   /** Lowest/highest energy among available tracks (null when nothing has an energy yet). */
@@ -289,7 +333,7 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     return e.length ? [Math.min(...e), Math.max(...e)] : null;
   }
   /** Library tracks still on the pre-Set-Studio energy estimate (Library Intelligence not run for them). */
-  legacyEnergyCount(): number { return this.pool().filter((t) => t.energySource === "legacy" || (!t.analysed && t.available)).length; }
+  legacyEnergyCount(): number { return this.pool().filter((t) => t.energySource === "legacy-override" || (!t.analysed && t.available)).length; }
   /** Ranked tracks for a group (no order: scored against the group's energy range and preferences). */
   recommendForGroup(set: DJSet, groupId: string, limit = 30): CandidateScore[] {
     const g = set.groups.find((x) => x.id === groupId); if (!g) return [];
@@ -342,7 +386,7 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     }
     const pools = new Map<string, SetTrack[]>();
     const poolFor = (i: number) => { const sec = sectionOf[i]; if (!sec) return null; if (!pools.has(sec.groupId)) pools.set(sec.groupId, this.groupPool(sec.groupId)); return pools.get(sec.groupId)!; };
-    return autoFill(v.slots.map((s, i) => ({ ref: refs[i], targetEnergy: s.target, flexible: s.slot.flexible || (!!section && sectionOf[i]?.id !== section.id && !refs[i]) })), this.pool(),
+    return autoFill(v.slots.map((s, i) => ({ ref: refs[i], targetEnergy: s.target, flexible: s.slot.flexible || (!!section && sectionOf[i]?.id !== section.id && !refs[i]) })), this.candidatePool(set),
       { allowDuplicates: set.profile.allowDuplicates, targetDurationSec: section ? undefined : set.durationTargetSec, overlapSec: set.overlapSec, hard: set.profile.hardConstraints, poolFor });
   }
   /** Removes sections and links to a deleted reusable group (set groups keep a copy of its tracks). */
@@ -359,7 +403,7 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
   }
   resequencePreview(set: DJSet): FillResult {
     const v = this.view(set);
-    return resequence(v.slots.map((s) => ({ ref: s.track?.ref ?? null, targetEnergy: s.target, locked: s.slot.isLocked })), this.pool(), { overlapSec: set.overlapSec });
+    return resequence(v.slots.map((s) => ({ ref: s.track?.ref ?? null, targetEnergy: s.target, locked: s.slot.isLocked })), this.candidatePool(set), { overlapSec: set.overlapSec });
   }
   applyRefs(refs: (string | null)[], label: string): void {
     this.edit((s) => ops.applyRefs(s, refs, (r) => { const t = this.profile(r); return t ? { track: this.toRef(t), energy: t.energy } : null; }));
@@ -373,6 +417,8 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
   }
   /** Creates a new playlist with the set's order (existing playlists are never overwritten here). */
   loadToPlaylist(set: DJSet): Playlist | null {
+    const validation = this.eventValidation(set);
+    if (!validation.ready) { this.say(`Event-linked set is not ready: ${validation.conflicts.length} ineligible track(s), ${validation.invalidSources} invalid source(s)`, "warn"); return null; }
     const refs = this.orderedRefs(set);
     if (!refs.length) { this.say("Add tracks to the set first", "warn"); return null; }
     const p = this.d.playlists.create(set.name, refs);
@@ -384,6 +430,7 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
   }
   async openInAutoDJ(set: DJSet): Promise<boolean> {
     if (!this.d.autoDJ) return false;
+    if (set.eventLink) { this.say("Direct Auto DJ start for event-linked sets is deferred to Phase 6.5C. Create a validated playlist instead.", "warn"); return false; }
     const p = this.loadToPlaylist(set);
     if (!p) return false;
     await this.d.autoDJ.start(p.id);

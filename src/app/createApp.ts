@@ -58,6 +58,13 @@ import { faderToGain } from "../core/engine/mixerMath";
 import { TransitionService } from "../transitions/TransitionService";
 import { TrainingService } from "../training/TrainingService";
 import { PlaylistStore } from "../library/PlaylistStore";
+import { CollectionStore } from "../library/CollectionStore";
+import { TrackIntelligenceStore } from "../library/TrackIntelligenceStore";
+import { ResolvedTrackIntelligenceService } from "../library/ResolvedTrackIntelligence";
+import { LegacyIntelligenceReviewService } from "../library/LegacyIntelligenceReview";
+import { AssistantService } from "../library/assistant/service";
+import { EventService } from "../library/events/EventStore";
+import { LiveService } from "../library/live/LiveService";
 import { AUTO_DJ_DECKS, AutoDJ } from "../autodj/AutoDJ";
 import { DEFAULT_AUTO_DJ } from "../autodj/transition";
 import { PreparationStore } from "../preparation/PreparationStore";
@@ -108,6 +115,19 @@ export interface App {
   stemPerformance: StemPerformance;
   library: LibraryStore;
   playlists: PlaylistStore;
+  /** Virtual folders and crates; memberships point at library refs and never alter files. */
+  collections: CollectionStore;
+  /** User-owned descriptive metadata, review state and tags; separate from analysis estimates. */
+  trackIntelligence: TrackIntelligenceStore;
+  /** Read-only provenance-aware view across canonical library metadata and legacy Set Studio values. */
+  resolvedIntelligence: ResolvedTrackIntelligenceService;
+  legacyIntelligence: LegacyIntelligenceReviewService;
+  /** AI Library Assistant (Phase 4): suggestions, jobs, natural-language search. Local-only until the user opts in. */
+  assistant: AssistantService;
+  /** Event Sets (Phase 5): planning data only; never plays, queues for playback, or touches Auto DJ / lighting. */
+  events: EventService;
+  /** Live Performance Browser (Phase 6): advisory recommendations, session timing and played tracking. Read-only toward playback. */
+  live: LiveService;
   autoDJ: AutoDJ;
   analysis: AnalysisService;
   preparation: PreparationStore;
@@ -285,6 +305,19 @@ export function createApp(): App {
   void preparation.ready.then(() => setTimeout(() => void analysis.refitLibrary().catch((err) => log.warn("analysis", `Beat grid re-fit: ${String(err)}`)), 10_000)).catch(() => undefined);
   const playlists = new PlaylistStore(platform.playlists, (err) => log.warn("library", `Playlist storage: ${String(err)}`));
   void playlists.load();
+  const collections = new CollectionStore(platform.collections, (err) => log.warn("library", `Collection storage: ${String(err)}`));
+  void collections.load();
+  const trackIntelligence = new TrackIntelligenceStore(platform.trackIntelligence, (err) => log.warn("library", `Track intelligence storage: ${String(err)}`));
+  void trackIntelligence.load();
+  const resolvedIntelligence = new ResolvedTrackIntelligenceService({ library, preparation, intelligence: trackIntelligence });
+  const legacyIntelligence = new LegacyIntelligenceReviewService({ library, preparation, intelligence: trackIntelligence, resolved: resolvedIntelligence });
+  const assistant = new AssistantService({ library, intel: trackIntelligence, collections, playlists, docs: withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.assistant.docs.")), bridge: platform.ai, isPlaying: () => engine.getState().decks.some((d) => d.playing), onError: (err) => log.warn("library", `AI assistant storage: ${String(err)}`) });
+  void assistant.load();
+  const events = new EventService(withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.events.docs.")),
+    { tracks: () => library.getState().tracks, byRef: (r) => library.getByRef(r), intel: () => trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref), collections: () => collections.getState().collections, playlists: () => playlists.getState().playlists },
+    { get: () => { try { return localStorage.getItem("dbdj.events.active.v1"); } catch { return null; } }, set: (v) => { try { localStorage.setItem("dbdj.events.active.v1", v); } catch { /* ignore */ } } },
+    (err) => log.warn("library", `Event storage: ${String(err)}`));
+  const eventsLoaded = events.load();
   const stems = new StemService(engine, audio, log, platform.kind === "desktop" ? (window.dbdjDesktop?.stems ?? null) : null);
   stems.setDeferral(deferBackground);
   const production = new ProductionStudio(audio, platform, stems);
@@ -481,7 +514,8 @@ export function createApp(): App {
     },
     log: (level, message) => log[level]("setstudio", message),
   });
-  const setStudio = new SetStudioService({ library, preparation, playlists, store: sets, intel: libraryIntel, engine, autoDJ, preview,
+  const setStudio = new SetStudioService({ library, preparation, playlists, store: sets, intel: libraryIntel, resolved: resolvedIntelligence, trackIntelligence,
+    eventEligibility: (eventId, ref) => events.eligibility(eventId, ref), compareEventSnapshot: (snapshot) => events.compareStageSnapshot(snapshot), engine, autoDJ, preview,
     play: (deck, on) => { if (engine.getState().decks[deck]?.playing !== on) bus.send(`deck${deck + 1}.play`, 1, "system"); },
     send: (action, value) => bus.send(action, value, "system"),
     saveText: (name, text, ext) => platform.saveTextFile(name, text, ext), pickText: () => platform.pickTextFile(".json,application/json"),
@@ -917,8 +951,22 @@ export function createApp(): App {
   window.addEventListener("error", (e) => log.error("ui", e.message));
   window.addEventListener("unhandledrejection", (e) => log.error("ui", `Unhandled: ${String(e.reason)}`));
   window.addEventListener("beforeunload", () => controllers.shutdown());
-  window.addEventListener("beforeunload", () => { autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { void playlists.flush(); void preparation.flush(); } });
+  const kvOf = (key: string) => ({ get: () => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(key, v); } catch { /* ignore */ } } });
+  const live = new LiveService({
+    events, env: () => events.env(), collections: () => collections.getState().collections, tagInfo: (id) => trackIntelligence.getState().tags.find((t) => t.id === id),
+    // Read-only snapshot of the decks: loaded track, playing, the engine's own audible routing (fader × crossfader × mute × master) and effective tempo.
+    decks: () => { const s = engine.getState(), master = faderToGain(s.mixer.masterLevel); return s.decks.map((d, i) => ({ deck: i, ref: d.track?.ref ?? null, playing: !!d.playing && !!d.track, outputGain: engine.channelRouting(i).outputGain * master, bpm: d.track ? (engine.getBpm(i) || null) : null, key: d.track?.camelot ?? d.track?.key ?? null, positionSec: engine.getPosition(i) })); },
+    autoDjRunning: () => autoDJ.getState().status !== "OFF",
+  }, kvOf("dbdj.live.session.v1"), kvOf("dbdj.live.prefs.v1"));
+  // The session refers to an event by id, so it can only be validated once the event documents have loaded.
+  void eventsLoaded.then(() => live.load()).catch(() => live.load());
+  // Library write-behind is lowest priority while anything is playing: smaller batches with pauses between them.
+  const anyPlaying = () => engine.getState().decks.some((d) => d.playing);
+  assistant.suggestions.drainBatch = () => (anyPlaying() ? 10 : 100); assistant.suggestions.drainDelay = () => (anyPlaying() ? 60 : 0);
+  // One second is plenty for meaningful-play detection and costs nothing while no session runs.
+  const liveTimer = window.setInterval(() => { if (!document.hidden) live.tick(); }, 1000);
+  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); } });
 
   log.info("app", `Donkey Billabong DJ starting (${platform.kind} mode, ${platform.os})`);
   void audio.start().then(
@@ -946,6 +994,13 @@ export function createApp(): App {
     meters,
     library,
     playlists,
+    collections,
+    trackIntelligence,
+    resolvedIntelligence,
+    legacyIntelligence,
+    assistant,
+    events,
+    live,
     autoDJ,
     analysis,
     preparation,

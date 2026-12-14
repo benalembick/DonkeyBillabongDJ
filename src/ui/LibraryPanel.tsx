@@ -1,26 +1,23 @@
 /**
- * Music browser: Local Library + streaming providers (Spotify, Apple Music).
+ * Lower pane of the app. Two surfaces share it:
+ *  - the Music Library (collections, crates, playlists, history, review) — see ./library/MusicBrowser.tsx;
+ *  - the workspace browser for Mashup Projects, Learn and Audio Sources (Spotify, Apple Music, Audius, converter…).
  * Streaming tracks are browse-only; when a matching local file exists it can be loaded instead.
+ *
+ * Both surfaces stay mounted; switching between them only toggles visibility, so each keeps its state.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { TrackInfo } from "../core/engine/types";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PROVIDER_CAPABILITIES } from "../providers/MusicProvider";
 import { PROVIDER_NAMES, toTrackInfo, type ProviderView } from "../providers/StreamingStore";
 import { summarize } from "../app/matching";
 import { AudiusPane, useAudiusState } from "./AudiusPane";
 import type { ResolutionResult } from "../matching/SmartTrackResolver";
 import type { StreamingProviderId } from "../providers/streamingTypes";
-import { useApp, useEngineState, useLibraryState } from "./context";
-import type { App } from "../app/createApp";
+import { useApp, useEngineState } from "./context";
 import { useFrameStore } from "./hooks";
-import { useStemIndex, useStemProgress } from "./stemHooks";
-import { StemBadge, stemRank } from "./StemBadge";
-import { PreviewArtTile } from "./PreviewArt";
-import { AutoDJQueue, LearnNav, PlaylistActions, PlaylistNav, PlaylistView, TrackDetails, TRACK_REFS } from "./PlaylistPanel";
-import { TrackMenu } from "./TrackMenu";
+import { LearnNav, PlaylistNav } from "./PlaylistPanel";
 import { deckCssLetter } from "./deckTheme";
 import { useWorkspace } from "./workspaceHooks";
-import { compatibility } from "../analysis/discovery";
 import { MashipsView } from "./MashipsPanel";
 import { PracticePanel } from "./PracticePanel";
 import { SpotifyLocalPanel, useSpotifyLocal } from "./SpotifyLocalPanel";
@@ -28,23 +25,20 @@ import { PERMISSION_REMINDER } from "../acquire/providers";
 import { PLAYABLE_STATES, STATE_LABEL } from "../acquire/types";
 import type { StreamingTrack } from "../providers/streamingTypes";
 import { TransitionWorkspace } from "./TransitionWorkspace";
-import { TrackDiscoveryActions } from "./TrackDiscoveryActions";
 import { ManualMashupWizard } from "./ManualMashupWizard";
 import { AudioSourcesWorkspace } from "./AudioSourcesWorkspace";
 import { LearnTabs } from "./LearnTabs";
-import { AddToLibraryIcon } from "./NavIcons";
 import { TrainingWorkspace } from "./TrainingWorkspace";
 import { TeachLoopWorkspace } from "./TeachLoopWorkspace";
+import { MusicBrowser } from "./library/MusicBrowser";
+import { fmtDuration } from "./library/TrackBrowser";
 
-type Source = "local" | "audius" | "playlist" | "practice" | "transitions" | "training" | "teachloop" | "auto-mashups" | "manual-mashups" | "queue" | "spotify-local" | "converter" | "recorder" | StreamingProviderId;
+/** Workspace-browser sources. The Music Library surface has its own navigation. */
+type Source = "audius" | "practice" | "transitions" | "training" | "teachloop" | "auto-mashups" | "manual-mashups" | "spotify-local" | "converter" | "recorder" | StreamingProviderId;
 /** "transitions", "training" and "teachloop" open those Learn pages directly (they are not section homes). */
 export type MainBrowserArea = "collections" | "playlists" | "mashups" | "practice" | "streaming" | "transitions" | "training" | "teachloop";
-
-function fmtDuration(ms?: number): string {
-  if (!ms) return "—";
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+type WorkspaceArea = "mashups" | "practice" | "streaming";
+const isWorkspaceArea = (a: MainBrowserArea | undefined): a is WorkspaceArea => a === "mashups" || a === "practice" || a === "streaming";
 
 function useStreamingState() {
   const { streaming } = useApp();
@@ -54,74 +48,22 @@ function useStreamingState() {
   );
 }
 
-/** Deck to use for "load" shortcuts: the first deck that isn't playing. */
-/**
- * One engine value as a primitive, re-rendering only when it changes — not on every engine
- * update (library rows mustn't re-render while a deck plays).
- */
-function useEngineValue<T extends string | number | null>(read: (s: ReturnType<App["engine"]["getState"]>) => T): T {
-  const { engine } = useApp();
-  return useFrameStore(useCallback((cb) => engine.on("state", cb), [engine]), () => read(engine.getState()));
-}
-
-function useFreeDeck(): number | null {
-  return useEngineValue((s) => {
-    const i = s.decks.findIndex((d) => !d.playing);
-    return i >= 0 ? i : null;
-  });
-}
-
-/** "10" = deck A playing, deck B not. */
-const usePlayingFlags = () => useEngineValue((s) => s.decks.map((d) => (d.playing ? "1" : "0")).join(""));
-/** Track ref loaded on each deck, NUL-separated ("" = empty deck); changes only when a deck loads/unloads. */
-const useLoadedRefs = () => useEngineValue((s) => s.decks.map((d) => d.track?.ref ?? "").join("\0"));
-
-type LocalCollection = "all" | "recent" | "rated";
-
 export function LibraryPanel({ navigation, onNavigateArea, expanded = false, onToggleExpanded }: { navigation?: { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }; onNavigateArea?: (area: MainBrowserArea) => void; expanded?: boolean; onToggleExpanded?: () => void }) {
-  const app = useApp();
   const navRef = useRef<HTMLElement>(null);
-  const [source, setSource] = useState<Source>(() => {
-    try {
-      const saved = localStorage.getItem("dbdj.ui.librarySource");
-      return (saved === "maships" ? "auto-mashups" : saved as Source) || "local";
-    } catch {
-      return "local";
-    }
-  });
-  const [collection, setCollection] = useState<LocalCollection>("all");
-  const [playlistId, setPlaylistId] = useState<string | null>(null);
-  const [playlistManagerOpen, setPlaylistManagerOpen] = useState(false);
-  const [home, setHome] = useState<MainBrowserArea | null>(navigation?.area ?? null);
-  /** True when "Your Playlists" (not the PLAYLISTS heading itself) opened the playlists home: show just the grid, not the Auto DJ/Downloads/Mashups/Create tiles. */
-  const [playlistsGridOnly, setPlaylistsGridOnly] = useState(false);
+  /** Which workspace source is open; `null` = the Music Library surface. */
+  const [source, setSource] = useState<Source | null>(() => navigation?.area === "transitions" || navigation?.area === "training" || navigation?.area === "teachloop" ? navigation.area : null);
+  const [home, setHome] = useState<WorkspaceArea | null>(isWorkspaceArea(navigation?.area) ? navigation!.area as WorkspaceArea : null);
   const [practiceView, setPracticeView] = useState<"practice" | "history">("practice");
   const [creatingMashup, setCreatingMashup] = useState(false);
-  useEffect(() => { const show = () => setCreatingMashup(true); window.addEventListener("dbdj:create-mashup", show); return () => window.removeEventListener("dbdj:create-mashup", show); }, []);
-  const openPlaylist = (id: string) => { setHome(null); setPlaylistId(id); setSource("playlist"); };
-  const openQueue = () => { setHome(null); setSource("queue"); };
   const [spotifyLocalJob, setSpotifyLocalJob] = useState<string | null>(null);
+  useEffect(() => { const show = () => setCreatingMashup(true); window.addEventListener("dbdj:create-mashup", show); return () => window.removeEventListener("dbdj:create-mashup", show); }, []);
+  /** Back to the Music Library surface, optionally opening a playlist there (e.g. from Spotify → Local). */
+  const toLibrary = useCallback((open?: { kind: "playlist"; id: string }) => {
+    setHome(null); setSource(null);
+    if (open) window.dispatchEvent(new CustomEvent("dbdj:library-open", { detail: open }));
+  }, []);
   const openSpotifyLocal = (jobId: string | null = null) => { setHome(null); setSpotifyLocalJob(jobId); setSource("spotify-local"); };
   const openMaships = (kind: "auto" | "manual") => { setHome(null); setSource(kind === "manual" ? "manual-mashups" : "auto-mashups"); };
-  /** The same pinned "Downloads"/"Mashups" playlists the PLAYLISTS home tiles open (imported/downloaded tracks; rendered mashup files) — created on first visit if they don't exist yet. */
-  const openNamedPlaylist = (name: string, existing?: string) => {
-    const list = app.playlists.getState().playlists;
-    const p = (existing ? list.find((pl) => pl.id === existing) : undefined) ?? list.find((pl) => pl.name === name) ?? app.playlists.create(name);
-    openPlaylist(p.id);
-  };
-  const openDownloadsPlaylist = () => openNamedPlaylist("Downloads", app.spotifyLocal.downloadsJob()?.playlistId);
-  const openMashupsPlaylist = () => openNamedPlaylist("Mashups");
-  const playlistsState = useFrameStore(useCallback((cb) => app.playlists.on("change", cb), [app.playlists]), () => app.playlists.getState());
-  const downloadsPlaylistId = playlistsState.playlists.find((p) => p.id === app.spotifyLocal.downloadsJob()?.playlistId)?.id ?? playlistsState.playlists.find((p) => p.name === "Downloads")?.id;
-  const mashupsPlaylistId = playlistsState.playlists.find((p) => p.name === "Mashups")?.id;
-  /** Which pinned PLAYLISTS sub-item (not the section heading) is currently open, so exactly one lights up. */
-  const playlistsSelected: "your" | "queue" | "downloads" | "mashups" | null =
-    home === "playlists" && playlistsGridOnly && !playlistManagerOpen ? "your"
-    : !home && source === "queue" ? "queue"
-    : !home && source === "playlist" && playlistId != null && playlistId === downloadsPlaylistId ? "downloads"
-    : !home && source === "playlist" && playlistId != null && playlistId === mashupsPlaylistId ? "mashups"
-    : null;
-  const lib = useLibraryState();
   const streams = useStreamingState();
   const audiusState = useAudiusState();
   /** Connection status on the right of a streaming item (text, so it doesn't rely on colour). */
@@ -130,525 +72,71 @@ export function LibraryPanel({ navigation, onNavigateArea, expanded = false, onT
     : v.status?.configured ? <span className="count nav-status" title="Set up, not signed in">◐ sign in</span>
     : <span className="count nav-status" title="Not set up">○ off</span>;
   const label = (icon: string, text: string) => <span><span className="nav-icon" aria-hidden>{icon}</span>{text}</span>;
-  const choose = (s: Source, c?: LocalCollection) => {
-    setSource(s);
-    if (c) setCollection(c);
-    try {
-      localStorage.setItem("dbdj.ui.librarySource", s);
-    } catch {
-      /* ignore */
-    }
-  };
-  const recent = lib.tracks.filter((t) => t.addedAt && Date.now() - t.addedAt < 30 * 86400_000).length;
-  const rated = lib.tracks.filter((t) => (t.rating ?? 0) > 0).length;
-  useEffect(() => { if (navigation) { if (navigation.area === "transitions" || navigation.area === "training" || navigation.area === "teachloop") { setHome(null); setSource(navigation.area); } else if (navigation.open === "all-tracks") { setHome(null); choose("local", "all"); } else if (navigation.open === "learn-practice" || navigation.open === "learn-history") { setHome(null); setPracticeView(navigation.open === "learn-practice" ? "practice" : "history"); choose("practice"); } else setHome(navigation.area); } }, [navigation]);
+  const choose = (s: Source) => setSource(s);
+  useEffect(() => {
+    if (!navigation) return;
+    const a = navigation.area;
+    if (a === "transitions" || a === "training" || a === "teachloop") { setHome(null); setSource(a); }
+    else if (isWorkspaceArea(a)) { setHome(a); }
+    else if (navigation.open === "learn-practice" || navigation.open === "learn-history") { setHome(null); setPracticeView(navigation.open === "learn-practice" ? "practice" : "history"); choose("practice"); }
+    else toLibrary();
+  }, [navigation, toLibrary]);
   useLayoutEffect(() => {
     if (!navigation) return;
-    const nav=navRef.current,area=navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"?"practice":navigation.area;
-    const start=nav?.querySelector<HTMLElement>(`[data-nav-area="${area}"]`),end=nav?.querySelector<HTMLElement>(`[data-nav-end="${area}"]`)??start;
-    if(!nav||!start||!end)return;
-    const navBox=nav.getBoundingClientRect(),startBox=start.getBoundingClientRect(),endBox=end.getBoundingClientRect();
-    const top=startBox.top-navBox.top+nav.scrollTop,bottom=endBox.bottom-navBox.top+nav.scrollTop,sectionHeight=bottom-top,room=nav.clientHeight-8;
-    nav.scrollTop=sectionHeight<=room?Math.max(0,Math.min(top-4,bottom-nav.clientHeight+4)):Math.max(0,top-4);
+    const nav = navRef.current, area = navigation.area === "transitions" || navigation.area === "training" || navigation.area === "teachloop" ? "practice" : navigation.area;
+    const start = nav?.querySelector<HTMLElement>(`[data-nav-area="${area}"]`), end = nav?.querySelector<HTMLElement>(`[data-nav-end="${area}"]`) ?? start;
+    if (!nav || !start || !end) return;
+    const navBox = nav.getBoundingClientRect(), startBox = start.getBoundingClientRect(), endBox = end.getBoundingClientRect();
+    const top = startBox.top - navBox.top + nav.scrollTop, bottom = endBox.bottom - navBox.top + nav.scrollTop, sectionHeight = bottom - top, room = nav.clientHeight - 8;
+    nav.scrollTop = sectionHeight <= room ? Math.max(0, Math.min(top - 4, bottom - nav.clientHeight + 4)) : Math.max(0, top - 4);
   }, [navigation?.area, navigation?.id]);
-  const open = (s: Source, c?: LocalCollection) => { setHome(null); choose(s, c); };
-  const activeArea: MainBrowserArea = home ?? (source === "local" ? "collections" : source === "playlist" || source === "queue" || source === "spotify-local" ? "playlists" : source === "auto-mashups" || source === "manual-mashups" ? "mashups" : source === "practice" || source === "transitions" || source === "training" || source === "teachloop" ? "practice" : "streaming");
-  const item = (s: Source, label: React.ReactNode, c?: LocalCollection, navEnd?: MainBrowserArea) => (
-    <button data-source={c ? `local-${c}` : s} data-nav-end={navEnd} className={!home && source === s && (!c || collection === c) ? "active" : ""} onClick={() => open(s, c)}>
+  const open = (s: Source) => { setHome(null); choose(s); };
+  const workspace = home !== null || source !== null;
+  const activeArea: WorkspaceArea = home ?? (source === "auto-mashups" || source === "manual-mashups" ? "mashups" : source === "practice" || source === "transitions" || source === "training" || source === "teachloop" ? "practice" : "streaming");
+  const item = (s: Source, label: React.ReactNode, navEnd?: WorkspaceArea) => (
+    <button data-source={s} data-nav-end={navEnd} className={!home && source === s ? "active" : ""} onClick={() => open(s)}>
       {label}
     </button>
   );
   return (
-    <div className="browser header-navigation">
-      <nav className="browser-sources" ref={navRef}>
-        <button data-nav-area="collections" className={`browser-heading browser-section-link${activeArea === "collections" ? " active" : ""}`} title={onToggleExpanded ? `${expanded ? "Show decks" : "Expand library"} (double-click)` : undefined} onClick={() => { setHome("collections"); onNavigateArea?.("collections"); }} onDoubleClick={onToggleExpanded}>COLLECTION <span>›</span></button>
-        {item("local", <><span><span className="nav-icon" aria-hidden>♫</span>All Tracks</span><span className="count">{lib.tracks.length}</span></>, "all")}
-        {item("local", <><span><span className="nav-icon" aria-hidden>⏱</span>Recently Added</span><span className="count">{recent}</span></>, "recent")}
-        {item("local", <><span><span className="nav-icon" aria-hidden>★</span>Top Rated</span><span className="count">{rated}</span></>, "rated", "collections")}
-        <PlaylistNav mashipsSelected={!home && source === "manual-mashups" ? "manual" : !home && source === "auto-mashups" ? "auto" : null} playlistsSelected={playlistsSelected} activeArea={activeArea === "playlists" || activeArea === "mashups" || activeArea === "practice" ? activeArea : null} onMaships={openMaships} onQueue={openQueue} onArea={(area) => { setPlaylistManagerOpen(false); setPlaylistsGridOnly(false); setHome(area); onNavigateArea?.(area); }} onManage={() => { setPlaylistManagerOpen(true); setPlaylistsGridOnly(false); setHome("playlists"); onNavigateArea?.("playlists"); }} onDownloads={openDownloadsPlaylist} onMashups={openMashupsPlaylist} onYourPlaylists={() => { setPlaylistManagerOpen(false); setPlaylistsGridOnly(true); setHome("playlists"); onNavigateArea?.("playlists"); }} />
-        <button data-nav-area="streaming" className={`browser-heading browser-section-link${activeArea === "streaming" ? " active" : ""}`} onClick={() => { setHome("streaming"); onNavigateArea?.("streaming"); }}>AUDIO SOURCES <span>›</span></button>
-        {item("spotify", <>{label("◉", "Spotify")}{status(streams.spotify)}</>)}
-        {item("spotify-local", <>{label("⇄", "Spotify → Local")}</>)}
-        {item("apple-music", <>{label("♪", "Apple Music")}{status(streams["apple-music"])}</>)}
-        {item("audius", <>{label("◎", "Audius")}<span className={`count nav-status${audiusState.connection === "ok" ? " on" : ""}`} title={audiusState.connection === "error" ? "Can't reach Audius" : "Free streaming"}>{audiusState.connection === "ok" ? "● free" : audiusState.connection === "error" ? "▲ offline" : "○ free"}</span></>)}
-        {item("converter", <>{label("⇩", "High Speed Converter")}</>)}
-        {item("recorder", <>{label("●", "App Recorder")}</>, undefined, "streaming")}
-        <LearnNav learnSelected={!home && (source === "transitions" || source === "training" || source === "teachloop") ? source : !home && source === "practice" ? practiceView : null} activeArea={activeArea === "playlists" || activeArea === "mashups" || activeArea === "practice" ? activeArea : null} onArea={(area) => { setPlaylistManagerOpen(false); setPlaylistsGridOnly(false); setHome(area); onNavigateArea?.(area); }} onLearn={(view) => { if (view === "training" || view === "teachloop") window.dispatchEvent(new CustomEvent("dbdj:navigate", { detail: view })); else if (view === "transitions") { open("transitions"); onNavigateArea?.("transitions"); } else { setPracticeView(view); open("practice"); } }} />
-      </nav>
-      <div className="browser-body">
-        {home ? <SectionHome area={home} open={open} openPlaylist={(id) => { setPlaylistManagerOpen(false); setHome(null); openPlaylist(id); }} openPractice={(view) => { setPracticeView(view); open("practice"); }} managingPlaylists={playlistManagerOpen} setManagingPlaylists={setPlaylistManagerOpen} playlistsGridOnly={playlistsGridOnly} /> : source === "playlist" ? <PlaylistView id={playlistId ?? ""} onOpen={openPlaylist} onQueue={openQueue} onOpenSpotifyLocal={openSpotifyLocal} /> : source === "spotify-local" ? <SpotifyLocalPanel jobId={spotifyLocalJob} onOpenPlaylist={openPlaylist} /> : source === "practice" ? <div className="learn-area"><LearnTabs active={practiceView} /><div className="learn-area-body"><PracticePanel key={practiceView} initialView={practiceView} /></div></div> : source === "transitions" ? <div className="learn-area"><LearnTabs active="transitions" /><div className="learn-area-body"><TransitionWorkspace /></div></div> : source === "training" ? <div className="learn-area"><LearnTabs active="training" /><div className="learn-area-body"><TrainingWorkspace /></div></div> : source === "teachloop" ? <div className="learn-area"><LearnTabs active="teachloop" /><div className="learn-area-body"><TeachLoopWorkspace /></div></div> : source === "auto-mashups" ? <MashipsView kind="auto" /> : source === "manual-mashups" ? <MashipsView kind="manual" /> : source === "queue" ? <AutoDJQueue /> : source === "local" ? <LocalView collection={collection} /> : source === "audius" ? <AudiusPane /> : source === "converter" || source === "recorder" ? <AudioSourcesWorkspace mode={source} /> : <ProviderPane id={source} onPrepare={() => openSpotifyLocal(null)} />}
+    <>
+      <div className="library-surface" hidden={workspace}>
+        <MusicBrowser onOpenSpotifyLocal={(job) => openSpotifyLocal(job)} onToggleExpanded={onToggleExpanded} expanded={expanded} />
       </div>
-      {creatingMashup && <ManualMashupWizard onClose={() => setCreatingMashup(false)} />}
-    </div>
+      <div className="library-surface workspace-surface" hidden={!workspace}>
+        <div className="browser header-navigation workspace-browser">
+          <nav className="browser-sources" ref={navRef}>
+            <PlaylistNav showPlaylists={false} mashipsSelected={!home && source === "manual-mashups" ? "manual" : !home && source === "auto-mashups" ? "auto" : null} playlistsSelected={null} activeArea={activeArea === "mashups" || activeArea === "practice" ? activeArea : null} onMaships={openMaships} onQueue={() => toLibrary()} onArea={(area) => { setHome(area as WorkspaceArea); onNavigateArea?.(area); }} onManage={() => toLibrary()} onDownloads={() => toLibrary()} onMashups={() => toLibrary()} onYourPlaylists={() => toLibrary()} />
+            <button data-nav-area="streaming" className={`browser-heading browser-section-link${activeArea === "streaming" ? " active" : ""}`} onClick={() => { setHome("streaming"); onNavigateArea?.("streaming"); }}>AUDIO SOURCES <span>›</span></button>
+            {item("spotify", <>{label("◉", "Spotify")}{status(streams.spotify)}</>)}
+            {item("spotify-local", <>{label("⇄", "Spotify → Local")}</>)}
+            {item("apple-music", <>{label("♪", "Apple Music")}{status(streams["apple-music"])}</>)}
+            {item("audius", <>{label("◎", "Audius")}<span className={`count nav-status${audiusState.connection === "ok" ? " on" : ""}`} title={audiusState.connection === "error" ? "Can't reach Audius" : "Free streaming"}>{audiusState.connection === "ok" ? "● free" : audiusState.connection === "error" ? "▲ offline" : "○ free"}</span></>)}
+            {item("converter", <>{label("⇩", "High Speed Converter")}</>)}
+            {item("recorder", <>{label("●", "App Recorder")}</>, "streaming")}
+            <LearnNav learnSelected={!home && (source === "transitions" || source === "training" || source === "teachloop") ? source : !home && source === "practice" ? practiceView : null} activeArea={activeArea === "mashups" || activeArea === "practice" ? activeArea : null} onArea={(area) => { setHome(area as WorkspaceArea); onNavigateArea?.(area); }} onLearn={(view) => { if (view === "training" || view === "teachloop") window.dispatchEvent(new CustomEvent("dbdj:navigate", { detail: view })); else if (view === "transitions") { open("transitions"); onNavigateArea?.("transitions"); } else { setPracticeView(view); open("practice"); } }} />
+          </nav>
+          <div className="browser-body">
+            {home ? <SectionHome area={home} open={open} openPractice={(view) => { setPracticeView(view); open("practice"); }} /> : source === "spotify-local" ? <SpotifyLocalPanel jobId={spotifyLocalJob} onOpenPlaylist={(id) => toLibrary({ kind: "playlist", id })} /> : source === "practice" ? <div className="learn-area"><LearnTabs active={practiceView} /><div className="learn-area-body"><PracticePanel key={practiceView} initialView={practiceView} /></div></div> : source === "transitions" ? <div className="learn-area"><LearnTabs active="transitions" /><div className="learn-area-body"><TransitionWorkspace /></div></div> : source === "training" ? <div className="learn-area"><LearnTabs active="training" /><div className="learn-area-body"><TrainingWorkspace /></div></div> : source === "teachloop" ? <div className="learn-area"><LearnTabs active="teachloop" /><div className="learn-area-body"><TeachLoopWorkspace /></div></div> : source === "auto-mashups" ? <MashipsView kind="auto" /> : source === "manual-mashups" ? <MashipsView kind="manual" /> : source === "audius" ? <AudiusPane /> : source === "converter" || source === "recorder" ? <AudioSourcesWorkspace mode={source} /> : source ? <ProviderPane id={source} onPrepare={() => openSpotifyLocal(null)} /> : null}
+          </div>
+          {creatingMashup && <ManualMashupWizard onClose={() => setCreatingMashup(false)} />}
+        </div>
+      </div>
+    </>
   );
 }
 
-function SectionHome({ area, open, openPlaylist, openPractice, managingPlaylists, setManagingPlaylists, playlistsGridOnly }: { area: MainBrowserArea; open: (s: Source, c?: LocalCollection) => void; openPlaylist: (id: string) => void; openPractice: (view: "practice" | "history") => void; managingPlaylists: boolean; setManagingPlaylists: (open: boolean) => void; playlistsGridOnly?: boolean }) {
-  const app = useApp(), lib = useLibraryState();
-  const playlists = useFrameStore(useCallback((cb) => app.playlists.on("change", cb), [app.playlists]), () => app.playlists.getState());
+function SectionHome({ area, open, openPractice }: { area: WorkspaceArea; open: (s: Source) => void; openPractice: (view: "practice" | "history") => void }) {
+  const app = useApp();
   const mashups = useFrameStore(useCallback((cb) => app.liveMashup.on("change", cb), [app.liveMashup]), () => app.liveMashup.getState());
   const practice = useFrameStore(useCallback((cb) => app.practice.on("change", cb), [app.practice]), () => app.practice.getState());
   const streams = useStreamingState(), audius = useAudiusState();
-  const [playlistQuery, setPlaylistQuery] = useState("");
-  const recent=lib.tracks.filter(t=>t.addedAt&&Date.now()-t.addedAt<30*86400_000).length,rated=lib.tracks.filter(t=>(t.rating??0)>0).length;
-  const Tile=({icon,title,detail,onClick,accent,featured=false}:{icon:string;title:string;detail:string;onClick:()=>void;accent?:string;featured?:boolean})=><button className={`nav-tile${featured ? " featured" : ""}`} onClick={onClick} style={{["--tile-accent" as string]:accent}}><span className="nav-tile-icon">{icon}</span><span><b>{title}</b><small>{detail}</small></span><i>›</i></button>;
-  let title="COLLECTIONS",tiles:React.ReactNode;
-  if(area==="collections")tiles=<><Tile icon="♫" title="All Tracks" detail={`${lib.tracks.length} tracks`} onClick={()=>open("local","all")}/><Tile icon="◷" title="Recently Added" detail={`${recent} tracks from the last 30 days`} onClick={()=>open("local","recent")}/><Tile icon="★" title="Top Rated" detail={`${rated} tracks with a star rating`} onClick={()=>open("local","rated")}/></>;
-  else if(area==="playlists"){
-    title="PLAYLISTS";
-    const downloadsId=app.spotifyLocal.downloadsJob()?.playlistId;
-    const downloads=playlists.playlists.find(p=>p.id===downloadsId)??playlists.playlists.find(p=>p.name==="Downloads");
-    const mashupList=playlists.playlists.find(p=>p.name==="Mashups");
-    const pinned=new Set([downloads?.id,mashupList?.id]);
-    const openNamed=(name:string,current:typeof downloads)=>{const p=current??app.playlists.create(name);openPlaylist(p.id);};
-    const q=playlistQuery.trim().toLocaleLowerCase();
-    const matches=(name:string)=>!q||name.toLocaleLowerCase().includes(q);
-    const standard=playlists.playlists.filter(p=>!pinned.has(p.id)&&matches(p.name));
-    const matchingCount=playlists.playlists.filter(p=>matches(p.name)).length;
-    tiles=<div className="playlist-home-groups">
-      <div className="playlist-home-search"><input className="search-input" aria-label="Search playlists" placeholder="Search playlists…" value={playlistQuery} onChange={e=>setPlaylistQuery(e.target.value)}/><span className="hint">{matchingCount} of {playlists.playlists.length} playlists</span></div>
-      {!playlistsGridOnly && <div className="playlist-featured-tiles" aria-label="Playlist tools">
-        <Tile featured icon="↝" title="Auto DJ" detail="Open and manage the playback queue" onClick={()=>open("queue")} accent="#39dca0"/>
-        {matches(downloads?.name??"Downloads")&&<Tile featured icon="⇩" title="Downloads" detail={`${downloads?.refs.length??0} tracks · imported and downloaded music`} onClick={()=>openNamed("Downloads",downloads)} accent="#4ca8ff"/>}
-        {matches(mashupList?.name??"Mashups")&&<Tile featured icon="⚡" title="Mashups" detail={`${mashupList?.refs.length??0} tracks · rendered mashups`} onClick={()=>openNamed("Mashups",mashupList)} accent="#ff9f43"/>}
-        <Tile featured icon="＋" title="Create New Playlist" detail="Create an empty playlist, then add tracks" onClick={()=>{const p=app.playlists.create("New Playlist");openPlaylist(p.id)}} accent="#39dca0"/>
-      </div>}
-      <div className="playlist-standard-heading"><b>YOUR PLAYLISTS</b><span>{standard.length} playlist{standard.length===1?"":"s"}</span></div>
-      <div className="nav-tiles playlist-standard-tiles">
-        {standard.map(p=><Tile key={p.id} icon="▤" title={p.name} detail={`${p.refs.length} tracks`} onClick={()=>openPlaylist(p.id)} accent="#4ca8ff"/>)}
-        {!standard.length&&<div className="playlist-home-empty">{q?"No playlists match your search.":"No playlists yet. Use Create New Playlist above to build your first set."}</div>}
-      </div>
-    </div>;
-  }
-  else if(area==="mashups"){title="MASHUP PROJECTS";tiles=<><Tile icon="＋" title="Create New Mashup" detail="Choose two tracks and build a manual mashup step by step" onClick={()=>window.dispatchEvent(new Event("dbdj:create-mashup"))} accent="#39dca0" featured/><Tile icon="⚡" title="Auto Mashups" detail={`${mashups.recipes.filter(r=>!r.manual).length} saved projects`} onClick={()=>open("auto-mashups")} accent="#ff9f43"/><Tile icon="🎚" title="Manual Mashups" detail={`${mashups.recipes.filter(r=>!!r.manual).length} saved deck setups`} onClick={()=>open("manual-mashups")} accent="#d16cff"/></>}
-  else if(area==="practice"){title="LEARN";tiles=<><Tile icon="⇄" title="Transition Guides" detail="Plan and rehearse transitions using both tracks' beat grids, phrases, energy and vocals" onClick={()=>open("transitions")} accent="#ff6bd6"/><Tile icon="◇" title="DJ Training Curriculum" detail="Seven guided lessons, from beatmatching to effects transitions" onClick={()=>window.dispatchEvent(new CustomEvent("dbdj:navigate",{detail:"training"}))} accent="#ffd166"/><Tile icon="🎓" title="Teach Me: Live Looping" detail="Hands-on lessons in the real Looper engine — no microphone needed" onClick={()=>window.dispatchEvent(new CustomEvent("dbdj:navigate",{detail:"teachloop"}))} accent="#ff9f43"/><Tile icon="▶" title="Start or Continue Practice" detail="Choose difficulty and begin a mixing challenge" onClick={()=>openPractice("practice")} accent="#39dca0"/><Tile icon="↗" title="Practice History" detail={`${practice.history.length} sessions · review your progress`} onClick={()=>openPractice("history")} accent="#4ca8ff"/></>}
-  else {title="AUDIO SOURCES";tiles=<><Tile icon="◉" title="Spotify" detail={streams.spotify.status?.connected?"Connected":"Browse and configure Spotify"} onClick={()=>open("spotify")} accent="#1ed760"/><Tile icon="♪" title="Apple Music" detail={streams["apple-music"].status?.connected?"Connected":"Browse and configure Apple Music"} onClick={()=>open("apple-music")} accent="#fa586a"/><Tile icon="●" title="Audius" detail={audius.connection==="ok"?"Connected · free streaming":"Free music discovery"} onClick={()=>open("audius")} accent="#8b5cf6"/><Tile icon="⇩" title="High Speed Converter" detail="Convert local audio and import it into your library" onClick={()=>open("converter")} accent="#39dca0"/><Tile icon="●" title="App Recorder" detail="Record permitted Vivaldi audio as MP3 or WAV" onClick={()=>open("recorder")} accent="#4ca8ff"/></>}
-  const subtitle = managingPlaylists && area === "playlists" ? "Rename, duplicate or remove playlists" : playlistsGridOnly && area === "playlists" ? "Your saved playlists" : "Choose where you want to go";
-  return <div className={`section-home${area === "playlists" ? " playlist-home" : ""}`}><div className="section-home-title"><b>{title}</b><span>{subtitle}</span>{area === "playlists" && <button className={`playlist-manage-button${managingPlaylists ? " active" : ""}`} title={managingPlaylists ? "Back to playlist tiles" : "Manage playlists"} aria-label={managingPlaylists ? "Back to playlist tiles" : "Manage playlists"} onClick={()=>setManagingPlaylists(!managingPlaylists)}><span aria-hidden>{managingPlaylists ? "←" : "✎"}</span> {managingPlaylists ? "Done" : "Manage"}</button>}</div>{area === "playlists" && managingPlaylists ? <PlaylistManagement onOpen={openPlaylist}/> : area === "playlists" ? tiles : <div className="nav-tiles">{tiles}</div>}</div>;
-}
-
-function PlaylistManagement({ onOpen }: { onOpen: (id: string) => void }) {
-  const app=useApp(), state=useFrameStore(useCallback((cb)=>app.playlists.on("change",cb),[app.playlists]),()=>app.playlists.getState()), lib=useLibraryState();
-  const [query,setQuery]=useState(""),[renaming,setRenaming]=useState<string|null>(null),[name,setName]=useState(""),[deleting,setDeleting]=useState<string|null>(null);
-  const visible=state.playlists.filter(p=>p.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  return <section className="playlist-manager" aria-label="Playlist management">
-    <div className="playlist-manager-tools"><input autoFocus className="search-input" aria-label="Search playlists to manage" placeholder="Search playlists…" value={query} onChange={e=>setQuery(e.target.value)}/><button className="primary" onClick={()=>{const p=app.playlists.create("New Playlist");onOpen(p.id)}}>＋ Create playlist</button><span className="hint">{visible.length} of {state.playlists.length} playlists</span></div>
-    <div className="playlist-manager-list">
-      {visible.map(p=>{const duration=p.refs.reduce((total,ref)=>total+(lib.tracks.find(t=>t.ref===ref)?.durationMs??0),0);return <div className="playlist-manager-row" key={p.id}>
-        <span className="playlist-manager-icon" aria-hidden>▤</span>
-        <div className="playlist-manager-name">{renaming===p.id?<form onSubmit={e=>{e.preventDefault();app.playlists.rename(p.id,name);setRenaming(null)}}><input autoFocus aria-label={`Rename ${p.name}`} value={name} onChange={e=>setName(e.target.value)}/><button className="primary">Save</button><button type="button" onClick={()=>setRenaming(null)}>Cancel</button></form>:<><b>{p.name}</b><small>{p.refs.length} tracks · {fmtDuration(duration)}</small></>}</div>
-        <div className="playlist-manager-actions"><button onClick={()=>onOpen(p.id)}>Open</button><button onClick={()=>{setRenaming(p.id);setName(p.name)}}>Rename</button><button onClick={()=>app.playlists.duplicate(p.id)}>Duplicate</button><button className="danger" onClick={()=>setDeleting(p.id)}>Delete</button></div>
-        {deleting===p.id&&<div className="playlist-delete-confirm" role="alert"><strong>Delete “{p.name}”?</strong><span>Tracks and audio files stay in the library.</span><button className="danger delete-confirm-action" onClick={()=>{void app.playlists.remove(p.id);setDeleting(null)}}>🗑 Delete playlist</button><button className="cancel prominent-cancel" onClick={()=>setDeleting(null)}>✕ Cancel — keep playlist</button></div>}
-      </div>})}
-      {!visible.length&&<div className="playlist-home-empty">{state.playlists.length?"No playlists match your search.":"No playlists yet. Create one to get started."}</div>}
-    </div>
-  </section>;
-}
-
-// ─────────────────────────────── Local ───────────────────────────────
-
-type SortKey = "title" | "artist" | "album" | "genre" | "bpm" | "key" | "camelot" | "energy" | "durationMs" | "rating" | "addedAt" | "stems";
-const COLUMNS: { key: SortKey | null; label: string; cls?: string }[] = [
-  { key: null, label: "", cls: "col-art" },
-  { key: "title", label: "Title" },
-  { key: "artist", label: "Artist" },
-  { key: "album", label: "Album" },
-  { key: "genre", label: "Genre" },
-  { key: "bpm", label: "BPM", cls: "num" },
-  { key: "key", label: "Key" },
-  { key: "camelot", label: "Camelot" },
-  { key: "energy", label: "Energy", cls: "num" },
-  { key: null, label: "Match", cls: "num" },
-  { key: "durationMs", label: "Time", cls: "num" },
-  { key: "rating", label: "Rating" },
-  { key: null, label: "Source" },
-  { key: "stems", label: "Stems" },
-  { key: "addedAt", label: "Added" },
-  { key: null, label: "Load" },
-];
-
-function Stars({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  return (
-    <span className="stars" onClick={(e) => e.stopPropagation()}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} className={n <= value ? "on" : ""} onClick={() => onChange(n === value ? 0 : n)} aria-label={`${n} stars`}>
-          ★
-        </button>
-      ))}
-    </span>
-  );
-}
-
-/** Sorting 20,000 titles: one shared collator is far faster than localeCompare with options. */
-const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-const ROW_OVERSCAN = 12;
-
-interface RowHandlers {
-  click: (t: TrackInfo, e: React.MouseEvent) => void;
-  doubleClick: (t: TrackInfo) => void;
-  dragStart: (t: TrackInfo, e: React.DragEvent) => void;
-  contextMenu: (t: TrackInfo, e: React.MouseEvent) => void;
-  rate: (t: TrackInfo, n: number) => void;
-}
-
-/** One library row; re-renders only when its own track, selection or match changes. */
-const TrackRow = memo(function TrackRow({ track: t, selected, matchScore, matchReasons, stem, stemProgress, liveStem, handlers }: {
-  track: TrackInfo; selected: boolean; matchScore: number | null; matchReasons?: string; stem?: "complete" | "partial"; stemProgress?: number;
-  /** This ref is loaded on a deck and actively loading/separating right now — takes priority over the cached index. */
-  liveStem?: { status: "loading" | "analysing"; progress: number };
-  handlers: RowHandlers;
-}) {
-  return (
-    <tr
-      className={`track-row ${selected ? "selected" : ""}`}
-      onClick={(e) => handlers.click(t, e)}
-      onDoubleClick={() => handlers.doubleClick(t)}
-      draggable
-      onDragStart={(e) => handlers.dragStart(t, e)}
-      onContextMenu={(e) => handlers.contextMenu(t, e)}
-    >
-      <td className="col-art">
-        <PreviewArtTile track={t} size={22} />
-      </td>
-      <td className="title-cell">{t.title}{t.unavailableReason && <span className="warn"> · Reconnect file</span>}</td>
-      <td>{t.artist}</td>
-      <td>{t.album}</td>
-      <td>{t.genre ?? ""}</td>
-      <td className="num">{t.bpm ? t.bpm.toFixed(1) : "—"}</td>
-      <td>{t.key ?? "—"}</td>
-      <td>{t.camelot ?? "—"}</td>
-      <td className="num" title={t.analysisConfidence === undefined ? "Not analysed" : `${Math.round(t.analysisConfidence * 100)}% confidence`}>{t.energy ?? "—"}</td>
-      <td className="num" title={matchReasons}>{matchScore ?? "—"}{matchScore !== null ? "%" : ""}</td>
-      <td className="num">{fmtDuration(t.durationMs)}</td>
-      <td>
-        <Stars value={t.rating ?? 0} onChange={(n) => handlers.rate(t, n)} />
-      </td>
-      <td>
-        <span className="source-badge">LOCAL</span>
-      </td>
-      <td className="stems-cell">
-        <StemBadge stem={stem} stemProgress={stemProgress} liveStem={liveStem} />
-      </td>
-      <td className="hint">{t.addedAt ? new Date(t.addedAt).toLocaleDateString() : ""}</td>
-      <td className="row-actions">
-        <LoadButtons track={t} />
-      </td>
-    </tr>
-  );
-});
-
-/** Background analysis progress, kept out of the table so progress doesn't re-render it. */
-function AnalysisProgress() {
-  const { analysis } = useApp();
-  const s = useFrameStore(useCallback((cb) => analysis.on("change", cb), [analysis]), () => analysis.getState());
-  if (!s.busy) return null;
-  return <><span className="hint">Analysing {s.done + 1}/{s.total}: {s.current}</span><button onClick={() => analysis.cancelBatch()}>Cancel</button></>;
-}
-
-function LocalView({ collection }: { collection: LocalCollection }) {
-  const app = useApp();
-  const { library, platform, engine, log, browser } = app;
-  const state = useLibraryState();
-  const freeDeck = useFreeDeck();
-  const [dropping, setDropping] = useState(false);
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: collection === "recent" ? "addedAt" : "artist", dir: collection === "recent" ? -1 : 1 });
-  const stemIdx = useStemIndex();
-  const stemProgress = useStemProgress();
-  // A deck actively loading/separating STEMS is the most current state for that ref — it must
-  // win over the (possibly stale) cached index. Re-renders only on a whole-percent/status change.
-  const stemLiveKey = useEngineValue((s) => s.decks.map((d) => `${d.track?.ref ?? ""}:${d.stems.status}:${Math.round(d.stems.progress * 100)}`).join("|"));
-  const liveStemByRef = useMemo(() => {
-    const map = new Map<string, { status: "loading" | "analysing"; progress: number }>();
-    for (const d of engine.getState().decks) {
-      if (d.track && (d.stems.status === "loading" || d.stems.status === "analysing")) map.set(d.track.ref, { status: d.stems.status, progress: d.stems.progress });
-    }
-    return map;
-  }, [stemLiveKey, engine]);
-  const [menu, setMenu] = useState<{ x: number; y: number; track: TrackInfo } | null>(null);
-  const [selectedRefs, setSelectedRefs] = useState<string[]>([]);
-  const [info, setInfo] = useState<TrackInfo | null>(null);
-  const [advanced, setAdvanced] = useState({ minBpm: "", maxBpm: "", key: "", minEnergy: "", maxEnergy: "", genre: "", minMatch: "" });
-  /** Top Rated: minimum stars a track needs to be included — 1 (any rating) by default. */
-  const [minRating, setMinRating] = useState(1);
-  // Match % is measured against the playing track (else the selected one). Only the playing
-  // track's ref is watched, so engine updates don't re-render the table.
-  const playingRef = useEngineValue((s) => s.decks.find((d) => d.playing)?.track?.ref ?? null);
-  const playingTrack = useMemo(() => (playingRef ? engine.getState().decks.find((d) => d.track?.ref === playingRef)?.track ?? null : null), [playingRef, engine]);
-  const reference = playingTrack ?? state.tracks[state.selected];
-  const match = useCallback((t: TrackInfo) => reference && reference.ref !== t.ref ? compatibility(reference, t, app.preparation.forRef(reference.ref), app.preparation.forRef(t.ref)) : null, [reference, app.preparation]);
-  // The list only depends on the reference while the Min match % filter is in use.
-  const matchFilter = advanced.minMatch && reference ? match : null;
-  const genres = useMemo(() => [...new Set(state.tracks.map((t) => t.genre).filter((g): g is string => !!g))].sort(COLLATOR.compare), [state.tracks]);
-
-  useEffect(() => {
-    if (collection === "recent") setSort({ key: "addedAt", dir: -1 });
-    if (collection === "rated") setSort({ key: "rating", dir: -1 });
-  }, [collection]);
-
-  // What's on screen, in on-screen order (filter → collection → sort).
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    let list = state.tracks;
-    if (collection === "recent") list = list.filter((t) => t.addedAt && Date.now() - t.addedAt < 30 * 86400_000);
-    if (collection === "rated") list = list.filter((t) => (t.rating ?? 0) >= minRating);
-    if (q) list = list.filter((t) => `${t.title} ${t.artist} ${t.album} ${t.genre ?? ""} ${t.key ?? ""}`.toLowerCase().includes(q));
-    if (advanced.minBpm) list = list.filter((t) => (t.bpm ?? -Infinity) >= Number(advanced.minBpm));
-    if (advanced.maxBpm) list = list.filter((t) => (t.bpm ?? Infinity) <= Number(advanced.maxBpm));
-    if (advanced.key) list = list.filter((t) => [t.key, t.camelot].some((x) => x?.toLowerCase().includes(advanced.key.toLowerCase())));
-    if (advanced.minEnergy) list = list.filter((t) => (t.energy ?? -Infinity) >= Number(advanced.minEnergy));
-    if (advanced.maxEnergy) list = list.filter((t) => (t.energy ?? Infinity) <= Number(advanced.maxEnergy));
-    if (advanced.genre) list = list.filter((t) => t.genre?.toLowerCase().includes(advanced.genre.toLowerCase()));
-    if (matchFilter) list = list.filter((t) => (matchFilter(t)?.score ?? 0) >= Number(advanced.minMatch));
-    const k = sort.key;
-    if (k === "stems") {
-      return [...list].sort((a, b) => (stemRank(a.ref, stemIdx, stemProgress) - stemRank(b.ref, stemIdx, stemProgress)) * sort.dir);
-    }
-    return [...list].sort((a, b) => {
-      const va = (a as unknown as Record<string, unknown>)[k] ?? (typeof (b as unknown as Record<string, unknown>)[k] === "number" ? -1 : "");
-      const vb = (b as unknown as Record<string, unknown>)[k] ?? (typeof va === "number" ? -1 : "");
-      const c = typeof va === "number" && typeof vb === "number" ? va - vb : COLLATOR.compare(String(va), String(vb));
-      return c * sort.dir;
-    });
-  }, [state.tracks, query, sort, collection, advanced, matchFilter, stemIdx, stemProgress, minRating]);
-
-  const selectedTrack = state.tracks[state.selected];
-  const visibleRef = useRef(visible);
-  visibleRef.current = visible;
-
-  // The controller's browse encoder / LOAD follow the on-screen order.
-  useEffect(() => {
-    const port = {
-      moveSelection: (delta: number) => {
-        const list = visibleRef.current;
-        if (!list.length) return;
-        const cur = list.findIndex((t) => t.ref === library.getSelected()?.ref);
-        const next = list[Math.max(0, Math.min(list.length - 1, (cur < 0 ? 0 : cur + delta)))];
-        library.select(library.getState().tracks.findIndex((t) => t.ref === next.ref));
-      },
-      getSelected: () => {
-        const sel = library.getSelected();
-        return sel && visibleRef.current.some((t) => t.ref === sel.ref) ? sel : visibleRef.current[0] ?? null;
-      },
-    };
-    browser.setActive(port);
-    return () => browser.setActive(library);
-  }, [browser, library]);
-
-  // Virtualised list: only the rows in view (plus a margin) are in the page — a library can
-  // hold tens of thousands of tracks. Spacer rows keep the scrollbar the right size.
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [viewport, setViewport] = useState({ top: 0, height: 800 });
-  const [rowH, setRowH] = useState(29);
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      setViewport((v) => (v.top === el.scrollTop && v.height === el.clientHeight ? v : { top: el.scrollTop, height: el.clientHeight }));
-    };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    const ro = new ResizeObserver(onScroll);
-    ro.observe(el);
-    update();
-    return () => { el.removeEventListener("scroll", onScroll); ro.disconnect(); if (frame) cancelAnimationFrame(frame); };
-  }, []);
-  // Measure the real row height once rows exist (font size / zoom).
-  useLayoutEffect(() => {
-    const row = wrapRef.current?.querySelector<HTMLTableRowElement>("tr.track-row");
-    if (row && Math.abs(row.offsetHeight - rowH) > 0.5) setRowH(row.offsetHeight);
-  });
-  const first = Math.max(0, Math.floor(viewport.top / rowH) - ROW_OVERSCAN);
-  const last = Math.min(visible.length, Math.ceil((viewport.top + viewport.height) / rowH) + ROW_OVERSCAN);
-
-  // Keep the selected track in view when it moves (browse knob, keyboard).
-  useEffect(() => {
-    const el = wrapRef.current;
-    const sel = state.tracks[state.selected];
-    if (!el || !sel) return;
-    const i = visibleRef.current.findIndex((t) => t.ref === sel.ref);
-    if (i < 0) return;
-    const header = el.querySelector("thead")?.offsetHeight ?? 0;
-    const top = header + i * rowH;
-    if (top < el.scrollTop + header) el.scrollTop = top - header;
-    else if (top + rowH > el.scrollTop + el.clientHeight) el.scrollTop = top + rowH - el.clientHeight;
-  }, [state.selected]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Row handlers read the latest state through a ref so rows can be memoised.
-  const selectedSet = useMemo(() => new Set(selectedRefs), [selectedRefs]);
-  const live = useRef({ visible, selectedRefs, freeDeck, tracks: state.tracks });
-  live.current = { visible, selectedRefs, freeDeck, tracks: state.tracks };
-  const rowHandlers = useMemo<RowHandlers>(() => ({
-    click: (t, e) => {
-      const { visible: vis, selectedRefs: refs, tracks } = live.current;
-      if (e.shiftKey && refs.length) {
-        const a = vis.findIndex((x) => x.ref === refs[0]), b = vis.indexOf(t);
-        setSelectedRefs(vis.slice(Math.max(0, Math.min(a, b)), Math.max(a, b) + 1).map((x) => x.ref));
-      } else setSelectedRefs(e.ctrlKey || e.metaKey ? refs.includes(t.ref) ? refs.filter((r) => r !== t.ref) : [...refs, t.ref] : [t.ref]);
-      library.select(tracks.indexOf(t));
-      // If Track information is already open, keep it showing whichever track is now selected.
-      setInfo((cur) => (cur ? t : cur));
-    },
-    doubleClick: (t) => {
-      const fd = live.current.freeDeck;
-      if (fd === null) log.warn("engine", "Both decks are playing — pause one to load.");
-      else void engine.loadTrack(fd, t);
-    },
-    dragStart: (t, e) => {
-      const refs = live.current.selectedRefs;
-      e.dataTransfer.setData("application/x-dbdj-track", JSON.stringify(t));
-      e.dataTransfer.setData(TRACK_REFS, JSON.stringify(refs.includes(t.ref) ? refs : [t.ref]));
-      e.dataTransfer.effectAllowed = "copy";
-    },
-    contextMenu: (t, e) => {
-      e.preventDefault();
-      library.select(live.current.tracks.indexOf(t));
-      if (!live.current.selectedRefs.includes(t.ref)) setSelectedRefs([t.ref]);
-      setInfo((cur) => (cur ? t : cur));
-      setMenu({ x: e.clientX, y: e.clientY, track: t });
-    },
-    rate: (t, n) => void app.setRating(t.ref, n),
-  }), [library, log, engine, app]);
-
-  const add = async (folder: boolean) => {
-    try {
-      const files = folder ? await platform.pickFolder() : await platform.pickAudioFiles();
-      if (files.length) await app.addFiles(files);
-    } catch (err) {
-      log.error("library", String(err));
-    }
-  };
-
-  const headerClick = (k: SortKey | null) => k && setSort((s) => ({ key: k, dir: s.key === k ? (s.dir === 1 ? -1 : 1) : 1 }));
-
-  return (
-    <div
-      className={`library ${dropping ? "drop-target" : ""}`}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-          setDropping(true);
-        }
-      }}
-      onDragLeave={() => setDropping(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setDropping(false);
-        const files = [...e.dataTransfer.files];
-        if (files.length) void platform.refsFromDrop(files).then((refs) => app.addFiles(refs));
-      }}
-    >
-      <div className="library-controls">
-      <div className="toolbar">
-        <input className="search-input" aria-label="Search collection" placeholder="Search title, artist, album, genre, key…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        {collection === "rated" && (
-          <label className="min-rating-filter">
-            Show rated
-            <select aria-label="Minimum star rating" value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}>
-              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{"★".repeat(n)}{n < 5 ? "+" : " only"}</option>)}
-            </select>
-          </label>
-        )}
-        <button className="primary add-source-btn" title="Add individual audio files to the collection" onClick={() => void add(false)}><AddToLibraryIcon kind="files" />Add files…</button>
-        <button className="primary add-source-btn" title="Add every audio file in a folder (and its subfolders) to the collection" onClick={() => void add(true)}><AddToLibraryIcon kind="folder" />Add folder…</button>
-        {platform.kind === "browser" && <button onClick={() => void add(false)}>Reconnect files</button>}
-        <button onClick={() => setSelectedRefs(visible.map((t) => t.ref))}>Select all</button>
-        <PlaylistActions toolbar refs={selectedRefs.length ? selectedRefs : selectedTrack ? [selectedTrack.ref] : []} />
-        <button className="discovery-action reanalyse-action" title="Re-run BPM, key, energy and beat-grid analysis on every track in the collection" onClick={() => void app.analysis.analyseTracks(state.tracks, true, false, true)}><span aria-hidden>⟳</span> REANALYSE LIBRARY</button>
-        {/* FIND MATCHES / CREATE DJMIX / FIND MASHUPS stay side by side (they wrap together on narrow windows). */}
-        <span className="discovery-group"><TrackDiscoveryActions track={selectedTrack} tracks={state.tracks} /></span>
-        <AnalysisProgress />
-      </div>
-      <div className="advanced-filters">
-        <input type="number" placeholder="Min BPM" value={advanced.minBpm} onChange={(e) => setAdvanced({ ...advanced, minBpm: e.target.value })}/><input type="number" placeholder="Max BPM" value={advanced.maxBpm} onChange={(e) => setAdvanced({ ...advanced, maxBpm: e.target.value })}/>
-        <input placeholder="Key / Camelot" value={advanced.key} onChange={(e) => setAdvanced({ ...advanced, key: e.target.value })}/><input type="number" min="1" max="10" placeholder="Min energy" value={advanced.minEnergy} onChange={(e) => setAdvanced({ ...advanced, minEnergy: e.target.value })}/><input type="number" min="1" max="10" placeholder="Max energy" value={advanced.maxEnergy} onChange={(e) => setAdvanced({ ...advanced, maxEnergy: e.target.value })}/><select aria-label="Genre" value={advanced.genre} onChange={(e) => setAdvanced({ ...advanced, genre: e.target.value })}><option value="">Genre</option>{genres.map((g) => <option key={g} value={g}>{g}</option>)}</select><input type="number" min="0" max="100" placeholder="Min match %" value={advanced.minMatch} onChange={(e) => setAdvanced({ ...advanced, minMatch: e.target.value })}/>
-        <button onClick={() => setAdvanced({ ...advanced, minEnergy: "4", maxEnergy: "6" })}>Warm Up</button><button onClick={() => setAdvanced({ ...advanced, minEnergy: "7", maxEnergy: "10" })}>Peak Hour Bangers</button><button onClick={() => setAdvanced({ minBpm: "", maxBpm: "", key: "", minEnergy: "", maxEnergy: "", genre: "", minMatch: "" })}>Clear</button>
-        {/* Track count + how to load: on the filter row so the toolbar above stays one line. */}
-        <span className="hint library-count">{visible.length} of {state.tracks.length} tracks · double-click loads into a free deck · drag to a deck · browse knob + LOAD on the DDJ-SB</span>
-      </div>
-      </div>
-      <div className="table-wrap" ref={wrapRef}>
-        <table className="tracks">
-          <thead>
-            <tr>
-              {COLUMNS.map((c) => (
-                <th key={c.label || "art"} className={`${c.cls ?? ""} ${c.key ? "sortable" : ""}`} onClick={() => headerClick(c.key)}>
-                  {c.label}
-                  {c.key && sort.key === c.key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {state.tracks.length === 0 && (
-              <tr>
-                <td colSpan={COLUMNS.length} className="empty dropzone">
-                  <div className="dropzone-big">⤓ Drop audio files or folders here</div>
-                  or use <b>Add files…</b> / <b>Add folder…</b>. Files are referenced in place, never moved or modified.
-                </td>
-              </tr>
-            )}
-            {first > 0 && <tr className="spacer" aria-hidden="true" style={{ height: first * rowH }}><td colSpan={COLUMNS.length} /></tr>}
-            {visible.slice(first, last).map((t) => {
-              const m = reference ? match(t) : null;
-              return (
-                <TrackRow
-                  key={t.ref}
-                  track={t}
-                  selected={selectedSet.has(t.ref) || t.ref === selectedTrack?.ref}
-                  matchScore={m?.score ?? null}
-                  matchReasons={m?.reasons.join(" · ")}
-                  stem={stemIdx[t.ref]}
-                  stemProgress={stemProgress[t.ref]}
-                  liveStem={liveStemByRef.get(t.ref)}
-                  handlers={rowHandlers}
-                />
-              );
-            })}
-            {last < visible.length && <tr className="spacer" aria-hidden="true" style={{ height: (visible.length - last) * rowH }}><td colSpan={COLUMNS.length} /></tr>}
-          </tbody>
-        </table>
-      </div>
-      {info && <TrackDetails track={state.tracks.find((t) => t.ref === info.ref) ?? info} onClose={() => setInfo(null)} />}
-      {menu && <TrackMenu {...menu} refs={selectedRefs.includes(menu.track.ref) ? selectedRefs : [menu.track.ref]} cached={!!stemIdx[menu.track.ref]} onInfo={() => setInfo(menu.track)} onClose={() => setMenu(null)} />}
-    </div>
-  );
-}
-
-function LoadButtons({ track }: { track: TrackInfo }) {
-  const { engine } = useApp();
-  const playing = usePlayingFlags();
-  const loaded = useLoadedRefs().split("\0");
-  const { deckMode } = useWorkspace();
-  return (
-    <>
-      {[...playing].map((flag, i) => {
-        const L = String.fromCharCode(65 + i);
-        // Loaded on this deck: filled in the deck's colour and marked "●" (not colour alone). Every deck holding it lights up.
-        const onDeck = loaded[i] === track.ref;
-        // 2 DECK mode offers A/B; a hidden deck C/D still shows when it holds this track.
-        if (i >= deckMode && !onDeck) return null;
-        return (
-          <button
-            key={i}
-            className={`tiny deck-${deckCssLetter(i)}-btn ${onDeck ? "on-deck" : ""}`}
-            disabled={flag === "1"}
-            title={`${onDeck ? `Loaded on deck ${L}` : ""}${onDeck && flag === "1" ? " · " : ""}${flag === "1" ? `Deck ${L} is playing` : onDeck ? " — load again" : `Load into deck ${L}`}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              void engine.loadTrack(i, track);
-            }}
-          >
-            {onDeck ? "●" : "→"} {L}
-          </button>
-        );
-      })}
-    </>
-  );
+  const Tile = ({ icon, title, detail, onClick, accent, featured = false }: { icon: string; title: string; detail: string; onClick: () => void; accent?: string; featured?: boolean }) => <button className={`nav-tile${featured ? " featured" : ""}`} onClick={onClick} style={{ ["--tile-accent" as string]: accent }}><span className="nav-tile-icon">{icon}</span><span><b>{title}</b><small>{detail}</small></span><i>›</i></button>;
+  let title = "MASHUP PROJECTS", tiles: React.ReactNode;
+  if (area === "mashups") { tiles = <><Tile icon="＋" title="Create New Mashup" detail="Choose two tracks and build a manual mashup step by step" onClick={() => window.dispatchEvent(new Event("dbdj:create-mashup"))} accent="#39dca0" featured /><Tile icon="⚡" title="Auto Mashups" detail={`${mashups.recipes.filter((r) => !r.manual).length} saved projects`} onClick={() => open("auto-mashups")} accent="#ff9f43" /><Tile icon="🎚" title="Manual Mashups" detail={`${mashups.recipes.filter((r) => !!r.manual).length} saved deck setups`} onClick={() => open("manual-mashups")} accent="#d16cff" /></>; }
+  else if (area === "practice") { title = "LEARN"; tiles = <><Tile icon="⇄" title="Transition Guides" detail="Plan and rehearse transitions using both tracks' beat grids, phrases, energy and vocals" onClick={() => open("transitions")} accent="#ff6bd6" /><Tile icon="◇" title="DJ Training Curriculum" detail="Seven guided lessons, from beatmatching to effects transitions" onClick={() => window.dispatchEvent(new CustomEvent("dbdj:navigate", { detail: "training" }))} accent="#ffd166" /><Tile icon="🎓" title="Teach Me: Live Looping" detail="Hands-on lessons in the real Looper engine — no microphone needed" onClick={() => window.dispatchEvent(new CustomEvent("dbdj:navigate", { detail: "teachloop" }))} accent="#ff9f43" /><Tile icon="▶" title="Start or Continue Practice" detail="Choose difficulty and begin a mixing challenge" onClick={() => openPractice("practice")} accent="#39dca0" /><Tile icon="↗" title="Practice History" detail={`${practice.history.length} sessions · review your progress`} onClick={() => openPractice("history")} accent="#4ca8ff" /></>; }
+  else { title = "AUDIO SOURCES"; tiles = <><Tile icon="◉" title="Spotify" detail={streams.spotify.status?.connected ? "Connected" : "Browse and configure Spotify"} onClick={() => open("spotify")} accent="#1ed760" /><Tile icon="♪" title="Apple Music" detail={streams["apple-music"].status?.connected ? "Connected" : "Browse and configure Apple Music"} onClick={() => open("apple-music")} accent="#fa586a" /><Tile icon="●" title="Audius" detail={audius.connection === "ok" ? "Connected · free streaming" : "Free music discovery"} onClick={() => open("audius")} accent="#8b5cf6" /><Tile icon="⇩" title="High Speed Converter" detail="Convert local audio and import it into your library" onClick={() => open("converter")} accent="#39dca0" /><Tile icon="●" title="App Recorder" detail="Record permitted Vivaldi audio as MP3 or WAV" onClick={() => open("recorder")} accent="#4ca8ff" /></>; }
+  return <div className="section-home"><div className="section-home-title"><b>{title}</b><span>Choose where you want to go</span></div><div className="nav-tiles">{tiles}</div></div>;
 }
 
 // ─────────────────────────────── Streaming ───────────────────────────────

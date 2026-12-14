@@ -23,5 +23,5 @@ export function synth(o: { seconds?: number; kickEvery?: number; hatEvery?: numb
 let n = 0;
 export function track(p: Partial<SetTrack> & { ref?: string } = {}): SetTrack {
   const ref = p.ref ?? `t${++n}.mp3`;
-  return { ref, trackId: `sha256:${ref}`, title: ref, artist: "A", durationSec: 360, bpm: 124, key: null, camelot: "8A", energy: 6, energySource: "intel", genre: "House", subgenre: null, moods: [], brightness: 0.5, bassIntensity: 0.5, vocalPresence: null, danceability: 0.7, introSec: 16, outroSec: 16, analysed: true, available: true, ...p };
+  return { ref, trackId: `sha256:${ref}`, title: ref, artist: "A", durationSec: 360, bpm: 124, key: null, camelot: "8A", energy: 6, energySource: "analysis", genre: "House", subgenre: null, moods: [], brightness: 0.5, bassIntensity: 0.5, vocalPresence: null, danceability: 0.7, djDanceability: null, introSec: 16, outroSec: 16, analysed: true, available: true, ...p };
 }

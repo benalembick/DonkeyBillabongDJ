@@ -36,7 +36,7 @@ export function SetStudioWorkspace() {
   useEffect(() => { if (!studio.openId && screen.kind === "builder") setScreen({ kind: "home" }); }, [studio.openId, screen.kind]);
   // Requests from elsewhere (track menu, Auto DJ queue, set builder): read one left before mounting, then listen.
   useEffect(() => {
-    const apply = (r: StudioRequest | null) => { if (!r) return; setTab(r.tab); setReq(r); if (r.tab === "sets" && app.setStudio.current()) setScreen({ kind: "builder" }); };
+    const apply = (r: StudioRequest | null) => { if (!r) return; setTab(r.tab); setReq(r); if (r.tab === "sets" && r.setId) app.setStudio.open(r.setId); if (r.tab === "sets" && app.setStudio.current()) setScreen({ kind: "builder" }); };
     apply(takePending());
     const on = () => apply(takePending());
     window.addEventListener("dbdj:setstudio", on);

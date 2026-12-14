@@ -38,6 +38,8 @@ export class PreparationStore extends Emitter<{ change: PreparationStatus; recor
   }
   getState() { return this.state; }
   get(id: string) { return this.records.get(id); }
+  /** Read-only inventory view used by provenance/review tooling. Callers must never mutate records. */
+  all(): readonly TrackPreparation[] { return [...this.records.values()]; }
   forRef(ref: string) { const id = this.refs.get(ref); return id ? this.records.get(id) : undefined; }
   private notify(error = this.state.error) {
     this.state = { revision: this.state.revision + 1, pending: this.dirty.size, error };

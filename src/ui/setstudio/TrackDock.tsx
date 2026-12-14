@@ -33,7 +33,7 @@ export function TrackDock({ set, view, slotIndex, onPick, groupId }: { set: DJSe
     return slotIndex === null ? { ranked: [] as CandidateScore[], excluded: 0 } : app.setStudio.recommend(set, slotIndex, { move, groupOnly: !!section && groupOnly });
   }, [app.setStudio, set, slotIndex, move, groupId, view, section, groupOnly]);
 
-  const pool = useMemo(() => app.setStudio.pool(), [app.setStudio, view]);
+  const pool = useMemo(() => app.setStudio.candidatePool(set), [app.setStudio, set, view]);
   const genres = useMemo(() => [...new Set(pool.map((t) => t.genre).filter(Boolean) as string[])].sort(), [pool]);
   const subgenres = useMemo(() => [...new Set(pool.map((t) => t.subgenre).filter(Boolean) as string[])].sort(), [pool]);
   const lib = useMemo(() => {

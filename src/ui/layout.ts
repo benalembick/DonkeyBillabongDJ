@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_WAVE_STYLE, WAVE_STYLES, type WaveStyle } from "./waveStyle";
 
 export type LayoutMode = "horizontal" | "vertical" | "classic";
+export type LibraryViewMode = "perform" | "browse" | "prepare";
 
 export interface LayoutPrefs {
   mode: LayoutMode;
@@ -29,6 +30,8 @@ export interface LayoutPrefs {
   waveEqReactive: boolean;
   /** The loaded track's artwork on each deck's jog wheel, turning with the track like a record label. */
   jogArtwork: boolean;
+  /** Adaptive deck/library balance. Presentation only; audio and deck state are never rebuilt. */
+  libraryViewMode: LibraryViewMode;
   /** Which one-off default changes have been applied to saved prefs (see load()). */
   defaultsVersion: number;
 }
@@ -45,6 +48,7 @@ const DEFAULTS: LayoutPrefs = {
   waveStyle: DEFAULT_WAVE_STYLE,
   waveEqReactive: true,
   jogArtwork: true,
+  libraryViewMode: "perform",
   defaultsVersion: 2,
 };
 export const ZOOM_STEPS = [2, 4, 6, 8, 10, 14, 20, 30];
@@ -75,6 +79,7 @@ export function migratePrefs(raw: Partial<LayoutPrefs>): LayoutPrefs {
     waveStyle,
     waveEqReactive: raw.waveEqReactive !== false,
     jogArtwork: raw.jogArtwork !== false,
+    libraryViewMode: raw.libraryViewMode === "browse" || raw.libraryViewMode === "prepare" ? raw.libraryViewMode : "perform",
     defaultsVersion: DEFAULTS.defaultsVersion,
     libraryHeight,
     waveHeight: raw.waveHeight && typeof raw.waveHeight === "object" ? Object.fromEntries(Object.entries(raw.waveHeight).filter(([, v]) => typeof v === "number" && v > 0)) : {},

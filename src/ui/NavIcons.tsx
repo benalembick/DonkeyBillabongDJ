@@ -1,7 +1,7 @@
 /** Icons for the main navigation (top bar): drawn in the button's colour, 24 px. */
 import type { ReactNode } from "react";
 
-export type NavArea = "decks" | "collections" | "playlists" | "mashups" | "transitions" | "practice" | "streaming" | "lighting" | "production" | "setstudio";
+export type NavArea = "decks" | "musiclibrary" | "collections" | "playlists" | "mashups" | "transitions" | "practice" | "streaming" | "lighting" | "production" | "setstudio";
 
 const PATHS: Record<NavArea, ReactNode> = {
   // Two platters: the DJ Deck view.
@@ -12,6 +12,13 @@ const PATHS: Record<NavArea, ReactNode> = {
       <circle cx="17" cy="12" r="4.5" />
       <circle cx="17" cy="12" r="1" fill="currentColor" />
       <path d="M2 4h20M2 20h20" />
+    </>
+  ),
+  // Dedicated Music Library module: library shelves with a note.
+  musiclibrary: (
+    <>
+      <path d="M4 4v16M8 4v16" />
+      <path d="M12 20l3.2-15 4 .9L16 21z" />
     </>
   ),
   // Music library: a note.

@@ -28,6 +28,7 @@ export function migrateSet(raw: unknown): DJSet {
     ...(Array.isArray(r.groupSections) ? { groupSections: r.groupSections } : {}),
     ...(Array.isArray(r.playlistIds) ? { playlistIds: r.playlistIds } : {}),
     ...(r.preparedTransitions === false ? { preparedTransitions: false } : {}),
+    ...(r.eventLink && Array.isArray(r.eventLink.snapshots) ? { eventLink: r.eventLink } : {}),
   };
 }
 
@@ -67,7 +68,7 @@ export class SetStore extends Emitter<{ change: SetStoreState }> {
       slots: copy.slots.map((sl) => ({ ...sl, id: slotIds.get(sl.id)! })),
       transitions: copy.transitions.map((t) => ({ ...t, id: newId("tr"), fromSlotId: slotIds.get(t.fromSlotId) ?? t.fromSlotId, toSlotId: slotIds.get(t.toSlotId) ?? t.toSlotId })),
       groups: copy.groups.map((g) => ({ ...g, id: newId("grp") })), profile: { ...copy.profile, id: newId("rp") },
-      groupSections: copy.groupSections?.map((x) => ({ ...x, id: newId("sec") })), playlistIds: [] };
+      groupSections: copy.groupSections?.map((x) => ({ ...x, id: newId("sec") })), playlistIds: [], eventLink: undefined };
     return this.save(next);
   }
   async remove(id: string): Promise<void> {

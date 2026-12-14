@@ -17,12 +17,21 @@ import {
   LightingStartHelpArticle,
 } from "./LightingHelpArticles";
 import { HELP_ARTICLE_KEY, openHelp } from "./helpNav";
+import { CratesHelpArticle } from "./CratesHelpArticle";
+import { TrackIntelligenceHelpArticle } from "./TrackIntelligenceHelpArticle";
+import { SmartCratesHelpArticle } from "./SmartCratesHelpArticle";
+import { AiAssistantHelpArticle } from "./AiAssistantHelpArticle";
+import { EventSetsHelpArticle } from "./EventSetsHelpArticle";
+import { LiveBrowserHelpArticle } from "./LiveBrowserHelpArticle";
+import { AdvancedSearchHelpArticle } from "./AdvancedSearchHelpArticle";
+import { AiSetStudioHelpArticle } from "./AiSetStudioHelpArticle";
 import "./help.css";
 
 export { openHelp };
 
 /** The app's main navigation areas, in menu order. An article lists under the category it belongs to. */
 export const HELP_CATEGORIES = [
+  { id: "library", title: "Music Library", icon: "▣" },
   { id: "deck", title: "DJ Deck", icon: "◎" },
   { id: "mashups", title: "Mashup Projects", icon: "⚡" },
   { id: "setstudio", title: "AI Set Studio", icon: "↗" },
@@ -46,6 +55,78 @@ export interface HelpArticle {
 }
 
 export const HELP_ARTICLES: readonly HelpArticle[] = [
+  {
+    id: "ai-set-studio",
+    category: "setstudio",
+    title: "Using AI Set Studio",
+    summary: "Plan and improve sets, generate hot cues, prepare transitions and Blend Groups, analyse your library, and hand off to Auto DJ or lighting.",
+    icon: "∿",
+    badge: "New",
+    Component: AiSetStudioHelpArticle,
+  },
+  {
+    id: "event-sets",
+    category: "library",
+    title: "Event Sets and Energy Journeys",
+    summary: "Plan a performance: stages, an editable energy journey, pools, restrictions, requests and readiness — nothing plays automatically.",
+    icon: "∿",
+    badge: "New",
+    Component: EventSetsHelpArticle,
+  },
+  {
+    id: "live-performance",
+    category: "library",
+    title: "Live Performance Browser",
+    summary: "Find the right next track fast: quick actions, reference deck, explained recommendations, played tracking and live requests — advisory only.",
+    icon: "◉",
+    badge: "New",
+    Component: LiveBrowserHelpArticle,
+  },
+  {
+    id: "ai-assistant",
+    category: "library",
+    title: "AI Library Assistant",
+    summary: "Find gaps, review suggestions, ask in plain English and plan crates — you approve everything, and it works offline.",
+    icon: "✦",
+    badge: "New",
+    Component: AiAssistantHelpArticle,
+  },
+  {
+    id: "smart-crates",
+    category: "library",
+    title: "Understanding Smart Crates",
+    summary: "Rule-based crates that keep themselves up to date: templates, AND/OR rules, energy filters, overrides and dependencies.",
+    icon: "⚡",
+    badge: "New",
+    Component: SmartCratesHelpArticle,
+  },
+  {
+    id: "advanced-search",
+    category: "library",
+    title: "Advanced search and saved searches",
+    summary: "Filters, chips, search scope, saved searches and finding tracks that match a deck’s BPM and key.",
+    icon: "⌕",
+    badge: "New",
+    Component: AdvancedSearchHelpArticle,
+  },
+  {
+    id: "track-intelligence",
+    category: "library",
+    title: "Track intelligence and review",
+    summary: "Rate energy, apply category tags, bulk edit metadata, and work through review queues without changing audio files.",
+    icon: "◇",
+    badge: "New",
+    Component: TrackIntelligenceHelpArticle,
+  },
+  {
+    id: "crates-start",
+    category: "library",
+    title: "Getting started with crates",
+    summary: "Create nested folders and virtual crates, add tracks safely, prepare a queue, and convert crates to playlists.",
+    icon: "▣",
+    badge: "New",
+    Component: CratesHelpArticle,
+  },
   {
     id: "launchpad",
     category: "deck",

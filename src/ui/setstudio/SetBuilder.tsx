@@ -61,6 +61,7 @@ export function SetBuilder({ onClose }: { onClose: () => void }) {
     <div className="ss-builder" ref={root}>
       <Toolbar set={set} view={view} onClose={onClose} onProposal={setProposal} onWriteBack={() => setConfirmWrite(true)} />
       {studio.message && <div className="ss-msg" role="status">{studio.message}</div>}
+      {set.eventLink && <EventContextBanner set={set} />}
       {set.mode !== "groups" && <div className="ss-librange-bar"><LibraryRange lo={set.energyMin} hi={set.energyMax} onFit={(lo, hi) => svc.edit((s) => ops.setRange(s, lo, hi))} /></div>}
       <div className="ss-builder-body">
         <div className="ss-canvas">
@@ -89,6 +90,21 @@ export function SetBuilder({ onClose }: { onClose: () => void }) {
   );
 }
 
+function EventContextBanner({ set }: { set: DJSet }) {
+  const app = useApp(), link = set.eventLink!, snap = app.setStudio.eventSnapshot(set), diff = app.setStudio.eventFreshness(set), validation = app.setStudio.eventValidation(set);
+  const refresh = () => {
+    if (!snap) return;
+    const next = app.events.createStageSnapshot(link.eventId, link.stageId, snap);
+    if (next) app.setStudio.refreshEventSnapshot(next);
+  };
+  return <div className={`ss-msg${diff?.stale || !validation.ready ? " warn" : ""}`} role="status">
+    <b>{link.eventName} › {link.stageName}</b> · {Math.round(set.durationTargetSec / 60)} min · E{set.energyMin}–{set.energyMax} · snapshot v{snap?.version ?? "?"} · {snap?.candidates.filter((c) => c.eligible).length ?? 0} eligible
+    {diff === null ? <> · <b>linked event or stage is unavailable</b></> : diff.stale ? <> · <b>source changed</b> ({diff.addedEligible.length} added, {diff.removed.length} removed, {diff.newlyIneligible.length} newly ineligible) <button className="tiny" onClick={refresh}>Review &amp; refresh snapshot</button></> : <> · current</>}
+    {!validation.ready && <> · <b>{validation.conflicts.length} sequence conflict(s), {validation.invalidSources} invalid source(s)</b></>}
+    <button className="tiny" onClick={() => app.setStudio.unlinkEvent()}>Unlink (keep project)</button>
+  </div>;
+}
+
 function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; view: SetView; onClose: () => void; onProposal: (p: { kind: "fill" | "reseq"; result: FillResult }) => void; onWriteBack: () => void }) {
   const app = useApp(), studio = useStudio(), svc = app.setStudio;
   const [menu, setMenu] = useState<null | "export" | "shape">(null);
@@ -114,7 +130,7 @@ function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; 
         {set.origin?.kind === "playlist" && <button onClick={onWriteBack} title="Rewrite the original playlist with this order (asks first)">↺ Update original…</button>}
         <button onClick={() => { svc.flushSave(); const v = app.sets.duplicate(set.id, true); if (v) svc.open(v.id); }} title="Keep this version and continue in a copy (version +1)">⎘ Save as new version</button>
         <button onClick={() => svc.loadToPlaylist(set)} title="Create a new playlist with this order">≡ Load into playlist</button>
-        <button onClick={() => void svc.openInAutoDJ(set)} title="Create a playlist and start Auto DJ with it">↝ Open in Auto DJ</button>
+        <button disabled={!!set.eventLink} onClick={() => void svc.openInAutoDJ(set)} title={set.eventLink ? "Event-linked Auto DJ start is deferred to Phase 6.5C; create a validated playlist instead" : "Create a playlist and start Auto DJ with it"}>↝ Open in Auto DJ</button>
         <label className="ss-inline" title="When Auto DJ plays this set, use the transitions saved in Transition Lab"><input type="checkbox" checked={set.preparedTransitions !== false} onChange={(e) => svc.edit((s) => ({ ...s, preparedTransitions: e.target.checked }))} /> Prepared transitions</label>
         <span className="ss-menu-wrap"><button onClick={() => setMenu(menu === "export" ? null : "export")}>⇩ Export</button>
           {menu === "export" && <div className="ss-menu">

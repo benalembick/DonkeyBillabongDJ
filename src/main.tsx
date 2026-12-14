@@ -4,6 +4,7 @@ import { handleOAuthPopup } from "./providers/browser/browserStreaming";
 import { AppRoot } from "./ui/App";
 import { installDeckThemeCss } from "./ui/deckTheme";
 import "./ui/styles.css";
+import "./ui/library/library.css";
 
 // Deck colour identity (blue A / amber B) as CSS variables, from the same definitions the waveform renderer uses.
 installDeckThemeCss(document.documentElement);

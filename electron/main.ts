@@ -21,6 +21,8 @@ import { handleArtProtocol, registerArtScheme } from "./library/artwork";
 
 registerArtScheme();
 import * as libraryDb from "./library/db";
+import * as aiProvider from "./ai/complete";
+import * as musicBrainz from "./ai/musicbrainz";
 import { readTags } from "./library/tags";
 import { readEmbeddedCues, writeEmbeddedCues } from "./library/cueTags";
 import { writeTags } from "./library/tagWrite";
@@ -124,6 +126,11 @@ function registerIpc(): void {
   ipcMain.handle("dbdj:sets:load", () => libraryDb.loadDjSets());
   ipcMain.handle("dbdj:sets:save", (_e, s) => libraryDb.saveDjSet(s));
   ipcMain.handle("dbdj:sets:remove", (_e, id: string) => libraryDb.removeDjSet(String(id)));
+  // AI Library Assistant: provider calls and API keys stay in the main process.
+  ipcMain.handle("dbdj:ai:complete", (_e, req) => aiProvider.complete(req));
+  ipcMain.handle("dbdj:ai:mbLookup", (_e, q) => musicBrainz.lookup(q));
+  ipcMain.handle("dbdj:ai:hasKey", (_e, p: string) => aiProvider.hasKey(String(p)));
+  ipcMain.handle("dbdj:ai:setKey", (_e, p: string, key: string | null) => aiProvider.setKey(String(p), key === null ? null : String(key)));
   ipcMain.handle("dbdj:docs:load", (_e, kind: string) => libraryDb.loadDocs(kind));
   ipcMain.handle("dbdj:docs:save", (_e, kind: string, d) => libraryDb.saveDoc(kind, d));
   ipcMain.handle("dbdj:docs:remove", (_e, kind: string, id: string) => libraryDb.removeDoc(kind, String(id)));
@@ -201,6 +208,14 @@ function registerIpc(): void {
     libraryDb.savePlaylist({ id: p.id, name: String(p.name ?? "Playlist"), created_at: Number(p.created_at) || Date.now(), updated_at: Date.now(), refs: p.refs.map(String) });
   });
   ipcMain.handle("dbdj:playlists:remove", (_e, id: string) => libraryDb.removePlaylist(String(id)));
+  ipcMain.handle("dbdj:collections:load", () => libraryDb.loadCollections());
+  ipcMain.handle("dbdj:collections:save", (_e, c: libraryDb.CollectionRow) => libraryDb.saveCollection(c));
+  ipcMain.handle("dbdj:collections:remove", (_e, id: string) => libraryDb.removeCollection(String(id)));
+  ipcMain.handle("dbdj:intelligence:load", () => libraryDb.loadIntelligence());
+  ipcMain.handle("dbdj:intelligence:saveRecords", (_e, rows: libraryDb.TrackIntelligenceRow[]) => libraryDb.saveIntelligenceRecords(Array.isArray(rows)?rows:[]));
+  ipcMain.handle("dbdj:intelligence:saveTag", (_e, tag: libraryDb.TagRow) => libraryDb.saveIntelligenceTag(tag));
+  ipcMain.handle("dbdj:intelligence:removeTag", (_e, id: string) => libraryDb.removeIntelligenceTag(String(id)));
+  ipcMain.handle("dbdj:intelligence:mergeTags", (_e, fromId: string, toId: string) => libraryDb.mergeIntelligenceTags(String(fromId),String(toId)));
   ipcMain.handle("dbdj:mappings:load", () => libraryDb.loadMappings());
   ipcMain.handle("dbdj:mappings:put", (_e, row: libraryDb.MappingRow) => libraryDb.putMapping(row));
   ipcMain.handle("dbdj:mappings:remove", (_e, key: string) => libraryDb.removeMapping(String(key)));
