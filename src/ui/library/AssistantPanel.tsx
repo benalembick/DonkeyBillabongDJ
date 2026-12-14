@@ -53,6 +53,7 @@ function Overview({ onTab, onOpenEditor, onManageTags }: AssistantProps) {
   const drillRefs = useMemo(() => (drill ? refsOf(drill) : []), [drill, tracks, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useAssistantSettings();
   const complete = pct(health.complete, health.total);
+  const persistence = a.suggestions.persistenceState();
   const groups: { title: string; kinds: HealthItem["kind"][] }[] = [{ title: "Classification gaps", kinds: ["gap"] }, { title: "Review & confidence", kinds: ["review"] }, { title: "Content, family & analysis", kinds: ["content"] }];
   const act = (it: HealthItem, tab: AssistantTab = "analyse") => openAssistant({ tab, refs: refsOf(it), label: it.label, fields: it.fields });
   const runRec = (r: Recommendation) => {
@@ -108,7 +109,7 @@ function Overview({ onTab, onOpenEditor, onManageTags }: AssistantProps) {
         {recs.filter((r) => !later.includes(r.id)).length === 0 && <p className="hint">Nothing to recommend right now — every item here comes from real gaps in your library, so this list is empty when your library is in good shape.</p>}
         <button className="lib-tool" onClick={() => { undismissAll(); setLater([]); bump((n) => n + 1); }}>Show dismissed again</button>
       </section>
-      <p className="hint ai-foot">Pending suggestions: {a.suggestions.pendingRefs().size.toLocaleString()} tracks. <button className="lib-tool" onClick={() => onTab("analyse")}>Analyse…</button></p>
+      <p className={`hint ai-foot${persistence.status === "failed" ? " warn" : ""}`}>Pending suggestions: {a.suggestions.pendingRefs().size.toLocaleString()} tracks. Storage: {persistence.status}{persistence.pending ? ` (${persistence.pending} document${persistence.pending===1?"":"s"})` : ""}{persistence.error ? ` — ${persistence.error}` : ""}. {persistence.status === "failed" && <button className="lib-tool" onClick={() => a.suggestions.retryPersistence()}>Retry saving</button>} <button className="lib-tool" onClick={() => onTab("analyse")}>Analyse…</button></p>
     </div>
   );
 }

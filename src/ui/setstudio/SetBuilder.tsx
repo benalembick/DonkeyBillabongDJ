@@ -17,6 +17,9 @@ import { useCollections } from "../CollectionPanel";
 import { ExportPackageButton } from "../package/PackageButton";
 import { fillSourceValue, parseFillSource } from "../../setstudio/fillSource";
 import { SetLightingPanel } from "./SetLightingPanel";
+import { TrackIntelligenceEditor } from "../TrackIntelligence";
+import type { PreparedSetValidationReport } from "../../setstudio/PreparedSetValidation";
+import type { EventStageSnapshot, SnapshotComparison } from "../../library/events/snapshot";
 
 export function SetBuilder({ onClose }: { onClose: () => void }) {
   const app = useApp(), studio = useStudio(), svc = app.setStudio;
@@ -95,6 +98,7 @@ export function SetBuilder({ onClose }: { onClose: () => void }) {
 
 function EventContextBanner({ set }: { set: DJSet }) {
   const app = useApp(), link = set.eventLink!, snap = app.setStudio.eventSnapshot(set), diff = app.setStudio.eventFreshness(set), validation = app.setStudio.eventValidation(set);
+  const [review, setReview] = useState(false);
   const refresh = () => {
     if (!snap) return;
     const next = app.events.createStageSnapshot(link.eventId, link.stageId, snap);
@@ -102,15 +106,36 @@ function EventContextBanner({ set }: { set: DJSet }) {
   };
   return <div className={`ss-msg${diff?.stale || !validation.ready ? " warn" : ""}`} role="status">
     <b>{link.eventName} › {link.stageName}</b> · {Math.round(set.durationTargetSec / 60)} min · E{set.energyMin}–{set.energyMax} · snapshot v{snap?.version ?? "?"} · {snap?.candidates.filter((c) => c.eligible).length ?? 0} eligible
-    {diff === null ? <> · <b>linked event or stage is unavailable</b></> : diff.stale ? <> · <b>source changed</b> ({diff.addedEligible.length} added, {diff.removed.length} removed, {diff.newlyIneligible.length} newly ineligible) <button className="tiny" onClick={refresh}>Review &amp; refresh snapshot</button></> : <> · current</>}
+    {diff === null ? <> · <b>linked event or stage is unavailable</b></> : diff.stale ? <> · <b>source changed</b> ({diff.addedEligible.length} added, {diff.removed.length} removed, {diff.newlyIneligible.length} newly ineligible) <button className="tiny" onClick={() => setReview(true)}>Review changes…</button></> : <> · current</>}
     {!validation.ready && <> · <b>{validation.conflicts.length} sequence conflict(s), {validation.invalidSources} invalid source(s)</b></>}
     <button className="tiny" onClick={() => app.setStudio.unlinkEvent()}>Unlink (keep project)</button>
+    {review && snap && diff && <SnapshotComparisonDialog set={set} previous={snap} diff={diff} onRetain={() => setReview(false)} onRefresh={() => { refresh(); setReview(false); }} />}
   </div>;
+}
+
+function SnapshotComparisonDialog({ set, previous, diff, onRetain, onRefresh }: { set: DJSet; previous: EventStageSnapshot; diff: SnapshotComparison; onRetain: () => void; onRefresh: () => void }) {
+  const app = useApp(), svc = app.setStudio, changed = new Set([...diff.removed, ...diff.newlyIneligible, ...diff.missing]);
+  const affectedPairs = svc.orderedRefs(set).slice(0, -1).map((outRef, i, refs) => ({ outRef, inRef: refs[i + 1]! })).filter((p) => changed.has(p.outRef) || changed.has(p.inRef));
+  const [editRef, setEditRef] = useState<string | null>(null);
+  const title = (ref: string) => svc.profile(ref)?.title ?? previous.candidates.find((c) => c.ref === ref)?.ref ?? ref;
+  const list = (refs: string[], empty = "None") => refs.length ? <ul>{refs.slice(0, 12).map((ref) => <li key={ref}><button className="link-button" onClick={() => setEditRef(ref)}>{title(ref)}</button>{diff.current.candidates.find((c) => c.ref === ref)?.reasons.length ? <span className="hint"> — {diff.current.candidates.find((c) => c.ref === ref)!.reasons.join(" · ")}</span> : null}</li>)}</ul> : <span className="hint">{empty}</span>;
+  const editTrack = editRef ? app.library.getByRef(editRef) : null;
+  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Snapshot comparison"><div className="modal ss-confirm ss-snapshot-review">
+    <h3>Review candidate snapshot changes</h3><p><b>Snapshot v{previous.version}</b> → proposed <b>v{diff.current.version}</b>. Candidate membership changes do not automatically make a prepared track unsafe; mandatory eligibility changes do.</p>
+    <div className="ss-readiness-grid"><section><h4>Candidate membership</h4><p>Sources: {diff.sourceAdded.length} added · {diff.sourceRemoved.length} removed</p><b>Added eligible ({diff.addedEligible.length})</b>{list(diff.addedEligible)}<b>Removed candidates ({diff.removed.length})</b>{list(diff.removed)}</section>
+      <section><h4>Mandatory eligibility</h4><b>Newly ineligible ({diff.newlyIneligible.length})</b>{list(diff.newlyIneligible)}<b>Missing / unavailable ({diff.missing.length})</b>{list(diff.missing)}</section>
+      <section><h4>Planning targets</h4><p>Restrictions: {diff.restrictionsChanged ? "changed" : "unchanged"}<br />Duration: {previous.durationMinutes} → {diff.current.durationMinutes} min<br />Energy: E{previous.energy.min}–{previous.energy.target}–{previous.energy.max} → E{diff.current.energy.min}–{diff.current.energy.target}–{diff.current.energy.max}</p></section>
+      <section><h4>Affected prepared work</h4><p>Selected: {diff.affectedSelected.length} · Locked: {diff.affectedLocked.length} · Must-play: {diff.affectedMustPlay.length} · Adjacent transitions: {affectedPairs.length}</p>{affectedPairs.length ? <ul>{affectedPairs.map((p) => <li key={`${p.outRef}:${p.inRef}`}><button className="link-button" onClick={() => openStudio({ tab: "lab", outRef: p.outRef, inRef: p.inRef, setId: set.id })}>{title(p.outRef)} → {title(p.inRef)}</button></li>)}</ul> : <span className="hint">No prepared transition pair is affected.</span>}</section></div>
+    <div className="help-callout warn">Refreshing appends a snapshot version and updates planning targets. It does not resequence the project, remove tracks or overwrite prepared transitions.</div>
+    <div className="ss-actions"><button onClick={onRetain}>Retain snapshot v{previous.version}</button><button className="ss-primary" onClick={onRefresh}>Refresh to v{diff.current.version}</button></div>
+    {editTrack && <div className="modal-backdrop" role="dialog" aria-modal="true"><div className="modal"><h3>Resolve track intelligence — {editTrack.title}</h3><TrackIntelligenceEditor track={editTrack} /><button onClick={() => setEditRef(null)}>Close</button></div></div>}
+  </div></div>;
 }
 
 function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; view: SetView; onClose: () => void; onProposal: (p: { kind: "fill" | "reseq"; result: FillResult }) => void; onWriteBack: () => void }) {
   const app = useApp(), studio = useStudio(), svc = app.setStudio;
   const [menu, setMenu] = useState<null | "export" | "shape">(null);
+  const [preparedReport, setPreparedReport] = useState<PreparedSetValidationReport | null>(null);
   const empty = view.slots.filter((s) => !s.slot.track && !s.slot.flexible).length;
   const cols = useCollections(), fs = set.fillSource;
   const fillOptions = useMemo(() => svc.fillSourceOptions(), [svc, cols, menu]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,7 +171,7 @@ function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; 
         {set.origin?.kind === "playlist" && <button onClick={onWriteBack} title="Rewrite the original playlist with this order (asks first)">↺ Update original…</button>}
         <button onClick={() => { svc.flushSave(); const v = app.sets.duplicate(set.id, true); if (v) svc.open(v.id); }} title="Keep this version and continue in a copy (version +1)">⎘ Save as new version</button>
         <button onClick={() => svc.loadToPlaylist(set)} title="Create a new playlist with this order">≡ Load into playlist</button>
-        <button disabled={!!set.eventLink} onClick={() => void svc.openInAutoDJ(set)} title={set.eventLink ? "Event-linked Auto DJ start is deferred to Phase 6.5C; create a validated playlist instead" : "Create a playlist and start Auto DJ with it"}>↝ Open in Auto DJ</button>
+        {set.eventLink ? <button onClick={() => setPreparedReport(svc.validatePrepared(set))} title="Validate and explicitly start this immutable prepared stage through Auto DJ">↝ Start Prepared Stage Set…</button> : <button onClick={() => void svc.openInAutoDJ(set)} title="Create a playlist and start Auto DJ with it">↝ Open in Auto DJ</button>}
         <label className="ss-inline" title="When Auto DJ plays this set, use the transitions saved in Transition Lab"><input type="checkbox" checked={set.preparedTransitions !== false} onChange={(e) => svc.edit((s) => ({ ...s, preparedTransitions: e.target.checked }))} /> Prepared transitions</label>
         <span className="ss-menu-wrap"><button onClick={() => setMenu(menu === "export" ? null : "export")}>⇩ Export</button>
           {menu === "export" && <div className="ss-menu">
@@ -156,8 +181,23 @@ function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; 
           </div>}
         </span>
       </span>
+      {preparedReport && <PreparedStartDialog set={set} report={preparedReport} onUpdate={setPreparedReport} onClose={() => setPreparedReport(null)} />}
     </div>
   );
+}
+
+function PreparedStartDialog({ set, report, onUpdate, onClose }: { set: DJSet; report: PreparedSetValidationReport; onUpdate: (r: PreparedSetValidationReport) => void; onClose: () => void }) {
+  const app = useApp(), [ack, setAck] = useState(false), [starting, setStarting] = useState(false), link = set.eventLink!;
+  const minutes = (s: number) => `${Math.round(s / 60)} min`;
+  const start = async () => { setStarting(true); const result = await app.setStudio.startPreparedStage(set); setStarting(false); if (result.started) onClose(); else onUpdate(result.report); };
+  return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Start Prepared Stage Set"><div className="modal ss-confirm">
+    <h3>Start Prepared Stage Set?</h3><p><b>{link.eventName}</b> › <b>{link.stageName}</b><br />{set.name}</p>
+    <div className="ev-stats"><div><b>{report.orderedRefs.length}</b><span>ordered tracks</span></div><div><b>{minutes(report.estimatedMixedDurationSec)}</b><span>prepared estimate</span></div><div><b>{minutes(report.targetDurationSec)}</b><span>stage target</span></div><div><b>{report.preparedTransitionCount}</b><span>prepared transitions</span></div><div><b>{report.fallbackTransitionCount}</b><span>safe fallbacks</span></div><div><b>{report.status === "ready" ? "Ready" : report.status === "attention" ? "Needs Attention" : "Blocked"}</b><span>fresh validation</span></div></div>
+    {report.blocking.length > 0 && <section><h4>Blocking issues ({report.blocking.length})</h4><ul>{report.blocking.map((i) => <li key={i.id}>{i.message}</li>)}</ul></section>}
+    {report.warnings.length > 0 && <section><h4>Warnings ({report.warnings.length})</h4><ul>{report.warnings.map((i) => <li key={i.id}>{i.message}</li>)}</ul><label><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I reviewed these warnings</label></section>}
+    <p className="hint">Current Auto DJ: {app.autoDJ.getState().status}. Validation and opening this dialog never start audio. Start performs one final revalidation, then freezes the running order.</p>
+    <div className="ss-actions"><button onClick={onClose}>Cancel</button><button className="ss-primary" disabled={starting || report.blocking.length > 0 || (report.warnings.length > 0 && !ack)} onClick={() => void start()}>{starting ? "Revalidating…" : "Start Prepared Stage Set"}</button></div>
+  </div></div>;
 }
 
 function Timeline({ set, view, selected, setSelected, inspect, setInspect }: { set: DJSet; view: SetView; selected: number | null; setSelected: (i: number | null) => void; inspect: number | null; setInspect: (i: number | null) => void }) {

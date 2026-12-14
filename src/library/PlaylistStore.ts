@@ -116,6 +116,13 @@ export class PlaylistStore extends Emitter<{ change: PlaylistState }> {
     this.update(id, (p) => ({ ...p, refs: moveItem(p.refs, from, to) }));
   }
 
+  /** Swap one track for another in every playlist, keeping its place; if the playlist already has `to`, the old entry is dropped. Returns how many playlists changed. */
+  replaceTrack(from: string, to: string): number {
+    let n = 0;
+    for (const p of this.state.playlists) if (p.refs.includes(from)) { n++; this.update(p.id, (x) => ({ ...x, refs: x.refs.includes(to) ? x.refs.filter((r) => r !== from) : x.refs.map((r) => r === from ? to : r) })); }
+    return n;
+  }
+
   /** Remove a track from every playlist (e.g. it was deleted from the library). */
   forgetTrack(ref: string): void {
     for (const p of this.state.playlists) if (p.refs.includes(ref)) this.update(p.id, (x) => ({ ...x, refs: x.refs.filter((r) => r !== ref) }));

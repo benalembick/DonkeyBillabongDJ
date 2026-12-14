@@ -198,6 +198,11 @@ export interface App {
   preparedTransitions: DocStore<PreparedTransition>;
   /** Set a local track's star rating (persisted). */
   setRating(ref: string, rating: number): Promise<void>;
+  /**
+   * Removes a duplicate from the library (never deletes the audio file). Anywhere it sat in a crate or playlist, the
+   * kept track takes its place, so nothing disappears from your lists.
+   */
+  removeDuplicateTrack(removeRef: string, keepRef: string): Promise<{ ok: boolean; error?: string; crates: number; playlists: number }>;
   /** Renames/retags/re-covers a local track, writing the change into the file itself (desktop only). */
   updateTrackMetadata(ref: string, patch: TagPatch): Promise<{ ok: boolean; error?: string; artworkUrl?: string | null }>;
   /** Add files to the library and optionally load the first one into a deck. */
@@ -232,11 +237,11 @@ export const DECK_COUNT = 4;
 
 export interface PerformancePrefs {
   /** Background library analysis / STEMS pre-analysis waits while at least this many decks play (0 = never). */
-  deferBackgroundAt: 0 | 2 | 3 | 4;
+  deferBackgroundAt: 0 | 1 | 2 | 3 | 4;
   /** Master clip protection (soft limit above -1 dBFS). */
   clipGuard: boolean;
 }
-const DEFAULT_PERFORMANCE: PerformancePrefs = { deferBackgroundAt: 3, clipGuard: true };
+const DEFAULT_PERFORMANCE: PerformancePrefs = { deferBackgroundAt: 1, clipGuard: true };
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -319,7 +324,9 @@ export function createApp(): App {
   const trackIntelligence = new TrackIntelligenceStore(platform.trackIntelligence, (err) => log.warn("library", `Track intelligence storage: ${String(err)}`));
   void trackIntelligence.load();
   const resolvedIntelligence = new ResolvedTrackIntelligenceService({ library, preparation, intelligence: trackIntelligence });
-  const legacyIntelligence = new LegacyIntelligenceReviewService({ library, preparation, intelligence: trackIntelligence, resolved: resolvedIntelligence });
+  const legacyIntelligence = new LegacyIntelligenceReviewService({ library, preparation, intelligence: trackIntelligence, resolved: resolvedIntelligence,
+    persist: withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.legacyreview.docs.")), onError: (err) => log.warn("library", `Legacy review storage: ${String(err)}`) });
+  void legacyIntelligence.load();
   const assistant = new AssistantService({ library, intel: trackIntelligence, collections, playlists, docs: withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.assistant.docs.")), bridge: platform.ai, isPlaying: () => engine.getState().decks.some((d) => d.playing), onError: (err) => log.warn("library", `AI assistant storage: ${String(err)}`) });
   void assistant.load();
   const events = new EventService(withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.events.docs.")),
@@ -376,6 +383,7 @@ export function createApp(): App {
       if (set?.preparedTransitions === false) return null;
       return findPrepared(preparedTransitions.all(), preparation.forRef(outRef)?.trackId ?? null, preparation.forRef(inRef)?.trackId ?? null, set?.id ?? null);
     } },
+    validatePreparedRef: (plan, ref) => events.eligibility(plan.eventId, ref, plan.stageId),
     settings: load("dbdj.autoDJ.v1", DEFAULT_AUTO_DJ), saveSettings: (s) => save("dbdj.autoDJ.v1", s),
     rememberedQueue: load("dbdj.autoDJ.queue.v1", { playlistId: null, current: null, upcoming: [], played: [] }), saveQueue: (q) => save("dbdj.autoDJ.queue.v1", q) });
   // Ownership: while Auto DJ is mid-transition it owns decks A/B's timing, so time-moving performance
@@ -529,7 +537,8 @@ export function createApp(): App {
       const ctx = buildContext({ tracks: library.getState().tracks, collections: cols, playlists: lists, intel: trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref) });
       return { collections: cols, playlists: lists, members: ctx.members };
     },
-    eventEligibility: (eventId, ref) => events.eligibility(eventId, ref), compareEventSnapshot: (snapshot) => events.compareStageSnapshot(snapshot), engine, autoDJ, preview,
+    eventEligibility: (eventId, ref, stageId) => events.eligibility(eventId, ref, stageId), compareEventSnapshot: (snapshot) => events.compareStageSnapshot(snapshot),
+    preparedTransition: (outRef, inRef, setId) => findPrepared(preparedTransitions.all(), preparation.forRef(outRef)?.trackId ?? null, preparation.forRef(inRef)?.trackId ?? null, setId), engine, autoDJ, preview,
     play: (deck, on) => { if (engine.getState().decks[deck]?.playing !== on) bus.send(`deck${deck + 1}.play`, 1, "system"); },
     send: (action, value) => bus.send(action, value, "system"),
     saveText: (name, text, ext) => platform.saveTextFile(name, text, ext), pickText: () => platform.pickTextFile(".json,application/json"),
@@ -986,7 +995,7 @@ export function createApp(): App {
   assistant.suggestions.drainBatch = () => (anyPlaying() ? 10 : 100); assistant.suggestions.drainDelay = () => (anyPlaying() ? 60 : 0);
   // One second is plenty for meaningful-play detection and costs nothing while no session runs.
   const liveTimer = window.setInterval(() => { if (!document.hidden) live.tick(); }, 1000);
-  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
+  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); void legacyIntelligence.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); } });
 
   log.info("app", `Donkey Billabong DJ starting (${platform.kind} mode, ${platform.os})`);
@@ -1068,6 +1077,13 @@ export function createApp(): App {
     setRating: async (ref, rating) => {
       const t = library.setRating(ref, rating);
       if (t) await platform.library?.save([t]).catch((err) => log.warn("library", `Library database: ${String(err)}`));
+    },
+    removeDuplicateTrack: async (removeRef, keepRef) => {
+      if (removeRef === keepRef || !library.getByRef(removeRef) || !library.getByRef(keepRef)) return { ok: false, error: "Those tracks are no longer in the library.", crates: 0, playlists: 0 };
+      const crates = collections.replaceTrack(removeRef, keepRef), lists = playlists.replaceTrack(removeRef, keepRef);
+      library.removeTracks([removeRef]);
+      await platform.library?.remove([removeRef]).catch((err) => log.warn("library", `Library database: ${String(err)}`));
+      return { ok: true, crates, playlists: lists };
     },
     updateTrackMetadata: async (ref, patch) => {
       if (!platform.writeTags) return { ok: false, error: "Editing tags is only available in the desktop app." };

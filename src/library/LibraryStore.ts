@@ -61,6 +61,14 @@ export class LibraryStore extends Emitter<{ change: LibraryState }> implements B
     this.set({ ...this.state, tracks: this.state.tracks.map((t) => byRef.get(t.ref) ?? t) });
   }
 
+  /** Drops tracks from the library list (audio files on disk are never touched). */
+  removeTracks(refs: string[]): void {
+    const drop = new Set(refs);
+    const tracks = this.state.tracks.filter((t) => !drop.has(t.ref));
+    if (tracks.length === this.state.tracks.length) return;
+    this.set({ tracks, selected: tracks.length ? Math.min(Math.max(this.state.selected, 0), tracks.length - 1) : -1 });
+  }
+
   setRating(ref: string, rating: number): TrackInfo | null {
     const t = this.getByRef(ref);
     if (!t) return null;

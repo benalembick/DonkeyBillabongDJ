@@ -20,7 +20,8 @@ export interface EventStageSnapshot {
 export interface SnapshotComparison {
   stale: boolean; membershipChanged: boolean; planningChanged: boolean; eligibilityChanged: boolean;
   addedEligible: string[]; removed: string[]; newlyIneligible: string[]; newlyEligible: string[];
-  missing: string[]; affectedLocked: string[]; restrictionsChanged: boolean; durationChanged: boolean; energyChanged: boolean;
+  missing: string[]; affectedLocked: string[]; affectedSelected: string[]; affectedMustPlay: string[];
+  sourceAdded: string[]; sourceRemoved: string[]; restrictionsChanged: boolean; durationChanged: boolean; energyChanged: boolean;
   current: EventStageSnapshot;
 }
 
@@ -55,11 +56,14 @@ export function compareEventStageSnapshots(old: EventStageSnapshot, current: Eve
   const newlyEligible = current.candidates.filter((c) => c.eligible && before.get(c.ref)?.eligible === false).map((c) => c.ref);
   const missing = current.candidates.filter((c) => c.reasons.some((r) => /no longer in the library|unavailable/i.test(r))).map((c) => c.ref);
   const affectedLocked = [...new Set([...removed, ...newlyIneligible].filter((ref) => before.get(ref)?.locked))];
+  const affectedSelected = [...new Set([...removed, ...newlyIneligible].filter((ref) => before.get(ref)?.selected))];
+  const affectedMustPlay = [...new Set([...removed, ...newlyIneligible].filter((ref) => before.get(ref)?.mustPlay || old.mustPlayRefs.includes(ref)))];
+  const sourceAdded = current.sourceIds.filter((x) => !old.sourceIds.includes(x)), sourceRemoved = old.sourceIds.filter((x) => !current.sourceIds.includes(x));
   const restrictionsChanged = JSON.stringify(old.restrictions) !== JSON.stringify(current.restrictions);
   const durationChanged = old.durationMinutes !== current.durationMinutes;
   const energyChanged = JSON.stringify(old.energy) !== JSON.stringify(current.energy);
   const membershipChanged = !!(addedEligible.length || removed.length || newlyEligible.length);
   const eligibilityChanged = !!(newlyIneligible.length || newlyEligible.length || missing.length || restrictionsChanged);
   const planningChanged = durationChanged || energyChanged;
-  return { stale: membershipChanged || eligibilityChanged || planningChanged || old.sourceFingerprint !== current.sourceFingerprint, membershipChanged, planningChanged, eligibilityChanged, addedEligible, removed, newlyIneligible, newlyEligible, missing, affectedLocked, restrictionsChanged, durationChanged, energyChanged, current };
+  return { stale: membershipChanged || eligibilityChanged || planningChanged || old.sourceFingerprint !== current.sourceFingerprint, membershipChanged, planningChanged, eligibilityChanged, addedEligible, removed, newlyIneligible, newlyEligible, missing, affectedLocked, affectedSelected, affectedMustPlay, sourceAdded, sourceRemoved, restrictionsChanged, durationChanged, energyChanged, current };
 }

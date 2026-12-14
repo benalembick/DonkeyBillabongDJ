@@ -83,6 +83,9 @@ export function LiveBar({ onOpenQueue }: { onOpenQueue?: () => void }) {
     void app.engine.loadTrack(deck, r.track); setMsg(`Loaded “${r.track.title}” on deck ${String.fromCharCode(65 + deck)}. It is not playing.`);
   };
   const decks = app.engine.getState().decks;
+  const execution = auto.execution;
+  const executionSet = execution ? app.sets.get(execution.plan.projectId) : undefined;
+  const executionRemainingSec = execution ? [auto.current, ...auto.upcoming].filter((x): x is string => !!x).reduce((sum, ref) => sum + Math.max(0, (app.library.getByRef(ref)?.durationMs ?? 0) / 1000 - (executionSet?.overlapSec ?? 0)), 0) : 0;
 
   const ask = () => {
     const i = interpretLive(nl); setChips([...i.chips, ...(i.note ? [i.note] : []), ...i.unmatched.map((u) => `Not understood: “${u}”`)]);
@@ -116,6 +119,10 @@ export function LiveBar({ onOpenQueue }: { onOpenQueue?: () => void }) {
         {stage.optional && <button className="lib-tool" onClick={() => live.skipStage()} title="Skip this optional stage">Skip</button>}
         <span className="hint" title="Adjusted event length versus the original plan">{timing.differenceMin ? `${timing.differenceMin > 0 ? "+" : ""}${Math.round(timing.differenceMin)}m vs plan · ` : ""}~{Math.round(timing.remainingMin)}m left</span>
         {(event.mustPlay.filter((m) => !played.has(m.ref)).length > 0 || event.requests.filter((r) => ["matched", "accepted", "prepared", "pending"].includes(r.status)).length > 0) && <span className="hint" title="Outstanding must-play tracks / requests">★{event.mustPlay.filter((m) => !played.has(m.ref)).length} ✉{event.requests.filter((r) => ["matched", "accepted", "prepared", "pending"].includes(r.status)).length}</span>}
+      </span>}
+      {execution && <span className="lv-stage lv-prepared-execution" role="status" title="Immutable Prepared Stage Set execution; live recommendations remain advisory">
+        <b>Prepared · {execution.status}</b><span>{executionSet?.name ?? execution.plan.projectId}</span><span>{auto.played.length + 1}/{execution.plan.orderedRefs.length} · {auto.upcoming.length} left · ~{Math.round(executionRemainingSec / 60)}m</span>
+        {executionSet && <span title="Prepared estimate / original stage target">prepared {Math.round(app.setStudio.view(executionSet).totalSec / 60)}m · target {Math.round(executionSet.durationTargetSec / 60)}m</span>}{execution.warning && <span className="warn">⚠ {execution.warning}</span>}
       </span>}
       <label className="lv-field" title="Which deck recommendations are measured against. Choosing it never changes playback.">Ref
         <select value={String(prefs.referenceMode)} onChange={(e) => live.setPrefs({ referenceMode: (e.target.value === "auto" ? "auto" : Number(e.target.value)) as ReferenceMode })}>

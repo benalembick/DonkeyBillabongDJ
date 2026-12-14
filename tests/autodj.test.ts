@@ -251,6 +251,15 @@ describe("Auto DJ", () => {
     expect(auto.getState().upcoming).toEqual(["d", "c", "b", "c"]);
   });
 
+  it("runs an immutable Prepared Stage Set and blocks an ineligible preloaded track",async()=>{
+    const {bus,audio,library,playlists,engine}=await setup();let blocked:string[]=[];
+    const prepared=new AutoDJ({engine,bus,audio,library,playlists,analysis:{get:()=>null},validatePreparedRef:(_plan,ref)=>ref==="b"?blocked:[]});
+    const plan={schemaVersion:1 as const,id:"exec",createdAt:1,mode:"prepared-stage-set" as const,eventId:"evt",stageId:"stg",projectId:"set",projectRevision:1,snapshotId:"snap",snapshotVersion:1,validationId:"val",validationFingerprint:"fp",restrictionFingerprint:"rf",orderedRefs:["a","b","c"],preparedTransitionIds:[],startIndex:0};
+    expect(await prepared.startPrepared(plan)).toBe(true);expect(prepared.getState()).toMatchObject({status:"ACTIVE",queueLocked:true,current:"a",upcoming:["b","c"],execution:{status:"running"}});
+    prepared.add(["d"]);expect(prepared.getState().upcoming).toEqual(["b","c"]);
+    blocked=["No longer family approved"];prepared.skip();expect(prepared.getState()).toMatchObject({status:"PAUSED",queueLocked:true,execution:{status:"paused",warning:"No longer family approved"}});expect(engine.getState().decks[1].playing).toBe(false);
+  });
+
   it("restart recovers a session stopped during a transition to one controlled outgoing deck", async () => {
     const { auto, playlist, audio, engine } = await setup();
     await auto.start(playlist.id); auto.skip();

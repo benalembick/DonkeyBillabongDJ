@@ -81,9 +81,12 @@ export class TrackIntelligenceStore extends Emitter<{ change: IntelligenceState 
       if(c.addTagIds) next.tagIds=[...new Set([...next.tagIds,...c.addTagIds])];
       validate(next); work.set(c.ref,next);
     }
-    const rows=[...work.values()];
+    const rows=[...work.values()], before=Object.fromEntries(rows.map(r=>[r.ref,this.state.records[r.ref]]));
     this.set({records:{...this.state.records,...Object.fromEntries(rows.map(r=>[r.ref,r]))}});
-    this.writing=this.writing.then(()=>this.persistence.saveRecords(rows.map(toRow))).catch(this.onError); await this.writing; return rows.length;
+    let failure:unknown=null;
+    this.writing=this.writing.then(()=>this.persistence.saveRecords(rows.map(toRow))).catch((e)=>{failure=e;this.onError(e);}); await this.writing;
+    if(failure){const records={...this.state.records};for(const r of rows){const old=before[r.ref];if(old)records[r.ref]=old;else delete records[r.ref];}this.set({records});throw failure;}
+    return rows.length;
   }
   async createTag(category:TagCategory,name:string, opts:Partial<Pick<IntelligenceTag,"color"|"description"|"favorite">>={}){
     const clean=name.trim().replace(/\s+/g," "); if(!clean) throw new Error("Tag name is required");

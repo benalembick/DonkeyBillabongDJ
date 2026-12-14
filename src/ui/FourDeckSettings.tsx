@@ -112,11 +112,10 @@ export function FourDeckSettings() {
       )}
       <label>
         Background analysis &amp; STEMS pre-analysis
-        <select value={perf.deferBackgroundAt} onChange={(e) => setPerf({ deferBackgroundAt: Number(e.target.value) as 0 | 2 | 3 | 4 })}>
-          <option value={0}>Always run</option>
-          <option value={2}>Wait while 2+ decks play</option>
-          <option value={3}>Wait while 3+ decks play</option>
-          <option value={4}>Wait while 4 decks play</option>
+        <select value={perf.deferBackgroundAt} onChange={(e) => setPerf({ deferBackgroundAt: Number(e.target.value) as 0 | 1 | 2 | 3 | 4 })}>
+          <option value={1}>Prioritise Playback — wait whenever audio plays</option>
+          <option value={2}>Balanced — wait while 2+ decks play</option>
+          <option value={0}>Maximum Background Processing — always run</option>
         </select>
       </label>
       <label>

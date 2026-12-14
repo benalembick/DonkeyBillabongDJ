@@ -122,6 +122,8 @@ export class CollectionStore extends Emitter<{ change: CollectionState }> {
     const c = this.get(id); if (!c || c.kind !== "crate" || c.smart || from < 0 || from >= c.refs.length) return;
     const refs = [...c.refs], [ref] = refs.splice(from, 1); refs.splice(Math.max(0, Math.min(refs.length, to)), 0, ref); this.patch(id, { refs });
   }
+  /** Swap one track for another in every manual crate, keeping its place (the old entry is just dropped if the crate already has `to`). Returns how many crates changed. */
+  replaceTrack(from: string, to: string): number { const hit = this.containing(from).filter((c) => !c.smart); for (const c of hit) this.patch(c.id, { refs: c.refs.includes(to) ? c.refs.filter((r) => r !== from) : c.refs.map((r) => r === from ? to : r) }); return hit.length; }
   forgetTrack(ref: string): void { for (const c of this.containing(ref)) this.removeTracks(c.id, [ref]); }
 
   async remove(id: string): Promise<void> {

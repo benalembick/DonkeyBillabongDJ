@@ -225,7 +225,7 @@ export function saveDjSet(s: { id?: unknown; schemaVersion?: unknown; updatedAt?
 export function removeDjSet(id: string): void { open().prepare("DELETE FROM dj_sets WHERE id=?").run(id); }
 
 /** AI Set Studio Phase 2 documents (prepared transitions, presets, blend groups, journeys). */
-const DOC_KINDS = new Set(["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event"]); // + Event Sets (Phase 5), Drum Transcriber (Production Studio), AI Library Assistant (Phase 4)
+const DOC_KINDS = new Set(["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event", "legacyreview"]); // + Event Sets (Phase 5), legacy review (6.5C), Drum Transcriber, AI Library Assistant
 function docKind(kind: unknown): string { if (typeof kind !== "string" || !DOC_KINDS.has(kind)) throw new Error("Invalid document kind"); return kind; }
 export function loadDocs(kind: string): unknown[] { return (open().prepare("SELECT data FROM setstudio_docs WHERE kind=? ORDER BY updated_at DESC").all(docKind(kind)) as { data: string }[]).map((r) => JSON.parse(r.data)); }
 export function saveDoc(kind: string, d: { id?: unknown; updatedAt?: unknown }): void {

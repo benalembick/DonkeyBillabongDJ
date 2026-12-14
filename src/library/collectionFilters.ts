@@ -8,7 +8,7 @@
 import type { TrackInfo } from "../core/engine/types";
 import type { TrackIntelligence } from "./TrackIntelligenceStore";
 
-export type LocalCollection = "all" | "recent" | "rated" | "needs-review" | "missing-energy" | "missing-genre" | "unverified-content" | "unreviewed-family" | "recently-reviewed";
+export type LocalCollection = "all" | "recent" | "rated" | "needs-review" | "missing-energy" | "missing-genre" | "missing-key" | "unverified-content" | "unreviewed-family" | "recently-reviewed";
 
 const DAY_MS = 86_400_000;
 
@@ -17,6 +17,7 @@ export const REVIEW_QUEUES: { id: LocalCollection; label: string; icon: string; 
   { id: "needs-review", label: "Needs Review", icon: "!", hint: "Tracks you flagged for review" },
   { id: "missing-energy", label: "Missing Energy", icon: "?", hint: "No energy rating yet" },
   { id: "missing-genre", label: "Missing Genre", icon: "?", hint: "No genre from tags or your own metadata" },
+  { id: "missing-key", label: "Missing Key", icon: "?", hint: "No musical key from tags or audio analysis, so no Camelot code" },
   { id: "unverified-content", label: "Content Unverified", icon: "✓", hint: "Clean/explicit status not confirmed" },
   { id: "unreviewed-family", label: "Family Unreviewed", icon: "⌂", hint: "Family suitability not yet decided" },
   { id: "recently-reviewed", label: "Recently Reviewed", icon: "◷", hint: "Reviewed in the last 30 days" },
@@ -29,6 +30,7 @@ export const COLLECTION_LABEL: Record<LocalCollection, string> = {
   "needs-review": "Needs Review",
   "missing-energy": "Missing Energy",
   "missing-genre": "Missing Genre",
+  "missing-key": "Missing Key",
   "unverified-content": "Content Unverified",
   "unreviewed-family": "Family Unreviewed",
   "recently-reviewed": "Recently Reviewed",
@@ -43,6 +45,7 @@ export function inCollection(key: LocalCollection, t: TrackInfo, rec: TrackIntel
     case "needs-review": return rec?.reviewStatus === "needs-review";
     case "missing-energy": return rec?.energy == null;
     case "missing-genre": return !(rec?.genre ?? t.genre);
+    case "missing-key": return !t.key?.trim() && !t.camelot;
     case "unverified-content": return (rec?.contentStatus ?? "unverified") === "unverified";
     case "unreviewed-family": return (rec?.familySuitability ?? "unreviewed") === "unreviewed";
     case "recently-reviewed": return (rec?.lastReviewed ?? 0) > now - 30 * DAY_MS;

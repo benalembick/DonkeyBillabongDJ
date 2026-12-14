@@ -31,6 +31,7 @@ export class SuggestionStore extends Emitter<{ change: number }> {
   private writing: Promise<void> = Promise.resolve();
   private queue = new Map<string, SuggestionDoc>();
   private flushing = false;
+  private persistence: { status:"saved"|"pending"|"saving"|"failed"|"retrying"; pending:number; error:string|null }={status:"saved",pending:0,error:null};
   /** Write-behind pacing, adjustable by the host: smaller batches and longer pauses while a performance is playing. */
   private urgent = false;
   drainBatch: () => number = () => 100; drainDelay: () => number = () => 0;
@@ -50,6 +51,7 @@ export class SuggestionStore extends Emitter<{ change: number }> {
   private bump() { this.revision++; this.emit("change", this.revision); }
 
   get(ref: string): SuggestionDoc | undefined { return this.docs.get(ref); }
+  persistenceState(){return{...this.persistence};}
   allDocs(): IterableIterator<SuggestionDoc> { return this.docs.values(); }
   prefs(): PreferenceDoc { return this.prefsDoc; }
   items(status?: SuggestionStatus): { doc: SuggestionDoc; item: SuggestionItem }[] {
@@ -89,20 +91,25 @@ export class SuggestionStore extends Emitter<{ change: number }> {
     return { added, suppressed };
   }
 
-  private enqueue(doc: SuggestionDoc) { this.queue.set(doc.ref, doc); void this.drain(); }
+  private persistenceSet(status:typeof this.persistence.status,error:string|null=this.persistence.error){const changed=status!==this.persistence.status||error!==this.persistence.error;this.persistence={status,pending:this.queue.size,error};if(changed)this.bump();}
+  private enqueue(doc: SuggestionDoc) { this.queue.set(doc.ref, doc); this.persistenceSet(this.persistence.status==="saved"||this.persistence.status==="failed"?"pending":this.persistence.status,null); void this.drain(); }
   private async drain() {
     if (this.flushing) return;
     this.flushing = true;
     try {
+      this.persistenceSet(this.persistence.status==="failed"?"retrying":"saving",null);
       while (this.queue.size) {
-        const batch = [...this.queue.values()].slice(0, this.urgent ? 100 : Math.max(1, this.drainBatch())); for (const d of batch) this.queue.delete(d.ref);
-        for (const d of batch) { try { await this.persist?.save("aisuggestion", structuredClone(d)); } catch (e) { this.onError(e); } }
+        const batch = [...this.queue.values()].slice(0, this.urgent ? 100 : Math.max(1, this.drainBatch()));
+        for (const d of batch) { try { await this.persist?.save("aisuggestion", structuredClone(d)); if(this.queue.get(d.ref)===d)this.queue.delete(d.ref); }
+          catch (e) { this.onError(e); this.persistenceSet("failed",e instanceof Error?e.message:String(e)); return; } }
+        this.persistenceSet(this.queue.size?"saving":"saved",null);
         await new Promise((r) => setTimeout(r, this.urgent ? 0 : this.drainDelay()));
       }
-    } finally { this.flushing = false; }
+    } finally { this.flushing = false; if(!this.queue.size)this.persistenceSet("saved",null); }
   }
+  retryPersistence(){if(!this.queue.size)return;this.persistenceSet("retrying",null);void this.drain();}
   /** Explicit flush (shutdown, tab hidden): not throttled. */
-  async flush(): Promise<void> { this.urgent = true; try { while (this.flushing || this.queue.size) { void this.drain(); await new Promise((r) => setTimeout(r, 5)); } await this.writing; } finally { this.urgent = false; } }
+  async flush(): Promise<void> { this.urgent = true; try { while (this.flushing || this.queue.size) { if(this.persistence.status==="failed")break;void this.drain();await new Promise((r)=>setTimeout(r,5)); } await this.writing; } finally { this.urgent = false; } }
 
   private update(ref: string, id: string, patch: Partial<SuggestionItem>) {
     const doc = this.docs.get(ref); if (!doc) return;

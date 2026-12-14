@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.57 — 2026-12-14
+
+- **Packages:** Import package… now sits in the same place on the Playlists screen as on Crates (left list). Playlists have a right-click menu (Open, Duplicate, Create Crate, Export package…, Import package…, Delete…), and the playlist header buttons wrap instead of overlapping the toolbar.
+- **Drag to reorder:** crates and folders in the Crates tree, and tracks inside manual crates and playlists.
+- **AI Set Studio Auto Fill** can be limited to a chosen playlist, crate, Smart Crate or folder ("Fill from"). A missing source gives an empty pool, never the whole library.
+- **Review → Duplicates:** lists the same track imported more than once (same artist and title, lengths within 3 s; different mixes are kept apart), with a suggested copy to keep. Remove a copy from the library (the file stays on disk; the kept copy takes its place in crates and playlists) or rename it (writes the title/artist tags, desktop only).
+- **Review → Missing Key:** tracks with no key or Camelot code, with a button to analyse just those tracks.
+- Fixed Assistant suggestion saving emitting a change event per queued write, which made bulk accept slow.
+
 ## 0.1.56 — 2026-12-14
 
 - Fixed the release build: a portable-package test (packing aborted by a missing source file) could leave an unhandled stream error on CI (Node 22), which failed the test run on macOS and sometimes Windows, so 0.1.54 and 0.1.55 shipped without a macOS installer. `writePackage` now never writes to, or reports an error from, an abandoned archive. This release is 0.1.54 plus that fix and the macOS installer.

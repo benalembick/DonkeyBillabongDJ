@@ -25,6 +25,7 @@ import { EventSetsHelpArticle } from "./EventSetsHelpArticle";
 import { LiveBrowserHelpArticle } from "./LiveBrowserHelpArticle";
 import { AdvancedSearchHelpArticle } from "./AdvancedSearchHelpArticle";
 import { AiSetStudioHelpArticle } from "./AiSetStudioHelpArticle";
+import { AutoDjHelpArticle } from "./AutoDjHelpArticle";
 import "./help.css";
 
 export { openHelp };
@@ -55,6 +56,7 @@ export interface HelpArticle {
 }
 
 export const HELP_ARTICLES: readonly HelpArticle[] = [
+  { id:"auto-dj-prepared",category:"deck",title:"Auto DJ and Prepared Stage Sets",summary:"Run normal playlists or an explicitly validated event-stage sequence with queue locking and current restriction checks.",icon:"↝",badge:"New",Component:AutoDjHelpArticle },
   {
     id: "ai-set-studio",
     category: "setstudio",

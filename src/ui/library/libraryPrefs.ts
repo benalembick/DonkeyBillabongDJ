@@ -42,7 +42,7 @@ export const QUEUE_LIMITS = { min: 200, max: 480, default: 270 } as const;
 const MAX_RECENTS = 8;
 const KEY = "dbdj.library.ui.v2";
 const SECTIONS: LibrarySection[] = ["collection", "crates", "playlists", "history", "review", "assistant", "events"];
-const COLLECTIONS: LocalCollection[] = ["all", "recent", "rated", "needs-review", "missing-energy", "missing-genre", "unverified-content", "unreviewed-family", "recently-reviewed"];
+const COLLECTIONS: LocalCollection[] = ["all", "recent", "rated", "needs-review", "missing-energy", "missing-genre", "missing-key", "unverified-content", "unreviewed-family", "recently-reviewed"];
 
 export const clampWidth = (value: unknown, limits: { min: number; max: number; default: number }): number =>
   typeof value === "number" && Number.isFinite(value) ? Math.round(Math.min(limits.max, Math.max(limits.min, value))) : limits.default;

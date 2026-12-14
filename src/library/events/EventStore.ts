@@ -157,10 +157,12 @@ export class EventService extends Emitter<{ change: null; active: ActiveEvent }>
     this.envMemo = { key, env }; return env;
   }
   /** Why a single track would be excluded by this event's mandatory restrictions (empty = eligible). */
-  eligibility(id: string, ref: string): string[] {
+  eligibility(id: string, ref: string, stageId?: string | null): string[] {
     const e = this.get(id), env = this.env(), t = env.byRef(ref); if (!e) return [];
     if (!t) return ["Track is no longer in the library"];
-    return makeEvaluator(e, env.ctx)(t, env.intel(ref)).map((r) => r.text);
+    const stage = stageId ? e.stages.find((s) => s.id === stageId) ?? null : null;
+    if (stageId && !stage) return ["Event stage no longer exists"];
+    return makeEvaluator(e, env.ctx, stage)(t, env.intel(ref)).map((r) => r.text);
   }
   /** Identity stamps: a new array from the library / collections / playlists stores means "changed". Unrelated app state never invalidates. */
   private stamps = new Map<string, { ref: unknown; n: number }>();

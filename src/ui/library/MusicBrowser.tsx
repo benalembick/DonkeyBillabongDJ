@@ -24,9 +24,11 @@ import { SmartCrateEditor, TemplateGallery, type EditorSeed } from "./SmartCrate
 import { SmartOptions } from "./SmartOptions";
 import { useSmartClock, useSmartCounts } from "./smartHooks";
 import { AssistantPanel } from "./AssistantPanel";
+import { DuplicatesPanel, useDuplicateCount } from "./DuplicatesPanel";
 import { EventsPanel, type EventsRoute } from "./EventsPanel";
 import { ActiveEventBar } from "./EventBar";
 import { packageUi } from "../package/packageUi";
+import { ImportPackageButton } from "../package/PackageButton";
 import { LiveBar } from "./LiveBar";
 import { EVENT_TABS, onEventOpen, useActiveEvent, useStageResults, useEventDocs } from "./eventHooks";
 import { ASSISTANT_TABS, onAssistantOpen, useAssistantRevision, useAssistantService, type AssistantRequest, type AssistantTab } from "./assistantHooks";
@@ -37,6 +39,7 @@ type View =
   | { kind: "playlist"; id: string | null }
   | { kind: "queue" }
   | { kind: "manage" }
+  | { kind: "duplicates" }
   | { kind: "assistant"; tab: AssistantTab }
   | { kind: "events"; route: EventsRoute }
   /** The active event's current stage candidates, in the shared browser. */
@@ -97,6 +100,7 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
   useAssistantRevision();
   const eventDocs = useEventDocs();
   const smartCounts = useSmartCounts();
+  const duplicateCount = useDuplicateCount();
   useSmartClock();
   const root = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -202,6 +206,7 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
       </>}
       {section === "playlists" && <>
         <div className="lib-side-actions"><button onClick={() => openPlaylist(app.playlists.create("New Playlist").id)}>＋ New playlist</button><button className={view.kind === "manage" ? "active" : ""} onClick={() => setView({ kind: "manage" })}>✎ Manage</button></div>
+        <div className="collection-tree-actions"><ImportPackageButton /></div>
         <Item source="auto-dj" icon="↝" label="Auto DJ Queue" flag={<span className={`auto-status ${auto.status.toLowerCase()}`}>{auto.status}</span>} active={view.kind === "queue"} onClick={() => setView({ kind: "queue" })} />
         <Item source="playlists-downloads" icon="⇣" label="Downloads" count={downloads?.refs.length ?? 0} active={view.kind === "playlist" && !!downloads && view.id === downloads.id} onClick={() => openNamed("Downloads", downloads)} />
         <Item source="playlists-mashups" icon="⚡" label="Mashups" count={mashupsList?.refs.length ?? 0} active={view.kind === "playlist" && !!mashupsList && view.id === mashupsList.id} onClick={() => openNamed("Mashups", mashupsList)} />
@@ -229,6 +234,7 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
       </>}
       {section === "review" && <>
         <div className="lib-heading-row">REVIEW QUEUES</div>
+        <Item source="local-duplicates" icon="⧉" label="Duplicates" title="The same track imported more than once: remove or rename a copy" count={duplicateCount} active={view.kind === "duplicates"} onClick={() => setView({ kind: "duplicates" })} />
         {REVIEW_QUEUES.map((q) => <Item key={q.id} source={`local-${q.id}`} icon={q.icon} label={q.label} title={q.hint} count={counts[q.id]} active={view.kind === "collection" && view.key === q.id} onClick={() => openCollection(q.id)} />)}
       </>}
     </nav>
@@ -245,6 +251,7 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
   } else if (view.kind === "assistant") centre = <div className="lib-pane ai-pane"><AssistantPanel tab={view.tab} preset={assistantPreset} onTab={(tab) => { setAssistantPreset(null); setView({ kind: "assistant", tab }); }} onOpenEditor={setEditor} onManageTags={() => setTagsOpen(true)} /></div>;
   else if (view.kind === "queue") centre = <div className="lib-pane"><AutoDJQueue /></div>;
   else if (view.kind === "manage") centre = <div className="lib-pane"><PlaylistManagement onOpen={openPlaylist} /></div>;
+  else if (view.kind === "duplicates") centre = <div className="lib-pane"><DuplicatesPanel /></div>;
   else if (view.kind === "playlist") centre = view.id && playlistState.playlists.some((p) => p.id === view.id)
     ? <TrackBrowser scope={{ kind: "playlist", playlistId: view.id }} sidebarOpen={!prefs.sidebarCollapsed} queueOpen={!prefs.queueCollapsed} onToggleSidebar={() => setLibraryPrefs({ sidebarCollapsed: !prefs.sidebarCollapsed })} onToggleQueue={() => setLibraryPrefs({ queueCollapsed: !prefs.queueCollapsed })} onManageTags={() => setTagsOpen(true)} searchRef={searchRef} onOpenEditor={setEditor}
         heading={<>▤ {playlistState.playlists.find((p) => p.id === view.id)?.name}</>}
@@ -258,7 +265,8 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
           headingActions={(selected) => crate.smart ? <SmartOptions crate={crate} onEdit={() => setEditor({ crateId: crate.id })} onDeleted={() => setView({ kind: "crate", id: null })} /> : <CrateOptions crate={crate} selectedRefs={selected} onDeleted={() => setView({ kind: "crate", id: null })} />} onOpenEditor={setEditor} />
       : <EmptyPane icon="▣" title={crates.length ? "Choose a crate" : "No crates yet"} body={crates.length ? "Pick a crate from the sidebar to see its tracks." : "Use + Crate in the sidebar, then drag tracks onto it. Crates hold references only — audio files are never moved or changed."} />;
   } else {
-    centre = <TrackBrowser onOpenEditor={setEditor} scope={{ kind: "collection", collection: view.key }} sidebarOpen={!prefs.sidebarCollapsed} queueOpen={!prefs.queueCollapsed} onToggleSidebar={() => setLibraryPrefs({ sidebarCollapsed: !prefs.sidebarCollapsed })} onToggleQueue={() => setLibraryPrefs({ queueCollapsed: !prefs.queueCollapsed })} onManageTags={() => setTagsOpen(true)} searchRef={searchRef} heading={<>{COLLECTION_LABEL[view.key]}</>} />;
+    centre = <TrackBrowser onOpenEditor={setEditor} scope={{ kind: "collection", collection: view.key }} sidebarOpen={!prefs.sidebarCollapsed} queueOpen={!prefs.queueCollapsed} onToggleSidebar={() => setLibraryPrefs({ sidebarCollapsed: !prefs.sidebarCollapsed })} onToggleQueue={() => setLibraryPrefs({ queueCollapsed: !prefs.queueCollapsed })} onManageTags={() => setTagsOpen(true)} searchRef={searchRef} heading={<>{COLLECTION_LABEL[view.key]}</>}
+      headingActions={view.key === "missing-key" ? () => <button className="lib-tool" title="Estimate the key from the audio for every track in this list. Tracks with unclear tonality may stay here." disabled={!counts["missing-key"]} onClick={() => void app.analysis.analyseTracks(lib.tracks.filter((t) => inCollection("missing-key", t, intel.records[t.ref], Date.now())), false, false, false)}>⚙ Analyse these tracks ({counts["missing-key"]})</button> : undefined} />;
   }
 
   const onTabKey = (e: React.KeyboardEvent) => {
@@ -295,6 +303,7 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
           <button role="menuitem" onClick={act(() => { const copy = app.playlists.duplicate(p.id); if (copy) openPlaylist(copy.id); })}>Duplicate</button>
           <button role="menuitem" onClick={act(() => { app.collections.createCrate(p.name, p.refs); })}>Create Crate</button>
           {app.packages.available && <button role="menuitem" onClick={act(() => packageUi.exportItems([{ kind: "playlist", id: p.id }]))}>Export package…</button>}
+          {app.packages.available && <button role="menuitem" onClick={act(() => packageUi.importPackage())}>Import package…</button>}
           <button role="menuitem" className="danger" onClick={act(() => { if (window.confirm(`Delete playlist “${p.name}”? Tracks and audio files stay in your library.`)) void app.playlists.remove(p.id); })}>Delete…</button>
         </div>); })()}
       {editor && <SmartCrateEditor key={editor.crateId ?? "new"} {...editor} onClose={() => setEditor(null)} onSaved={(id) => { const made = app.collections.get(id); if (made?.smart?.placement === "crate") { setLibraryPrefs({ section: "crates" }); openCrate(id); } }} />}

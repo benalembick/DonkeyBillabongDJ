@@ -36,6 +36,8 @@ describe("library collections and review queues", () => {
     expect(inCollection("missing-energy", track(), intel({ energy: 0 as never }), NOW)).toBe(false);
     expect(inCollection("missing-genre", track({ genre: "Pop" }), undefined, NOW)).toBe(false);
     expect(inCollection("missing-genre", track(), undefined, NOW)).toBe(true);
+    expect(inCollection("missing-key", track({ key: null }), undefined, NOW)).toBe(true);
+    expect(inCollection("missing-key", track({ key: "Cm" }), undefined, NOW)).toBe(false);
     expect(inCollection("unverified-content", track(), undefined, NOW)).toBe(true);
     expect(inCollection("unverified-content", track(), intel({ contentStatus: "clean" }), NOW)).toBe(false);
     expect(inCollection("unreviewed-family", track(), intel({ familySuitability: "approved" }), NOW)).toBe(false);
@@ -43,7 +45,7 @@ describe("library collections and review queues", () => {
     expect(inCollection("recently-reviewed", track(), intel({ lastReviewed: NOW - 90 * DAY }), NOW)).toBe(false);
   });
   it("lists every review queue the sidebar offers, each backed by a rule", () => {
-    expect(REVIEW_QUEUES.map((q) => q.id)).toEqual(["needs-review", "missing-energy", "missing-genre", "unverified-content", "unreviewed-family", "recently-reviewed"]);
+    expect(REVIEW_QUEUES.map((q) => q.id)).toEqual(["needs-review", "missing-energy", "missing-genre", "missing-key", "unverified-content", "unreviewed-family", "recently-reviewed"]);
   });
 });
 

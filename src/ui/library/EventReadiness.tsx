@@ -5,15 +5,28 @@ import { fmt, READINESS_CRITERIA, READY_LABEL } from "../../library/events/readi
 import type { EventDoc } from "../../library/events/types";
 import { useEvents, useReadiness, openEvent } from "./eventHooks";
 import type { EventsRoute } from "./EventsPanel";
+import { useApp } from "../context";
 
 export function EventReadiness({ event, go }: { event: EventDoc; go: (r: Partial<EventsRoute>) => void }) {
-  const ev = useEvents(), rep = useReadiness(event.id);
+  const ev = useEvents(), rep = useReadiness(event.id), app = useApp();
   const [chosen, setChosen] = useState<string[]>([]), [notice, setNotice] = useState<string | null>(null);
   const proposals = useMemo(() => (rep ? proposeForEvent(event, rep, ev.env()) : []), [event, rep, ev]);
   if (!rep) return null;
   const apply = (list: Proposal[]) => { const ok = list.filter((p) => p.patch); if (!ok.length) return; ev.update(event.id, (e) => ok.reduce((x, p) => applyProposal(x, p), e)); setChosen([]); setNotice(`Applied ${ok.length} proposal${ok.length === 1 ? "" : "s"}. Nothing else was changed, and no metadata was edited or approved.`); };
   return <div className="ev-cols">
     <section className="ev-card ev-wide"><div className="ev-row"><h3>Readiness</h3><span className={`ev-badge big rd-${rep.status}`}>{READY_LABEL[rep.status]}</span></div>
+      <div className="ss-readiness-grid" aria-label="Candidate, prepared and execution readiness">{event.stages.filter((s) => s.kind === "music").map((stage) => {
+        const coverage = rep.stages.find((x) => x.stageId === stage.id), project = stage.setProjectId ? app.sets.get(stage.setProjectId) : undefined;
+        const validation = project ? app.setStudio.validatePrepared(project) : null;
+        const preparedBlocking = validation?.blocking.filter((x) => x.code !== "autodj-incompatible") ?? [];
+        const preparedStatus = !project ? "incomplete" : preparedBlocking.length ? "blocked" : validation!.warnings.length ? "attention" : "ready";
+        const candidateStatus = !coverage || coverage.status === "none" || coverage.status === "short" ? "incomplete" : coverage.status === "low" ? "attention" : "ready";
+        return <section key={stage.id} className="ev-readiness-stage"><h4>{stage.name}</h4><div><span className={`ev-badge rd-${candidateStatus}`}>Candidate Pool · {candidateStatus === "ready" ? "Ready" : candidateStatus === "attention" ? "Needs Attention" : "Incomplete"}</span><small>{coverage ? `${coverage.eligibleCount} eligible · ${fmt(coverage.uniqueSec)}` : "Not evaluated"}</small></div>
+          <div><span className={`ev-badge rd-${preparedStatus}`}>Prepared Sequence · {preparedStatus === "ready" ? "Ready" : preparedStatus === "attention" ? "Needs Attention" : preparedStatus === "blocked" ? "Blocked" : "Not linked"}</span><small>{validation ? `${validation.orderedRefs.length} tracks · ${fmt(validation.estimatedMixedDurationSec)}` : "Optional for manual performance"}</small></div>
+          <div><span className={`ev-badge rd-${validation?.status ?? "incomplete"}`}>Execution Validation · {validation ? (validation.status === "ready" ? "Ready" : validation.status === "attention" ? "Needs Attention" : "Blocked") : "Not available"}</span><small>{validation ? `${validation.blocking.length} blockers · ${validation.warnings.length} warnings` : "Build or link a project to validate execution"}</small></div>
+          <button className="lib-tool" onClick={() => go({ tab: "tracks", stageId: stage.id })}>{project ? "Open stage" : "Prepare stage"}</button></section>;
+      })}</div>
+      <p className="hint">Candidate Pool describes available music. Prepared Sequence describes the saved order. Execution Validation is a current safety check. A prepared project is optional for a manually performed event.</p>
       <div className="ev-stats">
         <div><b>{rep.plannedMin} min</b><span>planned (target {rep.targetMin})</span></div><div><b>{rep.uniqueEligible}</b><span>unique eligible tracks</span></div>
         <div><b>{fmt(rep.uniqueCandidateSec)}</b><span>unique candidate music</span></div><div><b>{fmt(rep.totalCandidateSec)}</b><span>total incl. repeats across stages</span></div>

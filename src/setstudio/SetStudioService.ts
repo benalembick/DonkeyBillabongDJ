@@ -23,6 +23,9 @@ import { constraintMisses, type BlendGroupService } from "./BlendGroups";
 import type { ResolvedTrackIntelligenceService } from "../library/ResolvedTrackIntelligence";
 import type { TrackIntelligenceStore } from "../library/TrackIntelligenceStore";
 import type { EventStageSnapshot, SnapshotComparison } from "../library/events/snapshot";
+import { executionPlanFrom, validatePreparedSet, type PreparedSetValidationReport, type PreparedTransitionValidation, type PreparedStageExecutionPlan } from "./PreparedSetValidation";
+import { checkPlayable, type PreparedTransition } from "./transitionModel";
+import { gridReliable } from "../preparation/beatGrid";
 
 export type ResolveStatus = "ok" | "moved" | "missing";
 export interface SlotView { slot: DJSetSlot; index: number; track: SetTrack | null; status: ResolveStatus | "empty"; suggestion: SetTrack | null; target: number | null; start: number; end: number }
@@ -40,14 +43,16 @@ interface Deps {
   trackIntelligence?: Pick<TrackIntelligenceStore, "on">;
   /** Playlists and crates (with Smart Crate membership) that Auto Fill can be restricted to. */
   fillSourceEnv?: () => FillSourceEnv;
-  eventEligibility?: (eventId: string, ref: string) => string[];
+  eventEligibility?: (eventId: string, ref: string, stageId?: string | null) => string[];
   compareEventSnapshot?: (snapshot: EventStageSnapshot) => SnapshotComparison | null;
+  preparedTransition?: (outRef: string, inRef: string, setId: string) => PreparedTransition | null;
+  transitionCapabilities?: { echo: boolean };
   engine?: { loadTrack(deck: number, t: TrackInfo, source?: "manual" | "auto-dj"): Promise<void>; seekTo?(deck: number, s: number): void; getState?(): { decks: { playing: boolean; track: TrackInfo | null; status: string; hotcues?: (number | null)[] }[]; mixer?: { crossfader: number; channels: { volume: number; mute: boolean }[] } } };
   /** Start/stop a deck (only used for auditions when there is no headphone output). */
   play?: (deck: number, on: boolean) => void;
   /** Send a command-bus action (deck hot cue press/release for hold-to-play). */
   send?: (action: string, value: number) => void;
-  autoDJ?: { getState(): { status: string; played: string[] }; start(playlistId: string): Promise<void>; playNextRefs(refs: string[]): void; add(refs: string[]): void };
+  autoDJ?: { getState(): { status: string; played: string[]; execution?: unknown }; start(playlistId: string): Promise<void>; startPrepared?(plan: PreparedStageExecutionPlan, playlistId?: string | null): Promise<boolean>; playNextRefs(refs: string[]): void; add(refs: string[]): void };
   preview?: { toggle(t: TrackInfo, offset?: number): Promise<void>; stop?(): void; state: { ref: string | null; status: string; available: boolean } };
   saveText?: (name: string, text: string, ext: string) => Promise<boolean>;
   pickText?: () => Promise<{ name: string; text: string } | null>;
@@ -199,8 +204,48 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
   eventValidation(set: DJSet): { ready: boolean; conflicts: { ref: string; reasons: string[] }[]; invalidSources: number } {
     const snap = this.eventSnapshot(set), link = set.eventLink;
     if (!snap || !link) return { ready: true, conflicts: [], invalidSources: 0 };
-    const conflicts = this.orderedRefs(set).map((ref) => ({ ref, reasons: this.d.eventEligibility?.(link.eventId, ref) ?? [] })).filter((x) => x.reasons.length);
+    const conflicts = this.orderedRefs(set).map((ref) => ({ ref, reasons: this.d.eventEligibility?.(link.eventId, ref, link.stageId) ?? [] })).filter((x) => x.reasons.length);
     return { ready: conflicts.length === 0 && snap.invalidSources.length === 0, conflicts, invalidSources: snap.invalidSources.length };
+  }
+  private preparedTransitionValidation(set: DJSet, outRef: string, inRef: string): PreparedTransitionValidation {
+    const saved = this.d.preparedTransition?.(outRef, inRef, set.id) ?? null;
+    if (!saved || set.preparedTransitions === false) return { outRef, inRef, preparedId: null, preparedName: null, valid: false, fallbackAvailable: true, reason: null };
+    const facts = (ref: string) => {
+      const p = this.profile(ref), grid = this.d.preparation.forRef(ref)?.beatGrid;
+      return { trackId: p?.trackId ?? null, duration: p?.durationSec ?? FALLBACK_SEC, bpm: p?.bpm ?? null, gridReliable: gridReliable(grid), tempoRange: 0.16 };
+    };
+    const check = checkPlayable(saved, facts(outRef), facts(inRef), this.d.transitionCapabilities ?? { echo: false });
+    return { outRef, inRef, preparedId: saved.id, preparedName: saved.name, valid: check.ok, fallbackAvailable: true, reason: check.reason ?? (check.notes.length ? check.notes.join(" · ") : null) };
+  }
+  /** Shared current-state report. This performs no persistence and never starts audio. */
+  validatePrepared(set: DJSet): PreparedSetValidationReport {
+    const snapshot = this.eventSnapshot(set), raw = set.mode === "groups" ? set.groups.flatMap((g) => this.groupTracks(g)) : set.slots.flatMap((s) => s.track ? [s.track] : []);
+    const unresolvedRefs = raw.filter((r) => this.resolve(r).status === "missing").map((r) => r.ref);
+    const orderedRefs = raw.flatMap((r) => { const x = this.resolve(r); return x.track ? [x.track.ref] : []; });
+    const auto = this.d.autoDJ?.getState();
+    return validatePreparedSet({ set, snapshot, snapshotComparison: snapshot ? this.d.compareEventSnapshot?.(snapshot) ?? null : null, orderedRefs, unresolvedRefs,
+      estimatedMixedDurationSec: this.view(set).totalSec,
+      availability: (ref) => { const t = this.trackInfo(ref); return { available: !!t && !t.unavailableReason, reason: t?.unavailableReason ?? (!t ? "Track is no longer in the library" : undefined) }; },
+      eligibility: (ref) => set.eventLink ? this.d.eventEligibility?.(set.eventLink.eventId, ref, set.eventLink.stageId) ?? ["Current event eligibility cannot be established"] : [],
+      transition: (outRef, inRef) => this.preparedTransitionValidation(set, outRef, inRef),
+      autoDJ: { compatible: !auto || auto.status === "OFF", detail: auto?.status !== "OFF" ? "Stop the current Auto DJ session before starting this prepared stage." : undefined } });
+  }
+  /** Revalidates immediately before execution, freezes a plan, and delegates all playback to Auto DJ. */
+  async startPreparedStage(set: DJSet): Promise<{ started: boolean; report: PreparedSetValidationReport }> {
+    if (!set.eventLink || !this.d.autoDJ?.startPrepared) { const report = this.validatePrepared(set); return { started: false, report }; }
+    const current = this.history?.current.id === set.id ? this.history.current : this.d.store.get(set.id) ?? set;
+    let report = this.validatePrepared(current);
+    if (report.blocking.length) { this.say(`Prepared Stage Set blocked by ${report.blocking.length} issue(s)`, "warn"); return { started: false, report }; }
+    // The playlist is an execution carrier for existing pair-scoped transition lookup. It is created only
+    // after validation and does not overwrite an existing playlist or edit the prepared order.
+    const p = this.d.playlists.create(`${current.name} — prepared execution`, report.orderedRefs);
+    const linked = { ...current, playlistIds: [...new Set([...(current.playlistIds ?? []), p.id])], updatedAt: Date.now() };
+    if (this.history?.current.id === current.id) this.edit(() => linked, false); else this.d.store.save(linked);
+    report = this.validatePrepared(linked); // closes the validation-to-execution revision gap
+    if (report.blocking.length) { this.say("Prepared Stage Set changed before start; review the updated validation.", "warn"); return { started: false, report }; }
+    const started = await this.d.autoDJ.startPrepared(executionPlanFrom(report), p.id);
+    this.say(started ? `Prepared Stage Set started for “${set.eventLink.stageName}”` : "Prepared Stage Set did not start; review Auto DJ status.", started ? "info" : "warn");
+    return { started, report };
   }
   /** Creates or opens the single project associated with an event stage. It never starts playback. */
   openEventStage(snapshot: EventStageSnapshot, names: { event: string; stage: string }, existingProjectId?: string | null): DJSet {
@@ -437,8 +482,7 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
   }
   /** Creates a new playlist with the set's order (existing playlists are never overwritten here). */
   loadToPlaylist(set: DJSet): Playlist | null {
-    const validation = this.eventValidation(set);
-    if (!validation.ready) { this.say(`Event-linked set is not ready: ${validation.conflicts.length} ineligible track(s), ${validation.invalidSources} invalid source(s)`, "warn"); return null; }
+    if(set.eventLink){const report=this.validatePrepared(set),blocking=report.blocking.filter(x=>x.code!=="autodj-incompatible");if(blocking.length){this.say(`Event-linked set is not ready: ${blocking.length} blocking validation issue(s)`,"warn");return null;}}
     const refs = this.orderedRefs(set);
     if (!refs.length) { this.say("Add tracks to the set first", "warn"); return null; }
     const p = this.d.playlists.create(set.name, refs);
