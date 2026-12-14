@@ -28,6 +28,7 @@ export function migrateSet(raw: unknown): DJSet {
     ...(Array.isArray(r.groupSections) ? { groupSections: r.groupSections } : {}),
     ...(Array.isArray(r.playlistIds) ? { playlistIds: r.playlistIds } : {}),
     ...(r.preparedTransitions === false ? { preparedTransitions: false } : {}),
+    ...(r.fillSource && (r.fillSource.kind === "playlist" || r.fillSource.kind === "collection") && typeof r.fillSource.id === "string" ? { fillSource: { kind: r.fillSource.kind, id: r.fillSource.id } } : {}),
     ...(r.eventLink && Array.isArray(r.eventLink.snapshots) ? { eventLink: r.eventLink } : {}),
   };
 }

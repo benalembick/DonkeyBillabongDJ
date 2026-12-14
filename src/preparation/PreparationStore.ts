@@ -4,6 +4,7 @@ import type { TrackInfo } from "../core/engine/types";
 import type { TrackAnalysis } from "../analysis/analyzeTrack";
 import { ANALYSIS_VERSION, PREPARATION_SCHEMA, CUE_COLOURS, contentTrackId, EMPTY_CONTENT_ID, makeGrid, packWaveform, unpackWaveform, type PreparationPersistence, type TrackPreparation, type PreparedCue, type WaveformRecord } from "./types";
 import { camelotKey } from "../analysis/discovery";
+import { currentCheck, gridSummary, type GridCheck } from "./gridAudit";
 
 export interface PreparationStatus { revision: number; pending: number; error: string | null }
 
@@ -60,6 +61,17 @@ export class PreparationStore extends Emitter<{ change: PreparationStatus; recor
     this.emit("record", r); this.notify();
     return r;
   }
+  /**
+   * Adds a record that arrived from outside (a portable package) — only when this library has nothing for that audio yet,
+   * so your own cues and grids are never replaced by someone else's. Returns whether it was added.
+   */
+  async importRecord(record: TrackPreparation): Promise<boolean> {
+    await this.ready;
+    if (record.schemaVersion !== PREPARATION_SCHEMA || record.trackId === EMPTY_CONTENT_ID || !/^sha256:[a-f0-9]{64}$/.test(record.trackId) || !record.refs.length) return false;
+    if (this.records.has(record.trackId)) return false;
+    this.commit(record);
+    return true;
+  }
   async flush(): Promise<void> {
     await this.ready; await this.writing;
     for (const r of [...this.dirty.values()]) {
@@ -95,7 +107,9 @@ export class PreparationStore extends Emitter<{ change: PreparationStatus; recor
   decorate(track: TrackInfo): TrackInfo {
     const r = this.forRef(track.ref);
     const confidences = r ? [r.beatGrid ? Math.min(1, r.beatGrid.confidence / 2) : null, r.key ? r.keyConfidence : null, r.energy !== null ? r.energyConfidence : null].filter((x): x is number => x !== null) : [];
+    const grid = r ? gridSummary(r.beatGrid, r.gridCheck) : null;
     return r ? { ...track, trackId: r.trackId, bpm: r.beatGrid?.bpm ?? r.bpm ?? track.bpm, key: r.key ?? track.key,
+      gridStatus: grid!.status, gridNote: grid!.note, gridWarning: grid!.warning, gridFix: grid!.fix,
       camelot: camelotKey(r.key ?? track.key), energy: effectiveEnergy(r), analysisConfidence: confidences.length ? confidences.reduce((a, b) => a + b, 0) / confidences.length : 0,
       hotCueCount: r.cues.filter((c) => c.type === "hotcue").length, savedLoopCount: r.savedLoops.length,
       prepared: r.analysisVersion !== null, durationMs: r.duration ? r.duration * 1000 : track.durationMs } : track;
@@ -244,6 +258,18 @@ export class PreparationStore extends Emitter<{ change: PreparationStatus; recor
   /** Analysed tracks whose grid predates the current whole-track grid fit (see AnalysisService.refitLibrary). */
   needingGridFit(version: number): string[] {
     return [...this.records.values()].filter((r) => r.analysisVersion !== null && (r.gridFitVersion ?? 0) < version).map((r) => r.trackId);
+  }
+  /** Analysed tracks whose grid has no up-to-date audit (see gridAudit.ts). */
+  needingGridCheck(): string[] {
+    return [...this.records.values()].filter((r) => r.analysisVersion !== null && r.beatGrid && !currentCheck(r.gridCheck, { bpm: r.beatGrid.bpm, firstBeat: r.beatGrid.firstBeat, manual: !!r.beatGrid.manuallyAdjusted })).map((r) => r.trackId);
+  }
+  /** Save a grid audit result (nothing else about the record changes). Skipped when it is the same as the stored one. */
+  setGridCheck(id: string, check: GridCheck): TrackPreparation | null {
+    const r = this.get(id);
+    if (!r) return null;
+    const old = r.gridCheck;
+    if (old && old.v === check.v && old.bpm === check.bpm && old.firstBeat === check.firstBeat && old.manual === check.manual && old.state === check.state && old.fix === check.fix && old.note === check.note) return r;
+    return this.commit({ ...r, gridCheck: check });
   }
   /**
    * Store a re-fitted grid for an already analysed track (bpm, first beat, confidence and source only — the

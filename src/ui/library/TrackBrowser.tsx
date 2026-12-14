@@ -10,7 +10,7 @@ import { openAssistant } from "./assistantHooks";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TrackInfo } from "../../core/engine/types";
 import { compatibility } from "../../analysis/discovery";
-import { activeFilterCount, chipActive, COLLECTION_LABEL, EMPTY_FILTERS, inCollection, passesFilters, QUICK_CHIPS, toggleChip, type LibraryFilters, type LocalCollection } from "../../library/collectionFilters";
+import { activeFilterCount, chipActive, COLLECTION_LABEL, EMPTY_FILTERS, gridRank, inCollection, passesFilters, QUICK_CHIPS, toggleChip, type LibraryFilters, type LocalCollection } from "../../library/collectionFilters";
 import type { TrackIntelligence } from "../../library/TrackIntelligenceStore";
 import { filterTracks, sortTracks } from "../../library/query/evaluate";
 import { emptyQuery, type Query } from "../../library/query/model";
@@ -38,6 +38,7 @@ import { useRuleNames, type EditorSeed } from "./SmartCrateEditor";
 import { useQueryContext, useSmartResult } from "./smartHooks";
 import { formatDuration } from "./PreparationQueue";
 import { Popover } from "./Popover";
+import { fixGridFor } from "../gridEditorStore";
 
 export type BrowserScope = { kind: "collection"; collection: LocalCollection } | { kind: "crate"; crateId: string } | { kind: "playlist"; playlistId: string }
   /** A fixed, read-only list of tracks (e.g. an Event Set stage's candidates) shown with the shared toolbar, search, filters and columns. */
@@ -71,6 +72,17 @@ function Stars({ value, onChange }: { value: number; onChange: (n: number) => vo
 }
 
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** The Grid column: what kind of beat grid a track has, a warning when the audit found a problem, and a click to fix it. */
+const GRID_BADGE: Record<string, { text: string; cls: string }> = {
+  analysed: { text: "✓ Auto", cls: "ok" }, manual: { text: "✎ Hand", cls: "manual" }, unreliable: { text: "⚠ Weak", cls: "warn" }, none: { text: "— None", cls: "none" },
+};
+function GridBadge({ t, onFix }: { t: TrackInfo; onFix: (t: TrackInfo) => void }) {
+  if (t.source !== "local" || !t.gridStatus) return <span className="grid-badge none" title={t.source === "local" ? "Not analysed yet — no beat grid" : "Beat grids are for local files"}>—</span>;
+  const b = t.gridWarning ? { text: t.gridWarning === "octave" ? "⚠ ×2 / ÷2?" : "⚠ Off grid", cls: "alert" } : GRID_BADGE[t.gridStatus] ?? GRID_BADGE.none;
+  const fix = t.gridFix === "analysed" ? " Right-click → Apply suggested grid fix to use the analysed grid." : t.gridFix ? " Right-click → Apply suggested grid fix to switch octave." : "";
+  return <button className={`grid-badge ${b.cls}`} title={`${t.gridNote ?? ""}${fix} Click to open the beat grid editor.`} onClick={(e) => { e.stopPropagation(); onFix(t); }}>{b.text}</button>;
+}
 const ROW_OVERSCAN = 12;
 
 interface RowHandlers {
@@ -79,6 +91,12 @@ interface RowHandlers {
   dragStart: (t: TrackInfo, e: React.DragEvent) => void;
   contextMenu: (t: TrackInfo, e: React.MouseEvent) => void;
   rate: (t: TrackInfo, n: number) => void;
+  /** Open the beat grid editor for a track (loads it onto a free deck when it isn't on one). */
+  fixGrid: (t: TrackInfo) => void;
+  /** Drag-to-reorder inside a manual crate / playlist. dragOver returns true when it accepted the drag. */
+  dragOver: (t: TrackInfo, e: React.DragEvent<HTMLTableRowElement>) => void;
+  dragLeave: (e: React.DragEvent<HTMLTableRowElement>) => void;
+  drop: (t: TrackInfo, e: React.DragEvent<HTMLTableRowElement>) => void;
 }
 
 type TagLookup = Map<string, { name: string; color: string | null }>;
@@ -99,6 +117,9 @@ const TrackRow = memo(function TrackRow({ track: t, cols, position, intelligence
       onDoubleClick={() => handlers.doubleClick(t)}
       draggable
       onDragStart={(e) => handlers.dragStart(t, e)}
+      onDragOver={(e) => handlers.dragOver(t, e)}
+      onDragLeave={handlers.dragLeave}
+      onDrop={(e) => handlers.drop(t, e)}
       onContextMenu={(e) => handlers.contextMenu(t, e)}
     >
       {position !== null && <td className="num col-pos">{position}</td>}
@@ -108,6 +129,7 @@ const TrackRow = memo(function TrackRow({ track: t, cols, position, intelligence
       {cols.has("album") && <td>{t.album}</td>}
       {cols.has("genre") && <td>{intelligence?.genre ?? t.genre ?? ""}</td>}
       {cols.has("bpm") && <td className="num">{t.bpm ? t.bpm.toFixed(1) : "—"}</td>}
+      {cols.has("grid") && <td className="grid-cell"><GridBadge t={t} onFix={handlers.fixGrid} /></td>}
       {cols.has("key") && <td>{t.key ?? "—"}</td>}
       {cols.has("camelot") && <td>{t.camelot ?? "—"}</td>}
       {cols.has("energy") && <td className="num"><EnergyIndicator value={intelligence?.energy ?? t.energy} estimated={intelligence?.energy == null} confidence={intelligence?.energy == null ? t.analysisConfidence : undefined} compact /></td>}
@@ -285,6 +307,7 @@ export function TrackBrowser({ scope, heading, headingActions, sidebarOpen, queu
     if (!userSorted && advanced.sort?.length) return sortTracks(list, advanced.sort, qctx);
     const k = sort.key;
     if (k === "position") return list; // crate manual order
+    if (k === "gridRank") return [...list].sort((a, b) => (gridRank(a) - gridRank(b)) * sort.dir);
     if (k === "stems") return [...list].sort((a, b) => (stemRank(a.ref, stemIdx, stemProgress) - stemRank(b.ref, stemIdx, stemProgress)) * sort.dir);
     return [...list].sort((a, b) => {
       const user = (t: TrackInfo) => k === "energy" ? intelligence.records[t.ref]?.energy : k === "genre" ? intelligence.records[t.ref]?.genre : undefined;
@@ -353,8 +376,10 @@ export function TrackBrowser({ scope, heading, headingActions, sidebarOpen, queu
   }, [state.selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectedSet = useMemo(() => new Set(selectedRefs), [selectedRefs]);
-  const live = useRef({ visible, selectedRefs, freeDeck, tracks: state.tracks });
-  live.current = { visible, selectedRefs, freeDeck, tracks: state.tracks };
+  const reorderable = manual && !!orderRefs && sort.key === "position" && !searching && !filtersOn && !advActive;
+  const live = useRef({ visible, selectedRefs, freeDeck, tracks: state.tracks, reorderable, orderRefs, crateId: crate?.id, playlistId: playlist?.id });
+  live.current = { visible, selectedRefs, freeDeck, tracks: state.tracks, reorderable, orderRefs, crateId: crate?.id, playlistId: playlist?.id };
+  const dragInList = useRef<string | null>(null);
   const rowHandlers = useMemo<RowHandlers>(() => ({
     click: (t, e) => {
       const { visible: vis, selectedRefs: refs, tracks } = live.current;
@@ -372,6 +397,9 @@ export function TrackBrowser({ scope, heading, headingActions, sidebarOpen, queu
     },
     dragStart: (t, e) => {
       const refs = live.current.selectedRefs;
+      // A single track dragged from inside a manual crate/playlist can be dropped on another row to reorder.
+      const single = refs.includes(t.ref) ? refs : [t.ref];
+      dragInList.current = live.current.reorderable && single.length === 1 && !!live.current.orderRefs?.includes(t.ref) ? t.ref : null;
       e.dataTransfer.setData("application/x-dbdj-track", JSON.stringify(t));
       e.dataTransfer.setData(TRACK_REFS, JSON.stringify(refs.includes(t.ref) ? refs : [t.ref]));
       e.dataTransfer.effectAllowed = "copy";
@@ -384,6 +412,28 @@ export function TrackBrowser({ scope, heading, headingActions, sidebarOpen, queu
       setMenu({ x: e.clientX, y: e.clientY, track: t });
     },
     rate: (t, n) => void app.setRating(t.ref, n),
+    fixGrid: (t) => void fixGridFor(app, t.ref),
+    dragOver: (_t, e) => {
+      // Only an in-list drag (the dragged track is already in this crate/playlist) reorders; anything else bubbles up to the "add tracks" drop.
+      if (!live.current.reorderable || !dragInList.current || !e.dataTransfer.types.includes(TRACK_REFS)) return;
+      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "move";
+      const r = e.currentTarget.getBoundingClientRect(), after = e.clientY - r.top > r.height / 2;
+      e.currentTarget.classList.toggle("drop-after", after); e.currentTarget.classList.toggle("drop-before", !after);
+    },
+    dragLeave: (e) => { e.currentTarget.classList.remove("drop-before", "drop-after"); },
+    drop: (t, e) => {
+      const el = e.currentTarget, after = el.classList.contains("drop-after");
+      el.classList.remove("drop-before", "drop-after");
+      const { reorderable: ok, orderRefs: order, crateId, playlistId } = live.current;
+      if (!ok || !order || !dragInList.current) return;
+      e.preventDefault(); e.stopPropagation(); setDropping(false);
+      const dragged = dragInList.current; dragInList.current = null;
+      const from = order.indexOf(dragged), over = order.indexOf(t.ref);
+      if (from < 0 || over < 0 || dragged === t.ref) return;
+      const insertAt = after ? over + 1 : over; // index in the list before removal
+      if (crateId) app.collections.reorderTrack(crateId, from, insertAt > from ? insertAt - 1 : insertAt);
+      else if (playlistId) app.playlists.move(playlistId, from, insertAt);
+    },
   }), [library, log, engine, app]);
 
   const add = async (folder: boolean) => {
@@ -427,6 +477,7 @@ export function TrackBrowser({ scope, heading, headingActions, sidebarOpen, queu
         if (e.dataTransfer.types.includes("Files") || ((crate && !isSmart || playlist) && e.dataTransfer.types.includes(TRACK_REFS))) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDropping(true); }
       }}
       onDragLeave={() => setDropping(false)}
+      onDragEnd={() => { dragInList.current = null; }}
       onDrop={(e) => {
         e.preventDefault(); e.stopPropagation(); setDropping(false);
         const files = [...e.dataTransfer.files];
@@ -599,10 +650,11 @@ function FilterPanel({ filters, set, genres, tags, onClear, hasReference, visibl
     rating: <label key="rating">Rating<select aria-label="Minimum rating" value={filters.minRating} onChange={(e) => set({ minRating: e.target.value })}><option value="">Any</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{"★".repeat(n)}{n < 5 ? " +" : ""}</option>)}</select></label>,
     tag: tagSel("tag", "Tag"),
     family: <label key="family">Family<select aria-label="Family suitability" value={filters.family} onChange={(e) => set({ family: e.target.value })}><option value="">Any</option><option value="approved">Approved</option><option value="unsuitable">Unsuitable</option><option value="unreviewed">Unreviewed</option></select></label>,
+    grid: <label key="grid">Beat grid<select aria-label="Beat grid" value={filters.grid} onChange={(e) => set({ grid: e.target.value })}><option value="">Any</option><option value="attention">Needs attention</option><option value="check">Grid check has a note</option><option value="unreliable">Not trusted</option><option value="trusted">Trusted (analysed)</option><option value="manual">Set by hand</option><option value="none">No grid</option></select></label>,
     content: <label key="content">Content<select aria-label="Content status" value={filters.content} onChange={(e) => set({ content: e.target.value })}><option value="">Any</option><option value="clean">Clean</option><option value="explicit">Explicit</option><option value="unverified">Unverified</option></select></label>,
   };
-  const LABELS: Record<string, string> = { bpm: "BPM", key: "Key", energy: "Energy", genre: "Genre", decade: "Decade", mood: "Mood", audience: "Audience", occasion: "Occasion", rating: "Rating", content: "Content", family: "Family", tag: "Tags" };
-  const active = (id: string) => visibleIds.includes(id) || (id === "bpm" && (filters.minBpm || filters.maxBpm)) || (id === "energy" && (filters.minEnergy || filters.maxEnergy)) || (id === "rating" && filters.minRating) || (id === "family" && filters.family) || (id === "content" && filters.content) || (["key", "genre", "decade", "mood", "audience", "occasion", "tag"].includes(id) && filters[id as keyof LibraryFilters]);
+  const LABELS: Record<string, string> = { bpm: "BPM", key: "Key", energy: "Energy", genre: "Genre", decade: "Decade", mood: "Mood", audience: "Audience", occasion: "Occasion", rating: "Rating", content: "Content", family: "Family", tag: "Tags", grid: "Beat grid" };
+  const active = (id: string) => visibleIds.includes(id) || (id === "bpm" && (filters.minBpm || filters.maxBpm)) || (id === "energy" && (filters.minEnergy || filters.maxEnergy)) || (id === "rating" && filters.minRating) || (id === "family" && filters.family) || (id === "content" && filters.content) || (id === "grid" && filters.grid) || (["key", "genre", "decade", "mood", "audience", "occasion", "tag"].includes(id) && filters[id as keyof LibraryFilters]);
   const toggle = (id: string) => setLibraryPrefs({ quickFilters: visibleIds.includes(id) ? visibleIds.filter((x) => x !== id) : [...visibleIds, id] });
   return (
     <div className="lib-filter-panel">

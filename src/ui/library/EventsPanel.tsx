@@ -4,6 +4,7 @@
  */
 import { useMemo, useState } from "react";
 import { useApp, useLibraryState } from "../context";
+import { ExportPackageButton } from "../package/PackageButton";
 import { EVENT_TEMPLATES, templateById } from "../../library/events/templates";
 import { draftFromDescription } from "../../library/events/proposals";
 import { matchRequest } from "../../library/events/readiness";
@@ -87,6 +88,7 @@ function EventList({ go }: { go: (r: Partial<EventsRoute>) => void }) {
       <span className="ev-actions">
         {active.eventId === e.id ? <button className="lib-tool" onClick={() => ev.deactivate()}>Deactivate</button> : <button className="lib-tool" disabled={e.status === "archived"} onClick={() => ev.activate(e.id)}>Activate</button>}
         <button className="lib-tool" onClick={() => { const d = ev.duplicate(e.id); if (d) open(d); }}>Duplicate</button>
+        <ExportPackageButton className="lib-tool" items={[{ kind: "event", id: e.id }]} />
         {e.status === "archived" ? <button className="lib-tool" onClick={() => ev.restore(e.id)}>Restore</button> : <button className="lib-tool" onClick={() => ev.archive(e.id)}>Archive</button>}
         {confirm === e.id ? <span className="ev-confirm" role="alert">Delete “{e.name}”? Tracks, crates and playlists are kept. <button className="danger" onClick={() => { void ev.remove(e.id); setConfirm(null); }}>Delete event</button><button onClick={() => setConfirm(null)}>Cancel</button></span> : <button className="lib-tool" onClick={() => setConfirm(e.id)}>Delete…</button>}
       </span>

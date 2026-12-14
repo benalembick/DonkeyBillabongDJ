@@ -8,6 +8,14 @@ export interface TrackInfo {
   camelot?: string | null;
   energy?: number | null;
   analysisConfidence?: number;
+  /** Beat grid: "none" | "manual" | "analysed" (trusted) | "unreliable" — see preparation/beatGrid.ts. Absent for tracks with no preparation record. */
+  gridStatus?: "none" | "manual" | "analysed" | "unreliable";
+  /** Grid audit result: why the grid looks wrong ("mismatch": a hand grid that doesn't fit the audio; "octave": maybe half/double-time). */
+  gridWarning?: "mismatch" | "octave";
+  /** One-line explanation of the grid (confidence, source, audit). */
+  gridNote?: string;
+  /** A one-click correction the audit found (applied with BeatGridService.applySuggestion). */
+  gridFix?: "analysed" | "double" | "halve";
   hotCueCount?: number;
   savedLoopCount?: number;
   prepared?: boolean;

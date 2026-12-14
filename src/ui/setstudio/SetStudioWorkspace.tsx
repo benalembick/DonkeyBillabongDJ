@@ -1,6 +1,7 @@
 /** AI Set Studio: landing page (Create / Improve / Your Sets / Library Intelligence) and routing. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../context";
+import { ExportPackageButton } from "../package/PackageButton";
 import { useFrameStore } from "../hooks";
 import { CurveThumb, fmtDate, fmtLong, useIntel, useSets, useStudio } from "./shared";
 import { SetWizard } from "./SetWizard";
@@ -122,6 +123,7 @@ function Home({ onCreate, onImprove, onOpen, onIntel }: { onCreate: () => void; 
             <span className="ss-row-actions">
               <button className="primary" onClick={() => onOpen(set.id)}>Open</button>
               <button onClick={() => app.sets.duplicate(set.id)} title="Duplicate">⧉</button>
+              <ExportPackageButton items={[{ kind: "set", id: set.id }]} label="Package" />
               <button onClick={() => setRenaming(set.id)} title="Rename">✎</button>
               <button onClick={() => void app.setStudio.exportSet(set, "m3u8")} title="Export M3U8 playlist">M3U8</button>
               <button onClick={() => void app.setStudio.exportSet(set, "native")} title="Export full set file (.dbdjset.json)">⇩</button>

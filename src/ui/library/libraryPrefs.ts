@@ -18,7 +18,7 @@ export interface RecentCollection { kind: RecentKind; id: string }
 export interface SearchHistoryEntry { text: string; query: Query | null; at: number }
 export const MAX_SEARCH_HISTORY = 12;
 /** Quick filters offered in the filter bar. The user chooses which are visible. */
-export const QUICK_FILTER_IDS = ["bpm", "key", "energy", "genre", "decade", "mood", "audience", "occasion", "rating", "content", "family", "tag"] as const;
+export const QUICK_FILTER_IDS = ["bpm", "key", "energy", "genre", "decade", "mood", "audience", "occasion", "rating", "content", "family", "tag", "grid"] as const;
 export const DEFAULT_QUICK_FILTERS: string[] = ["bpm", "key", "energy", "genre", "rating", "family", "tag"];
 
 export interface LibraryUiPrefs {

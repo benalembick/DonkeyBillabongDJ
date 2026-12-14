@@ -17,7 +17,8 @@ import type { LibraryIntelligence } from "./LibraryIntelligence";
 import { evaluateTransition, rankCandidates, type CandidateScore, type ScoreContext, type TransitionEval } from "./scoring";
 import type { SetStore } from "./SetStore";
 import { newId } from "./editor";
-import type { DJSet, DJSetGroup, DJSetSlot, DJSetTransition, GroupSection, NextMove, SetTrack, SetTrackRef } from "./types";
+import { fillSourceOptions, resolveFillSource, type FillSourceEnv, type FillSourceOption } from "./fillSource";
+import type { DJSet, DJSetGroup, FillSource, DJSetSlot, DJSetTransition, GroupSection, NextMove, SetTrack, SetTrackRef } from "./types";
 import { constraintMisses, type BlendGroupService } from "./BlendGroups";
 import type { ResolvedTrackIntelligenceService } from "../library/ResolvedTrackIntelligence";
 import type { TrackIntelligenceStore } from "../library/TrackIntelligenceStore";
@@ -37,6 +38,8 @@ interface Deps {
   intel: LibraryIntelligence;
   resolved?: Pick<ResolvedTrackIntelligenceService, "resolve">;
   trackIntelligence?: Pick<TrackIntelligenceStore, "on">;
+  /** Playlists and crates (with Smart Crate membership) that Auto Fill can be restricted to. */
+  fillSourceEnv?: () => FillSourceEnv;
   eventEligibility?: (eventId: string, ref: string) => string[];
   compareEventSnapshot?: (snapshot: EventStageSnapshot) => SnapshotComparison | null;
   engine?: { loadTrack(deck: number, t: TrackInfo, source?: "manual" | "auto-dj"): Promise<void>; seekTo?(deck: number, s: number): void; getState?(): { decks: { playing: boolean; track: TrackInfo | null; status: string; hotcues?: (number | null)[] }[]; mixer?: { crossfader: number; channels: { volume: number; mute: boolean }[] } } };
@@ -106,6 +109,23 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     if (!snap) return this.pool();
     const refs = new Set(snap.candidates.filter((c) => c.eligible).map((c) => c.ref));
     return this.pool().filter((t) => refs.has(t.ref));
+  }
+  fillSourceOptions(): FillSourceOption[] { const env = this.d.fillSourceEnv?.(); return env ? fillSourceOptions(env) : []; }
+  /** The set's Auto Fill source: name and usable track count, or `missing` when it was deleted. Null = whole library. */
+  fillSourceInfo(set: DJSet): { name: string; count: number; usable: number } | "missing" | null {
+    if (!set.fillSource) return null;
+    const env = this.d.fillSourceEnv?.(), r = env ? resolveFillSource(set.fillSource, env) : null;
+    if (!r) return "missing";
+    const known = this.candidatePool(set).filter((t) => r.refs.has(t.ref)).length;
+    return { name: r.name, count: r.refs.size, usable: known };
+  }
+  setFillSource(src: FillSource | null): void { this.edit((s) => { const { fillSource: _f, ...rest } = s; return (src ? { ...rest, fillSource: src } : rest) as DJSet; }); }
+  /** Candidates Auto Fill may place: the event/library pool narrowed to the set's fill source. A missing source yields nothing, never the whole library. */
+  private fillPool(set: DJSet): SetTrack[] {
+    const pool = this.candidatePool(set);
+    if (!set.fillSource) return pool;
+    const env = this.d.fillSourceEnv?.(), r = env ? resolveFillSource(set.fillSource, env) : null;
+    return r ? pool.filter((t) => r.refs.has(t.ref)) : [];
   }
   profile(ref: string): SetTrack | null { return this.map().get(ref) ?? null; }
   toRef(t: SetTrack): SetTrackRef { return { trackId: t.trackId, ref: t.ref, title: t.title, artist: t.artist, durationSec: t.durationSec }; }
@@ -386,7 +406,7 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
     }
     const pools = new Map<string, SetTrack[]>();
     const poolFor = (i: number) => { const sec = sectionOf[i]; if (!sec) return null; if (!pools.has(sec.groupId)) pools.set(sec.groupId, this.groupPool(sec.groupId)); return pools.get(sec.groupId)!; };
-    return autoFill(v.slots.map((s, i) => ({ ref: refs[i], targetEnergy: s.target, flexible: s.slot.flexible || (!!section && sectionOf[i]?.id !== section.id && !refs[i]) })), this.candidatePool(set),
+    return autoFill(v.slots.map((s, i) => ({ ref: refs[i], targetEnergy: s.target, flexible: s.slot.flexible || (!!section && sectionOf[i]?.id !== section.id && !refs[i]) })), this.fillPool(set),
       { allowDuplicates: set.profile.allowDuplicates, targetDurationSec: section ? undefined : set.durationTargetSec, overlapSec: set.overlapSec, hard: set.profile.hardConstraints, poolFor });
   }
   /** Removes sections and links to a deleted reusable group (set groups keep a copy of its tracks). */

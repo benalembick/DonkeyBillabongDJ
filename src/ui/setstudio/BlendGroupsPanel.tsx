@@ -1,6 +1,7 @@
 /** Blend Steering Groups: reusable pools of tracks, suggestions, steering between groups and journeys. */
 import { useCallback, useMemo, useState } from "react";
 import { useApp, useEngineState } from "../context";
+import { ExportPackageButton } from "../package/PackageButton";
 import { useFrameStore } from "../hooks";
 import { ArtTile } from "../ArtTile";
 import { CurveThumb, EnergyPill, PREVIEW_TIP, useAuditionRef } from "./shared";
@@ -68,6 +69,7 @@ function GroupEditor({ g, onDelete }: { g: BlendGroup; onDelete: () => void }) {
         <span className="ss-tb-group right">
           <label className="ss-inline" title="Locked: membership can't change (properties still can)"><input type="checkbox" checked={g.locked} onChange={(e) => up({ locked: e.target.checked })} /> Lock membership</label>
           <button onClick={() => svc.duplicate(g.id)}>⧉ Duplicate</button>
+          <ExportPackageButton items={[{ kind: "blendGroup", id: g.id }]} />
           <button onClick={onDelete}>✕ Delete</button>
         </span>
       </div>

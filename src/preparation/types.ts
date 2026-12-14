@@ -1,6 +1,7 @@
 import type { BeatGrid } from "../core/engine/DJEngine";
 import type { SetIntel, TrackOverrides } from "../setstudio/types";
 import type { CueSuggestionSet } from "../setstudio/autocue";
+import type { GridCheck } from "./gridAudit";
 import { DISPLAY_HIGH_HZ, DISPLAY_KEYS, DISPLAY_LOW_HZ, type DisplayBands, type TrackAnalysis } from "../analysis/analyzeTrack";
 
 export const ANALYSIS_VERSION = 1;
@@ -38,6 +39,8 @@ export interface TrackPreparation {
   analysedAt: number | null;
   /** Whole-track grid fit version the analysed grid has had (absent: none — re-fitted from the cache in the background). */
   gridFitVersion?: number;
+  /** Read-only second opinion on the grid (gridAudit.ts); ignored once the grid changes. */
+  gridCheck?: GridCheck;
   updatedAt: number;
   beatGrid: PreparedGrid | null;
   cuePoint: number;

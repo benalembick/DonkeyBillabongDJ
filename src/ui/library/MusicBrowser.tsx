@@ -26,6 +26,7 @@ import { useSmartClock, useSmartCounts } from "./smartHooks";
 import { AssistantPanel } from "./AssistantPanel";
 import { EventsPanel, type EventsRoute } from "./EventsPanel";
 import { ActiveEventBar } from "./EventBar";
+import { packageUi } from "../package/packageUi";
 import { LiveBar } from "./LiveBar";
 import { EVENT_TABS, onEventOpen, useActiveEvent, useStageResults, useEventDocs } from "./eventHooks";
 import { ASSISTANT_TABS, onAssistantOpen, useAssistantRevision, useAssistantService, type AssistantRequest, type AssistantTab } from "./assistantHooks";
@@ -66,9 +67,9 @@ function initialView(): View {
   return { kind: "collection", key: REVIEW_KEYS.has(p.collection) ? "all" : p.collection };
 }
 
-function Item({ icon, label, count, active, onClick, source, title, flag }: { icon?: React.ReactNode; label: React.ReactNode; count?: React.ReactNode; active?: boolean; onClick: () => void; source?: string; title?: string; flag?: React.ReactNode }) {
+function Item({ icon, label, count, active, onClick, onContextMenu, source, title, flag }: { icon?: React.ReactNode; label: React.ReactNode; count?: React.ReactNode; active?: boolean; onClick: () => void; onContextMenu?: (e: React.MouseEvent) => void; source?: string; title?: string; flag?: React.ReactNode }) {
   return (
-    <button className={`lib-item${active ? " active" : ""}`} aria-current={active ? "true" : undefined} data-source={source} title={title} onClick={onClick}>
+    <button className={`lib-item${active ? " active" : ""}`} aria-current={active ? "true" : undefined} data-source={source} title={title} onClick={onClick} onContextMenu={onContextMenu}>
       <span className="lib-item-main">{icon != null && <span className="nav-icon" aria-hidden>{icon}</span>}<span className="lib-item-label">{label}</span>{flag}</span>
       {count != null && <span className="count">{count}</span>}
     </button>
@@ -123,6 +124,14 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
 
   const openCollection = (key: LocalCollection) => { setLibraryPrefs({ collection: key }); setView({ kind: "collection", key }); };
   const openCrate = (id: string) => { setLibraryPrefs({ crateId: id }); recordRecent({ kind: "crate", id }); setView({ kind: "crate", id }); };
+  const [plMenu, setPlMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  useEffect(() => {
+    if (!plMenu) return;
+    const close = (e?: Event) => { if (e instanceof PointerEvent && e.target instanceof Element && e.target.closest(".collection-menu")) return; setPlMenu(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPlMenu(null); };
+    window.addEventListener("pointerdown", close); window.addEventListener("keydown", key); window.addEventListener("blur", close);
+    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", key); window.removeEventListener("blur", close); };
+  }, [plMenu]);
   const openPlaylist = (id: string) => { setLibraryPrefs({ playlistId: id }); recordRecent({ kind: "playlist", id }); setView({ kind: "playlist", id }); };
   const switchSection = (next: LibrarySection) => {
     const p = getLibraryPrefs();
@@ -197,7 +206,7 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
         <Item source="playlists-downloads" icon="⇣" label="Downloads" count={downloads?.refs.length ?? 0} active={view.kind === "playlist" && !!downloads && view.id === downloads.id} onClick={() => openNamed("Downloads", downloads)} />
         <Item source="playlists-mashups" icon="⚡" label="Mashups" count={mashupsList?.refs.length ?? 0} active={view.kind === "playlist" && !!mashupsList && view.id === mashupsList.id} onClick={() => openNamed("Mashups", mashupsList)} />
         <div className="lib-heading-row">YOUR PLAYLISTS</div>
-        {playlistState.playlists.filter((p) => p.id !== downloads?.id && p.id !== mashupsList?.id).map((p) => <Item key={p.id} icon="▤" label={p.name} count={p.refs.length} active={view.kind === "playlist" && view.id === p.id} onClick={() => openPlaylist(p.id)} />)}
+        {playlistState.playlists.filter((p) => p.id !== downloads?.id && p.id !== mashupsList?.id).map((p) => <Item key={p.id} icon="▤" label={p.name} count={p.refs.length} active={view.kind === "playlist" && view.id === p.id} onClick={() => openPlaylist(p.id)} onContextMenu={(e) => { e.preventDefault(); setPlMenu({ x: e.clientX, y: e.clientY, id: p.id }); }} />)}
         {playlistState.loaded && playlistState.playlists.length <= (downloads ? 1 : 0) + (mashupsList ? 1 : 0) && <p className="hint lib-side-hint">No playlists yet. Create one, or drag tracks onto the preparation queue and save it.</p>}
       </>}
       {section === "history" && <>
@@ -280,6 +289,14 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
         <div className="library-queue" hidden={!queueOpen}>{queueOpen && <PreparationQueue onCollapse={() => setLibraryPrefs({ queueCollapsed: true })} />}</div>
       </div>
       {templatesOpen && <TemplateGallery onClose={() => setTemplatesOpen(false)} onPick={(seed) => { setTemplatesOpen(false); setEditor({ seed, placement: "crate" }); }} />}
+      {plMenu && (() => { const p = app.playlists.get(plMenu.id); if (!p) return null; const act = (fn: () => void) => () => { setPlMenu(null); fn(); }; return (
+        <div className="collection-menu" role="menu" style={{ left: Math.min(plMenu.x, window.innerWidth - 190), top: Math.min(plMenu.y, window.innerHeight - 200) }}>
+          <button role="menuitem" onClick={act(() => openPlaylist(p.id))}>Open</button>
+          <button role="menuitem" onClick={act(() => { const copy = app.playlists.duplicate(p.id); if (copy) openPlaylist(copy.id); })}>Duplicate</button>
+          <button role="menuitem" onClick={act(() => { app.collections.createCrate(p.name, p.refs); })}>Create Crate</button>
+          {app.packages.available && <button role="menuitem" onClick={act(() => packageUi.exportItems([{ kind: "playlist", id: p.id }]))}>Export package…</button>}
+          <button role="menuitem" className="danger" onClick={act(() => { if (window.confirm(`Delete playlist “${p.name}”? Tracks and audio files stay in your library.`)) void app.playlists.remove(p.id); })}>Delete…</button>
+        </div>); })()}
       {editor && <SmartCrateEditor key={editor.crateId ?? "new"} {...editor} onClose={() => setEditor(null)} onSaved={(id) => { const made = app.collections.get(id); if (made?.smart?.placement === "crate") { setLibraryPrefs({ section: "crates" }); openCrate(id); } }} />}
       {tagsOpen && <div className="modal-backdrop"><section className="modal library-tags-modal" role="dialog" aria-modal="true" aria-label="Tag manager"><TagManager forceOpen /><div className="modal-actions"><button onClick={() => setTagsOpen(false)}>Close</button></div></section></div>}
     </div>

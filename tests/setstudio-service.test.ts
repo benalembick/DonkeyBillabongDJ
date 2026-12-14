@@ -63,7 +63,7 @@ async function setup(opts: { unanalysed?: number[] } = {}) {
   await store.load();
   const autoDJ = { getState: () => ({ status: "OFF", played: [] as string[] }), start: vi.fn(async () => undefined), playNextRefs: vi.fn(), add: vi.fn() };
   const engine = { loadTrack: vi.fn(async () => undefined) };
-  const studio = new SetStudioService({ library, preparation, playlists, store, intel, autoDJ, engine });
+  const studio = new SetStudioService({ library, preparation, playlists, store, intel, autoDJ, engine, fillSourceEnv: () => ({ collections: [], playlists: playlists.getState().playlists, members: (id) => new Set(playlists.get(id)?.refs ?? []) }) });
   return { preparation, library, playlists, analysis, intel, store, studio, storage, mem, autoDJ, engine, waves, saved };
 }
 
@@ -204,6 +204,23 @@ describe("SetStudioService", () => {
     expect(slots.every((s) => s.track)).toBe(true);
     expect(slots[2]).toMatchObject({ isLocked: true, track: expect.objectContaining({ ref: "/m/5.mp3" }) });
     expect(new Set(slots.map((s) => s.track!.ref)).size).toBe(5);
+  });
+
+  it("Auto Fill only places tracks from the chosen fill source, and a deleted source never widens to the whole library", async () => {
+    const { studio, playlists, intel } = await setup();
+    await intel.analyse();
+    const src = ["/m/0.mp3", "/m/4.mp3", "/m/7.mp3"], p = playlists.create("Pool", src);
+    studio.create({ name: "FS", mode: "curve", durationTargetSec: 1800, energyMin: 1, energyMax: 10, curveTemplate: "slow-burn", slotCount: 3 });
+    studio.setFillSource({ kind: "playlist", id: p.id });
+    const r = studio.autoFillPreview(studio.current()!);
+    expect(r.refs.filter(Boolean).length).toBeGreaterThan(0);
+    expect(r.refs.every((x) => !x || src.includes(x))).toBe(true);
+    expect(studio.fillSourceInfo(studio.current()!)).toMatchObject({ name: "Pool", count: 3 });
+    await playlists.remove(p.id);
+    expect(studio.fillSourceInfo(studio.current()!)).toBe("missing");
+    expect(studio.autoFillPreview(studio.current()!).refs.every((x) => !x)).toBe(true);
+    studio.setFillSource(null);
+    expect(studio.current()!.fillSource).toBeUndefined();
   });
 
   it("Improve a Set never modifies the source playlist without confirmation", async () => {

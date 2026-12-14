@@ -1,7 +1,7 @@
 {
   "name": "donkey-billabong-dj",
   "productName": "Donkey Billabong DJ",
-  "version": "0.1.53",
+  "version": "0.1.54",
   "private": true,
   "description": "Cross-platform two- and four-deck DJ application with first-class hardware controller support.",
   "author": "Ben Alembick",
@@ -46,8 +46,10 @@
     "electron": "^44.4.5",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "midi-file": "^1.2.4",
     "typescript": "^7.0.2",
+    "unzipper": "^0.12.5",
     "vite": "^8.3.1",
     "vitest": "^5.0.2",
     "wait-on": "^9.1.0"

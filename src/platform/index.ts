@@ -51,6 +51,22 @@ export interface StreamingBridge {
   spotifySource?(ref: SpotifyRef): Promise<SpotifySourceResult>;
 }
 
+export interface PackageProgress { phase: string; done: number; total: number; name: string }
+/** Portable-package file operations (desktop only; the zip work happens in the main process). */
+export interface PackageBridge {
+  stat(paths: string[]): Promise<{ path: string; size: number | null }[]>;
+  /** Folder picker returning the chosen path (null when cancelled). */
+  pickFolder(): Promise<string | null>;
+  hash(paths: string[]): Promise<{ path: string; id: string | null }[]>;
+  /** Save dialog + write. Resolves null when the user cancels. */
+  write(req: { defaultName: string; manifest: string; data: string; files: { entry: string; src: string }[] }): Promise<{ path: string; bytes: number } | null>;
+  /** Open dialog + read manifest and data. Resolves null when the user cancels. */
+  open(): Promise<{ path: string; manifest: string; data: string; size: number } | null>;
+  read(path: string): Promise<{ path: string; manifest: string; data: string; size: number }>;
+  extract(req: { path: string; destDir: string; entries: string[] }): Promise<{ entry: string; file: string }[]>;
+  onProgress(cb: (p: PackageProgress) => void): () => void;
+}
+
 /** Shape exposed by electron/preload.ts as window.dbdjDesktop. */
 export interface DesktopBridge {
   platform: string;
@@ -72,6 +88,7 @@ export interface DesktopBridge {
   openExternal(url: string): Promise<void>;
   /** Save dialog + UTF-8 text write; resolves false when cancelled. */
   saveTextFile?(name: string, text: string, ext: string): Promise<boolean>;
+  packages?: PackageBridge;
   /** Save dialog + binary write of a WAV / MP3; resolves to the saved path, or null when cancelled. */
   saveAudioFile?(name: string, data: ArrayBuffer, ext: string): Promise<string | null>;
   readTags(paths: string[]): Promise<TagResult[]>;
@@ -345,6 +362,8 @@ export interface Platform {
   setStudioDocs: DocPersistence;
   /** AI Library Assistant provider bridge, or null in the browser build. */
   ai: import("../library/assistant/providers").AiBridge | null;
+  /** Portable package export/import, or null in the browser build. */
+  packages: PackageBridge | null;
   /** Save a text file (save dialog on desktop, a download in the browser). Resolves false when cancelled. */
   saveTextFile(name: string, text: string, ext: string): Promise<boolean>;
   /**
@@ -573,6 +592,7 @@ class DesktopPlatform implements Platform {
     return { list: () => db.loadDjSets!(), save: (s) => db.saveDjSet!(s), remove: (id) => db.removeDjSet!(id) };
   }
   get ai() { return this.bridge.ai ?? null; }
+  get packages() { return this.bridge.packages ?? null; }
   get setStudioDocs(): DocPersistence {
     const db = this.bridge.db;
     if (typeof db.loadDocs !== "function" || typeof db.saveDoc !== "function" || typeof db.removeDoc !== "function") return new LocalStorageDocs();
@@ -643,6 +663,7 @@ class BrowserPlatform implements Platform {
   readonly djSets: SetPersistence = new LocalStorageSets();
   readonly setStudioDocs: DocPersistence = new LocalStorageDocs();
   readonly ai = null;
+  readonly packages = null;
   readonly mixRecording = null;
   async saveTextFile(name: string, text: string): Promise<boolean> { return downloadText(name, text); }
   async saveAudioFile(name: string, data: ArrayBuffer, ext: "wav" | "mp3"): Promise<string | null> { return downloadAudio(name, data, ext); }

@@ -13,6 +13,9 @@ import { CURVE_TEMPLATES, templatePoints } from "../../setstudio/curves";
 import { sequenceScore, type FillResult } from "../../setstudio/autofill";
 import type { SetView, SlotView } from "../../setstudio/SetStudioService";
 import type { CurveTemplateId, DJSet, SetTrack } from "../../setstudio/types";
+import { useCollections } from "../CollectionPanel";
+import { ExportPackageButton } from "../package/PackageButton";
+import { fillSourceValue, parseFillSource } from "../../setstudio/fillSource";
 import { SetLightingPanel } from "./SetLightingPanel";
 
 export function SetBuilder({ onClose }: { onClose: () => void }) {
@@ -109,6 +112,10 @@ function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; 
   const app = useApp(), studio = useStudio(), svc = app.setStudio;
   const [menu, setMenu] = useState<null | "export" | "shape">(null);
   const empty = view.slots.filter((s) => !s.slot.track && !s.slot.flexible).length;
+  const cols = useCollections(), fs = set.fillSource;
+  const fillOptions = useMemo(() => svc.fillSourceOptions(), [svc, cols, menu]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fillInfo = useMemo(() => svc.fillSourceInfo(set), [svc, fs?.kind, fs?.id, cols, view.set.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fillMissing = fillInfo === "missing";
   return (
     <div className="ss-toolbar">
       <button className="ss-back" onClick={onClose} title="Back to Your Sets">‹ Sets</button>
@@ -124,7 +131,16 @@ function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; 
         <span className="ss-menu-wrap"><button onClick={() => setMenu(menu === "shape" ? null : "shape")}>∿ Shape</button>
           {menu === "shape" && <div className="ss-menu ss-shape-menu">{CURVE_TEMPLATES.map((t) => <button key={t.id} onClick={() => { svc.edit((s) => ops.setCurve(s, templatePoints(t.id), t.id as CurveTemplateId)); setMenu(null); }}><CurveThumb points={t.points} width={90} height={28} dashed={t.id === "freehand"} /><span>{t.name}</span></button>)}</div>}
         </span>
-        <button className="ss-primary" disabled={!empty} title={empty ? `Fill ${empty} empty slot(s) — anchors and placed tracks stay put; you'll see a preview first` : "No empty slots"} onClick={() => onProposal({ kind: "fill", result: svc.autoFillPreview(set) })}>✦ Auto Fill Empty Slots</button>
+        <label className="ss-inline" title="Auto Fill only places tracks from this source. Tracks you place by hand can come from anywhere.">Fill from
+          <select aria-label="Auto Fill source" value={fs ? fillSourceValue(fs) : ""} onChange={(e) => svc.setFillSource(e.target.value ? parseFillSource(e.target.value) : null)}>
+            <option value="">Whole library</option>
+            {fillMissing && fs && <option value={fillSourceValue(fs)}>⚠ Missing source</option>}
+            {(["Playlists", "Crates", "Smart Crates", "Folders"] as const).map((g) => { const items = fillOptions.filter((o) => o.group === g); return items.length ? <optgroup key={g} label={g}>{items.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup> : null; })}
+          </select>
+          {fillInfo && fillInfo !== "missing" && <span className="hint" title={`${fillInfo.count} track(s) in “${fillInfo.name}”; ${fillInfo.usable} are analysed local tracks Auto Fill can use`}>{fillInfo.usable}</span>}
+          {fillMissing && <span className="warn" title="The playlist or crate this set fills from no longer exists. Pick another source or Whole library.">⚠</span>}
+        </label>
+        <button className="ss-primary" disabled={!empty || fillMissing} title={fillMissing ? "The Fill-from source no longer exists — choose another" : empty ? `Fill ${empty} empty slot(s) — anchors and placed tracks stay put; you'll see a preview first` : "No empty slots"} onClick={() => onProposal({ kind: "fill", result: svc.autoFillPreview(set) })}>✦ Auto Fill Empty Slots</button>
       </span>}
       <span className="ss-tb-group right">
         {set.origin?.kind === "playlist" && <button onClick={onWriteBack} title="Rewrite the original playlist with this order (asks first)">↺ Update original…</button>}
@@ -135,6 +151,7 @@ function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; 
         <span className="ss-menu-wrap"><button onClick={() => setMenu(menu === "export" ? null : "export")}>⇩ Export</button>
           {menu === "export" && <div className="ss-menu">
             <button onClick={() => { void svc.exportSet(set, "m3u8"); setMenu(null); }}><b>M3U8 playlist</b><small>Order, duration, title, file path — no cues or analysis</small></button>
+            <ExportPackageButton items={[{ kind: "set", id: set.id }]} label="Package with music (.dbdjpack)" className="ss-menu-package" />
             <button onClick={() => { void svc.exportSet(set, "native"); setMenu(null); }}><b>DonkeyBillabong set (.dbdjset.json)</b><small>Everything: curve, slots, anchors, notes, rules</small></button>
           </div>}
         </span>

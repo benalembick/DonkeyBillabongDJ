@@ -63,9 +63,31 @@ export interface LibraryFilters {
   decade: string;
   /** Tag ids by category ("" = any). Phase 3. */
   mood: string; audience: string; occasion: string;
+  /** Beat grid: "trusted" | "manual" | "unreliable" | "none" | "check" (the audit has a note) | "attention" (unreliable or check) ("" = any). */
+  grid: string;
 }
 
-export const EMPTY_FILTERS: LibraryFilters = { minBpm: "", maxBpm: "", key: "", minEnergy: "", maxEnergy: "", genre: "", minMatch: "", minRating: "", tag: "", family: "", content: "", decade: "", mood: "", audience: "", occasion: "" };
+/** Sort order for the Grid column: tracks that need attention first. */
+export function gridRank(t: Pick<TrackInfo, "gridStatus" | "gridWarning">): number {
+  if (t.gridWarning) return 0;
+  switch (t.gridStatus) { case "unreliable": return 1; case undefined: case "none": return 2; case "manual": return 3; default: return 4; }
+}
+
+/** Whether a track matches a Grid filter value (see `LibraryFilters.grid`). */
+export function gridMatches(t: Pick<TrackInfo, "gridStatus" | "gridWarning">, value: string): boolean {
+  switch (value) {
+    case "": return true;
+    case "trusted": return t.gridStatus === "analysed";
+    case "manual": return t.gridStatus === "manual";
+    case "unreliable": return t.gridStatus === "unreliable";
+    case "none": return !t.gridStatus || t.gridStatus === "none";
+    case "check": return !!t.gridWarning;
+    case "attention": return !!t.gridWarning || t.gridStatus === "unreliable";
+    default: return true;
+  }
+}
+
+export const EMPTY_FILTERS: LibraryFilters = { minBpm: "", maxBpm: "", key: "", minEnergy: "", maxEnergy: "", genre: "", minMatch: "", minRating: "", tag: "", family: "", content: "", decade: "", mood: "", audience: "", occasion: "", grid: "" };
 
 export function activeFilterCount(f: LibraryFilters): number {
   return (Object.keys(EMPTY_FILTERS) as (keyof LibraryFilters)[]).filter((k) => f[k] !== "").length;
@@ -78,6 +100,7 @@ export const QUICK_CHIPS: { id: string; label: string; title: string; set: Parti
   { id: "family", label: "Family OK", title: "Family suitability approved", set: { family: "approved" } },
   { id: "clean", label: "Clean", title: "Content marked clean", set: { content: "clean" } },
   { id: "top", label: "4★+", title: "Rated four stars or more", set: { minRating: "4" } },
+  { id: "gridcheck", label: "Grid ⚠", title: "Beat grid needs a look: not trusted, or the grid check has a note", set: { grid: "attention" } },
 ];
 
 export function chipActive(f: LibraryFilters, chip: (typeof QUICK_CHIPS)[number]): boolean {
@@ -102,6 +125,7 @@ export function passesFilters(t: TrackInfo, rec: TrackIntelligence | undefined, 
   if (f.minEnergy && !((energy ?? -Infinity) >= Number(f.minEnergy))) return false;
   if (f.maxEnergy && !((energy ?? Infinity) <= Number(f.maxEnergy))) return false;
   if (f.genre && !(rec?.genre ?? t.genre)?.toLowerCase().includes(f.genre.toLowerCase())) return false;
+  if (f.grid && !gridMatches(t, f.grid)) return false;
   if (f.minRating && !((t.rating ?? 0) >= Number(f.minRating))) return false;
   if (f.tag && !rec?.tagIds.includes(f.tag)) return false;
   if (f.family && (rec?.familySuitability ?? "unreviewed") !== f.family) return false;

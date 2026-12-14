@@ -2887,6 +2887,9 @@ button.status:focus-visible { outline: 2px solid #63bfff; outline-offset: 1px; }
 .collection-tree-actions { display: flex; gap: 4px; margin-bottom: 3px; }
 .collection-tree-actions button { flex: 1; font-size: 11px; }
 .collection-node > button { width: 100%; display: flex; align-items: center; justify-content: space-between; min-width: 0; }
+.collection-node > button.drop-before { box-shadow: 0 -2px 0 0 var(--accent, #4aa3ff); }
+.collection-node > button.drop-after { box-shadow: 0 2px 0 0 var(--accent, #4aa3ff); }
+.collection-node > button.drop-into { outline: 2px solid var(--accent, #4aa3ff); outline-offset: -2px; }
 .collection-node > button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crate-view { height: 100%; overflow: auto; }
 .crate-view .toolbar { position: sticky; top: 0; z-index: 2; align-items: center; }
@@ -2944,3 +2947,14 @@ button.status:focus-visible { outline: 2px solid #63bfff; outline-offset: 1px; }
 .lv-explain { margin: 2px 0 4px 16px; padding: 0; font-size: 11px; color: var(--muted, #8b97a5); }
 .lv-req > summary { cursor: pointer; } .lv-reqrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0; }
 .lv-related { padding: 2px 8px; } .lv-rel { padding: 1px 0; }
+
+/* Portable packages */
+.pkg-dialog { width: min(560px, calc(100vw - 32px)); }
+.pkg-dialog h3 { margin: 0 0 10px; }
+.pkg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.pkg-items { margin: 6px 0 10px; padding-left: 18px; max-height: 160px; overflow: auto; font-size: 13px; }
+.pkg-folder { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+.pkg-path { word-break: break-all; user-select: text; }
+.pkg-progress { margin: 10px 0; font-size: 12px; color: var(--muted, #9aa7b8); }
+.pkg-bar { height: 6px; border-radius: 3px; background: #ffffff18; overflow: hidden; margin-bottom: 4px; }
+.pkg-bar > i { display: block; height: 100%; background: var(--accent, #4aa3ff); transition: width .2s; }

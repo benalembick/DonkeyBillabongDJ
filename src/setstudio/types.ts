@@ -183,6 +183,9 @@ export type SetMode = "curve" | "anchors" | "groups" | "improve";
 
 export const SET_SCHEMA = 1;
 
+/** Auto Fill only places tracks from this playlist / crate / Smart Crate / folder (absent = whole library). */
+export interface FillSource { kind: "playlist" | "collection"; id: string }
+
 export interface DJSet {
   schemaVersion: number;
   id: string;
@@ -211,6 +214,8 @@ export interface DJSet {
   playlistIds?: string[];
   /** Phase 2: let Auto DJ use this set's prepared transitions (default on). */
   preparedTransitions?: boolean;
+  /** Where Auto Fill may pick tracks from; absent = the whole analysed library. */
+  fillSource?: FillSource;
   /** Present only for a project explicitly built from an Event stage. */
   eventLink?: EventLinkedSetContext;
 }

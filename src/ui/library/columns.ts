@@ -1,7 +1,7 @@
 /** Track-table column definitions, presets and persistence (pure: unit-tested without the UI). */
 
-export type SortKey = "position" | "title" | "artist" | "album" | "genre" | "bpm" | "key" | "camelot" | "energy" | "durationMs" | "rating" | "addedAt" | "stems";
-export type ColumnId = "art" | "title" | "artist" | "album" | "genre" | "bpm" | "key" | "camelot" | "energy" | "match" | "time" | "rating" | "source" | "stems" | "added" | "tags" | "load";
+export type SortKey = "position" | "title" | "artist" | "album" | "genre" | "bpm" | "gridRank" | "key" | "camelot" | "energy" | "durationMs" | "rating" | "addedAt" | "stems";
+export type ColumnId = "art" | "title" | "artist" | "album" | "genre" | "bpm" | "grid" | "key" | "camelot" | "energy" | "match" | "time" | "rating" | "source" | "stems" | "added" | "tags" | "load";
 export const COLUMNS: { id: ColumnId; key: SortKey | null; label: string; cls?: string; menu?: string }[] = [
   { id: "art", key: null, label: "", cls: "col-art", menu: "Artwork" },
   { id: "title", key: "title", label: "Title" },
@@ -9,6 +9,7 @@ export const COLUMNS: { id: ColumnId; key: SortKey | null; label: string; cls?: 
   { id: "album", key: "album", label: "Album" },
   { id: "genre", key: "genre", label: "Genre" },
   { id: "bpm", key: "bpm", label: "BPM", cls: "num" },
+  { id: "grid", key: "gridRank", label: "Grid", menu: "Beat grid" },
   { id: "key", key: "key", label: "Key" },
   { id: "camelot", key: "camelot", label: "Camelot" },
   { id: "energy", key: "energy", label: "Energy", cls: "num" },
@@ -22,9 +23,9 @@ export const COLUMNS: { id: ColumnId; key: SortKey | null; label: string; cls?: 
   { id: "load", key: null, label: "Load" },
 ];
 export const PRESETS: { label: string; cols: ColumnId[] }[] = [
-  { label: "DJ prep", cols: ["art", "title", "artist", "genre", "bpm", "key", "camelot", "energy", "match", "time", "rating", "tags", "load"] },
+  { label: "DJ prep", cols: ["art", "title", "artist", "genre", "bpm", "grid", "key", "camelot", "energy", "match", "time", "rating", "tags", "load"] },
   { label: "Event review", cols: ["art", "title", "artist", "album", "genre", "energy", "time", "rating", "tags", "added"] },
-  { label: "Compact", cols: ["title", "artist", "bpm", "key", "energy", "load"] },
+  { label: "Compact", cols: ["title", "artist", "bpm", "grid", "key", "energy", "load"] },
 ];
 /** v1 stored positional indices into the first 16 columns (no Tags yet). */
 const V1_ORDER: ColumnId[] = ["art", "title", "artist", "album", "genre", "bpm", "key", "camelot", "energy", "match", "time", "rating", "source", "stems", "added", "load"];

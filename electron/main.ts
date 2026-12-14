@@ -13,6 +13,7 @@ import path from "node:path";
 import { registerStreamingIpc } from "./streaming/ipc";
 import { registerAcquireIpc } from "./acquire/ipc";
 import { registerStemIpc } from "./stems/host";
+import { registerPackageIpc } from "./package/ipc";
 import { registerLightingIpc } from "./lighting/ipc";
 import { registerUpdater } from "./updater";
 import { transcodeToWav } from "./audio/transcode";
@@ -116,6 +117,7 @@ async function scanFolder(root: string, maxDepth = 6): Promise<{ path: string; n
 
 function registerIpc(): void {
   registerMixRecorderIpc();
+  registerPackageIpc();
   ipcMain.handle("dbdj:preparation:load", () => libraryDb.loadPreparation());
   ipcMain.handle("dbdj:preparation:save", (_e, r) => libraryDb.savePreparation(r));
   ipcMain.handle("dbdj:preparation:waveform", (_e, id: string) => libraryDb.loadWaveform(String(id)));

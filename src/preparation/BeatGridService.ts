@@ -15,8 +15,7 @@ import type { PreparedGrid } from "./types";
 import { alignedToOnsets, doubled, downbeatNear, halved, nudged, onsetEnvelope, shifted, snapToOnset, validBpm, withBpm, withDownbeat, type GridPoint } from "./beatGrid";
 
 export interface BeatGridDeps {
-  preparation: Pick<PreparationStore, "get" | "setGrid" | "waveform">;
-  engine: { refreshPreparation(trackId: string, fields: { beatGrid: BeatGrid }): void };
+  preparation: Pick<PreparationStore, "get" | "setGrid" | "waveform">;  engine: { refreshPreparation(trackId: string, fields: { beatGrid: BeatGrid }): void };
   log?: (level: "info" | "warn", message: string) => void;
 }
 
@@ -84,6 +83,17 @@ export class BeatGridService extends Emitter<{ change: { trackId: string } }> {
     const a = await this.d.preparation.waveform(trackId);
     if (!a || !a.bpm || a.firstBeat === null) return fail("No analysed grid is cached for this track — use Reanalyse in the track menu");
     return this.write(trackId, { bpm: a.bpm, firstBeat: a.firstBeat }, { manual: false, confidence: a.confidence, source: a.bpmSource });
+  }
+  /**
+   * Apply the correction the grid audit suggested ("analysed": back to the detected grid; "double" / "halve": the other octave).
+   * Same path and undo as any edit; it only runs when the user asks. Checks the suggestion is still current first.
+   */
+  async applySuggestion(trackId: string): Promise<GridResult> {
+    const r = this.d.preparation.get(trackId);
+    const g = r?.beatGrid, c = r?.gridCheck;
+    if (!g || !c || !c.fix || c.bpm !== g.bpm || c.firstBeat !== g.firstBeat || c.manual !== !!g.manuallyAdjusted) return fail("That suggestion is out of date — the grid has changed since it was made");
+    if (c.fix === "analysed") return this.resetToAnalysed(trackId);
+    return c.fix === "double" ? this.double(trackId) : this.halve(trackId);
   }
   undo(trackId: string): GridResult {
     const prev = this.history.get(trackId)?.pop();

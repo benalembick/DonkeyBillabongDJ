@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.54 — 2026-12-14
 
+- Added a **Grid** column to the music library: ✓ Auto (trusted analysis), ✎ Hand (set by hand), ⚠ Weak (not trusted — Beat Mix won't use it), ⚠ Off grid and ⚠ ×2 / ÷2?. The tooltip explains each; clicking a badge opens the beat grid editor (loading the track onto a free deck if needed). The column sorts tracks that need attention first and is in the DJ prep and Compact presets (tick "Beat grid" in the column picker otherwise).
+- Added a **Beat grid** filter and a "Grid ⚠" quick chip, plus Smart Crate / advanced-search fields **Beat grid type** and **Beat grid check**, to find and batch-fix tracks whose grids need a look.
+- Added a read-only background **grid check**: a hand-set grid that doesn't line up with the audio while the analysed grid does is flagged "Off grid", and an unusually slow (< 75 BPM) or fast (> 175 BPM) grid whose double/half tempo also holds is flagged as a possible octave error. Nothing is changed automatically: right-click → **Apply suggested grid fix** (use the analysed grid, ×2 or ÷2) with the usual undo. A note clears as soon as the grid is edited and is re-checked afterwards.
+- Added portable library packages (.dbdjpack): export and import tracks with their preparation data.
+- Additive: the grid check is stored as an optional field on the existing preparation record; no schema change and no change to playback, analysis or Auto DJ.
 - AI Library Assistant → **Spreadsheet (CSV)**: download every track (or only those with something missing) as a UTF-8 CSV with every field the app needs, a plain-language guide to each column, then upload the filled-in file to preview and apply the differences. Blank cells never erase data, invalid cells are rejected individually, new tags are created on request, and values are stored as user-entered with provenance. Audio files and embedded tags are never modified.
 - MusicBrainz lookup now retries without mix text, treats a different mix of the same song as a limited-strength match, and falls back to artist tags when a recording has none.
 

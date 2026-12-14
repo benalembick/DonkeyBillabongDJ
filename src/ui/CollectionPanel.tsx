@@ -5,6 +5,7 @@ import { useFrameStore } from "./hooks";
 import { draggedRefs, TRACK_REFS } from "./PlaylistPanel";
 import { crateToM3U8, safePlaylistName } from "../library/m3u8";
 import { Popover } from "./library/Popover";
+import { ExportPackageButton, ImportPackageButton } from "./package/PackageButton";
 import { useSmartCounts } from "./library/smartHooks";
 
 export function useCollections() {
@@ -34,12 +35,15 @@ export function CollectionActions({ refs, onDone }: { refs: string[]; onDone?: (
   </>;
 }
 
+const NODE = "application/x-dbdj-collection";
+
 export function CollectionNav({ selectedId, onOpen, onNewSmart, onEditSmart, onTemplates }: { selectedId: string | null; onOpen: (id: string) => void; onNewSmart?: () => void; onEditSmart?: (id: string) => void; onTemplates?: () => void }) {
   const app = useApp(), state = useCollections();
   const smartCounts = useSmartCounts();
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; c: Collection } | null>(null);
+  const [drop, setDrop] = useState<{ id: string; zone: "before" | "after" | "into" } | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem("dbdj.ui.collapsedCollections") ?? "[]")); } catch { return new Set(); } });
   const toggle = (id: string) => setCollapsed((old) => { const n = new Set(old); n.has(id) ? n.delete(id) : n.add(id); localStorage.setItem("dbdj.ui.collapsedCollections", JSON.stringify([...n])); return n; });
   const matches = (c: Collection) => !query || c.name.toLowerCase().includes(query.toLowerCase());
@@ -55,6 +59,17 @@ export function CollectionNav({ selectedId, onOpen, onNewSmart, onEditSmart, onT
     if (parentId) setCollapsed((old) => { const n = new Set(old); n.delete(parentId); return n; });
     setRenaming(c.id); if (kind === "crate") onOpen(c.id);
   };
+  /** Where a dragged crate/folder lands relative to a row: top/bottom of a row = before/after it, middle of a folder = into it. */
+  const dropZone = (e: React.DragEvent<HTMLElement>, c: Collection): "before" | "after" | "into" => {
+    const r = e.currentTarget.getBoundingClientRect(), y = (e.clientY - r.top) / Math.max(1, r.height);
+    if (c.kind === "folder") return y < 0.28 ? "before" : y > 0.72 ? "after" : "into";
+    return y < 0.5 ? "before" : "after";
+  };
+  const dropNode = (node: string, target: Collection, zone: "before" | "after" | "into") => {
+    if (zone === "into") { app.collections.move(node, target.id); setCollapsed((old) => { const n = new Set(old); n.delete(target.id); return n; }); return; }
+    const siblings = app.collections.children(target.parentId).filter((x) => x.id !== node), at = siblings.findIndex((x) => x.id === target.id);
+    if (at >= 0) app.collections.move(node, target.parentId, zone === "before" ? at : at + 1);
+  };
   const render = (parentId: string | null, depth = 0): React.ReactNode => app.collections.children(parentId).map((c) => {
     const children = c.kind === "folder" ? app.collections.children(c.id) : [];
     if (query && !matches(c) && !children.some(matches)) return null;
@@ -67,11 +82,21 @@ export function CollectionNav({ selectedId, onOpen, onNewSmart, onEditSmart, onT
         ? <form className="ct-rename" style={{ paddingLeft: 8 + depth * 14 }} onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("name"); if (typeof v === "string") app.collections.rename(c.id, v); setRenaming(null); }}>
             <input name="name" autoFocus aria-label={`Rename ${c.name}`} defaultValue={c.name} onFocus={(e) => e.currentTarget.select()} onBlur={(e) => { app.collections.rename(c.id, e.currentTarget.value); setRenaming(null); }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setRenaming(null); } }} />
           </form>
-        : <button role="treeitem" aria-level={depth + 1} aria-selected={selectedId === c.id} aria-expanded={c.kind === "folder" ? !collapsed.has(c.id) : undefined} tabIndex={selectedId === c.id || (!selectedId && depth === 0) ? 0 : -1} className={`${selectedId === c.id ? "active" : ""}${c.smart ? " smart" : ""}`} style={{ paddingLeft: 8 + depth * 14 }} draggable
+        : <button role="treeitem" aria-level={depth + 1} aria-selected={selectedId === c.id} aria-expanded={c.kind === "folder" ? !collapsed.has(c.id) : undefined} tabIndex={selectedId === c.id || (!selectedId && depth === 0) ? 0 : -1} className={`${selectedId === c.id ? "active" : ""}${c.smart ? " smart" : ""}${drop?.id === c.id ? ` drop-${drop.zone}` : ""}`} style={{ paddingLeft: 8 + depth * 14 }} draggable
             title={`${c.smart ? "Smart Crate (membership is automatic): " : ""}${c.name}${c.description ? ` — ${c.description}` : ""}${c.smartIssues?.length ? " — its rules need attention" : ""}`}
-            onDragStart={(e) => { e.dataTransfer.setData("application/x-dbdj-collection", c.id); e.dataTransfer.effectAllowed = "move"; }}
-            onDragOver={(e) => { if (c.kind === "folder" || (!c.smart && e.dataTransfer.types.includes(TRACK_REFS))) e.preventDefault(); }}
-            onDrop={(e) => { e.preventDefault(); const node = e.dataTransfer.getData("application/x-dbdj-collection"); if (node && c.kind === "folder") app.collections.move(node, c.id); else if (c.kind === "crate" && !c.smart) app.collections.addTracks(c.id, draggedRefs(e.dataTransfer)); }}
+            onDragStart={(e) => { e.dataTransfer.setData(NODE, c.id); e.dataTransfer.effectAllowed = "move"; }}
+            onDragEnd={() => setDrop(null)}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop((d) => d?.id === c.id ? null : d); }}
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes(NODE)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; const z = dropZone(e, c); setDrop((d) => d?.id === c.id && d.zone === z ? d : { id: c.id, zone: z }); }
+              else if (!c.smart && c.kind === "crate" && e.dataTransfer.types.includes(TRACK_REFS)) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault(); setDrop(null);
+              const node = e.dataTransfer.getData(NODE);
+              if (node) { if (node !== c.id) dropNode(node, c, dropZone(e, c)); }
+              else if (c.kind === "crate" && !c.smart) app.collections.addTracks(c.id, draggedRefs(e.dataTransfer));
+            }}
             onClick={() => c.kind === "folder" ? toggle(c.id) : onOpen(c.id)}
             onKeyDown={(e) => {
               const tree = e.currentTarget.closest("[role=tree]"), items = tree ? [...tree.querySelectorAll<HTMLButtonElement>("[role=treeitem]")] : [], at = items.indexOf(e.currentTarget);
@@ -89,10 +114,13 @@ export function CollectionNav({ selectedId, onOpen, onNewSmart, onEditSmart, onT
     </div>;
   });
   const act = (fn: () => void) => () => { setMenu(null); fn(); };
-  return <div className="collection-tree" role="tree" aria-label="Crates and folders">
+  return <div className="collection-tree" role="tree" aria-label="Crates and folders"
+    onDragOver={(e) => { if (e.target === e.currentTarget && e.dataTransfer.types.includes(NODE)) e.preventDefault(); }}
+    onDrop={(e) => { if (e.target !== e.currentTarget) return; const node = e.dataTransfer.getData(NODE); if (node) { e.preventDefault(); app.collections.move(node, null); } }}>
     <input aria-label="Search collections" placeholder="Find crate…" value={query} onChange={(e) => setQuery(e.target.value)} />
     <div className="collection-tree-actions"><button title="Create folder" onClick={() => create("folder")}>+ Folder</button><button title="Create crate" onClick={() => create("crate")}>+ Crate</button></div>
     {onNewSmart && <div className="collection-tree-actions"><button title="Create a Smart Crate whose tracks are chosen automatically by rules" onClick={onNewSmart}>⚡ Smart Crate</button>{onTemplates && <button title="Start from a ready-made Smart Crate" onClick={onTemplates}>Templates…</button>}</div>}
+    <div className="collection-tree-actions"><ImportPackageButton /></div>
     {state.loaded && !state.collections.length && <p className="hint">Create a crate, then drag tracks onto it. Audio files stay exactly where they are.</p>}
     {render(null)}
     {menu && <div className="collection-menu" role="menu" style={{ left: Math.min(menu.x, window.innerWidth - 190), top: Math.min(menu.y, window.innerHeight - 220) }}>
@@ -100,6 +128,7 @@ export function CollectionNav({ selectedId, onOpen, onNewSmart, onEditSmart, onT
       {menu.c.kind === "folder" && <><button role="menuitem" onClick={act(() => create("crate", menu.c.id))}>New crate inside</button><button role="menuitem" onClick={act(() => create("folder", menu.c.id))}>New subfolder</button></>}
       {menu.c.smart && <button role="menuitem" onClick={act(() => onEditSmart?.(menu.c.id))}>Edit rules…</button>}
       {menu.c.kind === "crate" && <button role="menuitem" onClick={act(() => app.collections.duplicate(menu.c.id))}>Duplicate</button>}
+      <span onClick={() => setMenu(null)}><ExportPackageButton items={[{ kind: "collection", id: menu.c.id }]} className="collection-menu-item" label="Export package…" /></span>
       <button role="menuitem" onClick={act(() => app.collections.favorite(menu.c.id, !menu.c.favorite))}>{menu.c.favorite ? "Remove from favourites" : "Add to favourites"}</button>
       <button role="menuitem" onClick={act(() => app.collections.pin(menu.c.id, !menu.c.pinned))}>{menu.c.pinned ? "Unpin" : "Pin"}</button>
       {menu.c.parentId && <button role="menuitem" onClick={act(() => app.collections.move(menu.c.id, null))}>Move to top level</button>}

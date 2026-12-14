@@ -1,3 +1,4 @@
+import { PackageHost } from "./package/PackageDialogs";
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { App as AppServices } from "../app/createApp";
 import type { ControllerInfo } from "../controllers/ControllerManager";
@@ -877,6 +878,7 @@ export function AppRoot({ app }: { app: AppServices }) {
   return (
     <AppContext.Provider value={app}>
       <Shell />
+      <PackageHost />
     </AppContext.Provider>
   );
 }

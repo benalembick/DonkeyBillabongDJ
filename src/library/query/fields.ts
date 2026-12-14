@@ -45,6 +45,8 @@ export const FIELDS: FieldDef[] = [
   { id: "singalong", label: "Sing-along potential", type: "number", group: "Performance", min: 1, max: 10, sortable: true, get: (r) => r.rec?.singalong ?? null },
   { id: "analysisStatus", label: "Analysis status", type: "enum", group: "Audio analysis", choices: [{ value: "analysed", label: "Analysed" }, { value: "unanalysed", label: "Not analysed" }], get: (r) => (r.t.bpm != null && r.t.key != null ? "analysed" : "unanalysed") },
   { id: "gridReliability", label: "Beat grid confidence (0–1)", type: "number", group: "Audio analysis", min: 0, max: 1, get: (r) => num(r.t.analysisConfidence) },
+  { id: "gridStatus", label: "Beat grid type", type: "enum", group: "Audio analysis", choices: [{ value: "analysed", label: "Analysed, trusted" }, { value: "manual", label: "Set by hand" }, { value: "unreliable", label: "Analysed, not trusted" }, { value: "none", label: "No grid" }], get: (r) => r.t.gridStatus ?? "none" },
+  { id: "gridWarning", label: "Beat grid check", type: "enum", group: "Audio analysis", choices: [{ value: "mismatch", label: "Hand grid doesn't fit the audio" }, { value: "octave", label: "Possible half / double-time" }, { value: "none", label: "No problem found" }], get: (r) => r.t.gridWarning ?? "none" },
   { id: "tags", label: "Any tag", type: "tags", group: "Tags", get: (r) => r.rec?.tagIds ?? [] },
   { id: "mood", label: "Mood tags", type: "tags", group: "Tags", tagCategory: "mood" },
   { id: "audience", label: "Audience tags", type: "tags", group: "Tags", tagCategory: "audience" },

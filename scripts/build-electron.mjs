@@ -10,7 +10,8 @@ const common = {
   // Loaded from node_modules at runtime: the native addon (unpacked from the asar in packaged
   // builds), electron-updater (lazy-loads its per-platform updaters), and ffmpeg-static (its
   // binary path is `__dirname`-relative — bundling it collapses that to dist-electron/).
-  external: ["electron", "electron-updater", "onnxruntime-node", "loopback-capture", "ffmpeg-static"],
+  // unzipper (portable packages) can read zips from S3 through this optional SDK; the app never does, so it stays unresolved.
+  external: ["electron", "electron-updater", "onnxruntime-node", "loopback-capture", "ffmpeg-static", "@aws-sdk/client-s3"],
   logLevel: "info",
 };
 

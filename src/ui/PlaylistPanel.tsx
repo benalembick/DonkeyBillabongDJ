@@ -5,6 +5,7 @@ import { PlaylistStore } from "../library/PlaylistStore";
 import type { AutoDJSettings } from "../autodj/transition";
 import type { AutoEqSettings } from "../autodj/autoEq";
 import { useApp, useEngineState, useLibraryState } from "./context";
+import { ExportPackageButton } from "./package/PackageButton";
 import { EnergyIndicator, TrackIntelligenceEditor, useTrackIntelligenceState } from "./TrackIntelligence";
 import { useFrameStore } from "./hooks";
 import { ArtTile } from "./ArtTile";
@@ -363,6 +364,7 @@ export function PlaylistView({ id, onOpen, onQueue, onOpenSpotifyLocal }: { id: 
       <button onClick={() => setName(p.name)}>Rename</button>
       <button onClick={() => { const copy = playlists.duplicate(id); if (copy) onOpen(copy.id); }}>Duplicate</button>
       <button onClick={() => app.collections.createCrate(p.name, p.refs)}>Create Crate</button>
+      <ExportPackageButton items={[{ kind: "playlist", id }]} />
       <button onClick={() => setDeleting(true)}>Delete playlist</button>
       {deleting && <div className="playlist-delete-confirm playlist-delete-confirm-inline" role="alert"><strong>Delete “{p.name}”?</strong><span>Tracks and audio files stay in your library.</span><button className="danger delete-confirm-action" onClick={() => void playlists.remove(id)}>🗑 Delete playlist</button><button className="cancel prominent-cancel" onClick={() => setDeleting(false)}>✕ Cancel — keep playlist</button></div>}
       <button onClick={() => void importFiles()}>+ Add local files</button>
@@ -427,6 +429,7 @@ export function PlaylistHeaderActions({ id, selected, onOpen, onQueue }: { id: s
     {name === null ? <button className="lib-tool" onClick={() => setName(p.name)}>Rename</button> : <form onSubmit={(e) => { e.preventDefault(); playlists.rename(id, name); setName(null); }}><input aria-label="Rename playlist" autoFocus value={name} onChange={(e) => setName(e.target.value)} /><button className="lib-tool">Save name</button><button type="button" className="lib-tool" onClick={() => setName(null)}>Cancel</button></form>}
     <button className="lib-tool" onClick={() => { const copy = playlists.duplicate(id); if (copy) onOpen(copy.id); }}>Duplicate</button>
     <button className="lib-tool" onClick={() => app.collections.createCrate(p.name, p.refs)}>Create Crate</button>
+    <ExportPackageButton className="lib-tool" items={[{ kind: "playlist", id }]} />
     <button className="lib-tool" onClick={() => setDeleting(true)}>Delete…</button>
     <button className="lib-tool" onClick={() => void importFiles()}>+ Add local files</button>
     {app.platform.kind === "browser" && <button className="lib-tool" onClick={() => void importFiles(true)}>Reconnect files</button>}

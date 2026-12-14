@@ -59,6 +59,8 @@ import { TransitionService } from "../transitions/TransitionService";
 import { TrainingService } from "../training/TrainingService";
 import { PlaylistStore } from "../library/PlaylistStore";
 import { CollectionStore } from "../library/CollectionStore";
+import { buildContext } from "../library/query/context";
+import { PackageService } from "../package/PackageService";
 import { TrackIntelligenceStore } from "../library/TrackIntelligenceStore";
 import { ResolvedTrackIntelligenceService } from "../library/ResolvedTrackIntelligence";
 import { LegacyIntelligenceReviewService } from "../library/LegacyIntelligenceReview";
@@ -69,6 +71,7 @@ import { AUTO_DJ_DECKS, AutoDJ } from "../autodj/AutoDJ";
 import { DEFAULT_AUTO_DJ } from "../autodj/transition";
 import { PreparationStore } from "../preparation/PreparationStore";
 import { BeatGridService } from "../preparation/BeatGridService";
+import { GridAuditService } from "../preparation/GridAuditService";
 import { CueSourceRouter, toDeckFields } from "../preparation/CueSourceRouter";
 import type { EmbeddedCue } from "../library/embeddedCues";
 import { LiveMashupService } from "../mashup/LiveMashupService";
@@ -183,6 +186,8 @@ export interface App {
   preview: HeadphonePreview;
   /** AI Set Studio: saved sets, set builder, recommendations and playlist/deck/Auto DJ integration. */
   setStudio: SetStudioService;
+  /** Portable packages: export playlists / crates / sets … with their music, import them on another machine. */
+  packages: PackageService;
   /** AI Set Studio: Analyse Library job (reuses AnalysisService) and per-track set intelligence. */
   libraryIntel: LibraryIntelligence;
   sets: SetStore;
@@ -302,7 +307,11 @@ export function createApp(): App {
   });
   // Older analyses get the whole-track beat-grid fit from their cached bands (no decoding), once, in the
   // background after startup has settled. Tracks loaded onto a deck before then are re-fitted on load.
-  void preparation.ready.then(() => setTimeout(() => void analysis.refitLibrary().catch((err) => log.warn("analysis", `Beat grid re-fit: ${String(err)}`)), 10_000)).catch(() => undefined);
+  // The grid audit (read-only notes: hand grids that don't fit the audio, possible half/double-time) follows records as they
+  // change, and sweeps the library once the re-fit has finished.
+  const gridAudit = new GridAuditService(preparation, (m) => log.info("analysis", m));
+  gridAudit.start(false);
+  void preparation.ready.then(() => setTimeout(() => void analysis.refitLibrary().catch((err) => log.warn("analysis", `Beat grid re-fit: ${String(err)}`)).finally(() => gridAudit.enqueue(preparation.needingGridCheck())), 10_000)).catch(() => undefined);
   const playlists = new PlaylistStore(platform.playlists, (err) => log.warn("library", `Playlist storage: ${String(err)}`));
   void playlists.load();
   const collections = new CollectionStore(platform.collections, (err) => log.warn("library", `Collection storage: ${String(err)}`));
@@ -515,6 +524,11 @@ export function createApp(): App {
     log: (level, message) => log[level]("setstudio", message),
   });
   const setStudio = new SetStudioService({ library, preparation, playlists, store: sets, intel: libraryIntel, resolved: resolvedIntelligence, trackIntelligence,
+    fillSourceEnv: () => {
+      const cols = collections.getState().collections, lists = playlists.getState().playlists;
+      const ctx = buildContext({ tracks: library.getState().tracks, collections: cols, playlists: lists, intel: trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref) });
+      return { collections: cols, playlists: lists, members: ctx.members };
+    },
     eventEligibility: (eventId, ref) => events.eligibility(eventId, ref), compareEventSnapshot: (snapshot) => events.compareStageSnapshot(snapshot), engine, autoDJ, preview,
     play: (deck, on) => { if (engine.getState().decks[deck]?.playing !== on) bus.send(`deck${deck + 1}.play`, 1, "system"); },
     send: (action, value) => bus.send(action, value, "system"),
@@ -574,6 +588,13 @@ export function createApp(): App {
     onDeleted: (id) => setStudio.onGroupDeleted(id),
   });
   setStudio.attachGroups(blendGroups);
+  const packages = new PackageService({
+    packages: platform.packages, appVersion: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "",
+    library, persistTracks: (tracks) => platform.library ? platform.library.save(tracks) : Promise.resolve(), addFiles: (refs) => addFiles(refs),
+    collections, playlists, intelligence: trackIntelligence, preparation, blendGroups, sets, events,
+    members: () => buildContext({ tracks: library.getState().tracks, collections: collections.getState().collections, playlists: playlists.getState().playlists, intel: trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref) }).members,
+    log: (level, message) => log[level]("library", message),
+  });
   // Lighting Phase L5: DJ ↔ lighting integration. Reads DJ state through snapshots (never sends a DJ action);
   // writes lighting only through the Show Studio's integration seam. Off until the performer enables it.
   const activeSetId = () => {
@@ -1036,6 +1057,7 @@ export function createApp(): App {
     teachLoop,
     preview,
     setStudio,
+    packages,
     libraryIntel,
     sets,
     autoCue,

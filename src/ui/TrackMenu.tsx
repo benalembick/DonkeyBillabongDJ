@@ -75,6 +75,9 @@ export function TrackMenu({ x, y, track, refs, cached, onInfo, onClose, extra }:
       <hr />
       <button onClick={act(onInfo)}>Track information</button>
       {track.source === "local" && <button onClick={act(() => void fixGridFor(app, track.ref))} title="Check and correct the beat grid on a deck: BPM, tap tempo, downbeat, phrase start">Edit beat grid…</button>}
+      {track.source === "local" && track.gridFix && <button className="ctx-suggest" title={track.gridNote} onClick={act(() => void app.beatGrid.applySuggestion(track.trackId ?? "").then((r) => { if (!r.ok) log.warn("analysis", r.reason); }))}>
+        Apply suggested grid fix: {track.gridFix === "analysed" ? "use the analysed grid" : track.gridFix === "double" ? "×2 (double-time)" : "÷2 (half-time)"}
+      </button>}
       {track.source === "local" && <>
         <button onClick={act(() => openStudio({ tab: "autocue", ref: track.ref }))}>Auto Cue (suggest hot cues)…</button>
         <button onClick={act(() => { const next = refs.length > 1 && refs[1] !== track.ref ? refs[1] : null; openStudio(next ? { tab: "lab", outRef: track.ref, inRef: next } : { tab: "lab", outRef: track.ref }); })}>Transition Lab from this track…</button>

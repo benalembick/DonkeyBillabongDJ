@@ -24,6 +24,20 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
   readTextFile: (p: string): Promise<string> => ipcRenderer.invoke("dbdj:readTextFile", p),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke("dbdj:openExternal", url),
   saveTextFile: (name: string, text: string, ext: string): Promise<boolean> => ipcRenderer.invoke("dbdj:file:saveText", name, text, ext),
+  packages: {
+    stat: (paths: string[]) => ipcRenderer.invoke("dbdj:package:stat", paths),
+    pickFolder: (): Promise<string | null> => ipcRenderer.invoke("dbdj:openFolder"),
+    hash: (paths: string[]) => ipcRenderer.invoke("dbdj:package:hash", paths),
+    write: (req: unknown) => ipcRenderer.invoke("dbdj:package:write", req),
+    open: () => ipcRenderer.invoke("dbdj:package:open"),
+    read: (path: string) => ipcRenderer.invoke("dbdj:package:read", path),
+    extract: (req: unknown) => ipcRenderer.invoke("dbdj:package:extract", req),
+    onProgress: (cb: (p: { phase: string; done: number; total: number; name: string }) => void) => {
+      const h = (_e: unknown, p: { phase: string; done: number; total: number; name: string }) => cb(p);
+      ipcRenderer.on("dbdj:package:progress", h);
+      return () => ipcRenderer.removeListener("dbdj:package:progress", h);
+    },
+  },
   saveAudioFile: (name: string, data: ArrayBuffer, ext: string): Promise<string | null> => ipcRenderer.invoke("dbdj:file:saveAudio", name, data, ext),
   mixRecording: {
     start: (config: unknown) => ipcRenderer.invoke("dbdj:mixrec:start", config),
