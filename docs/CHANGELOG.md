@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.61 — 2026-12-17
+
+- Release pipeline fix: the 0.1.60 Windows build failed its test gate on a stale event-schema assertion (events are schema 3). No app changes beyond 0.1.60.
+
 ## 0.1.60 — 2026-12-16
 
 - Added **Remote Access** (R1–R2 and a basic R4 Auto DJ supervisor): an opt-in, local-network web companion for iPhone / iPad / Android / desktop browsers. Embedded HTTP + WebSocket server in the main process on one chosen LAN interface (default port 8765), PIN + QR pairing with single-use challenges, host approval, revocable hashed sessions, permission profiles enforced on the server, Host/Origin checks against DNS rebinding and cross-site requests, rate limits, size limits and a strict command allowlist.

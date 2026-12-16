@@ -29,7 +29,7 @@ function report(set: DJSet): PreparedSetValidationReport {
 describe("Phase 7B event planning", () => {
   it("migrates legacy events and only advances the planning revision for planning changes", () => {
     const old = validateEvent({ id: "evt_old", name: "Old", stages: [{ id: "s1", name: "Stage", minutes: 20 }] });
-    expect(old.schemaVersion).toBe(2);
+    expect(old.schemaVersion).toBe(3);
     expect(old.stages[0]).toMatchObject({ energyMode: "override", timingMode: "flexible", startOffsetMin: null });
     const svc = new EventService(new MemDocs(), deps); const event = svc.create("Plan", "family-christmas");
     const revision = event.planningRevision;
