@@ -65,3 +65,9 @@ export function storeArtwork(data: Uint8Array): Promise<string | null> {
 }
 
 export const artUrl = (hash: string) => `${ART_SCHEME}://img/${hash}`;
+
+/** Cached artwork bytes by content hash (null if missing or the hash is not a 40-hex digest). Used by Remote Access. */
+export async function readArtwork(hash: string): Promise<Buffer | null> {
+  if (!HASH.test(hash)) return null;
+  try { return await fs.readFile(path.join(dir(), `${hash}.jpg`)); } catch { return null; }
+}

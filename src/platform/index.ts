@@ -25,6 +25,7 @@ import type { MashupPersistence, MashupRecipe } from "../mashup/types";
 import type { DJSet, SetPersistence } from "../setstudio/types";
 import { LocalStorageSets } from "../setstudio/SetStore";
 import type { MixRecordingBridge } from "../recording/types";
+import type { RemoteBridge } from "../remote/bridge";
 import { LocalStorageDocs, type DocPersistence } from "../setstudio/DocStore";
 
 /**
@@ -89,6 +90,8 @@ export interface DesktopBridge {
   /** Save dialog + UTF-8 text write; resolves false when cancelled. */
   saveTextFile?(name: string, text: string, ext: string): Promise<boolean>;
   packages?: PackageBridge;
+  /** Remote Access (phone companion) control + state/command relay. */
+  remote?: RemoteBridge;
   /** Save dialog + binary write of a WAV / MP3; resolves to the saved path, or null when cancelled. */
   saveAudioFile?(name: string, data: ArrayBuffer, ext: string): Promise<string | null>;
   readTags(paths: string[]): Promise<TagResult[]>;

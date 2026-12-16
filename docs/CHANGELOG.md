@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.60 — 2026-12-16
+
+- Added **Remote Access** (R1–R2 and a basic R4 Auto DJ supervisor): an opt-in, local-network web companion for iPhone / iPad / Android / desktop browsers. Embedded HTTP + WebSocket server in the main process on one chosen LAN interface (default port 8765), PIN + QR pairing with single-use challenges, host approval, revocable hashed sessions, permission profiles enforced on the server, Host/Origin checks against DNS rebinding and cross-site requests, rate limits, size limits and a strict command allowlist.
+- Phone app (served locally, no CDN): Decks (hot cues, tempo, seek, sync, key lock, eject with confirmation), Mixer (EQ, filter, gain, faders, crossfader, headphone cue, meters), paginated library search with filters and artwork (opaque track ids, no file paths), Auto DJ monitor and queue management, connection status, layouts remembered per device, safe areas, Add to Home Screen.
+- Settings → Remote Access panel and top-bar indicator: enable, interface and port, QR + PIN, approvals, connected devices with latency, per-device profile, revoke, lock remote control, protect master, diagnostics.
+- Safeguards: no load over a playing deck or onto Auto DJ's decks, confirmation for eject / clear cue / stopping Auto DJ, held CUE released on disconnect, no command replay after reconnect, stale / duplicate command rejection, lock stops control but not music.
+- Limitations: plain HTTP (not encrypted), no mDNS name, no waveforms / loops / effects / stems / events / lighting / guest requests yet. Not tested on physical iPhone/iPad or on macOS. See docs/architecture/REMOTE_COMPANION.md.
+
 ## 0.1.59 — 2026-12-15
 
 - Added the integrated **Event Plan** workspace: multi-stage scheduling with explicit offsets, fixed/flexible timing, gaps/overlaps and duration-target comparison; event-wide energy control points with inherited or overridden stage objectives; and stage constraints that only tighten event rules.

@@ -38,6 +38,7 @@ import { AudiusSource } from "../providers/audius/AudiusSource";
 import { AudiusStore, BrowserRouter } from "../providers/audius/AudiusStore";
 import { audiusIdFromRef } from "../providers/audius/audiusTracks";
 import { StemService } from "../stems/StemService";
+import { RemoteHost } from "../remote/RemoteHost";
 import { LightingService } from "../lighting/LightingService";
 import { resetAllLighting } from "../lighting/resetAll";
 import { LightingPerformance } from "../lighting/performance/LightingPerformance";
@@ -121,6 +122,8 @@ export interface App {
   /** Live stem performance: mute/solo/levels, stem swapping between paired decks, blend presets. */
   stemPerformance: StemPerformance;
   library: LibraryStore;
+  /** Remote Access (phone companion): publishes state and executes validated remote commands. Null in browser mode. */
+  remote: RemoteHost | null;
   playlists: PlaylistStore;
   /** Virtual folders and crates; memberships point at library refs and never alter files. */
   collections: CollectionStore;
@@ -746,6 +749,9 @@ export function createApp(): App {
   preparation.on("record", (r) => transitionLab.refreshTrack(r.trackId));
   // Four-deck workspace + controller deck layers (left side A/C, right side B/D) with soft takeover.
   const workspace = new WorkspaceStore();
+  const remoteBridge = platform.kind === "desktop" ? (window.dbdjDesktop?.remote ?? null) : null;
+  const remote = remoteBridge ? new RemoteHost({ bus, engine, audio, library, playlists, autoDJ, workspace, bridge: remoteBridge, log }) : null;
+  remote?.start();
   const storedControllerPrefs = load<{ layers?: Partial<LayerSettings>; takeover?: Partial<TakeoverSettings> }>(CONTROLLER_PREFS_KEY, {});
   const layers = new DeckLayers({ ...DEFAULT_LAYER_SETTINGS, ...storedControllerPrefs.layers });
   const takeover = new SoftTakeover((action) => engine.getActionValue(action), { ...DEFAULT_TAKEOVER, ...storedControllerPrefs.takeover });
@@ -1068,6 +1074,7 @@ export function createApp(): App {
     trackIntelligence,
     resolvedIntelligence,
     legacyIntelligence,
+    remote,
     assistant,
     events,
     eventPlans,

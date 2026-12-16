@@ -22,6 +22,7 @@ import { TrackIntelligenceHelpArticle } from "./TrackIntelligenceHelpArticle";
 import { SmartCratesHelpArticle } from "./SmartCratesHelpArticle";
 import { AiAssistantHelpArticle } from "./AiAssistantHelpArticle";
 import { EventSetsHelpArticle } from "./EventSetsHelpArticle";
+import { RemoteHelpArticle } from "./RemoteHelpArticle";
 import { LiveBrowserHelpArticle } from "./LiveBrowserHelpArticle";
 import { AdvancedSearchHelpArticle } from "./AdvancedSearchHelpArticle";
 import { AiSetStudioHelpArticle } from "./AiSetStudioHelpArticle";
@@ -65,6 +66,15 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     icon: "∿",
     badge: "New",
     Component: AiSetStudioHelpArticle,
+  },
+  {
+    id: "remote",
+    category: "library",
+    title: "Remote: control from a phone",
+    summary: "Pair an iPhone, iPad or Android over your local network to run decks, mixer, library and Auto DJ. Off by default.",
+    icon: "📱",
+    badge: "New",
+    Component: RemoteHelpArticle,
   },
   {
     id: "event-sets",

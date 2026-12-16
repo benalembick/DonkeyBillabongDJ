@@ -106,3 +106,7 @@ Choose a layout in the top bar. Your choice, the library height and the waveform
 ## Acknowledgements
 
 DDJ-SB MIDI layout information comes from the [Mixxx](https://mixxx.org) DDJ-SB mapping by Joan Ardiaca Jové, wingcom and Hilton Rudham (MIT-licensed script). Mixxx is not affiliated with this project. Pioneer DJ and DDJ-SB are trademarks of their owners.
+
+## Remote Access (0.1.60)
+
+Control decks, mixer, library and Auto DJ from a phone on the same network: Settings → Remote Access. Off by default, local only, plain HTTP. See [docs/architecture/REMOTE_COMPANION.md](docs/architecture/REMOTE_COMPANION.md) and [docs/user-guides/remote-access.md](docs/user-guides/remote-access.md).

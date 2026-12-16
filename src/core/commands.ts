@@ -1,7 +1,7 @@
 import { Emitter } from "./events";
 import { actionCatalog } from "./actions";
 
-export type CommandSource = "midi" | "keyboard" | "ui" | "system";
+export type CommandSource = "midi" | "keyboard" | "ui" | "system" | "remote";
 
 export interface Command {
   /** Action id from the catalogue, e.g. "deck1.play". */

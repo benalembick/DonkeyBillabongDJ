@@ -38,6 +38,30 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
       return () => ipcRenderer.removeListener("dbdj:package:progress", h);
     },
   },
+  remote: {
+    status: () => ipcRenderer.invoke("dbdj:remote:status"),
+    meta: () => ipcRenderer.invoke("dbdj:remote:meta"),
+    enable: (on: boolean, patch?: unknown) => ipcRenderer.invoke("dbdj:remote:enable", on, patch),
+    configure: (patch: unknown) => ipcRenderer.invoke("dbdj:remote:configure", patch),
+    newPairing: (profile?: string) => ipcRenderer.invoke("dbdj:remote:pairing:new", profile),
+    cancelPairing: () => ipcRenderer.invoke("dbdj:remote:pairing:cancel"),
+    approve: (id: string, approve: boolean, profile?: string) => ipcRenderer.invoke("dbdj:remote:approve", id, approve, profile),
+    setLocked: (locked: boolean) => ipcRenderer.invoke("dbdj:remote:lock", locked),
+    disconnect: (deviceId?: string) => ipcRenderer.invoke("dbdj:remote:disconnect", deviceId),
+    revoke: (deviceId?: string) => ipcRenderer.invoke("dbdj:remote:revoke", deviceId),
+    setDevice: (id: string, patch: unknown) => ipcRenderer.invoke("dbdj:remote:device", id, patch),
+    publish: (m: unknown) => ipcRenderer.send("dbdj:remote:from-renderer", m),
+    onStatus: (cb: (s: unknown) => void) => {
+      const h = (_e: unknown, s: unknown) => cb(s);
+      ipcRenderer.on("dbdj:remote:status", h);
+      return () => ipcRenderer.removeListener("dbdj:remote:status", h);
+    },
+    onMessage: (cb: (m: unknown) => void) => {
+      const h = (_e: unknown, m: unknown) => cb(m);
+      ipcRenderer.on("dbdj:remote:to-renderer", h);
+      return () => ipcRenderer.removeListener("dbdj:remote:to-renderer", h);
+    },
+  },
   saveAudioFile: (name: string, data: ArrayBuffer, ext: string): Promise<string | null> => ipcRenderer.invoke("dbdj:file:saveAudio", name, data, ext),
   mixRecording: {
     start: (config: unknown) => ipcRenderer.invoke("dbdj:mixrec:start", config),

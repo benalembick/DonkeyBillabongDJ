@@ -24,6 +24,7 @@ import { CompactDecks } from "./library/CompactDecks";
 import { HelpCenter } from "./help/HelpCenter";
 import { WaveStylePicker } from "./WaveStylePicker";
 import { LightingWorkspace } from "./lighting/LightingWorkspace";
+import { RemoteStatusBadge } from "./remote/RemoteStatusBadge";
 import { DjLightingDashboard } from "./lighting/DjLightingDashboard";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
 import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
@@ -845,7 +846,7 @@ function Shell() {
         </nav>
         <LayoutSwitch />
         <div className="statuses">
-          <div className="system-status-grid"><AudioStatusBadge /><ControllerStatus /><LaunchpadStatusBadge /><LightsStatusBadge /></div>
+          <div className="system-status-grid"><AudioStatusBadge /><ControllerStatus /><LaunchpadStatusBadge /><LightsStatusBadge /><RemoteStatusBadge onOpen={() => openSettingsAt("[data-settings='remote']")} /></div>
           <SoundLightsToggle />
           {platform.kind === "desktop" ? <UpdateBadge onOpen={() => setTool("About")} /> : <DownloadDesktopButton />}
           <button className={`launchpad-popup-trigger${launchpadPopup ? " active" : ""}`} aria-pressed={launchpadPopup} onClick={() => setLaunchpadPopup((open) => !open)} title={launchpadPopup ? "Hide the Launchpad live reference" : "Show a movable Launchpad live reference over the decks"} aria-label="Toggle Launchpad live reference">▦</button>

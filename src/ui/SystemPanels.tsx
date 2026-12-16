@@ -14,6 +14,7 @@ import { WaveformSettings } from "./WaveStylePicker";
 import { setLayout, useLayout } from "./layout";
 import { FourDeckDiagnostics, FourDeckSettings } from "./FourDeckSettings";
 import { LaunchpadSettings } from "./launchpad/LaunchpadSettings";
+import { RemoteSettings } from "./remote/RemoteSettings";
 
 const audiusAppName = () => AUDIUS_APP_NAME;
 import type { SourceId } from "../matching/sources";
@@ -551,6 +552,7 @@ export function Settings() {
         </div>
       </fieldset>
 
+      <RemoteSettings />
       <LaunchpadSettings />
       <FourDeckSettings />
       <HotCueSettings />
