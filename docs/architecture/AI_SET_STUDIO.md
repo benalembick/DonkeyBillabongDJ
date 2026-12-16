@@ -1,6 +1,6 @@
 # AI Set Studio — Architecture & Roadmap
 
-Status: **Phase 1 and Phase 2 implemented** (2026-11-21). Phases 3–5 are design only — nothing in them is built.
+Status: **Phase 1, Phase 2 and the approved Phase 6.5B/6.5C integration are implemented** (updated 2026-12-15). Phases 3–5 remain design only.
 
 AI Set Studio is a primary module of Donkey Billabong DJ for library intelligence, energy-driven set
 planning, explainable track recommendations and set improvement. It is a native extension of the

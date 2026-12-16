@@ -5,7 +5,7 @@
  */
 import type { Query } from "../query/model";
 
-export const EVENT_SCHEMA = 1;
+export const EVENT_SCHEMA = 3;
 export type EventStatus = "draft" | "preparing" | "prepared" | "active" | "completed" | "archived";
 export const EVENT_STATUSES: { id: EventStatus; label: string }[] = [
   { id: "draft", label: "Draft" }, { id: "preparing", label: "In Preparation" }, { id: "prepared", label: "Prepared" },
@@ -36,14 +36,36 @@ export interface Preferences {
 }
 export const emptyPrefs = (): Preferences => ({ genres: [], decades: [], minFamiliarity: null, minDanceability: null, minSingalong: null, query: null });
 
+export type StageEnergyMode = "inherited" | "override";
+export type StageTimingMode = "flexible" | "fixed";
+export interface EventEnergyPoint { id: string; /** Fraction of event duration, 0..1. */ x: number; /** Canonical DJ energy, 1..10. */ energy: number }
+export interface EventEnergyPlan { points: EventEnergyPoint[]; updatedAt: number }
+export interface StageRestrictions {
+  /** Stage rules can tighten event rules, never weaken them. */
+  excludedArtists: string[];
+  excludedGenres: string[];
+  requireBpm: boolean;
+  requireKey: boolean;
+}
+export const emptyStageRestrictions = (): StageRestrictions => ({ excludedArtists: [], excludedGenres: [], requireBpm: false, requireKey: false });
+export interface RepeatException { ref: string; reason: string; stageIds: string[]; createdAt: number }
+export interface TrackReservation { ref: string; stageId: string; reason: string; locked: boolean; createdAt: number }
+export interface PreparationImpact { revision: number; at: number; stageIds: string[]; reasons: string[] }
+
 export interface Stage {
   id: string; name: string; description: string; kind: StageKind; color: string; icon: string; optional: boolean;
   minutes: number; minMinutes: number | null; maxMinutes: number | null;
   energy: { min: number; target: number; max: number };
+  /** Inherited values follow the event curve; overrides retain this stage's explicit values. */
+  energyMode: StageEnergyMode;
+  /** null = starts after the preceding stage; a value can intentionally create a gap or overlap. */
+  startOffsetMin: number | null;
+  timingMode: StageTimingMode;
   mood: string; audience: string; characteristics: string;
   prefs: Preferences;
   /** When set, this stage additionally requires family-approved tracks (it can only tighten the event rule). */
   familyOnly: boolean;
+  restrictions: StageRestrictions;
   pools: Pool[];
   selected: string[]; locked: string[]; excluded: string[];
   /** Optional ordered list, kept as a normal playlist the user owns. */
@@ -53,6 +75,8 @@ export interface Stage {
   notes: string; instructions: string;
   /** Target candidate count suggested by a template (advice only). */
   suggestedCount: number | null;
+  /** Protect allocation or complete order from event-wide optimisation. */
+  planningLocked: boolean; sequenceLocked: boolean;
 }
 
 export interface Restrictions {
@@ -89,6 +113,12 @@ export interface EventDoc {
   templateId: string | null; profile: EventProfile; restrictions: Restrictions;
   /** Target performance length (minutes). The journey's total is compared against it; neither silently overrides the other. */
   targetMinutes: number;
+  /** Increments only when planning inputs change; descriptive edits do not invalidate preparation. */
+  planningRevision: number;
+  energyPlan: EventEnergyPlan;
+  repeatExceptions: RepeatException[];
+  trackReservations: TrackReservation[];
+  preparationImpact: PreparationImpact | null;
   /** Desired candidate music as a multiple of the planned duration (a preparation preference, not a readiness guarantee). */
   coverageMultiplier: number;
   /** Event-wide pools (candidates for every stage whose energy range they fit, plus backup and special pools). */

@@ -189,7 +189,7 @@ function Toolbar({ set, view, onClose, onProposal, onWriteBack }: { set: DJSet; 
 function PreparedStartDialog({ set, report, onUpdate, onClose }: { set: DJSet; report: PreparedSetValidationReport; onUpdate: (r: PreparedSetValidationReport) => void; onClose: () => void }) {
   const app = useApp(), [ack, setAck] = useState(false), [starting, setStarting] = useState(false), link = set.eventLink!;
   const minutes = (s: number) => `${Math.round(s / 60)} min`;
-  const start = async () => { setStarting(true); const result = await app.setStudio.startPreparedStage(set); setStarting(false); if (result.started) onClose(); else onUpdate(result.report); };
+  const start = async () => { setStarting(true); const result = await app.setStudio.startPreparedStage(set, report.fingerprint); setStarting(false); if (result.started) onClose(); else { setAck(false); onUpdate(result.report); } };
   return <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Start Prepared Stage Set"><div className="modal ss-confirm">
     <h3>Start Prepared Stage Set?</h3><p><b>{link.eventName}</b> › <b>{link.stageName}</b><br />{set.name}</p>
     <div className="ev-stats"><div><b>{report.orderedRefs.length}</b><span>ordered tracks</span></div><div><b>{minutes(report.estimatedMixedDurationSec)}</b><span>prepared estimate</span></div><div><b>{minutes(report.targetDurationSec)}</b><span>stage target</span></div><div><b>{report.preparedTransitionCount}</b><span>prepared transitions</span></div><div><b>{report.fallbackTransitionCount}</b><span>safe fallbacks</span></div><div><b>{report.status === "ready" ? "Ready" : report.status === "attention" ? "Needs Attention" : "Blocked"}</b><span>fresh validation</span></div></div>

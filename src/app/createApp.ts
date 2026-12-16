@@ -66,6 +66,10 @@ import { ResolvedTrackIntelligenceService } from "../library/ResolvedTrackIntell
 import { LegacyIntelligenceReviewService } from "../library/LegacyIntelligenceReview";
 import { AssistantService } from "../library/assistant/service";
 import { EventService } from "../library/events/EventStore";
+import { EventPlanService } from "../library/events/EventPlanService";
+import { PlanningIndexService } from "../library/events/PlanningIndexService";
+import { EventOptimisationService } from "../library/events/EventOptimisationService";
+import type { PlanningTrack } from "../library/events/planningIndexCore";
 import { LiveService } from "../library/live/LiveService";
 import { AUTO_DJ_DECKS, AutoDJ } from "../autodj/AutoDJ";
 import { DEFAULT_AUTO_DJ } from "../autodj/transition";
@@ -129,6 +133,12 @@ export interface App {
   assistant: AssistantService;
   /** Event Sets (Phase 5): planning data only; never plays, queues for playback, or touches Auto DJ / lighting. */
   events: EventService;
+  /** Phase 7B: immutable full-event planning documents only; never executes audio. */
+  eventPlans: EventPlanService;
+  /** Compact cancellable worker index for large-library planning. */
+  planningIndex: PlanningIndexService;
+  /** Phase 7C: reviewable event-wide optimisation proposals; never a playback coordinator. */
+  eventOptimisation: EventOptimisationService;
   /** Live Performance Browser (Phase 6): advisory recommendations, session timing and played tracking. Read-only toward playback. */
   live: LiveService;
   autoDJ: AutoDJ;
@@ -382,8 +392,9 @@ export function createApp(): App {
       const set = playlistId ? sets.getState().sets.find((s) => s.playlistIds?.includes(playlistId)) : undefined;
       if (set?.preparedTransitions === false) return null;
       return findPrepared(preparedTransitions.all(), preparation.forRef(outRef)?.trackId ?? null, preparation.forRef(inRef)?.trackId ?? null, set?.id ?? null);
-    } },
+    }, get: (id) => preparedTransitions.get(id) },
     validatePreparedRef: (plan, ref) => events.eligibility(plan.eventId, ref, plan.stageId),
+    validatePreparedContext: (plan) => events.executionContextIssues(plan.eventId, plan.stageId),
     settings: load("dbdj.autoDJ.v1", DEFAULT_AUTO_DJ), saveSettings: (s) => save("dbdj.autoDJ.v1", s),
     rememberedQueue: load("dbdj.autoDJ.queue.v1", { playlistId: null, current: null, upcoming: [], played: [] }), saveQueue: (q) => save("dbdj.autoDJ.queue.v1", q) });
   // Ownership: while Auto DJ is mid-transition it owns decks A/B's timing, so time-moving performance
@@ -543,6 +554,30 @@ export function createApp(): App {
     send: (action, value) => bus.send(action, value, "system"),
     saveText: (name, text, ext) => platform.saveTextFile(name, text, ext), pickText: () => platform.pickTextFile(".json,application/json"),
     log, appVersion: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "" });
+  const eventPlans = new EventPlanService(withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.eventplans.docs.")), {
+    events, getSet: (id) => sets.get(id), validatePrepared: (set) => setStudio.validatePrepared(set),
+  }, (err) => log.warn("library", `Event plan storage: ${String(err)}`));
+  void eventPlans.load();
+  const planningIndex = new PlanningIndexService();
+  let planningIndexRevision = 0, planningIndexTimer: ReturnType<typeof setTimeout> | null = null;
+  let planningRows = new Map<string, { fingerprint: string; row: PlanningTrack }>();
+  const syncPlanningIndex = async () => {
+    planningIndexTimer = null; const next = new Map<string, { fingerprint: string; row: PlanningTrack }>();
+    for (const t of library.getState().tracks) {
+      const x = resolvedIntelligence.resolve(t.ref), row: PlanningTrack = { ref: t.ref, contentId: x.contentId, artist: t.artist, genre: x.genre.value, energy: x.energy.effective.value, bpm: x.bpm.value, key: x.key.value, durationMs: t.durationMs ?? null, available: !t.unavailableReason, family: x.familySuitability.value ?? "unreviewed", content: x.contentStatus.value ?? "unverified", revision: Math.max(x.energy.effective.revision ?? 0, x.genre.revision ?? 0) };
+      next.set(t.ref, { row, fingerprint: JSON.stringify(row) });
+    }
+    const revision = ++planningIndexRevision;
+    if (!planningRows.size) await planningIndex.build([...next.values()].map((x) => x.row), revision);
+    else {
+      const changed = [...next].filter(([ref, x]) => planningRows.get(ref)?.fingerprint !== x.fingerprint).map(([, x]) => x.row);
+      const removed = [...planningRows.keys()].filter((ref) => !next.has(ref));
+      if (changed.length || removed.length) await planningIndex.update(changed, removed, revision);
+    }
+    planningRows = next;
+  };
+  const queuePlanningIndex = () => { if (planningIndexTimer) clearTimeout(planningIndexTimer); const playing = engine.getState().decks.some((d) => d.playing); planningIndexTimer = setTimeout(() => void syncPlanningIndex().catch((e) => log.warn("library", `Planning index: ${String(e)}`)), playing ? 1000 : 100); };
+  library.on("change", queuePlanningIndex); trackIntelligence.on("change", queuePlanningIndex); preparation.on("record", queuePlanningIndex); queuePlanningIndex();
   // AI Set Studio Phase 2: Auto Cue, Transition Lab (prepared transitions + presets), Blend Steering Groups.
   const docErr = (err: unknown) => log.warn("setstudio", `Preparation storage: ${String(err)}`);
   const preparedTransitions = new DocStore<PreparedTransition>("transition", platform.setStudioDocs, migrateTransition, docErr);
@@ -550,6 +585,11 @@ export function createApp(): App {
   const groupDocs = new DocStore<BlendGroup>("group", platform.setStudioDocs, migrateGroup, docErr);
   const journeyDocs = new DocStore<GroupJourney>("journey", platform.setStudioDocs, migrateJourney, docErr);
   for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.load();
+  const eventOptimisation = new EventOptimisationService(withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.eventproposals.docs.")), {
+    events, sets, studio: setStudio, index: planningIndex,
+    preparedBoundary: (outRef, inRef) => findPrepared(preparedTransitions.all(), setStudio.profile(outRef)?.trackId ?? null, setStudio.profile(inRef)?.trackId ?? null, null),
+  }, (err) => log.warn("library", `Event optimisation storage: ${String(err)}`));
+  void eventOptimisation.load();
   // Drum Transcriber — reuses Production Studio sources (files, recordings, stems), the audio engine's decoder and
   // Production output, library beat grids (hand-edited ones win) and the shared versioned document store.
   // Saves fall back to localStorage if the running Electron main predates the drum document kinds (until restart).
@@ -995,7 +1035,7 @@ export function createApp(): App {
   assistant.suggestions.drainBatch = () => (anyPlaying() ? 10 : 100); assistant.suggestions.drainDelay = () => (anyPlaying() ? 60 : 0);
   // One second is plenty for meaningful-play detection and costs nothing while no session runs.
   const liveTimer = window.setInterval(() => { if (!document.hidden) live.tick(); }, 1000);
-  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); void legacyIntelligence.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
+  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); if (planningIndexTimer) clearTimeout(planningIndexTimer); planningIndex.dispose(); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); void eventPlans.flush(); void eventOptimisation.flush(); void legacyIntelligence.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); } });
 
   log.info("app", `Donkey Billabong DJ starting (${platform.kind} mode, ${platform.os})`);
@@ -1030,6 +1070,9 @@ export function createApp(): App {
     legacyIntelligence,
     assistant,
     events,
+    eventPlans,
+    planningIndex,
+    eventOptimisation,
     live,
     autoDJ,
     analysis,

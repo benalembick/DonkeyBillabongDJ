@@ -2,6 +2,7 @@ export function AiSetStudioHelpArticle() {
   return <article className="help-article">
     <h1>AI Set Studio</h1>
     <p>AI Set Studio helps you prepare an ordered DJ set from music already in your library. It analyses locally, explains its recommendations, previews changes before applying them, and keeps playback under your control. Open it with <b>AI Set Studio</b> in the main navigation.</p>
+    <div className="help-callout note"><b>Available now:</b> library intelligence, energy-curve Set Builder, explained recommendations, Next Move, Auto Fill, Auto Cue, Transition Lab, Blend Groups, event-stage snapshots, immutable Prepared Stage Set execution, full-event planning and editable lighting preparation. Full-event playback coordination, automatic stage advancement and adaptive queue changes are planned work, not current features.</div>
 
     <div className="help-cards">
       <div className="help-card"><b>Set Builder</b><span>Plan an energy journey, choose tracks, check every transition and hand the finished order to playlists or Auto DJ.</span></div>
@@ -24,6 +25,11 @@ export function AiSetStudioHelpArticle() {
 
     <h2>Build an Event stage</h2>
     <p>In Music Library → Event Sets choose <b>Build Stage in AI Set Studio</b>. The linked project opens with the stage duration, energy target and a versioned snapshot of eligible candidates. When sources or rules change, <b>Review changes…</b> shows old/proposed versions, source and membership changes, mandatory eligibility, missing files, planning targets and affected selected/locked/must-play tracks and transitions. Retain or explicitly refresh; neither choice silently resequences the project or overwrites prepared transitions.</p>
+
+    <h2>Plan a complete multi-stage event</h2>
+    <p>Open the event’s <b>Event Plan</b> tab to work across every stage in one place. Set sequential or explicit start times, mark timing fixed or flexible, see gaps and overlaps, compare the scheduled total with the event target, and edit an event-wide 1–10 energy curve. A stage can inherit the curve or keep an explicit override.</p>
+    <p>The allocation table brings together tracks already selected, locked or placed in linked Set Studio projects. Filter by stage, preparation state, energy, title, artist or genre; review missing/ineligible/stale items and cross-stage duplicates; and authorise a deliberate repeat with a recorded exception. The dashboard shows candidate coverage, linked-project validation and prepared duration without redistributing or resequencing anything.</p>
+    <p><b>Generate validated draft</b> creates a versioned Event Execution Plan containing compact frozen copies of prepared stage orders, source revisions, schedule, energy objectives and constraints. Resolve blockers and explicitly acknowledge warnings before confirming. A confirmed plan is immutable and remains available in history when the event or projects change. In this phase it is planning evidence only: confirmation does not start Auto DJ, advance stages, load decks, arm lighting or alter the editable sources.</p>
 
     <h2>Create and shape a set</h2>
     <p><b>Create a Set</b> starts a four-step wizard. Choose a predefined energy curve, locked anchor tracks, or flexible groups; set the duration and energy range; then choose a curve such as Slow Burn, Peak &amp; Valley, Man in Hole, The Opener, The Closer or Freehand. The track estimate uses the real durations in your library and your transition overlap.</p>

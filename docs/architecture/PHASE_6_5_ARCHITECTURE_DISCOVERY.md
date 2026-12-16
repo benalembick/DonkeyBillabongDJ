@@ -1,8 +1,12 @@
 # Phase 6.5 — AI Set Studio and Intelligent Music Library Architecture Discovery
 
-Status: Phase 6.5A discovery complete; Phase 6.5B implemented in 0.1.53; Phase 6.5C requires approval  
-Last updated: 2026-12-14  
-Scope: 6.5A discovery plus approved 6.5B additive implementation; no destructive migration, playback algorithm change, controller mapping, lighting activation or external-AI spend
+Status: Phase 6.5A discovery complete; Phase 6.5B and 6.5C implemented
+Last updated: 2026-12-15
+Scope: additive integration and controlled prepared execution; no destructive migration, controller mapping, automatic lighting activation or external-AI spend
+
+## Phase 6.5C implementation record
+
+Phase 6.5C adds shared structured validation, detailed snapshot review, persistent legacy decisions, an explicit immutable Prepared Stage Set Auto DJ mode, current restriction/source checks at playback boundaries, locked execution status in Live Browser, playback-aware background scheduling and recoverable suggestion persistence. See [`PREPARED_SET_VALIDATION.md`](./PREPARED_SET_VALIDATION.md), [`PERSISTENCE_AND_RECOVERY.md`](./PERSISTENCE_AND_RECOVERY.md), [`PLAYBACK_AWARE_PROCESSING.md`](./PLAYBACK_AWARE_PROCESSING.md) and [`PHASE_6_5C_PERFORMANCE.md`](./PHASE_6_5C_PERFORMANCE.md).
 
 ## Phase 6.5B implementation record (0.1.53)
 
@@ -194,7 +198,7 @@ First workflow: **Build stage in AI Set Studio** creates a candidate snapshot an
 
 The boundary is already strong. Auto DJ consumes a playlist/start position, prepared transitions are set/pair scoped and checked by `checkPlayable()`, Transition Lab and execution share `frameAt()`, invalid plans safely fall back, and queue/pause/skip/manual-intervention state remains in Auto DJ. Preparation Queue cannot silently alter a running queue.
 
-Phase 6.5C should add a named prepared-stage-set start mode, validation summary and origin IDs. Set Studio must not gain direct deck control; event activation must never start playback.
+Phase 6.5C implements a named Prepared Stage Set mode, structured validation and origin/revision identities. Set Studio does not gain direct deck control; event activation still never starts playback.
 
 ## 11. Background work, performance and history
 
@@ -242,8 +246,8 @@ Migration sequence: add resolver/diagnostics without persistence changes; invent
 
 - **6.5A (complete):** dependency tracing, crossover/ownership matrices, boundary assessment, debt and approvals.
 - **6.5B (implemented):** resolved intelligence/provenance, corrected energy labelling, event-stage snapshots, one-stage/one-set planning link and legacy inventory/adoption.
-- **6.5C (proposed):** revalidation at save/stage/start, prepared-stage-set validation, playback-aware background policy and controlled scale measurements.
-- **Phase 7:** only after 6.5 acceptance; improve planned-set quality on these contracts. Execution expansion needs a separate safety review.
+- **6.5C (implemented in 0.1.58):** detailed revalidation and snapshot comparison, prepared-stage-set validation, immutable Auto DJ execution, playback-aware background policy and controlled scale measurements.
+- **Phase 7A (complete):** acceptance, source-level discovery, architecture, UX and decision register. Phase 7B–7F remain proposals and require approval; see [`PHASE_7_DISCOVERY.md`](./PHASE_7_DISCOVERY.md).
 
 | Package | Deliverable | Acceptance evidence |
 |---|---|---|

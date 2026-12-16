@@ -87,6 +87,8 @@ Choose a layout in the top bar. Your choice, the library height and the waveform
 
 - [Technical findings](docs/TECHNICAL-FINDINGS.md): architecture decision, audio, DDJ-SB, Mixxx, Spotify, Apple, risks
 - [Architecture](docs/ARCHITECTURE.md)
+- [AI Set Studio capability handoff](docs/AI_SET_STUDIO_CAPABILITY_HANDOFF.md): concise implemented-feature and boundary summary for another agent
+- Phase 7: [discovery](docs/architecture/PHASE_7_DISCOVERY.md), [proposed architecture](docs/architecture/PHASE_7_ARCHITECTURE.md), [UX proposal](docs/architecture/PHASE_7_UX_PROPOSAL.md), [decision register](docs/architecture/PHASE_7_DECISION_REGISTER.md) and [roadmap](docs/roadmaps/phase-7-event-aware-performance.md)
 - [Controller mappings](docs/CONTROLLER-MAPPINGS.md): format, DDJ-SB, Mixxx import, adding controllers, debugging MIDI
 - [Audio engine](docs/AUDIO-ENGINE.md): design, latency, native backend option, adding effects
 - [Streaming integrations](docs/STREAMING-INTEGRATIONS.md): provider abstraction, restrictions, adding providers

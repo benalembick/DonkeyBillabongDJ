@@ -11,4 +11,6 @@ The **Live** toolbar sits at the top of the library on the DJ Deck screen (and i
 
 Played tracks count after ~1 minute audible on a deck. Previews, loads, cues and muted decks never count; use ✓ / ↶ to correct. Requests and must-play reminders appear in the toolbar; dismiss or postpone them. Everything works offline.
 
+While a Prepared Stage Set runs, the compact status shows its project, position, tracks/time remaining, prepared and target durations, and any warning. Quick actions and requests remain advisory and cannot alter the locked queue.
+
 Shortcuts (Ctrl+Alt+…): ↑ raise, = maintain, ↓ lower, M mixable, R requests, U must-play, H hide played, ← → stage, F focus Ask, G refresh, E expand, P preparation queue. They are ignored while typing.

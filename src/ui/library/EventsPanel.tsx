@@ -15,6 +15,7 @@ import { Check, ListInput, Num, Txt, fmtMin } from "./EventWidgets";
 import { EventJourney } from "./EventJourney";
 import { EventTracks } from "./EventTracks";
 import { EventReadiness } from "./EventReadiness";
+import { EventPlanWorkspace } from "./EventPlanWorkspace";
 
 export interface EventsRoute { tab: EventTab; eventId: string | null; stageId: string | null; view: string | null }
 
@@ -26,6 +27,7 @@ export function EventsPanel({ route, go }: { route: EventsRoute; go: (r: Partial
   return <div className="ai-panel ev-panel">
     <EventHeader event={event} go={go} />
     {route.tab === "overview" && <Overview event={event} />}
+    {route.tab === "plan" && <EventPlanWorkspace event={event} go={go} />}
     {route.tab === "journey" && <EventJourney event={event} />}
     {route.tab === "tracks" && <EventTracks event={event} stageId={route.stageId} view={route.view} onStage={(stageId) => go({ stageId, view: null })} />}
     {route.tab === "requests" && <Requests event={event} />}

@@ -231,18 +231,17 @@ export class SetStudioService extends Emitter<{ change: StudioState }> {
       autoDJ: { compatible: !auto || auto.status === "OFF", detail: auto?.status !== "OFF" ? "Stop the current Auto DJ session before starting this prepared stage." : undefined } });
   }
   /** Revalidates immediately before execution, freezes a plan, and delegates all playback to Auto DJ. */
-  async startPreparedStage(set: DJSet): Promise<{ started: boolean; report: PreparedSetValidationReport }> {
+  async startPreparedStage(set: DJSet, expectedFingerprint?: string): Promise<{ started: boolean; report: PreparedSetValidationReport }> {
     if (!set.eventLink || !this.d.autoDJ?.startPrepared) { const report = this.validatePrepared(set); return { started: false, report }; }
     const current = this.history?.current.id === set.id ? this.history.current : this.d.store.get(set.id) ?? set;
-    let report = this.validatePrepared(current);
+    const report = this.validatePrepared(current);
+    if (expectedFingerprint && report.fingerprint !== expectedFingerprint) { this.say("Prepared Stage Set changed before start; review the updated validation.", "warn"); return { started: false, report }; }
     if (report.blocking.length) { this.say(`Prepared Stage Set blocked by ${report.blocking.length} issue(s)`, "warn"); return { started: false, report }; }
     // The playlist is an execution carrier for existing pair-scoped transition lookup. It is created only
     // after validation and does not overwrite an existing playlist or edit the prepared order.
     const p = this.d.playlists.create(`${current.name} — prepared execution`, report.orderedRefs);
     const linked = { ...current, playlistIds: [...new Set([...(current.playlistIds ?? []), p.id])], updatedAt: Date.now() };
     if (this.history?.current.id === current.id) this.edit(() => linked, false); else this.d.store.save(linked);
-    report = this.validatePrepared(linked); // closes the validation-to-execution revision gap
-    if (report.blocking.length) { this.say("Prepared Stage Set changed before start; review the updated validation.", "warn"); return { started: false, report }; }
     const started = await this.d.autoDJ.startPrepared(executionPlanFrom(report), p.id);
     this.say(started ? `Prepared Stage Set started for “${set.eventLink.stageName}”` : "Prepared Stage Set did not start; review Auto DJ status.", started ? "info" : "warn");
     return { started, report };

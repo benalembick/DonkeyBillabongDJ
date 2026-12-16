@@ -103,10 +103,10 @@ async function autodj(transition: PreparedTransition | null, settings: Record<st
   library.patchTracks(library.getState().tracks.map((t) => ({ ...t, trackId: `sha256:${t.ref}` })));
   const engine = new DJEngine({ bus, audio, log: new EventLog(), browser: library, loadBytes: async () => new ArrayBuffer(180) });
   const lookups: unknown[][] = [];
-  const auto = new AutoDJ({ engine, bus, audio, library, playlists, analysis: { get: () => null }, settings, preparedTransitions: { find: (...a) => { lookups.push(a); return transition; } } });
+  const auto = new AutoDJ({ engine, bus, audio, library, playlists, analysis: { get: () => null }, settings, preparedTransitions: { find: (...a) => { lookups.push(a); return transition; }, get: (id) => transition?.id === id ? transition : null } });
   const playlist = playlists.create("Set", ["a", "b", "c"]);
   await auto.start(playlist.id);
-  return { auto, engine, audio, playlist, lookups };
+  return { auto, engine, audio, bus, playlist, lookups };
 }
 
 describe("Auto DJ + prepared transitions", () => {
@@ -150,6 +150,16 @@ describe("Auto DJ + prepared transitions", () => {
     const none = await autodj(null);
     none.auto.tick();
     expect(none.auto.getState().prepared).toBeNull();
+  });
+  it("freezes Transition Lab definitions for an active Prepared Stage Set", async () => {
+    const transition = prepared({ outRef: "a", inRef: "b" }), { auto, audio, bus } = await autodj(transition);
+    auto.stop(); bus.send("deck1.play", 1, "system");
+    const plan = { schemaVersion: 1 as const, id: "execution", createdAt: 1, mode: "prepared-stage-set" as const, eventId: "event", stageId: "stage", projectId: "set", projectRevision: 1, snapshotId: "snapshot", snapshotVersion: 1, validationId: "validation", validationFingerprint: "fingerprint", restrictionFingerprint: "restrictions", orderedRefs: ["a", "b"], preparedTransitionIds: [transition.id], startIndex: 0 };
+    expect(await auto.startPrepared(plan)).toBe(true);
+    transition.name = "Edited after start"; transition.seconds = 30;
+    auto.tick(); audio.positions[0] = 100; auto.tick();
+    expect(auto.getState().plan).toMatchObject({ seconds: 10 });
+    expect(auto.getState().prepared?.name).toBe("Lab blend");
   });
 });
 

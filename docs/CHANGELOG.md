@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.59 — 2026-12-15
+
+- Added the integrated **Event Plan** workspace: multi-stage scheduling with explicit offsets, fixed/flexible timing, gaps/overlaps and duration-target comparison; event-wide energy control points with inherited or overridden stage objectives; and stage constraints that only tighten event rules.
+- Added cross-stage allocation and readiness visibility across selected, locked and linked Set Studio tracks, with stage/status/energy/text filters, missing/ineligible/stale diagnostics, unapproved-duplicate blocking and explicit intentional-repeat exceptions.
+- Added versioned Event Execution Plan drafts and confirmation. Plans aggregate schedule, constraints, effective energy, project/snapshot revisions and compact Prepared Stage Set orders. Confirmed history is immutable and source changes create a new stale state/version instead of rewriting it.
+- Added a compact worker-backed planning index with incremental updates, cancellation, superseded-result protection and a mirrored local recovery path, plus 100k synthetic-library performance coverage.
+- Added Family Christmas Disco, Networking Event and Community Event reference templates, updated Help/About/user guides/architecture, and migrated historical events additively while preserving their prior explicit stage energy.
+- Safety boundary: confirming an Event Execution Plan does not start Auto DJ, load decks, advance stages, prepare cross-stage transitions, arm lighting or change controller behaviour. Those remain later Phase 7 work.
+
+## 0.1.58 — 2026-12-15
+
+- Added the validated **Prepared Stage Set** workflow for event-linked AI Set Studio projects: detailed current-state readiness, warning acknowledgement, stale-report rejection and an explicit final start action.
+- Auto DJ now runs a frozen ordered copy with a locked queue, frozen Transition Lab definitions, per-load event/stage/source/file/restriction checks, safe pause/recovery and live running/diverged/completed status. Event activation and validation still never start audio or lighting.
+- Snapshot review now distinguishes membership, mandatory eligibility, missing-file and duration/energy changes and shows affected selected, locked, must-play and transition work. Refresh remains versioned and never silently resequences.
+- Legacy Intelligence Review decisions persist and become stale when compared values change. Safe bulk adoption is one rollback-safe transaction with coherent undo; original legacy data is retained.
+- Background intelligence work now defaults to deferring when any deck is playing, with Balanced and Maximum Processing options. Assistant write-behind reports save state and keeps failed documents queued for retry.
+- Added/updated in-app Help, user guides and architecture/performance records for the full AI Set Studio, Event Sets, Auto DJ and Live Browser workflow.
+
 ## 0.1.57 — 2026-12-14
 
 - **Packages:** Import package… now sits in the same place on the Playlists screen as on Crates (left list). Playlists have a right-click menu (Open, Duplicate, Create Crate, Export package…, Import package…, Delete…), and the playlist header buttons wrap instead of overlapping the toolbar.

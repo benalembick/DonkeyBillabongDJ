@@ -6,10 +6,11 @@ import type { EventDoc } from "../../library/events/types";
 import type { ReadinessReport } from "../../library/events/readiness";
 import type { StageResult } from "../../library/events/pools";
 
-export type EventTab = "events" | "overview" | "journey" | "tracks" | "requests" | "readiness" | "settings";
+export type EventTab = "events" | "overview" | "plan" | "journey" | "tracks" | "requests" | "readiness" | "settings";
 export const EVENT_TABS: { id: EventTab; label: string; icon: string; hint: string }[] = [
   { id: "events", label: "My Events", icon: "▤", hint: "All events: create, search, duplicate, archive" },
   { id: "overview", label: "Overview", icon: "◎", hint: "Event profile, audience and music requirements" },
+  { id: "plan", label: "Event Plan", icon: "▥", hint: "Timeline, inherited energy, allocation, preparation and confirmed plans" },
   { id: "journey", label: "Energy Journey", icon: "∿", hint: "Stages, durations and the planned energy curve" },
   { id: "tracks", label: "Event Tracks", icon: "♪", hint: "Candidate pools, selected tracks, must-play and do-not-play" },
   { id: "requests", label: "Requests", icon: "✉", hint: "Song requests and matching" },

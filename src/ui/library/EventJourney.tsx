@@ -104,11 +104,12 @@ function StageDetails({ event, stage: s }: { event: EventDoc; stage: Stage }) {
     <div className="ev-row"><Num label="Minimum length" nullable suffix="min" min={0} value={s.minMinutes} onCommit={(v) => patch({ minMinutes: v })} /><Num label="Maximum length" nullable suffix="min" min={0} value={s.maxMinutes} onCommit={(v) => patch({ maxMinutes: v })} />
       <Num label="Suggested candidates" nullable min={0} value={s.suggestedCount} onCommit={(v) => patch({ suggestedCount: v })} />
       <Check label="Family-approved only for this stage" checked={s.familyOnly} onChange={(v) => patch({ familyOnly: v })} title="Can only tighten the event rule" /></div>
+    <div className="ev-row"><label className="ev-field"><span>Stage-only excluded artists</span><input value={s.restrictions.excludedArtists.join(", ")} onChange={(e) => patch({ restrictions: { ...s.restrictions, excludedArtists: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) } })} /></label><label className="ev-field"><span>Stage-only excluded genres</span><input value={s.restrictions.excludedGenres.join(", ")} onChange={(e) => patch({ restrictions: { ...s.restrictions, excludedGenres: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) } })} /></label><Check label="Require analysed BPM" checked={s.restrictions.requireBpm} onChange={(v) => patch({ restrictions: { ...s.restrictions, requireBpm: v } })} /><Check label="Require analysed key" checked={s.restrictions.requireKey} onChange={(v) => patch({ restrictions: { ...s.restrictions, requireKey: v } })} /></div>
     <div className="ev-row">{list("Preferred genres", "genres")}{list("Preferred decades", "decades")}
       <Num label="Prefer familiarity ≥" nullable min={1} max={10} value={s.prefs.minFamiliarity} onCommit={(v) => patch({ prefs: { ...s.prefs, minFamiliarity: v } })} />
       <Num label="Prefer danceability ≥" nullable min={1} max={10} value={s.prefs.minDanceability} onCommit={(v) => patch({ prefs: { ...s.prefs, minDanceability: v } })} />
       <Num label="Prefer sing-along ≥" nullable min={1} max={10} value={s.prefs.minSingalong} onCommit={(v) => patch({ prefs: { ...s.prefs, minSingalong: v } })} /></div>
     <div className="ev-row">{txt("Notes", "notes")}{txt("Special instructions", "instructions")}</div>
-    <p className="hint">Preferences rank candidates and show warnings. They never make a track eligible or ineligible.</p>
+    <p className="hint">Preferences rank candidates and show warnings. Stage restrictions can only tighten inherited event restrictions; they never weaken family/content safety.</p>
   </fieldset>;
 }

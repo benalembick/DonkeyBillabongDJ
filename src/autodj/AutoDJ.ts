@@ -46,7 +46,7 @@ export interface RememberedAutoDJQueue {
   upcoming: string[];
   played: string[];
 }
-interface Options { engine: DJEngine; bus: CommandBus; audio: AudioEngine; library: LibraryStore; playlists: PlaylistStore; analysis: Pick<AnalysisService, "get">; stemAvailable?: (ref: string) => boolean; /** AI Set Studio prepared transitions (outgoing ref, incoming ref, playlist being played). */ preparedTransitions?: { find(outRef: string, inRef: string, playlistId: string | null): PreparedTransition | null }; /** Current mandatory event checks, re-run at the existing load boundary. */ validatePreparedRef?: (plan: PreparedStageExecutionPlan, ref: string) => string[]; settings?: Partial<AutoDJSettings>; saveSettings?: (s: AutoDJSettings) => void; rememberedQueue?: Partial<RememberedAutoDJQueue>; saveQueue?: (q: RememberedAutoDJQueue) => void }
+interface Options { engine: DJEngine; bus: CommandBus; audio: AudioEngine; library: LibraryStore; playlists: PlaylistStore; analysis: Pick<AnalysisService, "get">; stemAvailable?: (ref: string) => boolean; /** AI Set Studio prepared transitions (outgoing ref, incoming ref, playlist being played). */ preparedTransitions?: { find(outRef: string, inRef: string, playlistId: string | null): PreparedTransition | null; get?(id: string): PreparedTransition | null | undefined }; /** Current mandatory event checks, re-run at the existing load boundary. */ validatePreparedRef?: (plan: PreparedStageExecutionPlan, ref: string) => string[]; /** Fail-closed checks for the linked event/stage and candidate sources. */ validatePreparedContext?: (plan: PreparedStageExecutionPlan) => string[]; settings?: Partial<AutoDJSettings>; saveSettings?: (s: AutoDJSettings) => void; rememberedQueue?: Partial<RememberedAutoDJQueue>; saveQueue?: (q: RememberedAutoDJQueue) => void }
 
 /** Only references and transient playback state; the library owns all track metadata. */
 export class AutoDJ extends Emitter<{ change: AutoDJState }> {
@@ -54,6 +54,8 @@ export class AutoDJ extends Emitter<{ change: AutoDJState }> {
   private generation = 0;
   private loadingDeck: number | null = null;
   private prepared: string | null = null;
+  /** Copies captured at prepared start so later Transition Lab edits cannot alter the running plan. */
+  private executionTransitions = new Map<string, PreparedTransition>();
   private fade: { from: number; elapsed: number; duration: number; incoming: string; lastPosition: number; mashup: boolean; eqSwapAt: number; prepared: PreparedTransition | null } | null = null;
   private echo: EchoFx;
   private unsub: (() => void)[];
@@ -160,6 +162,7 @@ export class AutoDJ extends Emitter<{ change: AutoDJState }> {
     const p = this.o.playlists.get(playlistId);
     if (!p?.refs.length) return;
     this.stop();
+    this.executionTransitions.clear();
     const index = selectedRef ? p.refs.indexOf(selectedRef) : 0;
     const refs = this.arrange(this.state.settings.shuffle || this.state.settings.keyAware ? p.refs : p.refs.slice(Math.max(0, index)), index >= 0 ? selectedRef : undefined);
     const [current, ...upcoming] = refs;
@@ -177,9 +180,15 @@ export class AutoDJ extends Emitter<{ change: AutoDJState }> {
     if (this.o.engine.getState().decks.slice(0, AUTO_DJ_DECKS.length).some((d) => d.playing)) { this.set({ message: "Pause the decks (A and B) before starting a prepared stage." }); return false; }
     const refs = [...plan.orderedRefs].slice(plan.startIndex);
     if (!refs.length) { this.set({ message: "The prepared execution plan is empty." }); return false; }
+    const contextReasons = this.o.validatePreparedContext?.(plan) ?? [];
+    if (contextReasons.length) { this.set({ message: `Prepared start blocked: ${contextReasons.join(" · ")}` }); return false; }
     const failed = refs.map((ref) => ({ ref, reasons: this.o.validatePreparedRef?.(plan, ref) ?? [] })).find((x) => x.reasons.length);
     if (failed) { this.set({ message: `Prepared start blocked for ${this.o.library.getByRef(failed.ref)?.title ?? failed.ref}: ${failed.reasons.join(" · ")}` }); return false; }
     this.stop();
+    this.executionTransitions = new Map(plan.preparedTransitionIds.flatMap((id) => {
+      const transition = this.o.preparedTransitions?.get?.(id);
+      return transition ? [[id, structuredClone(transition)] as const] : [];
+    }));
     const [current, ...upcoming] = refs, execution = { plan: structuredClone(plan), status: "starting" as const, warning: null };
     this.set({ status: "ACTIVE", playlistId, current, deck: 0, upcoming, played: [], preparing: false, queueLocked: true, plan: null, prepared: null, nextSeconds: null, message: "Loading prepared stage…", execution });
     if (!await this.load(0, current)) return false;
@@ -198,7 +207,7 @@ export class AutoDJ extends Emitter<{ change: AutoDJState }> {
     if (!t || t.unavailableReason) { this.pause(t?.unavailableReason ?? "Track missing from library. Reconnect its original file to continue."); return false; }
     const execution = this.state.execution;
     if (execution) {
-      const reasons = this.o.validatePreparedRef?.(execution.plan, ref) ?? [];
+      const reasons = [...(this.o.validatePreparedContext?.(execution.plan) ?? []), ...(this.o.validatePreparedRef?.(execution.plan, ref) ?? [])];
       if (reasons.length) { this.pause(`Prepared track blocked before load: ${t.title} — ${reasons.join(" · ")}`); this.set({ execution: { ...execution, warning: reasons.join(" · ") } }); return false; }
     }
     const token = ++this.generation;
@@ -339,7 +348,9 @@ export class AutoDJ extends Emitter<{ change: AutoDJState }> {
     if (!this.o.preparedTransitions || this.state.settings.preparedTransitions === false) return null;
     const decks = this.o.engine.getState().decks, a = decks[out], b = decks[incoming];
     if (!a?.track || !b?.track || a.status !== "ready" || b.status !== "ready") return null;
-    const t = this.o.preparedTransitions.find(a.track.ref, b.track.ref, this.state.playlistId);
+    const t = this.state.execution
+      ? [...this.executionTransitions.values()].find((candidate) => candidate.outRef === a.track!.ref && candidate.inRef === b.track!.ref) ?? null
+      : this.o.preparedTransitions.find(a.track.ref, b.track.ref, this.state.playlistId);
     if (!t) return null;
     const facts = (d: typeof a, i: number) => ({ trackId: d.track?.trackId ?? null, duration: d.duration, bpm: this.o.engine.baseBpm(i), gridReliable: gridReliable(d.beatGrid), tempoRange: d.tempoRange });
     const fa = facts(a, out), fb = facts(b, incoming);

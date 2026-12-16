@@ -1,7 +1,7 @@
 # Intelligent Music Library and Event Crate Manager
 
-Status: Phases 1–6 and 6.5B implemented; Phase 6.5C and later work require approval  
-Last updated: 2026-12-14
+Status: Phases 1–6, 6.5B and 6.5C implemented; later work requires separate approval
+Last updated: 2026-12-15
 
 Phase 6.5 crossover discovery and proposed integration contracts are maintained in [`PHASE_6_5_ARCHITECTURE_DISCOVERY.md`](./PHASE_6_5_ARCHITECTURE_DISCOVERY.md). It records source-level findings, ownership conflicts, migration constraints and approval gates; it does not authorise implementation.
 
@@ -416,12 +416,12 @@ Add active-event mode, compact crate bar, context-aware next-track candidates, p
 
 - **6.5A (complete):** source-level discovery, crossover and ownership matrices, boundary assessment, technical debt and approval decisions.
 - **6.5B (implemented in 0.1.53):** resolved intelligence with provenance, corrected energy labelling, immutable event-stage candidate snapshots, one-stage/one-set planning handoff and explicit legacy review/adoption.
-- **6.5C (proposed):** eligibility revalidation at save/stage/start, prepared-stage-set validation, playback-aware background policy and controlled large-library measurement.
+- **6.5C (implemented in 0.1.58):** eligibility revalidation, detailed snapshot review, shared prepared-stage validation, immutable Auto DJ execution, playback-aware background policy and controlled large-library measurement.
 - Discovery does not authorise migration, playback expansion, controller mapping, automatic lighting execution or external-AI cost.
 
-### Phase 7 — Set Studio and Auto DJ integration
+### Phase 7 — Advanced event-aware planning and execution
 
-Begin only after Phase 6.5 acceptance. Build deeper planned-set quality and automation on resolved-intelligence, candidate-snapshot and validated-execution contracts. Accept when playlist/saved-set defaults are unchanged, prepared transitions and Auto EQ are reused, user hold/raise/lower/skip/manual controls work, and cancellation is safe.
+**7A discovery is complete; 7B–7F are proposed, not implemented.** Build event-wide planning, explainable cross-stage allocation, immutable full-event confirmation, bounded future-only adaptation and a live event dashboard on the resolved-intelligence, candidate-snapshot and validated-execution contracts. Auto DJ remains the sole playback executor. See [`PHASE_7_ARCHITECTURE.md`](./PHASE_7_ARCHITECTURE.md) and the [Phase 7 roadmap](../roadmaps/phase-7-event-aware-performance.md).
 
 ### Phase 8 — Performance intelligence
 
@@ -478,8 +478,10 @@ At every gate: review scope/criteria; run focused and regression tests, typechec
 | Web Worker offload of event evaluation | Not done | Measured; needs a persistent mirrored index |
 | Phase 6.5A architecture discovery | Complete | `docs/architecture/PHASE_6_5_ARCHITECTURE_DISCOVERY.md`; documentation only |
 | Phase 6.5B integration contracts | Implemented, tested | Resolver, event snapshots/linkage and explicit legacy adoption; no destructive migration |
-| Phase 6.5C validated execution | Proposed; approval required | Direct event-linked Auto DJ start remains gated |
-| Phase 7–9 features | Planned | Not started |
+| Phase 6.5C validated execution | Implemented | Explicit Prepared Stage Set validation and immutable Auto DJ execution; event activation remains planning-only |
+| Phase 7A discovery and architecture | Complete | Discovery, architecture, UX, decision register and acceptance record; no Phase 7 execution features implemented |
+| Phase 7B–7F features | Proposed | Awaiting approval; see `docs/roadmaps/phase-7-event-aware-performance.md` |
+| Phase 8–9 features | Planned | Not started |
 
 ## 16. Risks and decisions
 

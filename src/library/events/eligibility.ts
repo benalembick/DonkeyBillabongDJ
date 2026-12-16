@@ -9,7 +9,7 @@ import type { TrackIntelligence } from "../TrackIntelligenceStore";
 import { compile, rowOf, type QueryContext } from "../query/evaluate";
 import type { DoNotPlay, EventDoc, Restrictions, Stage } from "./types";
 
-export type ReasonCode = "family-unreviewed" | "family-unsuitable" | "content-unverified" | "content-explicit" | "excluded-track" | "excluded-artist" | "excluded-genre" | "do-not-play" | "unavailable" | "custom-rule" | "missing-track";
+export type ReasonCode = "family-unreviewed" | "family-unsuitable" | "content-unverified" | "content-explicit" | "excluded-track" | "excluded-artist" | "excluded-genre" | "do-not-play" | "unavailable" | "custom-rule" | "missing-track" | "analysis-required";
 export interface Reason { code: ReasonCode; text: string }
 const R = (code: ReasonCode, text: string): Reason => ({ code, text });
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -17,12 +17,13 @@ const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/
 export type Evaluator = (t: TrackInfo, rec: TrackIntelligence | undefined) => Reason[];
 
 /** Effective restrictions for a stage: the event's, tightened (never loosened) by the stage. */
-export function effectiveRestrictions(event: Pick<EventDoc, "restrictions">, stage?: Pick<Stage, "familyOnly"> | null): Restrictions {
+export function effectiveRestrictions(event: Pick<EventDoc, "restrictions">, stage?: { familyOnly: boolean; restrictions?: Stage["restrictions"] } | null): Restrictions {
   const r = event.restrictions;
-  return stage?.familyOnly && !r.familyApprovedOnly ? { ...r, familyApprovedOnly: true } : r;
+  if (!stage) return r;
+  return { ...r, familyApprovedOnly: r.familyApprovedOnly || stage.familyOnly, excludedArtists: [...new Set([...r.excludedArtists, ...(stage.restrictions?.excludedArtists ?? [])])], excludedGenres: [...new Set([...r.excludedGenres, ...(stage.restrictions?.excludedGenres ?? [])])] };
 }
 
-export function makeEvaluator(event: Pick<EventDoc, "restrictions" | "doNotPlay">, ctx: QueryContext, stage?: Pick<Stage, "familyOnly" | "excluded"> | null): Evaluator {
+export function makeEvaluator(event: Pick<EventDoc, "restrictions" | "doNotPlay">, ctx: QueryContext, stage?: { familyOnly: boolean; excluded: string[]; restrictions?: Stage["restrictions"] } | null): Evaluator {
   const r = effectiveRestrictions(event, stage);
   const dnpTracks = new Set<string>(), dnpArtists = new Set<string>(), dnpGenres = new Set<string>();
   for (const d of event.doNotPlay) (d.kind === "track" ? dnpTracks : d.kind === "artist" ? dnpArtists : dnpGenres).add(d.kind === "track" ? d.value : norm(d.value));
@@ -43,6 +44,8 @@ export function makeEvaluator(event: Pick<EventDoc, "restrictions" | "doNotPlay"
     if (artist && dnpArtists.has(artist)) out.push(R("do-not-play", `Artist “${t.artist}” is on the do-not-play list`));
     if (genre && dnpGenres.has(genre)) out.push(R("do-not-play", `Genre “${rec?.genre ?? t.genre}” is on the do-not-play list`));
     if (custom && !custom(rowOf(t, ctx))) out.push(R("custom-rule", "Does not meet this event’s custom restriction"));
+    if (stage?.restrictions?.requireBpm && !(Number(t.bpm) > 0)) out.push(R("analysis-required", "This stage requires analysed BPM"));
+    if (stage?.restrictions?.requireKey && !(t.camelot || t.key)) out.push(R("analysis-required", "This stage requires analysed key"));
     return out;
   };
 }

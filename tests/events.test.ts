@@ -42,7 +42,7 @@ const scouts = (w: ReturnType<typeof world>) => w.svc.create("Scouts", "scouts-x
 
 describe("events: creation, templates, lifecycle", () => {
   it("creates events from every template without creating crates, pools or tracks", () => {
-    expect(EVENT_TEMPLATES.length).toBe(17);
+    expect(EVENT_TEMPLATES.length).toBe(20);
     const w = world();
     for (const t of EVENT_TEMPLATES) { const e = w.svc.create(t.name, t.id); expect(e.pools).toEqual([]); expect(e.stages.every((s) => !s.pools.length && !s.selected.length)).toBe(true); expect(e.status).toBe("draft"); }
   });

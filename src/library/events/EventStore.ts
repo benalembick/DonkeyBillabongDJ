@@ -14,7 +14,8 @@ import { addStage, duplicateStage, fitToDuration, moveBoundary, moveStage, patch
 import { makeEvaluator } from "./eligibility";
 import { diffSnapshot, evaluateStage, newMemo, resolvePool, resolveSource, toDynamic, toSnapshot, type EventEnv, type PoolDiff, type StageResult } from "./pools";
 import { computeReadiness, type ReadinessReport } from "./readiness";
-import { newId, EVENT_SCHEMA, defaultRestrictions, emptyPrefs, emptyProfile, type EventDoc, type EventRequest, type EventStatus, type MustPlay, type DoNotPlay, type Pool, type RequestStatus, type Stage } from "./types";
+import { newId, EVENT_SCHEMA, defaultRestrictions, emptyPrefs, emptyProfile, emptyStageRestrictions, type EventDoc, type EventRequest, type EventStatus, type MustPlay, type DoNotPlay, type Pool, type RequestStatus, type Stage } from "./types";
+import { effectiveEnergy, normalizeEnergyPlan, preparationImpact } from "./planning";
 import { buildEventStageSnapshot, compareEventStageSnapshots, type EventStageSnapshot, type SnapshotComparison } from "./snapshot";
 
 export interface EventDeps {
@@ -29,10 +30,10 @@ export interface ActiveEvent { eventId: string | null; stageId: string | null }
 export function validateEvent(raw: unknown): EventDoc {
   const r = raw as Partial<EventDoc> | null;
   if (!r || typeof r !== "object" || typeof r.id !== "string" || !r.id.startsWith("evt_")) throw new Error("Invalid event document");
-  const stage = (s: Partial<Stage>): Stage => ({ id: String(s.id ?? newId("stg")), name: String(s.name ?? "Stage"), description: s.description ?? "", kind: s.kind ?? "music", color: s.color ?? "#9aa7b4", icon: s.icon ?? "♪", optional: !!s.optional, minutes: Math.max(0, Number(s.minutes) || 0), minMinutes: s.minMinutes ?? null, maxMinutes: s.maxMinutes ?? null, energy: { min: s.energy?.min ?? 1, target: s.energy?.target ?? 5, max: s.energy?.max ?? 10 }, mood: s.mood ?? "", audience: s.audience ?? "", characteristics: s.characteristics ?? "", prefs: { ...emptyPrefs(), ...(s.prefs ?? {}) }, familyOnly: !!s.familyOnly, pools: s.pools ?? [], selected: s.selected ?? [], locked: s.locked ?? [], excluded: s.excluded ?? [], playlistId: s.playlistId ?? null, setProjectId: s.setProjectId ?? null, notes: s.notes ?? "", instructions: s.instructions ?? "", suggestedCount: s.suggestedCount ?? null }) as unknown as Stage;
+  const stage = (s: Partial<Stage>): Stage => ({ id: String(s.id ?? newId("stg")), name: String(s.name ?? "Stage"), description: s.description ?? "", kind: s.kind ?? "music", color: s.color ?? "#9aa7b4", icon: s.icon ?? "♪", optional: !!s.optional, minutes: Math.max(0, Number(s.minutes) || 0), minMinutes: s.minMinutes ?? null, maxMinutes: s.maxMinutes ?? null, energy: { min: s.energy?.min ?? 1, target: s.energy?.target ?? 5, max: s.energy?.max ?? 10 }, energyMode: s.energyMode === "inherited" ? "inherited" : "override", startOffsetMin: Number.isFinite(s.startOffsetMin) ? Math.max(0, Number(s.startOffsetMin)) : null, timingMode: s.timingMode === "fixed" ? "fixed" : "flexible", mood: s.mood ?? "", audience: s.audience ?? "", characteristics: s.characteristics ?? "", prefs: { ...emptyPrefs(), ...(s.prefs ?? {}) }, familyOnly: !!s.familyOnly, restrictions: { ...emptyStageRestrictions(), ...(s.restrictions ?? {}) }, pools: s.pools ?? [], selected: s.selected ?? [], locked: s.locked ?? [], excluded: s.excluded ?? [], playlistId: s.playlistId ?? null, setProjectId: s.setProjectId ?? null, notes: s.notes ?? "", instructions: s.instructions ?? "", suggestedCount: s.suggestedCount ?? null, planningLocked: !!s.planningLocked, sequenceLocked: !!s.sequenceLocked }) as unknown as Stage;
   return {
     id: r.id, schemaVersion: EVENT_SCHEMA, name: String(r.name ?? "Event"), status: r.status ?? "draft", favorite: !!r.favorite, createdAt: r.createdAt ?? Date.now(), updatedAt: r.updatedAt ?? Date.now(), lastOpened: r.lastOpened ?? 0, templateId: r.templateId ?? null,
-    profile: { ...emptyProfile(), ...(r.profile ?? {}) }, restrictions: { ...defaultRestrictions(), ...(r.restrictions ?? {}) }, targetMinutes: r.targetMinutes ?? 120, coverageMultiplier: r.coverageMultiplier ?? 2.5,
+    profile: { ...emptyProfile(), ...(r.profile ?? {}) }, restrictions: { ...defaultRestrictions(), ...(r.restrictions ?? {}) }, targetMinutes: r.targetMinutes ?? 120, planningRevision: Math.max(1, Number(r.planningRevision) || 1), energyPlan: normalizeEnergyPlan(r.energyPlan), repeatExceptions: Array.isArray(r.repeatExceptions) ? r.repeatExceptions : [], trackReservations: Array.isArray(r.trackReservations) ? r.trackReservations : [], preparationImpact: r.preparationImpact ?? null, coverageMultiplier: r.coverageMultiplier ?? 2.5,
     pools: r.pools ?? [], stages: (r.stages ?? []).map(stage), mustPlay: r.mustPlay ?? [], doNotPlay: r.doNotPlay ?? [], requests: r.requests ?? [], staged: r.staged ?? [], prepNotes: r.prepNotes ?? "",
   };
 }
@@ -67,16 +68,19 @@ export class EventService extends Emitter<{ change: null; active: ActiveEvent }>
   update(id: string, fn: (e: EventDoc) => EventDoc): EventDoc | undefined {
     const cur = this.get(id); if (!cur) return undefined;
     const next = fn(structuredClone(cur)); next.updatedAt = Math.max(Date.now(), cur.updatedAt + 1); /* strictly increasing: it is also the cache signature */ next.id = cur.id;
+    const impact = preparationImpact(cur, next, next.updatedAt); next.planningRevision = impact?.revision ?? cur.planningRevision; next.preparationImpact = impact ?? cur.preparationImpact;
     return this.docs.save(next);
   }
   duplicate(id: string, name?: string): EventDoc | undefined {
     const src = this.get(id); if (!src) return undefined;
     const now = Date.now(), c = structuredClone(src);
     const ids = new Map<string, string>(); c.stages.forEach((s) => ids.set(s.id, newId("stg")));
-    return this.docs.save({ ...c, id: newId("evt"), name: name ?? `${src.name} (copy)`, status: "draft", favorite: false, createdAt: now, updatedAt: now, lastOpened: now, staged: [],
+    return this.docs.save({ ...c, id: newId("evt"), name: name ?? `${src.name} (copy)`, status: "draft", favorite: false, createdAt: now, updatedAt: now, lastOpened: now, staged: [], planningRevision: 1, preparationImpact: null,
       stages: c.stages.map((s) => ({ ...s, id: ids.get(s.id)!, playlistId: null, setProjectId: null, pools: s.pools.map((p) => ({ ...p, id: newId("pool") })) })),
       pools: c.pools.map((p) => ({ ...p, id: newId("pool") })), mustPlay: c.mustPlay.map((m) => ({ ...m, id: newId("mp"), stageId: m.stageId ? ids.get(m.stageId) ?? null : null, prepared: false })),
-      doNotPlay: c.doNotPlay.map((d) => ({ ...d, id: newId("dnp") })), requests: c.requests.map((r) => ({ ...r, id: newId("req"), stageId: r.stageId ? ids.get(r.stageId) ?? null : null })) });
+      doNotPlay: c.doNotPlay.map((d) => ({ ...d, id: newId("dnp") })), requests: c.requests.map((r) => ({ ...r, id: newId("req"), stageId: r.stageId ? ids.get(r.stageId) ?? null : null })),
+      repeatExceptions: c.repeatExceptions.map((x) => ({ ...x, stageIds: x.stageIds.flatMap((stageId) => ids.get(stageId) ?? []) })),
+      trackReservations: c.trackReservations.map((x) => ({ ...x, stageId: ids.get(x.stageId) ?? x.stageId })) });
   }
   /** A reusable copy: structure, restrictions and pools kept; requests, staging and status reset. */
   duplicateAsTemplate(id: string, name?: string): EventDoc | undefined { const d = this.duplicate(id, name); if (!d) return undefined; return this.update(d.id, (e) => ({ ...e, requests: [], mustPlay: [], profile: { ...e.profile, date: "" } })); }
@@ -109,7 +113,7 @@ export class EventService extends Emitter<{ change: null; active: ActiveEvent }>
   duplicateStage(id: string, stageId: string) { return this.stages(id, (s) => duplicateStage(s, stageId)); }
   moveStage(id: string, from: number, to: number) { return this.stages(id, (s) => moveStage(s, from, to)); }
   patchStage(id: string, stageId: string, patch: Partial<Stage>) { return this.stages(id, (s) => patchStage(s, stageId, patch)); }
-  setEnergy(id: string, stageId: string, field: "min" | "target" | "max", v: number) { return this.stages(id, (s) => setEnergy(s, stageId, field, v)); }
+  setEnergy(id: string, stageId: string, field: "min" | "target" | "max", v: number) { return this.stages(id, (s) => setEnergy(s, stageId, field, v).map((x) => x.id === stageId ? { ...x, energyMode: "override" } : x)); }
   moveBoundary(id: string, index: number, delta: number) { return this.stages(id, (s) => moveBoundary(s, index, delta)); }
   fitToTarget(id: string) { return this.update(id, (e) => ({ ...e, stages: fitToDuration(e.stages, e.targetMinutes) })); }
   /** Replace the journey with the template's stages (keeps profile, restrictions, requests and lists; pools on old stages are dropped). */
@@ -158,11 +162,19 @@ export class EventService extends Emitter<{ change: null; active: ActiveEvent }>
   }
   /** Why a single track would be excluded by this event's mandatory restrictions (empty = eligible). */
   eligibility(id: string, ref: string, stageId?: string | null): string[] {
-    const e = this.get(id), env = this.env(), t = env.byRef(ref); if (!e) return [];
+    const e = this.get(id), env = this.env(), t = env.byRef(ref); if (!e) return ["Event no longer exists"];
     if (!t) return ["Track is no longer in the library"];
     const stage = stageId ? e.stages.find((s) => s.id === stageId) ?? null : null;
     if (stageId && !stage) return ["Event stage no longer exists"];
     return makeEvaluator(e, env.ctx, stage)(t, env.intel(ref)).map((r) => r.text);
+  }
+  /** Fail-closed execution checks that are not attributable to one particular track. */
+  executionContextIssues(eventId: string, stageId: string): string[] {
+    const event = this.get(eventId);
+    if (!event) return ["Event no longer exists"];
+    const result = this.stageResults(eventId).find((candidate) => candidate.stage.id === stageId);
+    if (!result) return ["Event stage no longer exists"];
+    return result.invalidPools.map((source) => `Candidate source “${source.pool.label}” is invalid: ${source.why}`);
   }
   /** Identity stamps: a new array from the library / collections / playlists stores means "changed". Unrelated app state never invalidates. */
   private stamps = new Map<string, { ref: unknown; n: number }>();
@@ -182,9 +194,10 @@ export class EventService extends Emitter<{ change: null; active: ActiveEvent }>
     const prev = new Map(c?.results.map((r) => [r.stage.id, r]));
     let changed = 0;
     const results = e.stages.map((s) => {
+      const resolvedStage = s.energyMode === "inherited" ? { ...s, energy: effectiveEnergy(e, s) } : s;
       const old = prev.get(s.id);
-      if (reuse && old && c!.stageSigs.get(s.id) === sigs.get(s.id)) return old.stage === s ? old : { ...old, stage: s };
-      changed++; return evaluateStage(e, s, env, memo);
+      if (reuse && old && c!.stageSigs.get(s.id) === sigs.get(s.id)) return old.stage === resolvedStage ? old : { ...old, stage: resolvedStage };
+      changed++; return evaluateStage(e, resolvedStage, env, memo);
     });
     this.evaluations++; this.stageEvaluations += changed;
     // The readiness report depends on the whole journey (timings, coverage), so it is recomputed lazily; stage results are what is expensive.
