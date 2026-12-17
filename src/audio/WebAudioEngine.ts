@@ -116,6 +116,14 @@ export class WebAudioEngine implements AudioEngine {
   private headCue: GainNode | null = null;
   private headMaster: GainNode | null = null;
   private headLevel: GainNode | null = null;
+  // Remote Audio Output (R2A): read-only taps for streaming plus a gate/delay on the host speaker path.
+  private guardOut: GainNode | null = null;
+  private cueBus: GainNode | null = null;
+  private hostGate: GainNode | null = null;
+  private hostDelay: DelayNode | null = null;
+  private hostSink: AudioNode | null = null;
+  private hostOut = { muted: false, delayMs: 0 };
+  private remoteCue: { ctx: AudioContext; sum: GainNode; cue: GainNode; master: GainNode } | null = null;
   private listeners = new Set<(e: AudioEngineEvent) => void>();
   private meterBuf = new Float32Array(1024);
   private lastError: string | undefined;
@@ -317,6 +325,7 @@ export class WebAudioEngine implements AudioEngine {
 
     const masterBus = ctx.createGain();
     const cueBus = ctx.createGain();
+    this.cueBus = cueBus;
     this.masterGain = ctx.createGain();
     this.masterMeter = ctx.createAnalyser();
     this.masterMeter.fftSize = 1024;
@@ -332,6 +341,7 @@ export class WebAudioEngine implements AudioEngine {
     guardOut.gain.value = CLIP_RANGE;
     this.masterGain.connect(guardIn).connect(shaper).connect(guardOut);
     this.clipShaper = shaper;
+    this.guardOut = guardOut;
 
     // A permanently connected, silent-pulled tap after the clip guard. It costs only the worklet pass-through
     // while idle and records the exact speaker mix; the separate cue bus never reaches it.
@@ -344,6 +354,15 @@ export class WebAudioEngine implements AudioEngine {
       if (event.data.type === "stopped") { this.mixCaptureStop?.(); this.mixCaptureStop = null; }
     };
 
+    // Host speaker gate (and optional delay): everything that reaches the physical speakers passes here, while the
+    // recorder tap above and the remote-audio taps read the mix BEFORE it. Headphone cue (quad 3/4) is not on it.
+    const hostGate = ctx.createGain();
+    hostGate.gain.value = this.hostOut.muted ? 0 : 1;
+    guardOut.connect(hostGate);
+    this.hostGate = hostGate;
+    this.hostDelay = null;
+    this.remoteCue = null;
+
     if (quad) {
       const dest = ctx.destination;
       dest.channelCount = 4;
@@ -351,7 +370,7 @@ export class WebAudioEngine implements AudioEngine {
       dest.channelInterpretation = "discrete";
       const merger = ctx.createChannelMerger(4);
       const mSplit = ctx.createChannelSplitter(2);
-      guardOut.connect(mSplit);
+      this.hostSink = mSplit;
       mSplit.connect(merger, 0, 0);
       mSplit.connect(merger, 1, 1);
 
@@ -369,8 +388,9 @@ export class WebAudioEngine implements AudioEngine {
       merger.connect(dest);
     } else {
       this.headCue = this.headMaster = this.headLevel = null;
-      guardOut.connect(ctx.destination);
+      this.hostSink = ctx.destination;
     }
+    this.wireHostOutput();
 
     this.decks = [];
     for (let i = 0; i < this.deckCount; i++) {
@@ -824,6 +844,63 @@ export class WebAudioEngine implements AudioEngine {
     this.headCue?.gain.setTargetAtTime(d.headCueGain, t, PARAM_SMOOTH_S);
     this.headMaster?.gain.setTargetAtTime(d.headMasterGain, t, PARAM_SMOOTH_S);
     this.headLevel?.gain.setTargetAtTime(d.headphoneGain, t, PARAM_SMOOTH_S);
+    const rc = this.remoteCue;
+    if (rc && rc.ctx === ctx) { rc.cue.gain.setTargetAtTime(d.headCueGain, t, PARAM_SMOOTH_S); rc.master.gain.setTargetAtTime(d.headMasterGain, t, PARAM_SMOOTH_S); }
+  }
+
+  // ─────────────────────── Remote Audio Output (R2A) ───────────────────────
+
+  /** (Re)connects gate → [delay] → speakers. The delay node exists in the path only while a delay is set. */
+  private wireHostOutput(): void {
+    const ctx = this.ctx, gate = this.hostGate, sink = this.hostSink;
+    if (!ctx || !gate || !sink) return;
+    gate.disconnect();
+    if (this.hostOut.delayMs > 0) {
+      if (!this.hostDelay) this.hostDelay = ctx.createDelay(1);
+      this.hostDelay.delayTime.value = this.hostOut.delayMs / 1000;
+      gate.connect(this.hostDelay);
+      this.hostDelay.connect(sink);
+    } else {
+      try { this.hostDelay?.disconnect(); } catch { /* not connected */ }
+      gate.connect(sink);
+    }
+  }
+
+  /**
+   * Mute and/or delay the HOST speaker output only. The streaming taps, the master recorder, the meters, sound-to-
+   * light analysis and the headphone cue are unaffected. delayMs = 0 removes the delay node from the path entirely.
+   */
+  setHostOutput(o: { muted: boolean; delayMs: number }): void {
+    const delayMs = Math.max(0, Math.min(1000, Math.round(o.delayMs)));
+    const rewire = (delayMs > 0) !== (this.hostOut.delayMs > 0);
+    this.hostOut = { muted: o.muted, delayMs };
+    const ctx = this.ctx;
+    if (!ctx || !this.hostGate) return;
+    this.hostGate.gain.setTargetAtTime(o.muted ? 0 : 1, ctx.currentTime, 0.015);
+    if (rewire) this.wireHostOutput();
+    else if (this.hostDelay && delayMs > 0) this.hostDelay.delayTime.setTargetAtTime(delayMs / 1000, ctx.currentTime, 0.05);
+  }
+
+  /**
+   * A node carrying one stream source, for the remote-audio sender to connect (and later disconnect) its own
+   * per-listener chain to. master = exactly what the speakers receive (post master gain and clip guard); cue =
+   * the headphone mix (cue bus + master by the cue/master knob, WITHOUT the host headphone level); deck = after
+   * EQ/filter/FX and before the channel fader. Costs nothing until something is connected to the returned node.
+   */
+  getRemoteTap(source: "master" | "cue" | number): { context: AudioContext; node: AudioNode } | null {
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    if (source === "master") return this.guardOut ? { context: ctx, node: this.guardOut } : null;
+    if (typeof source === "number") { const g = this.decks[source]; return g ? { context: ctx, node: g.post } : null; }
+    if (!this.cueBus || !this.masterGain) return null;
+    if (!this.remoteCue || this.remoteCue.ctx !== ctx) {
+      const sum = ctx.createGain(), cue = ctx.createGain(), master = ctx.createGain();
+      cue.gain.value = this.masterDsp.headCueGain; master.gain.value = this.masterDsp.headMasterGain;
+      this.cueBus.connect(cue).connect(sum);
+      this.masterGain.connect(master).connect(sum);
+      this.remoteCue = { ctx, sum, cue, master };
+    }
+    return { context: ctx, node: this.remoteCue.sum };
   }
 
   private taps = new Map<string, AnalyserNode>();

@@ -17,6 +17,7 @@ import {
 } from "../../src/remote/protocol";
 import { PairingManager, RateLimiter, SessionStore, effectiveCaps, hostAllowed, originAllowed, parseCookie, type DeviceRecord, type PublicDevice } from "./auth";
 import { chooseAddress, listAddresses, urlFor, type HostAddress } from "./net";
+import { DEFAULT_AUDIO_SETTINGS, MAX_AUDIO_LISTENERS, allowedSources, hostMuted, sanitiseAudioSettings, sourceAllowed, type AudioClientMsg, type AudioPerm, type AudioServerMsg, type AudioSettings } from "../../src/remote/audio";
 
 export const COOKIE = "dbdj_remote";
 const MAX_CLIENTS = 16;
@@ -38,8 +39,10 @@ export interface RemoteSettings {
   protectMaster: boolean;
   /** Mixer / master / deck controls need a deliberate confirm for high-impact actions. */
   confirmHighImpact: boolean;
+  /** Remote Audio Output (R2A). Off by default; the mode is always "host" after a restart. */
+  audio: AudioSettings;
 }
-export const DEFAULT_SETTINGS: RemoteSettings = { enabled: false, startOnLaunch: false, port: 8765, iface: null, sessionDays: 30, protectMaster: false, confirmHighImpact: true };
+export const DEFAULT_SETTINGS: RemoteSettings = { enabled: false, startOnLaunch: false, port: 8765, iface: null, sessionDays: 30, protectMaster: false, confirmHighImpact: true, audio: { ...DEFAULT_AUDIO_SETTINGS } };
 
 export function sanitiseSettings(raw: unknown): RemoteSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<RemoteSettings>;
@@ -52,6 +55,7 @@ export function sanitiseSettings(raw: unknown): RemoteSettings {
     sessionDays: Number.isInteger(r.sessionDays) && r.sessionDays! >= 1 && r.sessionDays! <= 365 ? r.sessionDays! : 30,
     protectMaster: r.protectMaster === true,
     confirmHighImpact: r.confirmHighImpact !== false,
+    audio: sanitiseAudioSettings(r.audio),
   };
 }
 
@@ -76,7 +80,8 @@ export interface Bridge {
 
 export type RendererMsg =
   | { type: "cmd"; client: string; id: string; caps: Capability[]; settings: { protectMaster: boolean }; cmd: RemoteCommand }
-  | { type: "clients"; count: number; locked: boolean }
+  | { type: "clients"; count: number; locked: boolean; audio: { enabled: boolean; perms: Record<string, AudioPerm> } }
+  | { type: "audio"; client: string; perm: AudioPerm; a: AudioClientMsg }
   | { type: "clientGone"; client: string }
   | { type: "query"; id: string; kind: "search" | "collections"; params: unknown }
   | { type: "cancel"; id: string }
@@ -88,6 +93,8 @@ export type FromRenderer =
   | { type: "patch"; patch: Partial<RemoteState> }
   | { type: "tick"; decks: DeckTick[]; levels: number[]; master: number; xf: number; at: number }
   | { type: "ack"; client: string; id: string; ok: boolean; reason?: string; code?: RejectCode }
+  | { type: "audio"; client: string; a: AudioServerMsg }
+  | { type: "audioLive"; count: number }
   | { type: "queryResult"; id: string; ok: boolean; data?: unknown; error?: string };
 
 interface Client {
@@ -105,6 +112,8 @@ interface Client {
   layout?: string;
   lastRev: number;
   dropped: number;
+  audioMsgs: number;
+  audioWindow: number;
 }
 
 export interface ClientInfo { id: string; deviceId: string; name: string; ip: string; rtt: number | null; quality: "good" | "fair" | "poor"; connectedSince: number; layout?: string }
@@ -130,7 +139,7 @@ export interface RemoteStatus {
 }
 
 const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".map": "application/json" };
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ws: wss:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 
 export class RemoteServer {
   private settings: RemoteSettings = { ...DEFAULT_SETTINGS };
@@ -149,6 +158,7 @@ export class RemoteServer {
   private rev = 0;
   private hostInfo: Pick<HostInfo, "deckCount" | "features"> = { deckCount: 4, features: { decks: true, mixer: true, library: true, autodj: true, hotcues: true, headphoneCue: true, artwork: true } };
   private rendererReady = false;
+  private audioLive = 0;
   private queries = new Map<string, { resolve: (v: { ok: boolean; data?: unknown; error?: string }) => void; timer: ReturnType<typeof setTimeout> }>();
   private pendingAcks = new Map<string, { client: string; id: string; timer: ReturnType<typeof setTimeout> }>();
   private timers: ReturnType<typeof setInterval>[] = [];
@@ -175,9 +185,20 @@ export class RemoteServer {
     this.statusTimer = setTimeout(() => { this.statusTimer = null; for (const l of this.listeners) try { l(); } catch { /* listener errors never reach the server */ } }, 100);
   }
 
-  configure(patch: Partial<RemoteSettings>): void { this.settings = sanitiseSettings({ ...this.settings, ...patch, enabled: this.settings.enabled }); this.changed(); }
+  configure(patch: Partial<RemoteSettings>): void {
+    const audio = patch.audio ? { ...this.settings.audio, ...patch.audio } : this.settings.audio;
+    const before = this.settings.audio;
+    this.settings = sanitiseSettings({ ...this.settings, ...patch, audio, enabled: this.settings.enabled });
+    if (JSON.stringify(before) !== JSON.stringify(this.settings.audio)) this.audioChanged();
+    this.changed();
+  }
   /** Restores persisted settings without starting (the caller decides). */
-  applySaved(raw: unknown): RemoteSettings { const r = sanitiseSettings(raw); this.settings = { ...r, enabled: r.startOnLaunch && r.enabled }; return this.settings; }
+  applySaved(raw: unknown): RemoteSettings {
+    const r = sanitiseSettings(raw);
+    // Never start a session with the host speakers muted: "remote only" must be chosen again each launch.
+    this.settings = { ...r, enabled: r.startOnLaunch && r.enabled, audio: { ...r.audio, mode: "host" } };
+    return this.settings;
+  }
   getSettings(): RemoteSettings { return this.settings; }
 
   /** Starts listening on the selected interface. Resolves with the final status (never throws). */
@@ -209,7 +230,7 @@ export class RemoteServer {
     this.http = server; this.wss = wss; this.address = addr;
     this.settings.enabled = true;
     this.timers.push(setInterval(() => this.heartbeat(), PING_MS));
-    this.b.toRenderer({ type: "clients", count: this.clients.size, locked: this.locked });
+    this.notifyClients();
     this.b.toRenderer({ type: "resync" });
     this.changed();
     return this.status();
@@ -234,13 +255,14 @@ export class RemoteServer {
     for (const c of [...this.clients.values()]) this.dropClient(c, "Remote access was turned off", 1001);
     for (const q of this.queries.values()) { clearTimeout(q.timer); q.resolve({ ok: false, error: "stopped" }); }
     this.queries.clear();
+    this.audioLive = 0;
     for (const p of this.pendingAcks.values()) clearTimeout(p.timer);
     this.pendingAcks.clear();
     const s = this.http, w = this.wss;
     this.http = null; this.wss = null;
     w?.close();
     if (s) await new Promise<void>((r) => { s.close(() => r()); s.closeAllConnections?.(); });
-    if (!restarting) { this.settings.enabled = false; this.pairing.cancel(); this.address = null; this.error = null; this.b.toRenderer({ type: "clients", count: 0, locked: this.locked }); this.changed(); }
+    if (!restarting) { this.settings.enabled = false; this.pairing.cancel(); this.address = null; this.error = null; this.b.toRenderer({ type: "clients", count: 0, locked: this.locked, audio: { enabled: false, perms: {} } }); this.changed(); }
   }
 
   isRunning(): boolean { return !!this.http?.listening; }
@@ -288,7 +310,7 @@ export class RemoteServer {
   decide(id: string, approve: boolean, profile?: string): void { this.pairing.decide(id, approve, profile); this.changed(); }
   setLocked(locked: boolean): void {
     this.locked = locked;
-    this.b.toRenderer({ type: "clients", count: this.clients.size, locked });
+    this.notifyClients();
     for (const c of this.clients.values()) this.send(c, { t: "locked", locked });
     this.changed();
   }
@@ -296,13 +318,53 @@ export class RemoteServer {
   disconnectAll(): void { for (const c of [...this.clients.values()]) this.dropClient(c, "Disconnected by the host", 4001); this.changed(); }
   revokeDevice(deviceId: string): void { this.sessions.revoke(deviceId); for (const c of [...this.clients.values()]) if (c.device.id === deviceId) this.dropClient(c, "Access revoked", 4003); this.changed(); }
   revokeAll(): void { this.sessions.revokeAll(); this.disconnectAll(); this.changed(); }
-  setDevice(deviceId: string, patch: { name?: string; profile?: string; caps?: Capability[] | null }): void {
+  setDevice(deviceId: string, patch: { name?: string; profile?: string; caps?: Capability[] | null; audio?: AudioPerm }): void {
     const d = this.sessions.get(deviceId);
     if (!d) return;
+    const audioBefore = d.audio;
+    if (patch.audio !== undefined) this.sessions.setAudio(deviceId, patch.audio);
     if (patch.name) this.sessions.rename(deviceId, patch.name);
     if (patch.profile) this.sessions.setProfile(deviceId, patch.profile, patch.caps === undefined ? d.caps : patch.caps);
     for (const c of this.clients.values()) if (c.device.id === deviceId) { const nd = this.sessions.get(deviceId); if (nd) { c.device = nd; c.caps = effectiveCaps(nd); this.sendWelcome(c); } }
+    if (this.sessions.get(deviceId)?.audio !== audioBefore) this.audioChanged();
     this.changed();
+  }
+
+  // ── Remote Audio Output (relay + permissions only; the stream itself is made in the renderer) ──
+
+  private perm(c: Client): AudioPerm { return this.sessions.get(c.device.id)?.audio ?? "off"; }
+  private notifyClients(): void {
+    const perms: Record<string, AudioPerm> = {};
+    for (const c of this.clients.values()) perms[c.id] = this.perm(c);
+    this.b.toRenderer({ type: "clients", count: this.clients.size, locked: this.locked, audio: { enabled: this.settings.audio.enabled, perms } });
+  }
+  private availFor(c: Client): AudioServerMsg {
+    const perm = this.settings.audio.enabled ? this.perm(c) : "off";
+    return { op: "avail", enabled: this.settings.audio.enabled, perm, mode: this.settings.audio.mode, sources: allowedSources(perm, this.hostInfo.deckCount), hostMuted: hostMuted(this.settings.audio, this.audioLive), defaultQuality: this.settings.audio.quality };
+  }
+  private sendAvail(c: Client): void { if (c.hello) this.send(c, { t: "audio", a: this.availFor(c) }); }
+  /** Audio settings or permissions changed: tell the renderer (it tears down listeners that lost access) and every phone. */
+  private audioChanged(): void {
+    this.notifyClients();
+    for (const c of this.clients.values()) this.sendAvail(c);
+  }
+  private onAudio(c: Client, a: AudioClientMsg): void {
+    const fail = (code: Extract<AudioServerMsg, { op: "error" }>["code"], reason: string) => { this.stats.rejected++; this.send(c, { t: "audio", a: { op: "error", code, reason } }); };
+    if (!c.hello) return;
+    if (!this.sessions.verifyId(c.device.id)) return this.dropClient(c, "Session expired", 4003);
+    // Light rate limit: signalling is a handful of messages per session; 30 per 10 s is generous.
+    const t = this.now();
+    if (t - c.audioWindow > 10_000) { c.audioWindow = t; c.audioMsgs = 0; }
+    if (++c.audioMsgs > 30) return fail("rate", "Too many audio requests");
+    const perm = this.perm(c);
+    if (a.op === "leave") { this.b.toRenderer({ type: "audio", client: c.id, perm, a }); return; }
+    if (a.op === "report") { if (perm !== "off" && this.settings.audio.enabled) this.b.toRenderer({ type: "audio", client: c.id, perm, a }); return; }
+    if (!this.settings.audio.enabled) return fail("disabled", "Remote audio is turned off on the host");
+    if (perm === "off") return fail("forbidden", "This device is not allowed to listen");
+    if (a.op === "offer" && !sourceAllowed(perm, a.source, this.hostInfo.deckCount)) return fail("forbidden", "This device may only listen to the master mix");
+    if (a.op === "set" && a.source && !sourceAllowed(perm, a.source, this.hostInfo.deckCount)) return fail("forbidden", "This device may only listen to the master mix");
+    if (!this.rendererReady) return fail("failed", "The host app is not ready");
+    this.b.toRenderer({ type: "audio", client: c.id, perm, a });
   }
 
   // ── renderer → server ────────────────────────────────────────────────────────
@@ -326,6 +388,8 @@ export class RemoteServer {
         if (c) this.send(c, { t: "ack", id: m.id, ok: m.ok, reason: m.reason, code: m.code });
         break;
       }
+      case "audio": { const c = this.clients.get(m.client); if (c) this.send(c, { t: "audio", a: m.a }); break; }
+      case "audioLive": { const n = Math.max(0, Math.min(MAX_AUDIO_LISTENERS, Math.floor(Number(m.count) || 0))); if (n !== this.audioLive) { this.audioLive = n; for (const c of this.clients.values()) this.sendAvail(c); this.changed(); } break; }
       case "queryResult": {
         const q = this.queries.get(m.id);
         if (q) { clearTimeout(q.timer); this.queries.delete(m.id); q.resolve({ ok: m.ok, data: m.data, error: m.error }); }
@@ -405,7 +469,7 @@ export class RemoteServer {
       const body = (await this.readBody(req)) as { pin?: unknown; challenge?: unknown; name?: unknown } | null;
       if (!body || typeof body.pin !== "string") return this.json(res, 400, { error: "A pairing PIN is required." });
       const r = this.pairing.redeem(body.pin.trim(), typeof body.challenge === "string" ? body.challenge : undefined);
-      if (!r.ok) { this.stats.rejected++; this.changed(); return this.json(res, 401, { error: r.reason === "expired" ? "That pairing code has expired. Ask the host for a new one." : r.reason === "locked" ? "Too many wrong PINs. Ask the host for a new code." : r.reason === "used" ? "That code was already used." : "Wrong PIN." }); }
+      if (!r.ok) { this.stats.rejected++; this.changed(); return this.json(res, 401, { error: r.reason === "expired" ? "That pairing code has expired. Ask the host for a new one." : r.reason === "locked" ? "Too many wrong PINs. Ask the host for a new code." : r.reason === "used" ? "That code was already used." : r.reason === "stale" ? "This page came from an older QR code. On the DJ computer press “Pair a new device…” once, then scan the QR code that is showing now." : "Wrong PIN." }); }
       const { device, token } = this.sessions.issue(typeof body.name === "string" ? body.name : "Phone", r.profile, ip, String(req.headers["user-agent"] ?? ""), this.settings.sessionDays);
       this.changed();
       return this.json(res, 200, { ok: true, device: { id: device.id, name: device.name, profile: device.profile } }, { "Set-Cookie": this.setCookie(token) });
@@ -510,14 +574,14 @@ export class RemoteServer {
 
   private onConnection(ws: WebSocket, device: DeviceRecord, ip: string): void {
     const id = `c${this.nextClient++}`;
-    const c: Client = { id, ws, device, caps: effectiveCaps(device), gate: new CommandGate({ now: this.now }), ip, rtt: null, lastPong: this.now(), pingSent: 0, connectedAt: this.now(), hello: false, lastRev: 0, dropped: 0 };
+    const c: Client = { id, ws, device, caps: effectiveCaps(device), gate: new CommandGate({ now: this.now }), ip, rtt: null, lastPong: this.now(), pingSent: 0, connectedAt: this.now(), hello: false, lastRev: 0, dropped: 0, audioMsgs: 0, audioWindow: 0 };
     this.clients.set(id, c);
     this.sessions.touch(device.id, ip);
     ws.on("message", (data, isBinary) => { if (isBinary) return this.dropClient(c, "binary frames are not supported", 1003); this.onMessage(c, data.toString("utf8")); });
     ws.on("pong", () => { const t = this.now(); c.rtt = c.pingSent ? Math.max(0, t - c.pingSent) : c.rtt; c.lastPong = t; });
     ws.on("close", () => this.onClose(c));
     ws.on("error", () => this.onClose(c));
-    this.b.toRenderer({ type: "clients", count: this.clients.size, locked: this.locked });
+    this.notifyClients();
     this.changed();
   }
 
@@ -526,7 +590,7 @@ export class RemoteServer {
     for (const k of [...this.pendingAcks.keys()]) if (k.startsWith(`${c.id}:`)) { clearTimeout(this.pendingAcks.get(k)!.timer); this.pendingAcks.delete(k); }
     // Held momentary buttons are released by the renderer; no queued command survives the connection.
     this.b.toRenderer({ type: "clientGone", client: c.id });
-    this.b.toRenderer({ type: "clients", count: this.clients.size, locked: this.locked });
+    this.notifyClients();
     this.changed();
   }
 
@@ -591,7 +655,7 @@ export class RemoteServer {
       case "hello":
         if (msg.v < MIN_PROTOCOL_VERSION) return this.dropClient(c, "Update the remote app: protocol too old", 4000);
         c.gate.setClockOffset(msg.now); c.hello = true; c.layout = msg.layout;
-        this.sendWelcome(c); this.sendFull(c); this.changed();
+        this.sendWelcome(c); this.sendFull(c); this.sendAvail(c); this.changed();
         return;
       case "ping": {
         const t = this.now();
@@ -599,6 +663,7 @@ export class RemoteServer {
         return;
       }
       case "resync": this.sendFull(c); return;
+      case "audio": return this.onAudio(c, msg.a);
       case "cmd": return this.onCommand(c, msg);
     }
   }

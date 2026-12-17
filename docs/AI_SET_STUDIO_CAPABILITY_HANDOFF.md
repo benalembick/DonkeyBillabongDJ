@@ -40,3 +40,19 @@ Use this summary when briefing another agent. It describes functionality availab
 - Architecture: `docs/architecture/AI_SET_STUDIO.md`, `PHASE_6_5_ARCHITECTURE_DISCOVERY.md`, `PREPARED_SET_VALIDATION.md`.
 - Phase 7: `docs/architecture/PHASE_7_DISCOVERY.md`, `PHASE_7_ARCHITECTURE.md`, `PHASE_7B_IMPLEMENTATION.md` and `docs/roadmaps/phase-7-event-aware-performance.md`.
 
+## Remote Access companion (0.1.60–0.1.62)
+
+Scope note: this file is the project's agent handoff; the sections above are AI Set Studio. Remote Access is a separate, shipped capability.
+
+Available now:
+- Opt-in, local-network phone/tablet/browser companion served by the desktop app (`electron/remote/*`, `src/remote/*`, built to `dist/remote`). Pairing by QR + PIN or host approval, revocable hashed sessions, permission profiles (Full DJ, DJ Assistant, Auto DJ Supervisor, Read Only), lock, master protection.
+- Decks, mixer, hot cues, library search/load, Auto DJ monitor and queue management, all through `CommandBus` with source `"remote"`.
+- **Remote Audio Output (R2A):** per-device-permissioned live Opus/WebRTC stream of the engine's master mix, headphone/CUE mix or one deck. Output modes Host only / Remote only / Host + remote, host-speaker fallback, optional host speaker delay (off by default), per-device volume/mute/delay, three quality presets.
+
+Boundaries agents must preserve:
+- The renderer (`RemoteHost`, `RemoteAudioHost`) is the only authority; the main-process server only authenticates, permission-checks and relays. No generic command/IPC/file access is exposed; commands pass `busRule` and `commandCap`.
+- Audio streaming is taken from engine taps (`WebAudioEngine.getRemoteTap`) inside the one engine, never OS loopback, never files. Streaming and listener failures must never reach the render path. `setHostOutput` gates/delays only the host speaker path; the master recorder, meters, cue and streams read before it.
+- Listening permission (`DeviceRecord.audio`: off | master | all) is independent of control permission. Only the host can pick Remote only; remote-only never restarts at launch; the speakers must return if the last listener leaves unless the host chose "stay muted".
+- Lock stops commands, not music and not listening. Auto DJ start/stop, Phase 7B stage advancement and full-event playback are not available through Remote. Lighting is never armed from Remote.
+- Plain HTTP is not secure transport and must not be described as such. macOS support is not claimed until built and tested on a Mac.
+- Not done: waveforms, loops, effects, stems (R3), collections/Set Studio/Event Manager (R4 rest), lighting/Virtual Stage (R5), guest requests (R6), hardening/HTTPS/mDNS (R7). Real iPhone/iPad Safari, Android and Mac browsers, Bluetooth/AirPlay and congested-network audio are untested. See `docs/architecture/REMOTE_COMPANION.md`.

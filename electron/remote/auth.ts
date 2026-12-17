@@ -8,6 +8,7 @@
  */
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { DEFAULT_PROFILE, profileById, type Capability } from "../../src/remote/protocol";
+import { isAudioPerm, type AudioPerm } from "../../src/remote/audio";
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 export const b64url = (n: number) => randomBytes(n).toString("base64url");
@@ -59,13 +60,14 @@ export class PairingManager {
   cancel(): void { this.challenge = null; }
 
   /** Returns the profile to grant, or a failure. A wrong PIN burns an attempt; too many burn the challenge. */
-  redeem(pin: string, challengeId?: string): { ok: true; profile: string } | { ok: false; reason: "expired" | "wrong" | "used" | "locked" } {
+  redeem(pin: string, challengeId?: string): { ok: true; profile: string } | { ok: false; reason: "expired" | "wrong" | "used" | "locked" | "stale" } {
     const c = this.challenge;
     if (!c) return { ok: false, reason: "expired" };
     if (c.used) return { ok: false, reason: "used" };
     if (c.expiresAt <= this.now()) return { ok: false, reason: "expired" };
     if (c.attempts >= MAX_PIN_ATTEMPTS) return { ok: false, reason: "locked" };
-    if (challengeId !== undefined && !safeEq(challengeId, c.id)) { c.attempts++; return { ok: false, reason: "wrong" }; }
+    // A QR from an earlier "Pair a new device" press: say so, rather than blaming the PIN. Not counted as a PIN guess.
+    if (challengeId !== undefined && !safeEq(challengeId, c.id)) return { ok: false, reason: "stale" };
     if (!/^\d{6}$/.test(pin) || !safeEq(pin, c.pin)) { c.attempts++; return { ok: false, reason: c.attempts >= MAX_PIN_ATTEMPTS ? "locked" : "wrong" }; }
     c.used = true;
     return { ok: true, profile: c.profile };
@@ -107,6 +109,8 @@ export interface DeviceRecord {
   expiresAt: number;
   lastIp: string;
   userAgent: string;
+  /** Remote Audio Output permission, independent of the control profile. Default "off". */
+  audio: AudioPerm;
 }
 export interface PublicDevice extends Omit<DeviceRecord, "tokenHash"> { connected: boolean; effectiveCaps: Capability[] }
 
@@ -125,7 +129,7 @@ export class SessionStore {
         id: r.id, name: String(r.name ?? "Device").slice(0, 40), profile: profileById(String(r.profile)) ? String(r.profile) : DEFAULT_PROFILE,
         caps: Array.isArray(r.caps) ? (r.caps as Capability[]) : null, tokenHash: r.tokenHash,
         createdAt: Number(r.createdAt) || 0, lastSeen: Number(r.lastSeen) || 0, expiresAt: Number(r.expiresAt) || 0,
-        lastIp: String(r.lastIp ?? ""), userAgent: String(r.userAgent ?? "").slice(0, 160),
+        lastIp: String(r.lastIp ?? ""), userAgent: String(r.userAgent ?? "").slice(0, 160), audio: isAudioPerm(r.audio) ? r.audio : "off",
       });
     }
   }
@@ -137,7 +141,7 @@ export class SessionStore {
     const t = this.now();
     const device: DeviceRecord = {
       id: b64url(9), name: (name || "Phone").replace(/[\u0000-\u001f<>]/g, "").slice(0, 40) || "Phone", profile: profileById(profile) ? profile : DEFAULT_PROFILE, caps: null,
-      tokenHash: sha256(token), createdAt: t, lastSeen: t, expiresAt: t + ttlDays * 86_400_000, lastIp: ip, userAgent: ua.slice(0, 160),
+      tokenHash: sha256(token), createdAt: t, lastSeen: t, expiresAt: t + ttlDays * 86_400_000, lastIp: ip, userAgent: ua.slice(0, 160), audio: "off",
     };
     this.devices.set(device.id, device);
     this.onChange(this.records());
@@ -172,6 +176,7 @@ export class SessionStore {
   revoke(id: string): boolean { const ok = this.devices.delete(id); if (ok) this.onChange(this.records()); return ok; }
   revokeAll(): number { const n = this.devices.size; this.devices.clear(); if (n) this.onChange([]); return n; }
   rename(id: string, name: string): void { const d = this.devices.get(id); if (d) { d.name = name.replace(/[\u0000-\u001f<>]/g, "").slice(0, 40) || d.name; this.onChange(this.records()); } }
+  setAudio(id: string, audio: AudioPerm): boolean { const d = this.devices.get(id); if (!d || !isAudioPerm(audio)) return false; d.audio = audio; this.onChange(this.records()); return true; }
   setProfile(id: string, profile: string, caps: Capability[] | null): boolean {
     const d = this.devices.get(id);
     if (!d || !profileById(profile)) return false;

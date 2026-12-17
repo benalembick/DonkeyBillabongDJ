@@ -25,6 +25,7 @@ import { HelpCenter } from "./help/HelpCenter";
 import { WaveStylePicker } from "./WaveStylePicker";
 import { LightingWorkspace } from "./lighting/LightingWorkspace";
 import { RemoteStatusBadge } from "./remote/RemoteStatusBadge";
+import { AudioOutputSwitch } from "./remote/RemoteAudioPanel";
 import { DjLightingDashboard } from "./lighting/DjLightingDashboard";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
 import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
@@ -231,6 +232,7 @@ function LayoutSwitch() {
   return (
     <div className="layout-actions">
       <DeckModeSwitch />
+      <AudioOutputSwitch />
       <div className="view-menu-wrap" ref={menuRef}>
         <button className={`view-menu-trigger ${open ? "active" : ""}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}><span>▣</span> VIEW</button>
         {open && <div className="view-popover" role="menu">

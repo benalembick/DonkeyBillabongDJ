@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.62 — 2026-12-17
+
+### Fixed (post-review)
+- Remote phone page: the bottom tab bar is now fixed at one constant size at the bottom of the screen on every page (it used to balloon when no banner was showing). The page itself scrolls, so Safari can hide its address bar while you scroll; "Add to Home Screen" still gives true full screen.
+- Remote Access: "Open here" now works (it was blocked by the external-link allow-list).
+- Pairing: a page opened from an old QR code now says so instead of reporting "Wrong PIN".
+
+- Added **Remote Audio Output (Phase R2A)**: authorised phones, tablets and browsers can listen to the live mix from the one DJ engine as a stereo Opus stream over WebRTC (no files transferred, no OS loopback capture, no new dependency). Sources: Master mix, Headphone/CUE mix, Deck A–D, tapped inside the engine (`WebAudioEngine.getRemoteTap`); encoding and networking run on the browser's WebRTC threads, off the audio render thread, and a failing stream only closes that listener.
+- Output modes: **Host only** (default), **Remote only** (the host speaker path is gated to silence while a listener is actually receiving; the stream, recorder, meters, lighting analysis and host headphones are unaffected; the speakers return if the last listener leaves unless "stay muted" is chosen) and **Host + remote** (optional host speaker delay, off by default, only while listeners are live). Changing mode never interrupts playback, resets a deck or restarts Auto DJ. Mode returns to Host only at every launch; only the host can choose it.
+- Permissions: streaming is off by default; each device has its own listening permission (`off | master only | all sources`), independent of its control profile (Read Only devices can be allowed to listen; guests/unpaired devices cannot). Existing pairing, sessions and revocation are reused; revoking, disconnecting or removing permission ends the stream at once. At most 4 listeners; audio signalling is rate-limited and strictly validated (single audio m-section only).
+- Desktop: Settings → Remote Access → **Remote Audio Output** (enable, mode, fallback, default quality, host delay, listeners with source, volume, mute, per-device delay, estimated delay, buffering/loss, disconnect, per-device permission) and a compact **OUT** selector on the DJ Decks page.
+- Phone: new **Audio** tab (Start/Stop listening with the Safari-required tap, source, quality, local volume and mute that never touch the host master, status, buffer, estimated delay, output-device picker / AirPlay button where the browser provides them) and a quick mute chip.
+- Quality presets: Low latency (96 kbps, 10 ms packets), Balanced (128 kbps), High quality (192 kbps), with simple adaptive bitrate. Measured on this PC (Chromium phone, same machine, excluding output hardware): Low 62.5 ms, Balanced 70.2 ms, High 150.6 ms mix-to-phone. Bluetooth/AirPlay add more; devices are never sample-synchronised.
+- Security note: the audio is DTLS-SRTP encrypted but its set-up messages use the existing plain-HTTP WebSocket; this is documented and not described as secure transport.
+- Not tested: real iPhone/iPad Safari, Android, Mac browsers, Bluetooth/AirPlay, real Wi-Fi or congestion, macOS hosts. 30 new unit/integration tests; real-app run 38/38.
+- Fixed the unused `Stage` import that made `tsc` fail in `EventOptimisationService.ts`.
+
 ## 0.1.61 — 2026-12-17
 
 - Release pipeline fix: the 0.1.60 Windows build failed its test gate on a stale event-schema assertion (events are schema 3). No app changes beyond 0.1.60.

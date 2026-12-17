@@ -90,10 +90,13 @@ export const LOAD_CAP: Capability = "library.load";
 // ── Wire messages ──────────────────────────────────────────────────────────────
 
 /** Client → host (WebSocket, JSON). */
+import { parseAudioMsg, type AudioClientMsg, type AudioServerMsg } from "./audio";
+
 export type ClientMsg =
   | { t: "hello"; v: number; now: number; layout?: string }
   | { t: "ping"; n: number; now: number }
   | { t: "resync" }
+  | { t: "audio"; a: AudioClientMsg }
   | { t: "cmd"; id: string; seq: number; ts: number; c: RemoteCommand };
 
 export type RemoteCommand =
@@ -110,6 +113,7 @@ export type ServerMsg =
   | { t: "pong"; n: number; now: number; serverTime: number }
   | { t: "ack"; id: string; ok: boolean; reason?: string; code?: RejectCode }
   | { t: "locked"; locked: boolean }
+  | { t: "audio"; a: AudioServerMsg }
   | { t: "bye"; reason: string };
 
 export type RejectCode =
@@ -117,7 +121,7 @@ export type RejectCode =
 
 export interface HostInfo { name: string; platform: "win32" | "darwin" | "linux" | string; appVersion: string; deckCount: number; features: HostFeatures }
 /** Capability negotiation: only controls whose backend exists on this host are advertised. */
-export interface HostFeatures { decks: boolean; mixer: boolean; library: boolean; autodj: boolean; hotcues: boolean; headphoneCue: boolean; artwork: boolean }
+export interface HostFeatures { decks: boolean; mixer: boolean; library: boolean; autodj: boolean; hotcues: boolean; headphoneCue: boolean; artwork: boolean; audio?: boolean }
 
 // ── State model (compact; no file paths, ever) ─────────────────────────────────
 
@@ -223,6 +227,7 @@ export function parseClientMsg(raw: unknown): Parsed<ClientMsg> {
     case "hello": return isFiniteNumber(m.v) && isFiniteNumber(m.now) ? { ok: true, value: { t: "hello", v: m.v, now: m.now, layout: typeof m.layout === "string" ? m.layout.slice(0, 24) : undefined } } : { ok: false, reason: "bad hello" };
     case "ping": return isFiniteNumber(m.n) && isFiniteNumber(m.now) ? { ok: true, value: { t: "ping", n: m.n, now: m.now } } : { ok: false, reason: "bad ping" };
     case "resync": return { ok: true, value: { t: "resync" } };
+    case "audio": { const a = parseAudioMsg(m.a); return a.ok ? { ok: true, value: { t: "audio", a: a.value } } : { ok: false, reason: a.reason }; }
     case "cmd": {
       if (typeof m.id !== "string" || !ID_RE.test(m.id)) return { ok: false, reason: "bad command id" };
       if (!isFiniteNumber(m.seq) || !isFiniteNumber(m.ts)) return { ok: false, reason: "bad seq/ts" };

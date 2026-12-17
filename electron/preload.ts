@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
     configure: (patch: unknown) => ipcRenderer.invoke("dbdj:remote:configure", patch),
     newPairing: (profile?: string) => ipcRenderer.invoke("dbdj:remote:pairing:new", profile),
     cancelPairing: () => ipcRenderer.invoke("dbdj:remote:pairing:cancel"),
+    openHere: () => ipcRenderer.invoke("dbdj:remote:openHere"),
     approve: (id: string, approve: boolean, profile?: string) => ipcRenderer.invoke("dbdj:remote:approve", id, approve, profile),
     setLocked: (locked: boolean) => ipcRenderer.invoke("dbdj:remote:lock", locked),
     disconnect: (deviceId?: string) => ipcRenderer.invoke("dbdj:remote:disconnect", deviceId),

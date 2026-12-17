@@ -7,6 +7,7 @@
  */
 import { MAX_DECKS, PROTOCOL_VERSION, type CollectionSummary, type DeckTick, type HostInfo, type LibraryPage, type LibraryQuery, type RemoteCommand, type RemoteState, type ServerMsg, type Capability, type AutoDjAction } from "../protocol";
 import { ParamCoalescer } from "../gate";
+import { AudioListener } from "./listener";
 
 export type Conn = "checking" | "unpaired" | "connecting" | "connected" | "poor" | "reconnecting" | "disconnected" | "expired";
 
@@ -48,6 +49,8 @@ export class RemoteClient {
   private touching = new Map<string, number>();
   private coalescer = new ParamCoalescer((control, value) => { void this.bus(control, value); }, 40);
   layout = localStorage.getItem("dbdj.remote.layout") ?? "auto";
+  /** Remote Audio Output (R2A): lives here so listening survives tab changes. */
+  readonly audio = new AudioListener((m) => this.send(m));
 
   subscribe = (l: Listener) => { this.listeners.add(l); return () => this.listeners.delete(l); };
   getState = () => this.s;
@@ -97,7 +100,7 @@ export class RemoteClient {
     } catch { return { ok: false, error: "Cannot reach the DJ computer." }; }
   }
   async logout(): Promise<void> {
-    this.stopped = true; this.close();
+    this.stopped = true; this.audio.dispose(); this.close();
     try { await fetch("/api/logout", { method: "POST" }); } catch { /* offline */ }
     this.set({ conn: "unpaired", remote: null, device: null, caps: [] });
   }
@@ -113,6 +116,7 @@ export class RemoteClient {
       this.attempt = 0; this.lastPong = performance.now();
       ws.send(JSON.stringify({ t: "hello", v: PROTOCOL_VERSION, now: Date.now(), layout: this.layout }));
       this.pingTimer = setInterval(() => this.ping(), 2000);
+      this.audio.onSocketOpen();
     };
     ws.onmessage = (e) => { try { this.onMsg(JSON.parse(String(e.data)) as ServerMsg); } catch { /* ignore malformed */ } };
     ws.onclose = (e) => this.onClose(e.code, e.reason);
@@ -129,6 +133,7 @@ export class RemoteClient {
   private failPending(reason: string): void { for (const [, cb] of this.pending) cb({ ok: false, reason, code: "unavailable" }); this.pending.clear(); }
 
   private onClose(code: number, reason: string): void {
+    this.audio.onSocketClosed();
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null; this.ws = null;
     this.failPending("Connection lost");
@@ -191,6 +196,7 @@ export class RemoteClient {
       }
       case "ack": { const cb = this.pending.get(m.id); if (cb) { this.pending.delete(m.id); cb({ ok: m.ok, reason: m.reason, code: m.code }); } break; }
       case "locked": this.set({ locked: m.locked }); if (m.locked) this.releaseAll(); break;
+      case "audio": this.audio.onServer(m.a); break;
       case "bye": this.set({ notice: m.reason }); break;
     }
   }

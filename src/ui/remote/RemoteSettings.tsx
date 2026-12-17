@@ -5,6 +5,7 @@ import { useRemoteBridge, useRemoteStatus } from "./useRemote";
 import type { RemoteBridge, RemoteDeviceDto } from "../../remote/bridge";
 import { PROFILES } from "../../remote/protocol";
 import { openHelp } from "../help/helpNav";
+import { RemoteAudioPanel } from "./RemoteAudioPanel";
 import "./remote.css";
 
 /** Black-on-white SVG QR for `text` (generated locally; nothing is sent anywhere). */
@@ -101,7 +102,7 @@ export function RemoteSettings() {
             <div className="remote-actions">
               <button onClick={() => void copy()}>{copied ? "Copied" : "Copy address"}</button>
               <button onClick={() => void bridge.newPairing(profile).then(() => undefined)}>Pair a new device…</button>
-              <button onClick={() => void window.dbdjDesktop?.openExternal(st.url!)}>Open here</button>
+              <button onClick={() => void bridge.openHere()}>Open here</button>
             </div>
             <label className="remote-profile">New devices get
               <select value={profile} onChange={(e) => setProfile(e.target.value)}>{PROFILES.map((p) => <option key={p.id} value={p.id}>{p.label} — {p.description}</option>)}</select>
@@ -169,6 +170,8 @@ export function RemoteSettings() {
       )}
       <div className="remote-actions"><button className="danger" disabled={!st.devices.length} onClick={() => { if (confirm("Revoke every paired device? Each will need to pair again.")) void bridge.revoke(); }}>Revoke all devices</button></div>
 
+      <RemoteAudioPanel st={st} bridge={bridge} />
+
       <details className="remote-diag">
         <summary>Connection and security diagnostics</summary>
         <ul>
@@ -191,6 +194,11 @@ function DeviceRow({ d, bridge }: { d: RemoteDeviceDto; bridge: RemoteBridge }) 
       <td>
         <select value={d.profile} aria-label={`Permissions for ${d.name}`} onChange={(e) => void bridge.setDevice(d.id, { profile: e.target.value, caps: null })}>
           {PROFILES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+      </td>
+      <td>
+        <select value={d.audio} aria-label={`Listening permission for ${d.name}`} title="Remote audio listening permission (independent of the control profile)" onChange={(e) => void bridge.setDevice(d.id, { audio: e.target.value as "off" | "master" | "all" })}>
+          <option value="off">Audio: off</option><option value="master">Audio: master only</option><option value="all">Audio: all sources</option>
         </select>
       </td>
       <td className="hint">expires {new Date(d.expiresAt).toLocaleDateString()}</td>

@@ -101,7 +101,8 @@ Recommended order: (1) CI job on `macos-14` for typecheck + tests; (2) unsigned 
 
 | Host | Client | Status |
 |---|---|---|
-| Windows 11 | Chromium (mobile emulation: iPhone/iPad/desktop sizes) | **Automated, passed** |
+| Windows 11 | Chromium (mobile emulation: iPhone/iPad/desktop sizes) | **Automated, passed** (control, 0.1.60) |
+| Windows 11 | Chromium phone, strict autoplay policy, audio streaming (R2A) | **Automated, 38/38 passed** (§12.6) |
 | Windows 11 | physical iPhone / iPad Safari, Android Chrome, Edge, Firefox, Mac Safari | **Not tested** |
 | macOS (ARM / Intel) | any | **Not tested** (no Mac environment) |
 | Sleep/wake, IP change, router change | – | Implemented (5 s poll + resume hook), **not exercised** |
@@ -113,4 +114,90 @@ Cookie sessions (vs bearer tokens); `ws` library; renderer-hosted search; Auto D
 
 ## 11. Pre-existing issues found (not caused by this work)
 
-`tsc` reports an unused `Stage` import in `src/library/events/EventOptimisationService.ts`, and `tests/phase7b-planning.test.ts` expects event `schemaVersion` 2 but gets 3 — both in uncommitted Phase 7 work.
+`tsc` reported an unused `Stage` import in `src/library/events/EventOptimisationService.ts` (removed in 0.1.62), and `tests/phase7b-planning.test.ts` expected event `schemaVersion` 2 but events are schema 3 (test corrected in 0.1.61).
+
+## 12. R2A — Remote Audio Output (0.1.62)
+
+Goal: let an authorised phone, tablet or browser **hear** the mix (or the headphone/CUE mix, or one deck) from the one DJ engine, with Host only / Remote only / Host + remote output modes, without touching the real-time audio path.
+
+### 12.1 Approach selected: WebRTC + Opus, sourced from taps inside the engine
+
+| Option | Verdict |
+|---|---|
+| **WebRTC, Opus, sender in the renderer (chosen)** | Opus encode, packetisation, jitter buffer (NetEq: loss concealment, clock-drift time-scaling), congestion feedback and DTLS-SRTP are built into Chromium/Safari/Firefox and run on WebRTC's own threads, never the audio render thread. Stereo, low latency, works on iOS Safari. No new dependency. LAN needs no STUN/TURN. |
+| WebSocket + raw PCM | ~1.4 Mbit/s per listener, TCP head-of-line blocking, no loss concealment or drift correction. Rejected. |
+| WebSocket + Opus via WebCodecs | iOS Safari `AudioDecoder` support is too recent/uncertain; would need our own jitter buffer and drift handling. Rejected for compatibility. |
+| HLS / Icecast-style HTTP | Seconds of latency. Rejected. |
+| OS loopback capture | Explicitly ruled out: Windows-only here (`loopback-capture`), captures the room mix only (no CUE/deck), and cannot be muted independently of the stream. |
+| WebRTC from the main process (native) | New native dependency per platform and no access to the engine's `AudioContext`. Rejected. |
+| WASM Opus in an AudioWorklet + WebSocket | Puts encoder cost on the render budget and re-implements what WebRTC provides. Rejected. |
+
+### 12.2 Audio taps (single authoritative engine)
+
+`WebAudioEngine.getRemoteTap(source)` returns a node in the engine's own `AudioContext`; the remote layer connects a private chain to it and disconnects it when the listener leaves. Nothing is connected (zero cost) until a device listens.
+
+* **master** — `guardOut`: after master gain and the clip guard, i.e. exactly what the speakers get (so EQ, effects, stems, crossfader, fader behaviour are all in it; the master recorder reads the same point).
+* **cue** — a lazily built sum of the cue bus (PFL sends) and the master by the host's cue/master knob, **without** the host headphone level. Independent of the host's physical headphone routing, which is untouched. Works in stereo routing too (the cue bus exists even when no 4-channel device is present).
+* **deck 1–4** — each deck's `post` node (after EQ/filter/FX, before pan and the channel fader), so a deck can be monitored regardless of its fader.
+
+Per listener: `tap → gain (volume/mute) → delay (optional per-device offset, ≤1 s) → MediaStreamAudioDestinationNode → RTCPeerConnection`. Source switches re-connect the tap with a 40 ms fade and need no renegotiation. If the engine rebuilds its graph (output device change) the chains are re-created and `RTCRtpSender.replaceTrack` re-points the existing streams.
+
+**Host speaker path.** `guardOut → hostGate → [hostDelay] → speakers`. Remote only sets the gate to 0; the streams, master recorder, meters, sound-to-light analysis and the headphone cue read the mix *before* the gate or on separate paths, so muting the room never mutes the stream. The delay node exists in the path only while a host delay > 0 is active (Host + remote with a live listener); at 0 the path is identical to before.
+
+### 12.3 Signalling and permissions
+
+Signalling reuses the authenticated WebSocket (`{t:"audio", a:{op:…}}`): the phone sends an Opus-only, stereo, bitrate-capped offer (≤3000 characters, exactly one audio m-section; video/data-channel offers are rejected); the host answers with host candidates only, rewritten to the one LAN address the server is bound to (Chromium hides local IPs behind `.local` names a phone may not resolve; other interfaces such as VPN/virtual switches are never advertised). The main process only authenticates, rate-limits (30 audio messages / 10 s per connection), permission-checks and relays; the renderer re-checks and owns the peer connections.
+
+* Streaming is **disabled by default** (`audio.enabled`), as is every device's `audio` permission (`off | master | all`). The permission is independent of the control profile: a Read Only device can listen, a Full DJ device cannot until allowed. `master` limits a device to the master mix; cue and decks need `all`.
+* Guests/unpaired clients never reach the audio path (no session → no WebSocket). A permission change, revoke, disconnect or turning streaming off closes the listener immediately and ends its stream; the music keeps playing. Lock stops commands only (listening is not control).
+* Only the host can choose Remote only; the mode returns to Host only every launch. Remote only mutes the speakers only while at least one listener is actually receiving; if the last one leaves, the speakers return (default) or stay muted (host's choice).
+* At most 4 simultaneous listeners.
+* Media is DTLS-SRTP encrypted. The DTLS fingerprint travels in the SDP over the **plain-HTTP** WebSocket, so an active attacker on the LAN who can alter that traffic could interpose; HTTPS/WSS for the whole remote app remains deferred (R7). Do not describe the feature as secure transport. Audio is only offered on the one selected LAN interface (private addresses only).
+
+### 12.4 Quality, latency, resilience
+
+| Preset | Opus (stereo) | Packet time | Receive jitter-buffer floor (Chromium) | Intent |
+|---|---|---|---|---|
+| Low latency | 96 kbps (floor 48) | 10 ms | browser default | monitoring |
+| Balanced | 128 kbps (floor 64) | 20 ms | 40 ms | default |
+| High quality | 192 kbps (floor 96) | 20 ms | 120 ms | listening |
+
+* **Adaptive bitrate:** a small controller samples loss and RTT every 2 s from the host's own `getStats`; two bad samples step the encoder ceiling down by 25 % (never below the floor), five clean ones step it back up. WebRTC's own congestion feedback and FEC remain active. **Not exercised under real congestion** (see 12.6): the controller is unit-tested on synthetic samples.
+* **Jitter buffering / drift / loss:** NetEq on the phone (adaptive buffer, loss concealment, time-scaling for clock drift between the AudioContext-paced sender and the phone's output clock). Buffering is bounded by the browser's WebRTC stack (jitter buffer on the phone, pacer and encoder queues on the host) and by the engine's fixed-size delay lines (≤1 s per listener, none unless set); this app adds no queue of its own.
+* **Reconnection:** if the stream or the control socket drops, the phone re-negotiates by itself with backoff; the host drops a listener after 8 s without a connection.
+* **Synchronisation between devices:** *not synchronised*. Each device has its own network path, jitter buffer and output hardware (Bluetooth/AirPlay typically add ~100–300 ms and are invisible to the browser). The UI offers manual alignment only: optional host speaker delay (0–500 ms, off by default, Host + remote only) and a per-device delay (0–1000 ms). The host delay also delays what the room hears after a button press, which is why it defaults to off and applies only to the speaker path (not controllers, headphones, recordings or streams).
+* **Estimated delay shown in the UI** = pipeline constant (22 ms) + packet time + RTT/2 + measured receive buffer + per-device offset. It excludes the device's output hardware.
+
+### 12.5 Measured end-to-end latency (this machine, real Wi-Fi address, Chromium "phone")
+
+Method: a click-train probe track (8 ms 1 kHz bursts every 2 s) plays on deck A; an analyser on the host's master tap and an analyser on the phone's received stream timestamp each onset with the shared system clock (±~6 ms polling resolution). Latency = phone onset − host onset, over many clicks per preset. This is mix → capture → Opus → RTP → jitter buffer → decode, **excluding the phone's output device** and with host and phone on the same computer (loopback through the LAN address), so a real Wi-Fi hop will add its own delay and jitter.
+
+| Preset | Clicks measured | Median | Min – max | Estimate shown in the UI |
+|---|---|---|---|---|
+| Low latency | 13 | **62.5 ms** | 61.9 – 63.1 ms | 67 ms |
+| Balanced | 13 | **70.2 ms** | 69.6 – 71.1 ms | 77 ms |
+| High quality | 13 | **150.6 ms** | 150.0 – 151.6 ms | 156 ms |
+
+The UI estimate runs 4–7 ms above the measurement (deliberately conservative). The loopback round trip was 1 ms and the receive buffer 35 ms (Low/Balanced) and 114 ms (High). These are same-machine numbers, **not** real Wi-Fi or phone-hardware figures.
+
+### 12.6 Verification status
+
+Automated (`tests/remote-audio.test.ts`, 30 tests): modes and mute/delay resolution, fallback, permissions (including Read Only + audio, master-only vs all), source gating, rate limit, SDP validation/shaping, candidate rewriting, bitrate adaptation, latency estimate, and the renderer host driven by a fake peer connection and fake engine taps (listener lifecycle, caps, failure isolation, rebuild).
+
+Real app (Electron, throwaway profile, synthetic probe audio, Chromium phone with an iPhone UA and a **strict autoplay policy** at the machine's Wi-Fi address; `38 of 38 scripted checks passed`): Start-listening gesture, live stream level equal to the host tap (ratio ≈ 1.00), channel-fader change reflected, Remote only mutes the speaker gate while the stream and deck continue (position keeps advancing), local volume/mute leave the host master untouched, per-device mute, CUE mix silent until PFL then carries the cued deck while the master stays silent, deck sources, two simultaneous listeners (separate paired devices), listener drop and control-socket drop both recover automatically, Remote only fallback (speakers return / stay muted), Host + remote delay applied only in that mode, Auto DJ skip-triggered transition without a stream dropout, engine health (no new audio-clock stalls and 0 underruns over about 6 minutes with up to two listeners; the platform exposes no render-capacity figure here, so CPU cost was not measured).
+
+**Not tested / not claimed:**
+* Real iPhone/iPad Safari, Android Chrome, Windows/macOS Edge/Firefox/Safari: only emulated Chromium. Safari's gesture requirement is handled in code (element unlock in the tap handler) and exercised under Chromium's strict autoplay policy, **not on Safari**. iOS ignores `HTMLMediaElement.volume`, so the phone uses a WebAudio gain node there — this path is **untested on a physical iPhone**; a "use device buttons" fallback exists (`volumeMode`).
+* Bluetooth, AirPlay and wired outputs, and their added delay; output-device pickers beyond what Chromium exposes.
+* Real network congestion or loss (WebRTC cannot be shaped through the harness), real Wi-Fi latency, Wi-Fi power-save, multiple phones on one access point.
+* Windows Firewall inbound UDP for WebRTC on a clean machine (the app's Private-network rule is expected to cover it; unverified). Corporate/guest "client isolation" networks block it.
+* macOS host (nothing built or run on a Mac; the design uses only Web Audio/WebRTC, with no `loopback-capture` dependency).
+* Perceptual quality (no listening tests with real music) and multi-minute drift on real hardware.
+
+### 12.7 Limitations and decisions
+
+* Listening is allowed in every mode when streaming is enabled and the device is permitted: "Host only" means *the host speakers are on*, so a phone can still act as a wireless CUE monitor (§2 of the brief); turn streaming off for a controller-only setup.
+* Plain HTTP signalling (12.3). UDP is required between phone and host; there is no TCP/TURN fallback.
+* The delay figures are estimates; devices are not sample-synchronised.
+* Persisted per device: the listening permission. Volume, mute, offset and source are per session.
+* A phone cannot switch the host's output mode (deliberate: a phone must not be able to silence the room).

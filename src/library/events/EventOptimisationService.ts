@@ -8,7 +8,7 @@ import type { SetStudioService } from "../../setstudio/SetStudioService";
 import type { EventService } from "./EventStore";
 import type { PlanningIndexService } from "./PlanningIndexService";
 import { effectiveEnergy } from "./planning";
-import type { EventDoc, Stage } from "./types";
+import type { EventDoc } from "./types";
 
 export type OptimisationPreset = "balanced" | "smooth" | "party" | "variety" | "preserve" | "duration";
 export type OptimisationAction = "generate" | "improve" | "fill" | "rebalance" | "resolve-repeats" | "boundaries" | "duration" | "alternatives";

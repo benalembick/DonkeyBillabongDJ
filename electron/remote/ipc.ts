@@ -3,13 +3,14 @@
  * channels the renderer's RemoteHost uses, and OS power / network events. The renderer never receives a
  * generic bridge: each channel below is one fixed message shape.
  */
-import { app, BrowserWindow, ipcMain, powerMonitor, type WebContents } from "electron";
+import { app, BrowserWindow, ipcMain, powerMonitor, shell, type WebContents } from "electron";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readArtwork } from "../library/artwork";
 import { RemoteServer, type FromRenderer, type RemoteSettings, type RendererMsg } from "./RemoteServer";
 import { PROFILES, CAPABILITIES, type Capability } from "../../src/remote/protocol";
+import { isAudioPerm } from "../../src/remote/audio";
 
 let server: RemoteServer | null = null;
 let netTimer: ReturnType<typeof setInterval> | null = null;
@@ -65,7 +66,14 @@ export function registerRemoteIpc(): void {
     if (s.isRunning() && patch && typeof patch === "object" && ("port" in patch || "iface" in patch)) await s.start();
     return s.status();
   });
-  ipcMain.handle("dbdj:remote:pairing:new", (_e, profile: unknown) => s.newPairing(typeof profile === "string" ? profile : undefined));
+  // "Open here": opens the server's own address in the default browser. No URL comes from the renderer.
+  ipcMain.handle("dbdj:remote:openHere", async () => {
+    const url = s.status().url;
+    if (!url || !/^http:\/\/[\d.]+:\d+$/.test(url)) return false;
+    await shell.openExternal(url);
+    return true;
+  });
+  ipcMain.handle("dbdj:remote:pairing:new",(_e, profile: unknown) => s.newPairing(typeof profile === "string" ? profile : undefined));
   ipcMain.handle("dbdj:remote:pairing:cancel", () => { s.cancelPairing(); return s.status(); });
   ipcMain.handle("dbdj:remote:approve", (_e, id: unknown, approve: unknown, profile: unknown) => { if (typeof id === "string") s.decide(id, approve === true, typeof profile === "string" ? profile : undefined); return s.status(); });
   ipcMain.handle("dbdj:remote:lock", (_e, locked: unknown) => { s.setLocked(locked === true); return s.status(); });
@@ -73,9 +81,10 @@ export function registerRemoteIpc(): void {
   ipcMain.handle("dbdj:remote:revoke", (_e, deviceId: unknown) => { if (typeof deviceId === "string") s.revokeDevice(deviceId); else s.revokeAll(); return s.status(); });
   ipcMain.handle("dbdj:remote:device", (_e, id: unknown, patch: unknown) => {
     if (typeof id === "string" && patch && typeof patch === "object") {
-      const p = patch as { name?: unknown; profile?: unknown; caps?: unknown };
+      const p = patch as { name?: unknown; profile?: unknown; caps?: unknown; audio?: unknown };
       s.setDevice(id, {
         name: typeof p.name === "string" ? p.name : undefined,
+        audio: isAudioPerm(p.audio) ? p.audio : undefined,
         profile: typeof p.profile === "string" ? p.profile : undefined,
         caps: Array.isArray(p.caps) ? (p.caps.filter((c) => (CAPABILITIES as readonly string[]).includes(String(c))) as Capability[]) : p.caps === null ? null : undefined,
       });

@@ -110,3 +110,5 @@ DDJ-SB MIDI layout information comes from the [Mixxx](https://mixxx.org) DDJ-SB 
 ## Remote Access (0.1.60)
 
 Control decks, mixer, library and Auto DJ from a phone on the same network: Settings → Remote Access. Off by default, local only, plain HTTP. See [docs/architecture/REMOTE_COMPANION.md](docs/architecture/REMOTE_COMPANION.md) and [docs/user-guides/remote-access.md](docs/user-guides/remote-access.md).
+
+Remote Audio Output (0.1.62): with streaming enabled and a device permitted, a phone can listen to the master mix, the headphone/CUE mix or a single deck as a live Opus/WebRTC stream, with Host only / Remote only / Host + remote output modes. Off by default; the audio is encrypted but pairing is plain HTTP. See `docs/user-guides/remote-access.md` and `docs/architecture/REMOTE_COMPANION.md` §12.

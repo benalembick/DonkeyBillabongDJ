@@ -24,3 +24,21 @@
 .remote-diag { margin-top: 10px; font-size: 12px; }
 .remote-diag li { margin: 3px 0; }
 .status.remote-on { color: var(--deck-a); border-color: var(--deck-a); }
+.remote-audio { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--line); }
+.remote-audio-modes { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; padding: 6px 10px; }
+.remote-audio-modes label { margin: 3px 0; }
+.remote-audio .remote-check { justify-content: flex-start; gap: 8px; text-align: left; }
+.remote-audio-modes label { flex-wrap: wrap; align-items: baseline; }
+.remote-listener { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.remote-listener .rl-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.remote-listener .rl-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.remote-listener .rl-controls select { min-width: 0; max-width: 100%; flex: 1 1 130px; }
+.remote-listener .rl-controls input[type=range] { flex: 1 1 90px; min-width: 70px; }
+.remote-listener .rl-offset { flex-direction: row; align-items: center; gap: 4px; }
+.remote-listener .rl-offset input { width: 58px; }
+.audio-out-switch { display: inline-flex; align-items: center; gap: 3px; margin: 0 8px; }
+.audio-out-switch button { padding: 2px 7px; font-size: 11px; }
+.audio-out-switch button.active { background: var(--deck-a); color: #000; }
+.audio-out-switch .aos-label { font-size: 10px; letter-spacing: .08em; color: var(--muted); }
+.audio-out-switch .aos-live { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.audio-out-switch .aos-live.on { color: var(--ok); }

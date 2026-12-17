@@ -18,6 +18,24 @@ export function RemoteHelpArticle() {
       <li><b>Library</b>: search by title, artist, album or genre; filter by BPM, key, year, energy or playlist; load to a deck or add to the Auto DJ queue. The library is searched on the computer a page at a time, so large libraries stay quick.</li>
       <li><b>Auto DJ</b>: see the current and upcoming tracks and the transition, start from a playlist, pause, resume, skip, stop, and remove or reorder queued tracks.</li>
     </ul>
+    <h2>Listening on the phone (Remote audio)</h2>
+    <p>The phone can also <b>play the music</b>: the app sends the live mix to the phone as a compressed stream (Opus over WebRTC). It is the engine's own output, so every fader, EQ, effect and stem change is heard. Nothing is sent until you turn it on, and no music files leave the computer.</p>
+    <ol>
+      <li><b>Settings → Remote Access → Remote Audio Output</b>: tick <b>Enable remote audio streaming</b>.</li>
+      <li>Under <b>Trusted devices</b>, set each phone's <b>Audio</b> to <i>master only</i> or <i>all sources</i>. This is separate from its control permission: a Read Only phone can be allowed to listen, and a Full DJ phone cannot listen until you allow it.</li>
+      <li>On the phone open the <b>Audio</b> tab and tap <b>Start listening</b> (Safari needs that tap before it will play sound). Pick the source: <b>Master mix</b>, <b>Headphone / CUE mix</b>, or a single deck. “Master only” devices see just the master mix.</li>
+    </ol>
+    <p><b>Output mode</b> (host setting, also on the DJ Decks page as <b>OUT</b>): <b>Host only</b> (default: this computer's speakers play; phones that listen are extra monitors), <b>Remote only</b> (this computer's speakers are muted while a phone is receiving the sound), <b>Host + remote</b> (both). Changing the mode never stops a track, resets a deck or restarts Auto DJ. The mode returns to Host only each time the app starts.</p>
+    <ul>
+      <li><b>Remote only never leaves the room silent by accident.</b> If the last listener leaves, the speakers come back on (or stay muted if you chose that). The phone cannot mute the room: only you can pick the mode.</li>
+      <li><b>Headphone monitoring.</b> Choose the CUE mix on a phone and press the 🎧 CUE button on a deck: you hear the cued deck on the phone while the room hears the master. The host's own headphone routing is untouched.</li>
+      <li><b>Volume.</b> The phone's volume and mute only change that phone. You can also set a volume, mute or an extra delay per device in Settings.</li>
+      <li><b>Quality.</b> <i>Low latency</i>, <i>Balanced</i> or <i>High quality</i>. Lower delay means a more fragile stream on a busy Wi-Fi.</li>
+      <li><b>Delay and sync.</b> The delay shown is an estimate for the network and buffering only. Bluetooth headphones and AirPlay add roughly 100–300 ms more, and separate devices are never sample-synchronised. In Host + remote you may add a <b>host speaker delay</b> (off by default) or a per-device delay to line things up by ear. The host delay also delays what the room hears after you press a button, so leave it at 0 unless you need it.</li>
+      <li><b>Where the sound goes.</b> Wherever the phone sends it: its speaker, wired or Bluetooth headphones. On iPhone/iPad choose Bluetooth or AirPlay in Control Centre; desktop browsers show an output picker.</li>
+      <li><b>Locking remote control</b> does not stop listening (listening is not control). Disconnecting or revoking a device ends its stream; the music keeps playing.</li>
+    </ul>
+    <div className="help-callout warn"><b>Security.</b> The audio itself is encrypted (DTLS-SRTP), but the set-up messages that start it travel over the same plain HTTP connection as everything else, so an attacker on your network who can alter traffic could interfere with set-up. Use it on a network you trust.</div>
     <h2>Safety rules</h2>
     <ul>
       <li>The app never loads over a playing deck from the phone, and never loads onto decks A/B while Auto DJ is running (use C/D).</li>
@@ -40,6 +58,6 @@ export function RemoteHelpArticle() {
       <li><b>Controls greyed out.</b> The phone is reconnecting, the host locked remote control, or this device's profile is read-only.</li>
     </ul>
     <h2>Known limits (this release)</h2>
-    <p>Not yet in Remote: waveforms, loops, effects, stems, Event Manager, lighting and Virtual Stage, guest song requests, and local hostnames (<i>name.local</i>). Connections are not encrypted (see above). The macOS build of the desktop app has not been tested by us; the remote itself is OS-independent.</p>
+    <p>Remote audio has been tested here with a Chromium phone on Windows; real iPhone/iPad Safari, Android and Mac browsers, Bluetooth/AirPlay delay and congested Wi-Fi have not been tested. If the stream cannot connect, check that Windows Firewall allows the app on Private networks for UDP too. Not yet in Remote: waveforms, loops, effects, stems, Event Manager, lighting and Virtual Stage, guest song requests, and local hostnames (<i>name.local</i>). Connections are not encrypted (see above). The macOS build of the desktop app has not been tested by us; the remote itself is OS-independent.</p>
   </article>;
 }

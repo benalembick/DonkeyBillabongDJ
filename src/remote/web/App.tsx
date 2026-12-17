@@ -7,9 +7,10 @@ import { Mixer } from "./Mixer";
 import { Library } from "./Library";
 import { AutoDj } from "./AutoDj";
 import { More } from "./More";
+import { AudioPanel, ListenChip } from "./Audio";
 
-type Tab = "decks" | "library" | "mixer" | "autodj" | "more";
-const TABS: [Tab, string, string][] = [["decks", "Decks", "◉"], ["library", "Library", "☰"], ["mixer", "Mixer", "≣"], ["autodj", "Auto DJ", "⟳"], ["more", "More", "⋯"]];
+type Tab = "decks" | "library" | "mixer" | "autodj" | "audio" | "more";
+const TABS: [Tab, string, string][] = [["decks", "Decks", "◉"], ["library", "Library", "☰"], ["mixer", "Mixer", "≣"], ["autodj", "Auto DJ", "⟳"], ["audio", "Audio", "♪"], ["more", "More", "⋯"]];
 
 function Banner() {
   const s = useRemote();
@@ -43,13 +44,14 @@ function Shell({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   if (s.conn === "unpaired" || s.conn === "expired") return <Pairing />;
   return (
     <div className="shell">
-      <header className="topbar"><b>DBDJ Remote</b><span className="host">{s.host?.name ?? ""}</span><Status /></header>
+      <header className="topbar"><b>DBDJ Remote</b><span className="host">{s.host?.name ?? ""}</span><ListenChip /><Status /></header>
       <Banner />
       <main className={`screen ${tab}`}>
         {tab === "decks" && <Decks />}
         {tab === "library" && <Library onGoDecks={() => setTab("decks")} />}
         {tab === "mixer" && <Mixer />}
         {tab === "autodj" && <AutoDj />}
+        {tab === "audio" && <AudioPanel />}
         {tab === "more" && <More />}
       </main>
       <nav className="tabs" aria-label="Sections">

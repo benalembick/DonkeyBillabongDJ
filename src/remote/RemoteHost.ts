@@ -23,6 +23,8 @@ import type { RemoteBridge } from "./bridge";
 import { searchLibrary } from "./librarySearch";
 import { buildState, buildTicks, diffState } from "./snapshot";
 import { TrackIdIndex } from "./trackIds";
+import { RemoteAudioHost } from "./RemoteAudioHost";
+import { isAudioPerm, parseAudioMsg, type AudioPerm } from "./audio";
 
 interface Deps {
   bus: CommandBus; engine: DJEngine; audio: WebAudioEngine; library: LibraryStore; playlists: PlaylistStore; autoDJ: AutoDJ; workspace: WorkspaceStore;
@@ -40,6 +42,8 @@ const SALT_KEY = "dbdj.remote.idsalt.v1";
 
 export class RemoteHost {
   readonly ids: TrackIdIndex;
+  /** Remote Audio Output (R2A): taps, per-listener WebRTC streams, host speaker mute/delay. */
+  readonly audio: RemoteAudioHost;
   private clients = 0;
   private locked = false;
   private dirty = true;
@@ -58,11 +62,13 @@ export class RemoteHost {
     let salt = 0x5eed;
     try { const s = localStorage.getItem(SALT_KEY); if (s) salt = Number(s) || salt; else { salt = Math.floor(Math.random() * 2 ** 31) + 1; localStorage.setItem(SALT_KEY, String(salt)); } } catch { /* private mode: fixed salt */ }
     this.ids = new TrackIdIndex(salt);
+    this.audio = new RemoteAudioHost({ audio: d.audio, bridge: d.bridge, log: d.log, deckCount: () => this.deckCount() });
   }
 
   start(): void {
     const { bridge, engine, autoDJ, workspace, library, playlists } = this.d;
     this.unsub.push(bridge.onMessage((m) => this.onMessage(m)));
+    try { void bridge.status?.().then((st) => this.audio.applyStatus(st)).catch(() => undefined); const off = bridge.onStatus?.((st) => this.audio.applyStatus(st)); if (off) this.unsub.push(off); } catch { /* bridge without status (tests) */ }
     const mark = () => { this.dirty = true; };
     this.unsub.push(engine.on("state", mark), autoDJ.on("change", mark), workspace.on("change", () => { mark(); this.publishHostInfo(); }), library.on("change", mark), playlists.on("change", mark));
     this.publishHostInfo();
@@ -74,6 +80,7 @@ export class RemoteHost {
     this.timers.forEach(clearInterval); this.timers = [];
     this.unsub.forEach((u) => u()); this.unsub = [];
     this.releaseAll("remote host stopped");
+    this.audio.dispose();
   }
 
   stats() { return { clients: this.clients, locked: this.locked, held: this.held.size, ...this.counters }; }
@@ -82,7 +89,7 @@ export class RemoteHost {
 
   private deckCount(): number { return this.d.workspace.get().deckMode === 4 ? 4 : 2; }
   private publishHostInfo(): void {
-    this.d.bridge.publish({ type: "hostinfo", info: { deckCount: this.deckCount(), features: { decks: true, mixer: true, library: true, autodj: true, hotcues: true, headphoneCue: this.d.audio.getStatus().routing === "quad", artwork: true, ...this.d.features } } });
+    this.d.bridge.publish({ type: "hostinfo", info: { deckCount: this.deckCount(), features: { decks: true, mixer: true, library: true, autodj: true, hotcues: true, headphoneCue: this.d.audio.getStatus().routing === "quad", artwork: true, audio: this.audio.supported(), ...this.d.features } } });
   }
 
   private trackFor = (ref: string): TrackInfo | null => {
@@ -133,6 +140,7 @@ export class RemoteHost {
     switch (m.type) {
       case "clients": {
         const count = Number(m.count) || 0;
+        { const au = m.audio as { enabled?: boolean; perms?: Record<string, unknown> } | undefined; const perms: Record<string, AudioPerm> = {}; for (const [k, v] of Object.entries(au?.perms ?? {})) perms[k] = isAudioPerm(v) ? v : "off"; this.audio.setClients(au?.enabled === true, perms); }
         const lockedNow = m.locked === true;
         if (lockedNow && !this.locked) this.releaseAll("remote control locked");
         this.locked = lockedNow;
@@ -142,7 +150,8 @@ export class RemoteHost {
         return;
       }
       case "resync": this.dirty = true; this.sentFull = false; this.last = null; this.publishHostInfo(); return;
-      case "clientGone": this.releaseClient(String(m.client)); return;
+      case "clientGone": this.releaseClient(String(m.client)); this.audio.clientGone(String(m.client)); return;
+      case "audio": { const a = parseAudioMsg(m.a); if (a.ok) void this.audio.onClientMessage(String(m.client), isAudioPerm(m.perm) ? m.perm : "off", a.value); return; }
       case "cancel": this.cancelled.add(String(m.id)); return;
       case "query": this.onQuery(String(m.id), String(m.kind), m.params); return;
       case "cmd": {

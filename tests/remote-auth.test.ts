@@ -17,7 +17,13 @@ describe("PairingManager", () => {
     expect(p.redeem(c.pin, c.id)).toMatchObject({ ok: false, reason: "locked" });
   });
   it("rejects a wrong challenge id and malformed PINs", () => { const p = new PairingManager(); const c = p.create(); expect(p.redeem(c.pin, "nope").ok).toBe(false); expect(p.redeem("12ab56").ok).toBe(false); expect(p.redeem(" ").ok).toBe(false); });
-  it("a new challenge invalidates the previous one", () => { const p = new PairingManager(); const a = p.create(); const b = p.create(); if (a.pin !== b.pin) expect(p.redeem(a.pin).ok).toBe(false); });
+  it("an old QR code is reported as stale, not as a wrong PIN, and the current PIN still works", () => {
+    const p = new PairingManager(); const old = p.create(); const cur = p.create();
+    const r = p.redeem(cur.pin, old.id);
+    expect(r).toEqual({ ok: false, reason: "stale" });
+    expect(p.redeem(cur.pin, cur.id).ok).toBe(true); // a stale scan did not burn an attempt or the challenge
+  });
+  it("a new challenge invalidates the previous one",() => { const p = new PairingManager(); const a = p.create(); const b = p.create(); if (a.pin !== b.pin) expect(p.redeem(a.pin).ok).toBe(false); });
   it("host approval flow", () => {
     const p = new PairingManager(); const r = p.requestApproval("Ben's iPhone", "192.168.1.9", "UA");
     expect(p.pendingApprovals()).toHaveLength(1);
