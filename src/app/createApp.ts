@@ -567,7 +567,7 @@ export function createApp(): App {
   const syncPlanningIndex = async () => {
     planningIndexTimer = null; const next = new Map<string, { fingerprint: string; row: PlanningTrack }>();
     for (const t of library.getState().tracks) {
-      const x = resolvedIntelligence.resolve(t.ref), row: PlanningTrack = { ref: t.ref, contentId: x.contentId, artist: t.artist, genre: x.genre.value, energy: x.energy.effective.value, bpm: x.bpm.value, key: x.key.value, durationMs: t.durationMs ?? null, available: !t.unavailableReason, family: x.familySuitability.value ?? "unreviewed", content: x.contentStatus.value ?? "unverified", revision: Math.max(x.energy.effective.revision ?? 0, x.genre.revision ?? 0) };
+      const x = resolvedIntelligence.resolve(t), row: PlanningTrack = { ref: t.ref, contentId: x.contentId, artist: t.artist, genre: x.genre.value, energy: x.energy.effective.value, bpm: x.bpm.value, key: x.key.value, durationMs: t.durationMs ?? null, available: !t.unavailableReason, family: x.familySuitability.value ?? "unreviewed", content: x.contentStatus.value ?? "unverified", revision: Math.max(x.energy.effective.revision ?? 0, x.genre.revision ?? 0) };
       next.set(t.ref, { row, fingerprint: JSON.stringify(row) });
     }
     const revision = ++planningIndexRevision;
@@ -1056,13 +1056,21 @@ export function createApp(): App {
   document.addEventListener("visibilitychange", () => { if (document.hidden) { void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); } });
 
   log.info("app", `Donkey Billabong DJ starting (${platform.kind} mode, ${platform.os})`);
-  void audio.start().then(
+  // Opening the output device can block this thread for seconds (the AudioContext constructor is synchronous),
+  // so it waits for the first paint: the window shows the UI instead of staying black while CoreAudio opens.
+  const startAudio = () => void audio.start().then(
     () => {
       const s = audio.getStatus();
       log.info("audio", `Audio running: ${s.sampleRate} Hz, base latency ${(s.baseLatency * 1000).toFixed(1)} ms, output latency ${(s.outputLatency * 1000).toFixed(1)} ms`);
     },
     () => undefined,
   );
+  {
+    let started = false;
+    const once = () => { if (started) return; started = true; startAudio(); };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(once, 0));
+    setTimeout(once, 750); // a hidden window never paints: don't wait for it
+  }
   void controllers.init();
   keyboard.attach(window);
   // Sync phase lock (and other time-based engine work) runs off the UI frame loop.

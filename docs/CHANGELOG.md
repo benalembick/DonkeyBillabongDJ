@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.67 — 2026-12-18
+
+- Mac: the deck waveform/playhead no longer sits at the start of the track while playing. The UI's playhead extrapolation trusted the browser's output-timestamp even when it was stuck or lagging (seen on macOS); it is now checked against the render clock and ignored when implausible.
+- Faster startup with large libraries (tested against a 20,000-track trace): track intelligence no longer takes seconds to load (it was O(n²)), the window shows the UI before the audio device opens instead of staying black, and the track-preparation database loads in slices so the app stays responsive.
+- Library lookups by file are now instant, which removes the long sluggish period while tags and analysis catch up after launch.
+
 ## 0.1.66 — 2026-12-18
 
 - Remote: dragging the scrolling waveform now scratches the deck (heard on the host and over Remote Audio); landscape cue pads and the PAUSED pill no longer blow out; iOS no longer enlarges text on rotation.

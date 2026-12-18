@@ -77,8 +77,17 @@ export class LibraryStore extends Emitter<{ change: LibraryState }> implements B
     return updated;
   }
 
+  /** ref to track, rebuilt lazily whenever the tracks array changes (a linear find made bulk callers O(n^2) on 20,000 tracks). */
+  private refIndex: { tracks: TrackInfo[]; map: Map<string, TrackInfo> } | null = null;
+
   getByRef(ref: string): TrackInfo | null {
-    return this.state.tracks.find((t) => t.ref === ref) ?? null;
+    const tracks = this.state.tracks;
+    if (this.refIndex?.tracks !== tracks) {
+      const map = new Map<string, TrackInfo>();
+      for (const t of tracks) if (!map.has(t.ref)) map.set(t.ref, t);
+      this.refIndex = { tracks, map };
+    }
+    return this.refIndex.map.get(ref) ?? null;
   }
 
   select(index: number): void {

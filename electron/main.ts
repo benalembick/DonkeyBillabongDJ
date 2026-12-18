@@ -120,7 +120,7 @@ function registerIpc(): void {
   registerMixRecorderIpc();
   registerPackageIpc();
   registerRemoteIpc();
-  ipcMain.handle("dbdj:preparation:load", () => libraryDb.loadPreparation());
+  ipcMain.handle("dbdj:preparation:load", () => libraryDb.loadPreparationChunked());
   ipcMain.handle("dbdj:preparation:save", (_e, r) => libraryDb.savePreparation(r));
   ipcMain.handle("dbdj:preparation:waveform", (_e, id: string) => libraryDb.loadWaveform(String(id)));
   ipcMain.handle("dbdj:preparation:waveform-save", (_e, r) => libraryDb.saveWaveform(r));

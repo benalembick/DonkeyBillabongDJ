@@ -197,6 +197,21 @@ export function loadTracks(): TrackRow[] {
 export function loadPreparation(): TrackPreparation[] {
   return (open().prepare("SELECT data FROM track_preparation").all() as { data: string }[]).map((r) => JSON.parse(r.data));
 }
+/** Same rows as loadPreparation, read in slices with a yield between them so the main process keeps answering while a large library loads. */
+export async function loadPreparationChunked(sliceSize = 250): Promise<TrackPreparation[]> {
+  const out: TrackPreparation[] = [];
+  const stmt = open().prepare("SELECT rowid AS id, data FROM track_preparation WHERE rowid > ? ORDER BY rowid LIMIT ?");
+  let after = 0;
+  for (;;) {
+    const rows = stmt.all(after, sliceSize) as { id: number; data: string }[];
+    if (!rows.length) break;
+    for (const r of rows) out.push(JSON.parse(r.data));
+    after = rows[rows.length - 1].id;
+    if (rows.length < sliceSize) break;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  return out;
+}
 export function savePreparation(r: TrackPreparation): void {
   if (!r || !/^sha256:[a-f0-9]{64}$/.test(r.trackId) || r.schemaVersion !== 1) throw new Error("Invalid track preparation");
   open().prepare("INSERT INTO track_preparation(track_id,data) VALUES (?,?) ON CONFLICT(track_id) DO UPDATE SET data=excluded.data").run(r.trackId, JSON.stringify(r));

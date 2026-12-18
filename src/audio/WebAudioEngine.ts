@@ -13,6 +13,7 @@
  * Any number of decks (four in the app): each has its own chain; channels sum on the master bus with no
  * automatic gain changes. The clip guard (clipGuard.ts) is linear below -1 dBFS and soft-limits above.
  */
+import { audibleTime } from "./audibleTime";
 import deckProcessorUrl from "./deck-processor.ts?worker&url";
 import mixCaptureProcessorUrl from "./mix-capture-processor.ts?worker&url";
 import type {
@@ -699,9 +700,7 @@ export class WebAudioEngine implements AudioEngine {
   private now(): number {
     const ctx = this.ctx;
     if (!ctx) return 0;
-    const ts = ctx.getOutputTimestamp?.();
-    if (ts && ts.contextTime !== undefined && ts.contextTime > 0) return ts.contextTime;
-    return Math.max(0, ctx.currentTime - (ctx.outputLatency ?? 0) - ctx.baseLatency);
+    return audibleTime(ctx.currentTime, ctx.getOutputTimestamp?.(), ctx.outputLatency, ctx.baseLatency);
   }
 
   private onWorkletMessage(deck: number, msg: WorkletReport): void {
