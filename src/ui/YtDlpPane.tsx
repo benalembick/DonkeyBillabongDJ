@@ -77,7 +77,9 @@ class YtStore extends Emitter<{ change: YtState }> {
 
   /** Download one item (queued: one at a time, so YouTube isn't hammered). Resolves to the file's ref. */
   download(app: DJApp, bridge: AcquireBridge, item: YtItem, o: { deck?: number; playlistId?: string } = {}): Promise<string | null> {
-    const cur = this.state.rows[item.id];
+    let cur = this.state.rows[item.id];
+    // Deleted from the folder (and so from the library) since: download it again.
+    if (cur?.kind === "done" && !app.library.getByRef(cur.ref)) cur = { kind: "idle" };
     if (cur?.kind === "queued" || cur?.kind === "downloading") return Promise.resolve(null);
     if (cur?.kind === "done") return this.finish(app, cur.ref, cur.name, o).then(() => cur.ref);
     this.row(item.id, { kind: "queued" });
@@ -144,6 +146,8 @@ export function YtDlpPane() {
   const bridge = window.dbdjDesktop?.acquire;
   const s = useYtState();
   const decks = useWorkspaceDecks();
+  // Re-render when the library changes (a downloaded file deleted from the folder drops out of it).
+  useFrameStore(useCallback((cb) => app.library.on("change", cb), [app.library]), () => app.library.getState());
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
@@ -178,7 +182,7 @@ export function YtDlpPane() {
     }
   };
   const missingJs = ready && s.tool?.jsRuntime === null;
-  const doneCount = s.items.filter((it) => s.rows[it.id]?.kind === "done").length;
+  const doneCount = s.items.filter((it) => { const r = s.rows[it.id]; return r?.kind === "done" && !!app.library.getByRef(r.ref); }).length;
 
   return (
     <div className="audio-sources ytdlp">
@@ -267,7 +271,8 @@ export function YtDlpPane() {
             </thead>
             <tbody>
               {s.items.map((it) => {
-                const r = s.rows[it.id] ?? { kind: "idle" };
+                const saved = s.rows[it.id];
+                const r: RowState = saved?.kind === "done" && !app.library.getByRef(saved.ref) ? { kind: "idle" } : saved ?? { kind: "idle" };
                 const busy = r.kind === "queued" || r.kind === "downloading";
                 return (
                   <tr key={it.id}>

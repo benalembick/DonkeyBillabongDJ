@@ -122,6 +122,8 @@ export interface DesktopBridge {
     loadTracks(): Promise<TrackRow[]>;
     upsertTracks(rows: TrackRow[]): Promise<void>;
     removeTracks(refs: string[]): Promise<void>;
+    /** Library files deleted from disk (folder still there) or offline (folder gone too). Absent in older preloads. */
+    checkFiles?(refs: string[]): Promise<{ deleted: string[]; offline: string[] }>;
     loadPlaylists(): Promise<PlaylistRow[]>;
     savePlaylist(p: PlaylistRow): Promise<void>;
     removePlaylist(id: string): Promise<void>;
@@ -318,6 +320,8 @@ export interface LibraryPersistence {
   load(): Promise<TrackInfo[]>;
   save(tracks: TrackInfo[]): Promise<void>;
   remove(refs: string[]): Promise<void>;
+  /** Desktop: which files were deleted outside the app, or are on a drive that's not connected. */
+  checkFiles?(refs: string[]): Promise<{ deleted: string[]; offline: string[] }>;
 }
 
 declare global {
@@ -573,6 +577,7 @@ class DesktopPlatform implements Platform {
       load: async () => (await db.loadTracks()).map(rowToTrack),
       save: (tracks) => db.upsertTracks(tracks.filter((t) => t.source === "local").map(trackToRow)),
       remove: (refs) => db.removeTracks(refs),
+      checkFiles: typeof db.checkFiles === "function" ? (refs) => db.checkFiles!(refs) : undefined,
     };
   }
   get playlists(): PlaylistPersistence {

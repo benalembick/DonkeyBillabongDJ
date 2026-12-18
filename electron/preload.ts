@@ -97,6 +97,7 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
     loadTracks: () => ipcRenderer.invoke("dbdj:library:load"),
     upsertTracks: (rows: unknown[]) => ipcRenderer.invoke("dbdj:library:upsert", rows),
     removeTracks: (refs: string[]) => ipcRenderer.invoke("dbdj:library:remove", refs),
+    checkFiles: (refs: string[]) => ipcRenderer.invoke("dbdj:library:checkFiles", refs),
     loadPlaylists: () => ipcRenderer.invoke("dbdj:playlists:load"),
     savePlaylist: (p: unknown) => ipcRenderer.invoke("dbdj:playlists:save", p),
     removePlaylist: (id: string) => ipcRenderer.invoke("dbdj:playlists:remove", id),

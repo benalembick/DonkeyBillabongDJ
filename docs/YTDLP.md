@@ -8,7 +8,7 @@ Search YouTube, or paste a link: a video, a playlist, a channel, or a page on an
 - **⇩ A / ⇩ B** (and C / D in 4 DECK) downloads it, then loads it onto that deck. Once downloaded, the buttons become **→ A / → B**.
 - **Download all into playlist** (pasted playlists and channels) downloads every entry, in order, into a new local playlist.
 
-Downloads run one at a time. Each can be cancelled. An item downloaded before (same id, in the download folder) is reused, not downloaded again.
+Delete a file from the download folder and it leaves the library (and its playlists and crates) the next time the app starts or its window gets focus; its row can then be downloaded again. Downloads run one at a time. Each can be cancelled. An item downloaded before (same id, in the download folder) is reused, not downloaded again.
 
 No Spotify, Apple or Google account is needed. **Only download audio you own or have permission to use** (your own uploads, Creative Commons or royalty-free music, and so on). The pane asks you to confirm this before it downloads anything. DonkeyBillabongDJ doesn't bypass DRM.
 

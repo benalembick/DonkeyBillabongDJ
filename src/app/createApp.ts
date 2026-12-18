@@ -934,6 +934,44 @@ export function createApp(): App {
         if (pending.length) void enrichTags(pending);
       })
       .catch((err) => log.warn("library", `Library database unavailable: ${String(err)}`)) : Promise.resolve();
+
+  // Follow files deleted outside the app: drop them from the library, playlists and crates. A file whose
+  // whole folder is gone (unplugged drive) is only marked unavailable, keeping its cues and analysis.
+  // Runs at start-up and when the window gets focus again (e.g. back from Explorer / Finder).
+  const OFFLINE_REASON = "File not found: its drive or folder isn't connected";
+  let fileCheckRunning = false, lastFileCheck = 0;
+  const syncDeletedFiles = async (): Promise<void> => {
+    const check = platform.library?.checkFiles;
+    if (!check || fileCheckRunning) return;
+    fileCheckRunning = true;
+    lastFileCheck = Date.now();
+    try {
+      await libraryReady;
+      await preparation.ready; // its re-hydrate of the loaded library must not bring removed tracks back
+      const local = library.getState().tracks.filter((t) => t.source === "local");
+      if (!local.length) return;
+      const { deleted, offline } = await check(local.map((t) => t.ref));
+      if (deleted.length) {
+        library.removeTracks(deleted);
+        for (const ref of deleted) { playlists.forgetTrack(ref); collections.forgetTrack(ref); }
+        await platform.library?.remove(deleted).catch((err) => log.warn("library", `Library database: ${String(err)}`));
+        log.info("library", `Removed ${deleted.length} track(s) whose files were deleted`);
+      }
+      const gone = new Set(offline);
+      const changed = local.filter((t) => !deleted.includes(t.ref) && (gone.has(t.ref) ? t.unavailableReason !== OFFLINE_REASON && !t.unavailableReason : t.unavailableReason === OFFLINE_REASON))
+        .map((t) => ({ ...t, unavailableReason: gone.has(t.ref) ? OFFLINE_REASON : undefined }));
+      if (changed.length) library.patchTracks(changed);
+    } catch (err) {
+      log.warn("library", `Couldn't check library files: ${String(err)}`);
+    } finally {
+      fileCheckRunning = false;
+    }
+  };
+  if (platform.library?.checkFiles && typeof window !== "undefined") {
+    void syncDeletedFiles();
+    window.addEventListener("focus", () => { if (Date.now() - lastFileCheck > 3000) void syncDeletedFiles(); });
+  }
+
   library.on("change", ({ tracks }) => engine.refreshTrackMetadata(tracks));
   preparation.on("record", (record) => {
     const changed = library.getState().tracks.filter((t) => record.refs.includes(t.ref)).map((t) => preparation.decorate(t));
