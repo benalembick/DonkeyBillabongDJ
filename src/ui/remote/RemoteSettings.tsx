@@ -6,6 +6,7 @@ import type { RemoteBridge, RemoteDeviceDto } from "../../remote/bridge";
 import { PROFILES } from "../../remote/protocol";
 import { openHelp } from "../help/helpNav";
 import { RemoteAudioPanel } from "./RemoteAudioPanel";
+import { RemoteDiagnostics } from "./RemoteDiagnostics";
 import "./remote.css";
 
 /** Black-on-white SVG QR for `text` (generated locally; nothing is sent anywhere). */
@@ -172,17 +173,7 @@ export function RemoteSettings() {
 
       <RemoteAudioPanel st={st} bridge={bridge} />
 
-      <details className="remote-diag">
-        <summary>Connection and security diagnostics</summary>
-        <ul>
-          <li>Server: {st.running ? `listening on ${st.url}` : "stopped"}{st.address ? ` (interface “${st.address.iface}”)` : ""}</li>
-          <li>Only this one interface is open: other networks on this computer cannot reach it.</li>
-          <li>Host app state feed: {st.rendererReady ? "ready" : "waiting for the app"}</li>
-          <li>Messages in / out: {st.stats.messagesIn} / {st.stats.messagesOut} · rejected: {st.stats.rejected} · dropped meter frames: {st.stats.droppedTicks}</li>
-          <li>Transport: plain HTTP + WebSocket (no TLS). Pairing needs a one-time code; sessions are revocable and expire.</li>
-          <li>Windows: if a phone cannot connect, allow Donkey Billabong DJ on <b>Private</b> networks in Windows Defender Firewall. macOS: allow incoming connections when asked. <button className="link" onClick={() => openHelp("remote")}>Troubleshooting</button></li>
-        </ul>
-      </details>
+      <RemoteDiagnostics st={st} bridge={bridge} />
     </fieldset>
   );
 }

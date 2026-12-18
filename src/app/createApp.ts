@@ -750,7 +750,18 @@ export function createApp(): App {
   // Four-deck workspace + controller deck layers (left side A/C, right side B/D) with soft takeover.
   const workspace = new WorkspaceStore();
   const remoteBridge = platform.kind === "desktop" ? (window.dbdjDesktop?.remote ?? null) : null;
-  const remote = remoteBridge ? new RemoteHost({ bus, engine, audio, library, playlists, autoDJ, workspace, bridge: remoteBridge, log }) : null;
+  const remote = remoteBridge ? new RemoteHost({
+    bus, engine, audio, library, playlists, autoDJ, workspace, bridge: remoteBridge, log, analysis,
+    // R2.3: read-only windows onto the existing stores. Remote Access never owns or copies any of this data.
+    organise: {
+      tracks: () => library.getState().tracks, byRef: (r) => library.getByRef(r), collections: () => collections.getState().collections, playlists: () => playlists.getState().playlists,
+      intel: () => trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref),
+      blends: { all: () => blendGroups.all(), get: (id) => blendGroups.get(id), journeys: () => blendGroups.journeys(), members: (g) => blendGroups.members(g) },
+      sets: { all: () => sets.getState().sets, get: (id) => sets.get(id) },
+      events: { all: () => events.all(), get: (id) => events.get(id), readiness: (id) => events.readiness(id), preview: (pool) => events.preview(pool) },
+      watch: (onChange) => [collections.on("change", onChange), trackIntelligence.on("change", onChange), blendGroups.on("change", onChange), sets.on("change", onChange), events.on("change", onChange)],
+    },
+  }) : null;
   remote?.start();
   const storedControllerPrefs = load<{ layers?: Partial<LayerSettings>; takeover?: Partial<TakeoverSettings> }>(CONTROLLER_PREFS_KEY, {});
   const layers = new DeckLayers({ ...DEFAULT_LAYER_SETTINGS, ...storedControllerPrefs.layers });

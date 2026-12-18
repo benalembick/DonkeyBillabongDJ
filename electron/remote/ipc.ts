@@ -73,6 +73,12 @@ export function registerRemoteIpc(): void {
     await shell.openExternal(url);
     return true;
   });
+  // Whole-app CPU (sum of Electron process CPU). It cannot isolate Opus encoding, so it is labelled "whole app".
+  ipcMain.handle("dbdj:remote:metrics", () => {
+    let cpu: number | null = null;
+    try { cpu = Math.round(app.getAppMetrics().reduce((a, m) => a + (m.cpu?.percentCPUUsage ?? 0), 0) * 10) / 10; } catch { /* unavailable */ }
+    return { appVersion: app.getVersion(), platform: process.platform, cpuPercent: cpu, waveform: s.waveformStats() };
+  });
   ipcMain.handle("dbdj:remote:pairing:new",(_e, profile: unknown) => s.newPairing(typeof profile === "string" ? profile : undefined));
   ipcMain.handle("dbdj:remote:pairing:cancel", () => { s.cancelPairing(); return s.status(); });
   ipcMain.handle("dbdj:remote:approve", (_e, id: unknown, approve: unknown, profile: unknown) => { if (typeof id === "string") s.decide(id, approve === true, typeof profile === "string" ? profile : undefined); return s.status(); });

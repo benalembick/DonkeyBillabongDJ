@@ -5,11 +5,14 @@
 import type { EngineState, DeckState } from "../core/engine/DJEngine";
 import type { TrackInfo } from "../core/engine/types";
 import type { AutoDJState } from "../autodj/AutoDJ";
+import { transitionRegion } from "../autodj/transition";
 import type { DeckTick, RemoteAutoDj, RemoteDeck, RemoteMixer, RemoteState } from "./protocol";
 import { toRemoteTrack } from "./librarySearch";
 import type { TrackIdIndex } from "./trackIds";
 
 export interface SnapshotInput {
+  /** Collection revision (see RemoteHost): lets clients refetch only what they are showing. */
+  collRev?: number;
   engine: EngineState;
   deckCount: number;
   deckMode: 2 | 4;
@@ -24,6 +27,8 @@ export interface SnapshotInput {
   ids: TrackIdIndex;
   audible: (deck: number) => boolean;
   automationDecks: readonly number[];
+  /** R3A: revision of the host's waveform payload for the track on this deck (null = not analysed yet). */
+  waveRev?: (deck: number) => string | null;
 }
 
 const DECK_LETTERS = "ABCD";
@@ -44,6 +49,10 @@ export function buildDeck(d: DeckState, i: number, inp: SnapshotInput): RemoteDe
     grid: t?.gridStatus ?? "none", beatOffset: d.beatGrid ? r3(d.beatGrid.firstBeat) : null,
     originalBpm: origBpm === null ? null : r3(origBpm), bpm: origBpm === null ? null : r3(origBpm * d.rate),
     audible: inp.audible(i), loadProgress: d.loadProgress ?? null,
+    wave: t && d.status === "ready" ? inp.waveRev?.(i) ?? null : null,
+    phrase: d.beatGrid?.phraseAnchor === undefined || d.beatGrid.phraseAnchor === null ? null : r3(d.beatGrid.phraseAnchor),
+    gridConf: d.beatGrid ? r3(d.beatGrid.confidence) : null,
+    autoOwned: (inp.autoDj.status === "ACTIVE" || inp.autoDj.status === "TRANSITIONING") && inp.automationDecks.includes(i),
   };
 }
 
@@ -54,6 +63,20 @@ export function buildMixer(e: EngineState, assign: SnapshotInput["crossfaderAssi
   };
 }
 
+/** Where the planned transition sits on each deck's timeline: the canonical projection (autodj/transition.ts), not a copy of its maths. */
+function planRegions(a: AutoDJState, inp: SnapshotInput): { deck: number; role: "out" | "in"; start: number; end: number }[] {
+  if (!a.plan) return [];
+  const out = a.deck, inn = 1 - a.deck;
+  const res: { deck: number; role: "out" | "in"; start: number; end: number }[] = [];
+  for (const deck of [out, inn]) {
+    const d = inp.engine.decks[deck];
+    if (!d || d.status !== "ready") continue;
+    const r = transitionRegion(a.plan, out, deck, d.rate, d.duration);
+    res.push({ deck, role: r.role, start: r3(r.start), end: r3(r.end) });
+  }
+  return res;
+}
+
 export function buildAutoDj(a: AutoDJState, inp: SnapshotInput): RemoteAutoDj {
   const track = (ref: string | null) => { const t = ref ? inp.trackFor(ref) : null; return t ? toRemoteTrack(t, inp.ids) : null; };
   const upcoming = a.upcoming.slice(0, 25).map((r) => track(r)).filter((t): t is NonNullable<typeof t> => !!t);
@@ -61,7 +84,7 @@ export function buildAutoDj(a: AutoDJState, inp: SnapshotInput): RemoteAutoDj {
     status: a.status, message: String(a.message ?? "").slice(0, 160), deck: a.deck, current: track(a.current), upcoming, upcomingTotal: a.upcoming.length,
     playedCount: a.played.length, preparing: a.preparing, queueLocked: a.queueLocked, nextSeconds: a.nextSeconds === null ? null : Math.round(a.nextSeconds),
     transition: inp.transition ? { progress: r3(inp.transition.progress), seconds: r3(inp.transition.seconds), outDeck: inp.transition.outDeck, inDeck: inp.transition.inDeck } : null,
-    plan: a.plan ? { kind: a.plan.kind, seconds: r3(a.plan.seconds) } : null,
+    plan: a.plan ? { kind: a.plan.kind, seconds: r3(a.plan.seconds), mixOut: r3(a.plan.mixOut), mixIn: r3(a.plan.mixIn), prepared: a.prepared ? String(a.prepared.name).slice(0, 40) : null, regions: planRegions(a, inp) } : null,
     mode: { shuffle: !!a.settings.shuffle, keyAware: !!a.settings.keyAware, repeat: !!a.settings.repeat },
     prepared: !!a.execution, playlistId: a.playlistId, automationDecks: [...inp.automationDecks],
   };
@@ -73,7 +96,7 @@ export function buildState(inp: SnapshotInput): RemoteState {
     decks: inp.engine.decks.slice(0, n).map((d, i) => buildDeck(d, i, inp)),
     mixer: buildMixer(inp.engine, inp.crossfaderAssign, n),
     autodj: buildAutoDj(inp.autoDj, inp),
-    meta: { deckMode: inp.deckMode, lockPlayingDecks: inp.lockPlayingDecks, protectMaster: inp.protectMaster, tempoDownIsFaster: inp.tempoDownIsFaster },
+    meta: { deckMode: inp.deckMode, lockPlayingDecks: inp.lockPlayingDecks, protectMaster: inp.protectMaster, tempoDownIsFaster: inp.tempoDownIsFaster, collRev: inp.collRev ?? 0 },
   };
 }
 
@@ -88,6 +111,9 @@ export function diffState(prev: RemoteState | null, next: RemoteState): Partial<
   return changed ? out : null;
 }
 
-export function buildTicks(e: EngineState, n: number, position: (deck: number) => number): DeckTick[] {
-  return e.decks.slice(0, n).map((d, i) => ({ i, pos: Math.round(position(i) * 1000) / 1000, playing: d.playing, rate: r3(d.rate) }));
+export function buildTicks(e: EngineState, n: number, position: (deck: number) => number, phase?: (deck: number) => number | null): DeckTick[] {
+  return e.decks.slice(0, n).map((d, i) => {
+    const ph = d.playing ? phase?.(i) : null;
+    return { i, pos: Math.round(position(i) * 1000) / 1000, playing: d.playing, rate: r3(d.rate), ...(ph === null || ph === undefined ? {} : { ph: r3(ph) }) };
+  });
 }

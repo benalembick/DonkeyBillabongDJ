@@ -28,6 +28,12 @@ export interface ListenerState {
   outputs: { id: string; label: string }[];
   outputId: string;
   canAirPlay: boolean;
+  /** Received bitrate (kbps), concealed-audio share, and how many times the stream ran dry this session. */
+  kbps: number | null;
+  concealedPct: number;
+  stalls: number;
+  /** The browser/OS paused our audio (call, Siri, screen lock, another app): a tap is needed to resume. */
+  needsTap: boolean;
 }
 
 type Send = (m: object) => boolean;
@@ -44,6 +50,7 @@ export class AudioListener {
   private s: ListenerState = {
     avail: null, status: "idle", error: null, source: "master", quality: "balanced", volume: Number(localStorage.getItem("dbdj.remote.vol") ?? 1) || 1, muted: false, hostMuted: false,
     jitterMs: null, rttMs: null, lossPct: 0, latencyMs: null, volumeMode: "element", canPickOutput: false, outputs: [], outputId: "", canAirPlay: false,
+    kbps: null, concealedPct: 0, stalls: 0, needsTap: false,
   };
   private subs = new Set<() => void>();
   private el: HTMLAudioElement | null = null;
@@ -57,7 +64,10 @@ export class AudioListener {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private tries = 0;
   private lastBytes = 0;
+  private lastBytesAt = 0;
   private stalled = 0;
+  /** True while WE pause the element (stop/teardown), so a system pause can be told apart. */
+  private selfPause = false;
   private socketUp = false;
   private blobUrl: string | null = null;
 
@@ -132,6 +142,21 @@ export class AudioListener {
   }
   airPlay(): void { (this.el as (HTMLAudioElement & { webkitShowPlaybackTargetPicker?: () => void }) | null)?.webkitShowPlaybackTargetPicker?.(); }
 
+  /**
+   * The page became visible again (unlocked, switched back). Browsers pause or suspend audio when a page is hidden or
+   * interrupted; try to resume quietly, and if the browser insists on a tap, say so rather than staying silent.
+   */
+  onVisible(): void {
+    if (!this.want) return;
+    void this.actx?.resume().catch(() => undefined);
+    void this.el?.play().then(() => this.set({ needsTap: false }), () => this.set({ needsTap: true }));
+  }
+  /** User tapped "Resume": a gesture, so play() is allowed. */
+  resume(): void {
+    void this.actx?.resume().catch(() => undefined);
+    void this.el?.play().then(() => this.set({ needsTap: false }), () => this.set({ needsTap: true, error: "Could not resume audio. Stop and start listening again." }));
+  }
+
   // ── playback plumbing ────────────────────────────────────────────────────────
 
   /** Runs inside the tap handler: the element and (if needed) an AudioContext become playable for the rest of the page's life. */
@@ -142,6 +167,8 @@ export class AudioListener {
       el.preload = "auto"; el.autoplay = false;
       el.style.display = "none"; document.body.appendChild(el);
       this.el = el;
+      el.addEventListener("pause", () => { if (!this.selfPause && this.want && this.s.status !== "idle") this.set({ needsTap: true }); });
+      el.addEventListener("playing", () => { if (this.s.needsTap) this.set({ needsTap: false }); });
       const probe = document.createElement("audio"); probe.volume = 0.5;
       const mode = probe.volume === 0.5 ? "element" : "webaudio";
       this.set({ volumeMode: mode, canAirPlay: typeof (el as unknown as { webkitShowPlaybackTargetPicker?: unknown }).webkitShowPlaybackTargetPicker === "function", canPickOutput: typeof (el as unknown as { setSinkId?: unknown }).setSinkId === "function" });
@@ -152,7 +179,7 @@ export class AudioListener {
     void this.el.play().catch(() => undefined);
     if (this.s.volumeMode === "webaudio" && !this.actx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AC) { this.actx = new AC(); this.gain = this.actx.createGain(); this.gain.connect(this.actx.destination); }
+      if (AC) { this.actx = new AC(); this.gain = this.actx.createGain(); this.gain.connect(this.actx.destination); this.actx.onstatechange = () => { const st = this.actx?.state as string | undefined; if (this.want && (st === "suspended" || st === "interrupted")) this.set({ needsTap: true }); else if (st === "running" && this.s.needsTap && !this.el?.paused) this.set({ needsTap: false }); }; }
     }
     void this.actx?.resume().catch(() => undefined);
   }
@@ -251,13 +278,17 @@ export class AudioListener {
         } else if (r.type === "candidate-pair" && r.nominated && typeof r.currentRoundTripTime === "number") rtt = r.currentRoundTripTime * 1000;
       });
       const growing = bytes > this.lastBytes;
+      const nowMs = performance.now();
+      const kbps = this.lastBytesAt && growing ? Math.round(((bytes - this.lastBytes) * 8) / Math.max(0.2, (nowMs - this.lastBytesAt) / 1000) / 1000) : this.s.kbps;
+      this.lastBytesAt = nowMs;
       if (growing) { this.lastBytes = bytes; this.stalled = 0; } else this.stalled++;
       const playing = growing && !!this.el && !this.el.paused;
       const concealedPct = samples ? Math.round((concealed / samples) * 1000) / 10 : 0;
       const lossPct = packets + lost ? Math.round((lost / (packets + lost)) * 1000) / 10 : 0;
       const q = QUALITY_PRESETS[this.s.quality];
       this.set({
-        jitterMs: jb === null ? null : Math.round(jb), rttMs: rtt === null ? null : Math.round(rtt), lossPct,
+        jitterMs: jb === null ? null : Math.round(jb), rttMs: rtt === null ? null : Math.round(rtt), lossPct, kbps, concealedPct,
+        stalls: this.s.stalls + (this.stalled === 2 ? 1 : 0),
         latencyMs: estimateLatencyMs({ ptime: q.ptime, rttMs: rtt, jitterMs: jb }),
         status: this.s.status === "live" || this.s.status === "buffering" ? (this.stalled >= 2 ? "buffering" : "live") : this.s.status,
       });
@@ -277,9 +308,9 @@ export class AudioListener {
   private teardown(error: string | null, giveUp: boolean): void {
     if (this.retry) { clearTimeout(this.retry); this.retry = null; }
     this.pcClose();
-    if (this.el) { this.el.pause(); this.el.srcObject = null; }
+    if (this.el) { this.selfPause = true; this.el.pause(); this.el.srcObject = null; this.selfPause = false; }
     if (giveUp) this.want = false;
-    this.set({ status: this.want ? "reconnecting" : error ? "error" : "idle", error, jitterMs: null, latencyMs: null });
+    this.set({ status: this.want ? "reconnecting" : error ? "error" : "idle", error, jitterMs: null, latencyMs: null, needsTap: false });
   }
 
   dispose(): void { this.want = false; this.teardown(null, true); this.msg({ op: "leave" }); this.el?.remove(); this.el = null; if (this.blobUrl) URL.revokeObjectURL(this.blobUrl); void this.actx?.close(); this.actx = null; }

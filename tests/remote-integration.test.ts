@@ -25,7 +25,7 @@ import { FakeAudioEngine } from "./fakes";
 const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 async function until(fn: () => boolean, ms = 3000) { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error("timed out waiting for condition"); await tick(5); } }
 
-const PRIVATE_REFS = ["C:\\Users\\ben\\Music\\Secret Folder\\Alpha.mp3", "C:\\Users\\ben\\Music\\Secret Folder\\Bravo.mp3", "C:\\Users\\ben\\Music\\Secret Folder\\Charlie.mp3", "C:\\Users\\ben\\Music\\Secret Folder\\Delta.mp3"];
+const PRIVATE_REFS = ["C:\\Users\\ben\\Music\\Secret Folder\\Alpha.mp3", "C:\\Users\\ben\\Music\\Secret Folder\\Bravo.mp3", "C:\\Users\\ben\\Music\\Secret Folder\\Charlie.mp3", "C:\\Users\\ben\\Music\\Secret Folder\\Delta.mp3", "C:\\Users\\ben\\Music\\Secret Folder\\Echo.mp3"];
 
 let tmp: string, server: RemoteServer, host: RemoteHost, port: number, base: string;
 let bus: CommandBus, engine: DJEngine, audio: FakeAudioEngine, library: LibraryStore, playlists: PlaylistStore, autoDJ: AutoDJ, workspace: WorkspaceStore;
@@ -92,12 +92,12 @@ class Remote {
     await until(() => !!r.state);
     return r;
   }
-  async cmd(c: object): Promise<{ ok: boolean; code?: string; reason?: string }> {
+  async cmd(c: object): Promise<{ ok: boolean; code?: string; reason?: string; detail?: import("../src/remote/protocol").AckDetail }> {
     const id = `cmd${Math.random().toString(36).slice(2, 10)}`;
     this.ws.send(JSON.stringify({ t: "cmd", id, seq: ++this.seq, ts: Date.now(), c }));
     await until(() => this.msgs.some((m) => m.t === "ack" && m.id === id));
     const a = this.msgs.find((m) => m.t === "ack" && m.id === id) as Extract<ServerMsg, { t: "ack" }>;
-    return { ok: a.ok, code: a.code, reason: a.reason };
+    return { ok: a.ok, code: a.code, reason: a.reason, detail: a.detail };
   }
   close() { this.ws.close(); }
 }
@@ -319,6 +319,40 @@ describe("Auto DJ remote management", () => {
     expect((await r.cmd({ k: "autodj", a: "stop" })).code).toBe("confirm");
     expect((await r.cmd({ k: "autodj", a: "stop", confirm: true })).ok).toBe(true);
     await until(() => r.state?.autodj.status === "OFF");
+    r.close();
+  });
+});
+
+describe("R2.3 batch queue and collection permissions", () => {
+  it("queue.addMany: confirms big batches, skips duplicates and unknowns with reasons, and keeps order for play-next", async () => {
+    if (engine.getState().decks[0].playing) bus.send("deck1.play", 1, "ui");
+    const r = await Remote.open(await pairCookie());
+    if (r.state?.autodj.status !== "ACTIVE") { expect((await r.cmd({ k: "autodj", a: "start", playlist: playlistId })).ok).toBe(true); await until(() => r.state?.autodj.status === "ACTIVE" && r.state.autodj.upcoming.length >= 1, 5000); }
+    const before = r.state!.autodj.upcomingTotal;
+    const a = await r.cmd({ k: "autodj", a: "queue.addMany", tracks: [idOf(3), idOf(4), "zzzzzzzzzz"], next: true });
+    expect(a.ok).toBe(true);
+    expect(a.detail?.added).toBe(2);
+    expect(a.detail?.rejected.map((x) => x.id)).toEqual(["zzzzzzzzzz"]);
+    await until(() => r.state!.autodj.upcomingTotal === before + 2);
+    expect(r.state!.autodj.upcoming.slice(0, 2).map((t) => t.id)).toEqual([idOf(3), idOf(4)]);
+    // Already queued: skipped, not duplicated.
+    const dup = await r.cmd({ k: "autodj", a: "queue.addMany", tracks: [idOf(3)] });
+    expect(dup.detail?.added ?? 0).toBe(0);
+    expect(dup.detail?.rejected).toHaveLength(1);
+    // More than the confirmation threshold needs confirm:true.
+    const many = Array.from({ length: 12 }, (_, i) => `abcdefgh${String(i).padStart(2, "0")}`);
+    expect((await r.cmd({ k: "autodj", a: "queue.addMany", tracks: many })).code).toBe("confirm");
+    expect((await r.cmd({ k: "autodj", a: "queue.addMany", tracks: many, confirm: true })).detail?.added).toBe(0);
+    r.close();
+  });
+  it("a read-only device cannot browse collections, read tracks or queue", async () => {
+    const cookie = await pairCookie("Spectator", "readonly");
+    expect((await rawGet("/api/collections", { Cookie: cookie })).status).toBe(403);
+    expect((await rawGet("/api/collections/pl:abcdef", { Cookie: cookie })).status).toBe(403);
+    expect((await rawGet(`/api/track/${idOf(0)}`, { Cookie: cookie })).status).toBe(403);
+    expect((await rawGet("/api/library/search?collection=pl:abcdef", { Cookie: cookie })).status).toBe(403);
+    const r = await Remote.open(cookie);
+    expect((await r.cmd({ k: "autodj", a: "queue.addMany", tracks: [idOf(0)] })).code).toBe("forbidden");
     r.close();
   });
 });

@@ -18,24 +18,33 @@ import { AUTO_DJ_DECKS } from "../autodj/AutoDJ";
 import type { WorkspaceStore } from "../workspace/WorkspaceStore";
 import type { TrackInfo } from "../core/engine/types";
 import { faderToGain } from "../core/engine/mixerMath";
-import { busRule, commandCap, hasCap, scrubText, type Capability, type CollectionSummary, type HostFeatures, type LibraryQuery, type RejectCode, type RemoteCommand, type RemoteState } from "./protocol";
+import { MAX_QUEUE_LENGTH, QUEUE_CONFIRM_OVER, busRule, commandCap, hasCap, scrubText, type AckDetail, type Capability, type CollectionSummary, type HostFeatures, type LibraryQuery, type RejectCode, type RemoteCommand, type RemoteState } from "./protocol";
 import type { RemoteBridge } from "./bridge";
-import { searchLibrary } from "./librarySearch";
+import { searchLibrary, toRemoteTrack } from "./librarySearch";
+import { collectionDetail, collectionRefs, isCollectionId, listCollections, trackDetail, type OrganiseSources, type Perms } from "./organise";
+import { buildContext } from "../library/query/context";
 import { buildState, buildTicks, diffState } from "./snapshot";
 import { TrackIdIndex } from "./trackIds";
 import { RemoteAudioHost } from "./RemoteAudioHost";
 import { isAudioPerm, parseAudioMsg, type AudioPerm } from "./audio";
+import { encodeWaveform, type EncodedWave, type WaveSource } from "./waveform";
 
 interface Deps {
   bus: CommandBus; engine: DJEngine; audio: WebAudioEngine; library: LibraryStore; playlists: PlaylistStore; autoDJ: AutoDJ; workspace: WorkspaceStore;
   bridge: RemoteBridge;
+  /** R3A: the host's existing per-deck analysis (read-only). Absent in older tests: no waveforms are offered. */
+  analysis?: { get(deck: number): WaveSource | null; on?(event: "overview", cb: () => void): () => void };
+  /** R2.3: read-only views of the existing collection, blend, set and event stores. Absent in older tests (playlists only). */
+  organise?: OrganiseSources & { watch?(onChange: () => void): (() => void)[] };
   log: { info(src: string, msg: string): void; warn(src: string, msg: string): void };
   features?: Partial<HostFeatures>;
   now?: () => number;
 }
-type Ack = { ok: boolean; reason?: string; code?: RejectCode };
+type Ack = { ok: boolean; reason?: string; code?: RejectCode; detail?: AckDetail };
 /** A held momentary control is released this long after its last press if the phone never says release. */
 const HOLD_MAX_MS = 15_000;
+/** A scratch session with no message for this long is ended by the host (finger lifted while offline, page frozen...). The phone sends a heartbeat. */
+const SCRATCH_IDLE_MS = 3_000;
 const TICK_MS = 80;
 const STATE_MS = 100;
 const SALT_KEY = "dbdj.remote.idsalt.v1";
@@ -51,12 +60,19 @@ export class RemoteHost {
   private sentFull = false;
   private timers: ReturnType<typeof setInterval>[] = [];
   private unsub: (() => void)[] = [];
+  private scratches = new Map<number, { client: string; timer: ReturnType<typeof setTimeout> }>();
   private held = new Map<string, { client: string; action: string; timer: ReturnType<typeof setTimeout> }>();
   private cancelled = new Set<string>();
   private trackCache: { tracks: readonly TrackInfo[]; map: Map<string, TrackInfo> } | null = null;
   private protectMaster = false;
   private counters = { commands: 0, rejected: 0, queries: 0 };
   private disposed = false;
+  /** Bumps when anything a collection view could show changes. Sent in the state meta (a number), never the collections themselves. */
+  private collRev = 1;
+  /** Library changes (analysis updates arrive in bursts) are folded into one revision bump every 2 s. */
+  private libDirtyAt = 0;
+  /** R3A: encoded waveform per analysis object (identity), so identical analyses encode once and a re-analysis gets a new revision. */
+  private waves = new WeakMap<object, EncodedWave | null>();
 
   constructor(private d: Deps) {
     let salt = 0x5eed;
@@ -70,7 +86,9 @@ export class RemoteHost {
     this.unsub.push(bridge.onMessage((m) => this.onMessage(m)));
     try { void bridge.status?.().then((st) => this.audio.applyStatus(st)).catch(() => undefined); const off = bridge.onStatus?.((st) => this.audio.applyStatus(st)); if (off) this.unsub.push(off); } catch { /* bridge without status (tests) */ }
     const mark = () => { this.dirty = true; };
-    this.unsub.push(engine.on("state", mark), autoDJ.on("change", mark), workspace.on("change", () => { mark(); this.publishHostInfo(); }), library.on("change", mark), playlists.on("change", mark));
+    this.unsub.push(engine.on("state", mark), autoDJ.on("change", mark), workspace.on("change", () => { mark(); this.publishHostInfo(); }), library.on("change", () => { mark(); this.libDirtyAt ||= (this.d.now ?? Date.now)(); }), playlists.on("change", () => { this.collRev++; mark(); }));
+    if (this.d.analysis?.on) this.unsub.push(this.d.analysis.on("overview", mark));
+    if (this.d.organise?.watch) this.unsub.push(...this.d.organise.watch(() => { this.collRev++; mark(); }));
     this.publishHostInfo();
     this.timers.push(setInterval(() => this.publishState(), STATE_MS), setInterval(() => this.publishTick(), TICK_MS));
   }
@@ -108,11 +126,27 @@ export class RemoteHost {
       lockPlayingDecks: engine.getSettings().lockPlayingDecks, protectMaster: this.protectMaster, tempoDownIsFaster: engine.getSettings().tempoDownIsFaster, tempoSlider: (i) => engine.getActionValue(`deck${i + 1}.tempo`) ?? 0.5, autoDj: autoDJ.getState(),
       transition: tp ? { outDeck: tp.outDeck, inDeck: tp.inDeck, progress: tp.progress, seconds: tp.seconds } : null,
       trackFor: this.trackFor, ids: this.ids, audible: (i) => e.decks[i]?.playing === true && engine.channelRouting(i).outputGain * mg > 0.01,
-      automationDecks: AUTO_DJ_DECKS,
+      automationDecks: AUTO_DJ_DECKS, collRev: this.collRev, waveRev: (i) => this.waveFor(i)?.rev ?? null,
     });
   }
 
+  /** The deck's current waveform payload, encoded once per analysis. Never touches audio or the file. */
+  private waveFor(deck: number): EncodedWave | null {
+    const a = this.d.analysis?.get(deck);
+    if (!a) return null;
+    if (!this.waves.has(a)) { const dur = this.d.engine.getState().decks[deck]?.duration ?? 0; let w: EncodedWave | null = null; try { w = encodeWaveform(a, dur); } catch (err) { this.d.log.warn("remote", `Waveform encode failed: ${String(err)}`); } this.waves.set(a, w); }
+    return this.waves.get(a) ?? null;
+  }
+  /** Beat-phase error of a synced deck against the master, from the engine's own sync maths (null when it cannot be compared). */
+  private phaseOf = (deck: number): number | null => {
+    const e = this.d.engine.getState();
+    const m = e.masterDeck;
+    if (m === null || m === deck || !e.decks[deck]?.sync) return null;
+    try { return this.d.engine.phaseError(deck, m); } catch { return null; }
+  };
+
   private publishState(): void {
+    if (this.libDirtyAt && (this.d.now ?? Date.now)() - this.libDirtyAt >= 2000) { this.libDirtyAt = 0; this.collRev++; this.dirty = true; }
     if (this.disposed || this.clients === 0 || !this.dirty) return;
     this.dirty = false;
     try {
@@ -129,7 +163,7 @@ export class RemoteHost {
     const n = this.deckCount();
     const lv = audio.getLevels();
     const r2 = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
-    this.d.bridge.publish({ type: "tick", at: (this.d.now ?? Date.now)(), decks: buildTicks(engine.getState(), n, (i) => audio.getPosition(i)), levels: lv.channels.slice(0, n).map(r2), master: r2(lv.master), xf: engine.getState().mixer.crossfader });
+    this.d.bridge.publish({ type: "tick", at: (this.d.now ?? Date.now)(), decks: buildTicks(engine.getState(), n, (i) => audio.getPosition(i), this.phaseOf), levels: lv.channels.slice(0, n).map(r2), master: r2(lv.master), xf: engine.getState().mixer.crossfader });
   }
 
   // ── messages from main ───────────────────────────────────────────────────────
@@ -153,7 +187,7 @@ export class RemoteHost {
       case "clientGone": this.releaseClient(String(m.client)); this.audio.clientGone(String(m.client)); return;
       case "audio": { const a = parseAudioMsg(m.a); if (a.ok) void this.audio.onClientMessage(String(m.client), isAudioPerm(m.perm) ? m.perm : "off", a.value); return; }
       case "cancel": this.cancelled.add(String(m.id)); return;
-      case "query": this.onQuery(String(m.id), String(m.kind), m.params); return;
+      case "query": this.onQuery(String(m.id), String(m.kind), m.params, { events: (m.perms as { events?: unknown } | undefined)?.events === true }); return;
       case "cmd": {
         const id = String(m.id), client = String(m.client);
         const caps = Array.isArray(m.caps) ? (m.caps as Capability[]) : [];
@@ -178,6 +212,7 @@ export class RemoteHost {
     if (!hasCap(caps, need.cap)) return { ok: false, code: "forbidden", reason: "This device is not allowed to do that" };
     if (cmd.k === "bus") return this.execBus(client, cmd);
     if (cmd.k === "load") return this.execLoad(cmd);
+    if (cmd.k === "scratch") return this.execScratch(client, cmd);
     return this.execAutoDj(cmd);
   }
 
@@ -193,6 +228,15 @@ export class RemoteHost {
       const as = this.d.autoDJ.getState();
       if (as.status === "TRANSITIONING" && (AUTO_DJ_DECKS as readonly number[]).includes(deck)) return { ok: false, code: "refused", reason: "Auto DJ is mid-transition on that deck" };
     }
+    // R3A: waveform seeking never overrides Auto DJ ownership and needs a deliberate confirmation on a playing, audible deck.
+    if (/^deck[1-4]\.seek$/.test(cmd.a)) {
+      const deck = Number(/^deck(\d)/.exec(cmd.a)![1]) - 1;
+      const letter = String.fromCharCode(65 + deck);
+      const as = this.d.autoDJ.getState();
+      if ((as.status === "ACTIVE" || as.status === "TRANSITIONING") && (AUTO_DJ_DECKS as readonly number[]).includes(deck)) return { ok: false, code: "refused", reason: `Auto DJ is controlling deck ${letter}. Pause Auto DJ to seek it.` };
+      const dk = this.d.engine.getState().decks[deck];
+      if (dk?.playing && !cmd.confirm) return { ok: false, code: "confirm", reason: `Deck ${letter} is playing. Confirm to jump.` };
+    }
     if (!this.d.bus.has(cmd.a)) return { ok: false, code: "unavailable", reason: "Not supported by this host" };
     if (rule.momentary) {
       const key = `${client}:${cmd.a}`;
@@ -205,6 +249,29 @@ export class RemoteHost {
     return ok ? { ok: true } : { ok: false, code: "refused", reason: "The host refused that action" };
   }
 
+  /** On-screen scratching from a phone. The host owns the session: one client per deck, a watchdog, and it always ends on disconnect, lock or stop. */
+  private execScratch(client: string, cmd: Extract<RemoteCommand, { k: "scratch" }>): Ack {
+    const deck = cmd.deck, letter = String.fromCharCode(65 + deck);
+    const cur = this.scratches.get(deck);
+    if (cmd.p === "end") { if (cur && cur.client === client) this.endScratch(deck, "phone released"); return { ok: true }; }
+    const as = this.d.autoDJ.getState();
+    if ((as.status === "ACTIVE" || as.status === "TRANSITIONING") && (AUTO_DJ_DECKS as readonly number[]).includes(deck)) { if (cur) this.endScratch(deck, "Auto DJ took the deck"); return { ok: false, code: "refused", reason: `Auto DJ is controlling deck ${letter}. Pause Auto DJ to scratch it.` }; }
+    if (cmd.p === "begin") {
+      if (cur && cur.client !== client) return { ok: false, code: "refused", reason: `Another device is scratching deck ${letter}` };
+      if (!cur && !this.d.engine.beginScratch(deck)) return { ok: false, code: "refused", reason: `Deck ${letter} has no track ready` };
+    } else if (!cur || cur.client !== client) return { ok: false, code: "refused", reason: "No scratch in progress" };
+    const prev = this.scratches.get(deck); if (prev) clearTimeout(prev.timer);
+    this.scratches.set(deck, { client, timer: setTimeout(() => this.endScratch(deck, "scratch timed out"), SCRATCH_IDLE_MS) });
+    if (cmd.p === "move" && cmd.s) this.d.engine.scratchBy(deck, cmd.s);
+    return { ok: true };
+  }
+  private endScratch(deck: number, why: string): void {
+    const s = this.scratches.get(deck); if (!s) return;
+    clearTimeout(s.timer); this.scratches.delete(deck);
+    this.d.engine.endScratch(deck);
+    this.d.log.info("remote", `Ended scratch on deck ${deck + 1} (${why})`);
+  }
+
   /** Releases a held momentary control exactly once (CUE / hot cue preview ends instead of sticking). */
   private release(key: string, why: string): void {
     const h = this.held.get(key);
@@ -213,8 +280,8 @@ export class RemoteHost {
     this.d.bus.dispatch({ action: h.action, value: 0, source: "remote" });
     this.d.log.info("remote", `Released ${h.action} (${why})`);
   }
-  private releaseClient(client: string): void { for (const [k, h] of [...this.held]) if (h.client === client) this.release(k, "remote device disconnected"); }
-  private releaseAll(why: string): void { for (const k of [...this.held.keys()]) this.release(k, why); }
+  private releaseClient(client: string): void { for (const [dk, s] of [...this.scratches]) if (s.client === client) this.endScratch(dk, "remote device disconnected"); for (const [k, h] of [...this.held]) if (h.client === client) this.release(k, "remote device disconnected"); }
+  private releaseAll(why: string): void { for (const dk of [...this.scratches.keys()]) this.endScratch(dk, why); for (const k of [...this.held.keys()]) this.release(k, why); }
 
   private execLoad(cmd: Extract<RemoteCommand, { k: "load" }>): Ack {
     const { engine, autoDJ } = this.d;
@@ -264,7 +331,37 @@ export class RemoteHost {
         if (!t) return refuse("That track is no longer in the library", "unavailable");
         if (t.unavailableReason) return refuse(t.unavailableReason, "unavailable");
         if (a.execution && a.status !== "OFF") return refuse("A prepared event stage owns the queue");
-        autoDJ.add([t.ref]); return { ok: true };
+        if (cmd.next && busy) return refuse("Wait until the transition finishes");
+        if (a.upcoming.length >= MAX_QUEUE_LENGTH) return refuse(`The Auto DJ queue is full (${MAX_QUEUE_LENGTH} tracks)`);
+        const before = a.upcoming.length;
+        autoDJ.add([t.ref]);
+        if (cmd.next && before > 0) autoDJ.move(before, 0);
+        return { ok: true };
+      }
+      case "queue.addMany": {
+        // Bounded, confirmed above a small size, never silently overwrites the queue, and reports what was and was not added.
+        const wanted = cmd.tracks ?? [];
+        if (!wanted.length) return refuse("No tracks chosen", "invalid");
+        if (a.execution && a.status !== "OFF") return refuse("A prepared event stage owns the queue");
+        if (cmd.next && busy) return refuse("Wait until the transition finishes");
+        if (wanted.length > QUEUE_CONFIRM_OVER && !cmd.confirm) return { ok: false, code: "confirm", reason: `Confirm adding ${wanted.length} tracks` };
+        const have = new Set<string>([...a.upcoming, ...(a.current ? [a.current] : [])]);
+        const rejected: { id: string; reason: string }[] = [], refs: string[] = [];
+        for (const tid of wanted) {
+          const ref = refOf(tid), t = ref ? this.d.library.getByRef(ref) : null;
+          if (!t) rejected.push({ id: tid, reason: "No longer in the library" });
+          else if (t.unavailableReason) rejected.push({ id: tid, reason: scrubText(t.unavailableReason, 80) });
+          else if (have.has(t.ref)) rejected.push({ id: tid, reason: "Already in the queue" });
+          else { have.add(t.ref); refs.push(t.ref); }
+        }
+        const room = Math.max(0, MAX_QUEUE_LENGTH - a.upcoming.length);
+        for (const r of refs.splice(room)) rejected.push({ id: this.ids.idFor(r), reason: `Queue limit reached (${MAX_QUEUE_LENGTH})` });
+        const before = a.upcoming.length;
+        if (!refs.length) return { ok: false, code: "refused", reason: "Nothing was added", detail: { added: 0, rejected, queueLength: before } };
+        autoDJ.add(refs);
+        // Move the new entries to the front together, keeping their order.
+        if (cmd.next && before > 0) autoDJ.playNextAt(refs.map((_, k) => before + k));
+        return { ok: true, detail: { added: refs.length, rejected, queueLength: autoDJ.getState().upcoming.length } };
       }
       default: {
         // Index edits must name the track they saw: a stale view must not remove or move the wrong entry.
@@ -284,7 +381,10 @@ export class RemoteHost {
 
   // ── queries (HTTP-backed) ────────────────────────────────────────────────────
 
-  private onQuery(id: string, kind: string, params: unknown): void {
+  /** One query context per request: smart crate members are evaluated lazily and memoised inside it. */
+  private ctx(org: OrganiseSources) { return buildContext({ tracks: org.tracks(), collections: org.collections(), playlists: org.playlists(), intel: org.intel(), resolved: org.resolved }); }
+
+  private onQuery(id: string, kind: string, params: unknown, perms: Perms = { events: false }): void {
     this.counters.queries++;
     // Defer so a burst of keystrokes can be cancelled before the scan starts.
     setTimeout(() => {
@@ -292,10 +392,40 @@ export class RemoteHost {
       try {
         if (kind === "search") {
           const q = (params ?? {}) as LibraryQuery;
+          const org = this.d.organise;
           let only: Set<string> | undefined;
-          if (q.collection) { const p = this.d.playlists.get(q.collection); only = new Set(p?.refs ?? []); }
-          const page = searchLibrary({ tracks: this.d.library.getState().tracks, only }, q, this.ids, undefined, () => this.cancelled.has(id));
+          if (q.collection) {
+            if (org) {
+              if (!isCollectionId(q.collection) && !this.d.playlists.get(q.collection)) throw new Error("bad collection");
+              const r = collectionRefs(org, q.collection, perms, this.ctx(org));
+              if (!r.found) { this.d.bridge.publish({ type: "queryResult", id, ok: true, data: { total: 0, offset: 0, items: [], nextOffset: null, tookMs: 0, rev: this.collRev, gone: true } }); return; }
+              only = new Set(r.refs);
+            } else { const p = this.d.playlists.get(q.collection); only = new Set(p?.refs ?? []); }
+          }
+          const page = searchLibrary({ tracks: this.d.library.getState().tracks, only }, q, this.ids, undefined, () => this.cancelled.has(id), org ? { rich: org, ctx: () => this.ctx(org), rev: this.collRev } : {});
           this.d.bridge.publish({ type: "queryResult", id, ok: true, data: page });
+        } else if (kind === "collection" && this.d.organise) {
+          const cid = String((params as { id?: unknown } | null)?.id ?? "");
+          const d = isCollectionId(cid) || this.d.playlists.get(cid) ? collectionDetail(this.d.organise, cid, perms, this.collRev, this.ids) : null;
+          this.d.bridge.publish({ type: "queryResult", id, ok: true, data: d ?? { gone: true } });
+        } else if (kind === "track" && this.d.organise) {
+          const org = this.d.organise;
+          const ref = this.ids.refFor(String((params as { id?: unknown } | null)?.id ?? ""));
+          const d = ref ? trackDetail(org, ref, (t) => toRemoteTrack(t, this.ids, org), perms) : null;
+          this.d.bridge.publish({ type: "queryResult", id, ok: true, data: d ?? { gone: true } });
+        } else if (kind === "waveform") {
+          const wid = String((params as { id?: unknown } | null)?.id ?? "");
+          const n = this.deckCount();
+          let found: { rev: string; b64: string } | null = null;
+          for (let i = 0; i < n && !found; i++) {
+            const t = this.d.engine.getState().decks[i]?.track;
+            if (!t || this.ids.idFor(t.ref) !== wid) continue;
+            const w = this.waveFor(i);
+            if (w) found = { rev: w.rev, b64: bytesToB64(w.bytes) };
+          }
+          this.d.bridge.publish({ type: "queryResult", id, ok: true, data: found ?? { gone: true } });
+        } else if (kind === "collections" && this.d.organise) {
+          this.d.bridge.publish({ type: "queryResult", id, ok: true, data: listCollections(this.d.organise, perms, this.collRev) });
         } else if (kind === "collections") {
           const list: CollectionSummary[] = this.d.playlists.getState().playlists.map((p) => ({ id: p.id, kind: "playlist", name: scrubText(p.name, 60), count: p.refs.length }));
           this.d.bridge.publish({ type: "queryResult", id, ok: true, data: list });
@@ -304,4 +434,10 @@ export class RemoteHost {
       finally { this.cancelled.delete(id); }
     }, 0);
   }
+}
+
+function bytesToB64(bytes: Uint8Array): string {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(text);
 }

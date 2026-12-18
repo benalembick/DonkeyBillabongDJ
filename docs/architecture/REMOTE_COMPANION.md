@@ -201,3 +201,19 @@ Real app (Electron, throwaway profile, synthetic probe audio, Chromium phone wit
 * The delay figures are estimates; devices are not sample-synchronised.
 * Persisted per device: the listening permission. Volume, mute, offset and source are per session.
 * A phone cannot switch the host's output mode (deliberate: a phone must not be able to silence the room).
+
+## 13. R2.1 — Stabilisation and mobile validation (0.1.63)
+
+See `REMOTE_PHASE_R2_1_IMPLEMENTATION.md`, `CROSS_PLATFORM_BUILD_STRATEGY.md` and `docs/remote/REMOTE_DIAGNOSTICS_GUIDE.md`. Adds diagnostics, capability detection, an audio-offer rate limit and validation tooling; no new transport. Plain HTTP remains not secure; physical device acceptance is outstanding; macOS is not claimed.
+
+## 14. R2.2 — Mobile interface redesign (0.1.64)
+
+See `REMOTE_PHASE_R2_2_IMPLEMENTATION.md`. Client-only: layouts (`layout.ts`), presentation preferences (`prefs.ts`), now-playing and audio strip, phone mixer views, waveform and library building blocks. No protocol, permission or engine changes.
+
+## 15. R2.3 — Remote music organisation (0.1.65)
+
+See `REMOTE_PHASE_R2_3_IMPLEMENTATION.md`. Host: `src/remote/organise.ts` (one read model over the existing stores), `librarySearch.ts` (collection order, temporary sort, advanced filters via the shared query engine), `RemoteHost.ts` (`collection`/`track`/`collections` queries, `queue.addMany`, revision counter `meta.collRev`). Server: `/api/collections`, `/api/collections/:id`, `/api/track/:id`, with `collections.browse` / `events.view` enforced in the main process. Phone: `Library.tsx`, `Collections.tsx`, `TrackBrowser.tsx`, `collStore.ts`. Ids are namespaced (`pl:`, `c:`, `bg:`, `bj:`, `set:`, `ev:`, `st:`) and never file paths.
+
+## 16. R3A — Live waveforms and visual mixing (0.1.66)
+
+See `REMOTE_PHASE_R3A_IMPLEMENTATION.md`. Host: `src/remote/waveform.ts` (DBW1 payload from existing analysis), `RemoteHost` waveform query + seek safeguards + phase ticks, `RemoteServer` `/api/waveform/:id` (gzip, revision cache). Phone: `playhead.ts` timing model, `waveStore.ts` cache, `waveDraw.ts`/`waveSched.ts` Canvas 2D, `Waveform.tsx` layouts and Auto DJ monitor.

@@ -8,21 +8,27 @@
 import http from "node:http";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { gzip } from "node:zlib";
+import { promisify } from "node:util";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { CommandGate } from "../../src/remote/gate";
 import {
   MAX_MESSAGE_BYTES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, commandCap, hasCap, parseClientMsg,
-  type Capability, type HostInfo, type LibraryQuery, type RejectCode, type RemoteCommand, type RemoteState, type ServerMsg, type DeckTick,
+  type AckDetail, type Capability, type HostInfo, type LibraryQuery, type RejectCode, type RemoteCommand, type RemoteState, type ServerMsg, type DeckTick,
 } from "../../src/remote/protocol";
 import { PairingManager, RateLimiter, SessionStore, effectiveCaps, hostAllowed, originAllowed, parseCookie, type DeviceRecord, type PublicDevice } from "./auth";
 import { chooseAddress, listAddresses, urlFor, type HostAddress } from "./net";
+import { Rolling, type ClientDiag } from "../../src/remote/diag";
 import { DEFAULT_AUDIO_SETTINGS, MAX_AUDIO_LISTENERS, allowedSources, hostMuted, sanitiseAudioSettings, sourceAllowed, type AudioClientMsg, type AudioPerm, type AudioServerMsg, type AudioSettings } from "../../src/remote/audio";
 
 export const COOKIE = "dbdj_remote";
 const MAX_CLIENTS = 16;
 const PING_MS = 3000;
 const DEAD_MS = 12_000;
+/** A device may start a few listen sessions quickly (start, quality change, reconnect) but not flood the host with them. */
+const OFFER_BURST = 4;
+const OFFER_REFILL_MS = 3000;
 /** Above this much queued data a client is "slow": ticks are dropped; far above it, the client is cut loose. */
 const SLOW_BYTES = 64 * 1024;
 const CUT_BYTES = 1024 * 1024;
@@ -83,7 +89,7 @@ export type RendererMsg =
   | { type: "clients"; count: number; locked: boolean; audio: { enabled: boolean; perms: Record<string, AudioPerm> } }
   | { type: "audio"; client: string; perm: AudioPerm; a: AudioClientMsg }
   | { type: "clientGone"; client: string }
-  | { type: "query"; id: string; kind: "search" | "collections"; params: unknown }
+  | { type: "query"; id: string; kind: "search" | "collections" | "collection" | "track" | "waveform"; params: unknown; /** What the asking device may see; decided here (the security boundary), honoured by the host. */ perms: { events: boolean } }
   | { type: "cancel"; id: string }
   | { type: "resync" };
 
@@ -92,7 +98,7 @@ export type FromRenderer =
   | { type: "state"; state: RemoteState }
   | { type: "patch"; patch: Partial<RemoteState> }
   | { type: "tick"; decks: DeckTick[]; levels: number[]; master: number; xf: number; at: number }
-  | { type: "ack"; client: string; id: string; ok: boolean; reason?: string; code?: RejectCode }
+  | { type: "ack"; client: string; id: string; ok: boolean; reason?: string; code?: RejectCode; detail?: AckDetail }
   | { type: "audio"; client: string; a: AudioServerMsg }
   | { type: "audioLive"; count: number }
   | { type: "queryResult"; id: string; ok: boolean; data?: unknown; error?: string };
@@ -114,9 +120,21 @@ interface Client {
   dropped: number;
   audioMsgs: number;
   audioWindow: number;
+  /** Token bucket for listen requests: each one makes the host build a WebRTC connection (R2.1 hardening). */
+  offerTokens: number;
+  offerAt: number;
+  /** Phone-reported diagnostics (bounded), when it last arrived, and host-side command timing. */
+  diag: ClientDiag | null;
+  diagAt: number;
+  proc: Rolling;
+  cmdStart: Map<string, number>;
 }
 
-export interface ClientInfo { id: string; deviceId: string; name: string; ip: string; rtt: number | null; quality: "good" | "fair" | "poor"; connectedSince: number; layout?: string }
+export interface ClientInfo {
+  id: string; deviceId: string; name: string; ip: string; rtt: number | null; quality: "good" | "fair" | "poor"; connectedSince: number; layout?: string;
+  /** Diagnostics (R2.1): host-measured values plus the phone's own bounded self-report. */
+  diag: { processingMedianMs: number | null; reconnects: number; heartbeatAgeMs: number | null; remote: ClientDiag | null };
+}
 
 export interface RemoteStatus {
   enabled: boolean;
@@ -158,7 +176,14 @@ export class RemoteServer {
   private rev = 0;
   private hostInfo: Pick<HostInfo, "deckCount" | "features"> = { deckCount: 4, features: { decks: true, mixer: true, library: true, autodj: true, hotcues: true, headphoneCue: true, artwork: true } };
   private rendererReady = false;
+  /** R3A: gzip'd waveform payloads by opaque track id + revision. Bounded; a new analysis gets a new revision, so entries never go stale. */
+  private waveCache = new Map<string, Buffer>();
+  private waveBytes = 0;
+  private waveInflight = new Map<string, Promise<{ rev: string; body: Buffer } | null>>();
+  private waveStats = { requests: 0, hits: 0, misses: 0, bytesOut: 0, hostMs: 0 };
   private audioLive = 0;
+  /** Connections per device since the server started (reconnect count = connections − 1). Bounded by the device list. */
+  private connectCounts = new Map<string, number>();
   private queries = new Map<string, { resolve: (v: { ok: boolean; data?: unknown; error?: string }) => void; timer: ReturnType<typeof setTimeout> }>();
   private pendingAcks = new Map<string, { client: string; id: string; timer: ReturnType<typeof setTimeout> }>();
   private timers: ReturnType<typeof setInterval>[] = [];
@@ -289,6 +314,7 @@ export class RemoteServer {
       clients: [...this.clients.values()].filter((c) => c.hello).map((c) => ({
         id: c.id, deviceId: c.device.id, name: c.device.name, ip: c.ip, rtt: c.rtt, connectedSince: c.connectedAt, layout: c.layout,
         quality: c.rtt === null ? "fair" : c.rtt < 80 ? "good" : c.rtt < 250 ? "fair" : "poor",
+        diag: { processingMedianMs: c.proc.median(), reconnects: Math.max(0, (this.connectCounts.get(c.device.id) ?? 1) - 1), heartbeatAgeMs: Math.max(0, this.now() - c.lastPong), remote: c.diag },
       })),
       devices: this.sessions.records().map((d) => this.publicDevice(d)),
       pairing: ch && url ? { pin: ch.pin, expiresAt: ch.expiresAt, challenge: ch.id, url: `${url}/?c=${ch.id}` } : null,
@@ -364,6 +390,11 @@ export class RemoteServer {
     if (a.op === "offer" && !sourceAllowed(perm, a.source, this.hostInfo.deckCount)) return fail("forbidden", "This device may only listen to the master mix");
     if (a.op === "set" && a.source && !sourceAllowed(perm, a.source, this.hostInfo.deckCount)) return fail("forbidden", "This device may only listen to the master mix");
     if (!this.rendererReady) return fail("failed", "The host app is not ready");
+    if (a.op === "offer") {
+      c.offerTokens = Math.min(OFFER_BURST, c.offerTokens + (t - c.offerAt) / OFFER_REFILL_MS); c.offerAt = t;
+      if (c.offerTokens < 1) return fail("rate", "Too many listen requests. Wait a few seconds and try again.");
+      c.offerTokens -= 1;
+    }
     this.b.toRenderer({ type: "audio", client: c.id, perm, a });
   }
 
@@ -385,7 +416,7 @@ export class RemoteServer {
       case "ack": {
         const c = this.clients.get(m.client);
         this.pendingAcks.delete(`${m.client}:${m.id}`);
-        if (c) this.send(c, { t: "ack", id: m.id, ok: m.ok, reason: m.reason, code: m.code });
+        if (c) { const t0 = c.cmdStart.get(m.id); if (t0 !== undefined) { c.cmdStart.delete(m.id); c.proc.push(this.now() - t0); } this.send(c, { t: "ack", id: m.id, ok: m.ok, reason: m.reason, code: m.code, detail: boundedDetail(m.detail) }); }
         break;
       }
       case "audio": { const c = this.clients.get(m.client); if (c) this.send(c, { t: "audio", a: m.a }); break; }
@@ -398,14 +429,14 @@ export class RemoteServer {
     }
   }
 
-  private query(kind: "search" | "collections", params: unknown, signal?: AbortSignal): Promise<{ ok: boolean; data?: unknown; error?: string }> {
+  private query(kind: "search" | "collections" | "collection" | "track" | "waveform", params: unknown, perms: { events: boolean }, signal?: AbortSignal): Promise<{ ok: boolean; data?: unknown; error?: string }> {
     if (!this.rendererReady) return Promise.resolve({ ok: false, error: "The host app is not ready" });
     const id = `q${this.nextClient++}`;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.queries.delete(id); this.b.toRenderer({ type: "cancel", id }); resolve({ ok: false, error: "timeout" }); }, 8000);
       this.queries.set(id, { resolve, timer });
       signal?.addEventListener("abort", () => { if (this.queries.delete(id)) { clearTimeout(timer); this.b.toRenderer({ type: "cancel", id }); resolve({ ok: false, error: "cancelled" }); } }, { once: true });
-      this.b.toRenderer({ type: "query", id, kind, params });
+      this.b.toRenderer({ type: "query", id, kind, params, perms });
     });
   }
 
@@ -416,6 +447,13 @@ export class RemoteServer {
   private baseHeaders(): Record<string, string> {
     return { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Content-Security-Policy": CSP, "X-Frame-Options": "DENY", "Cross-Origin-Resource-Policy": "same-origin", "Permissions-Policy": "camera=(), microphone=(), geolocation=()" };
   }
+  private rememberWave(key: string, body: Buffer): void {
+    const old = this.waveCache.get(key); if (old) this.waveBytes -= old.length;
+    this.waveCache.delete(key); this.waveCache.set(key, body); this.waveBytes += body.length;
+    // ~32 tracks or 24 MB, whichever comes first (oldest out).
+    while ((this.waveCache.size > 32 || this.waveBytes > 24 * 1024 * 1024) && this.waveCache.size > 1) { const k = this.waveCache.keys().next().value as string; this.waveBytes -= this.waveCache.get(k)!.length; this.waveCache.delete(k); }
+  }
+  waveformStats() { return { ...this.waveStats, cached: this.waveCache.size, cachedBytes: this.waveBytes }; }
   private json(res: http.ServerResponse, code: number, body: unknown, extra: Record<string, string | string[]> = {}): void {
     const data = JSON.stringify(body);
     res.writeHead(code, { ...this.baseHeaders(), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra });
@@ -508,14 +546,63 @@ export class RemoteServer {
       const q = parseSearch(url.searchParams);
       const ac = new AbortController();
       res.on("close", () => { if (!res.writableEnded) ac.abort(); });
-      const r = await this.query("search", q, ac.signal);
+      if (q.collection && !hasCap(caps, "collections.browse") && !/^[A-Za-z0-9_-]{1,64}$/.test(q.collection)) return this.json(res, 403, { error: "Not permitted", code: "forbidden" });
+      if (q.collection && /^[a-z]{1,3}:/.test(q.collection) && !hasCap(caps, "collections.browse")) return this.json(res, 403, { error: "Not permitted", code: "forbidden" });
+      const r = await this.query("search", q, { events: hasCap(caps, "events.view") }, ac.signal);
       if (!r.ok) return this.json(res, r.error === "cancelled" ? 499 : 503, { error: r.error ?? "unavailable" });
       return this.json(res, 200, r.data);
     }
     if (p === "/api/collections" && method === "GET") {
-      if (!hasCap(caps, "library.browse")) return this.json(res, 403, { error: "Not permitted", code: "forbidden" });
-      const r = await this.query("collections", {});
+      if (!hasCap(caps, "collections.browse") && !hasCap(caps, "library.browse")) return this.json(res, 403, { error: "Not permitted", code: "forbidden" });
+      const r = await this.query("collections", {}, { events: hasCap(caps, "events.view") });
       return r.ok ? this.json(res, 200, r.data) : this.json(res, 503, { error: r.error ?? "unavailable" });
+    }
+    let pDecoded = p; try { pDecoded = decodeURIComponent(p); } catch { /* matched below as not found */ }
+    const one = /^\/api\/collections\/([A-Za-z0-9:_.-]{1,220})$/.exec(pDecoded);
+    if (one && method === "GET") {
+      if (!hasCap(caps, "collections.browse")) return this.json(res, 403, { error: "Not permitted", code: "forbidden" });
+      const r = await this.query("collection", { id: one[1] }, { events: hasCap(caps, "events.view") });
+      return r.ok ? this.json(res, 200, r.data) : this.json(res, 503, { error: r.error ?? "unavailable" });
+    }
+    const trk = /^\/api\/track\/([a-z0-9]{8,24})$/.exec(p);
+    if (trk && method === "GET") {
+      if (!hasCap(caps, "library.browse")) return this.json(res, 403, { error: "Not permitted", code: "forbidden" });
+      const r = await this.query("track", { id: trk[1] }, { events: hasCap(caps, "events.view") });
+      return r.ok ? this.json(res, 200, r.data) : this.json(res, 503, { error: r.error ?? "unavailable" });
+    }
+    const wav = /^\/api\/waveform\/([a-z0-9]{8,24})$/.exec(p);
+    if (wav && method === "GET") {
+      if (!hasCap(caps, "view")) return this.json(res, 403, { error: "Not permitted", code: "forbidden" });
+      const want = /^[a-f0-9]{8}$/.test(url.searchParams.get("rev") ?? "") ? url.searchParams.get("rev")! : "";
+      this.waveStats.requests++;
+      const hit = want ? this.waveCache.get(`${wav[1]}:${want}`) : undefined;
+      let got: { rev: string; body: Buffer } | null;
+      if (hit) { this.waveStats.hits++; got = { rev: want, body: hit }; }
+      else {
+        this.waveStats.misses++;
+        const k = wav[1];
+        let pending = this.waveInflight.get(k);
+        if (!pending) {
+          if (this.waveInflight.size >= 6) return this.json(res, 429, { error: "Busy" }, { "Retry-After": "1" });
+          const t0 = this.now();
+          pending = this.query("waveform", { id: k }, { events: false }).then(async (r) => {
+            this.waveStats.hostMs += this.now() - t0;
+            const d = r.data as { rev?: string; b64?: string; gone?: boolean } | undefined;
+            if (!r.ok || !d?.rev || !d.b64 || !/^[a-f0-9]{8}$/.test(d.rev)) return null;
+            const body = await promisify(gzip)(Buffer.from(d.b64, "base64"));
+            this.rememberWave(`${k}:${d.rev}`, body);
+            return { rev: d.rev, body };
+          }).finally(() => this.waveInflight.delete(k));
+          this.waveInflight.set(k, pending);
+        }
+        got = await pending;
+      }
+      if (!got) { res.writeHead(404, { ...this.baseHeaders(), "Cache-Control": "no-store" }); res.end(); return; }
+      this.waveStats.bytesOut += got.body.length;
+      const exact = got.rev === want;
+      res.writeHead(200, { ...this.baseHeaders(), "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Content-Length": String(got.body.length), "X-Wave-Rev": got.rev, "Cache-Control": exact ? "private, max-age=31536000, immutable" : "no-store", Vary: "Accept-Encoding" });
+      res.end(got.body);
+      return;
     }
     const art = /^\/api\/art\/([a-f0-9]{40})$/.exec(p);
     if (art && method === "GET") {
@@ -574,8 +661,10 @@ export class RemoteServer {
 
   private onConnection(ws: WebSocket, device: DeviceRecord, ip: string): void {
     const id = `c${this.nextClient++}`;
-    const c: Client = { id, ws, device, caps: effectiveCaps(device), gate: new CommandGate({ now: this.now }), ip, rtt: null, lastPong: this.now(), pingSent: 0, connectedAt: this.now(), hello: false, lastRev: 0, dropped: 0, audioMsgs: 0, audioWindow: 0 };
+    const c: Client = { id, ws, device, caps: effectiveCaps(device), gate: new CommandGate({ now: this.now }), ip, rtt: null, lastPong: this.now(), pingSent: 0, connectedAt: this.now(), hello: false, lastRev: 0, dropped: 0, audioMsgs: 0, audioWindow: 0, offerTokens: OFFER_BURST, offerAt: this.now(), diag: null, diagAt: 0, proc: new Rolling(30), cmdStart: new Map() };
     this.clients.set(id, c);
+    const seen = this.connectCounts.get(device.id) ?? 0;
+    this.connectCounts.set(device.id, seen + 1);
     this.sessions.touch(device.id, ip);
     ws.on("message", (data, isBinary) => { if (isBinary) return this.dropClient(c, "binary frames are not supported", 1003); this.onMessage(c, data.toString("utf8")); });
     ws.on("pong", () => { const t = this.now(); c.rtt = c.pingSent ? Math.max(0, t - c.pingSent) : c.rtt; c.lastPong = t; });
@@ -664,6 +753,7 @@ export class RemoteServer {
       }
       case "resync": this.sendFull(c); return;
       case "audio": return this.onAudio(c, msg.a);
+      case "diag": { const t = this.now(); if (c.hello && t - c.diagAt >= 1500) { c.diagAt = t; c.diag = msg.d; this.changed(); } return; }
       case "cmd": return this.onCommand(c, msg);
     }
   }
@@ -676,14 +766,24 @@ export class RemoteServer {
     const need = commandCap(msg.c, this.hostInfo.deckCount);
     if (!need) return reject("unknown", "That control is not available remotely");
     if (!hasCap(c.caps, need.cap) || (need.cap === "master" && this.settings.protectMaster)) return reject("forbidden", need.cap === "master" && this.settings.protectMaster ? "Master level is protected by the host" : "This device is not allowed to do that");
-    const control = msg.c.k === "bus" ? msg.c.a : msg.c.k === "load" ? `load${msg.c.deck}` : `autodj.${msg.c.a}`;
+    const control = msg.c.k === "bus" ? msg.c.a : msg.c.k === "load" ? `load${msg.c.deck}` : msg.c.k === "scratch" ? `scratch${msg.c.deck}` : `autodj.${msg.c.a}`;
     const g = c.gate.check(msg, control, need.absolute);
     if (!g.ok) return reject(g.code, g.reason);
     if (need.confirm && this.settings.confirmHighImpact && !(msg.c as { confirm?: boolean }).confirm) return reject("confirm", "Confirmation required");
     const key = `${c.id}:${msg.id}`;
     this.pendingAcks.set(key, { client: c.id, id: msg.id, timer: setTimeout(() => { this.pendingAcks.delete(key); this.send(c, { t: "ack", id: msg.id, ok: false, reason: "The host did not respond", code: "unavailable" }); }, 4000) });
+    if (c.cmdStart.size >= 64) c.cmdStart.clear(); // bounded even if the renderer never answers
+    c.cmdStart.set(msg.id, this.now());
     this.b.toRenderer({ type: "cmd", client: c.id, id: msg.id, caps: c.caps, settings: { protectMaster: this.settings.protectMaster }, cmd: msg.c });
   }
+}
+
+/** A batch result from the renderer, re-bounded here before it reaches a phone. */
+function boundedDetail(d: unknown): AckDetail | undefined {
+  if (!d || typeof d !== "object") return undefined;
+  const x = d as Partial<AckDetail>;
+  if (!Number.isInteger(x.added) || !Array.isArray(x.rejected)) return undefined;
+  return { added: Math.max(0, Math.min(1000, x.added as number)), queueLength: Number.isInteger(x.queueLength) ? x.queueLength : undefined, rejected: x.rejected.slice(0, 50).map((r) => ({ id: String(r?.id ?? "").slice(0, 24), reason: String(r?.reason ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, 100) })) };
 }
 
 /** Query string → typed, bounded library query (never trusts the caller). */
@@ -696,6 +796,10 @@ export function parseSearch(sp: URLSearchParams): LibraryQuery {
     bpmMin: n("bpmMin"), bpmMax: n("bpmMax"), yearMin: n("yearMin"), yearMax: n("yearMax"), energyMin: n("energyMin"),
     sort: sort === "title" || sort === "artist" || sort === "bpm" || sort === "added" || sort === "year" ? sort : undefined,
     dir: sp.get("dir") === "desc" ? "desc" : "asc",
+    energyMax: n("energyMax"), ratingMin: n("ratingMin"), tag: sp.get("tag") && /^[A-Za-z0-9_-]{1,64}$/.test(sp.get("tag")!) ? sp.get("tag")! : undefined,
+    family: ["approved", "unsuitable", "unreviewed"].includes(sp.get("family") ?? "") ? (sp.get("family") as LibraryQuery["family"]) : undefined,
+    content: ["clean", "explicit", "unverified"].includes(sp.get("content") ?? "") ? (sp.get("content") as LibraryQuery["content"]) : undefined,
+    analysis: ["analysed", "unanalysed"].includes(sp.get("analysis") ?? "") ? (sp.get("analysis") as LibraryQuery["analysis"]) : undefined,
     offset: Math.max(0, Math.min(1_000_000, Math.floor(n("offset") ?? 0))),
     limit: Math.max(1, Math.min(50, Math.floor(n("limit") ?? 30))),
   };

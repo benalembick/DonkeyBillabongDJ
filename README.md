@@ -112,3 +112,11 @@ DDJ-SB MIDI layout information comes from the [Mixxx](https://mixxx.org) DDJ-SB 
 Control decks, mixer, library and Auto DJ from a phone on the same network: Settings → Remote Access. Off by default, local only, plain HTTP. See [docs/architecture/REMOTE_COMPANION.md](docs/architecture/REMOTE_COMPANION.md) and [docs/user-guides/remote-access.md](docs/user-guides/remote-access.md).
 
 Remote Audio Output (0.1.62): with streaming enabled and a device permitted, a phone can listen to the master mix, the headphone/CUE mix or a single deck as a live Opus/WebRTC stream, with Host only / Remote only / Host + remote output modes. Off by default; the audio is encrypted but pairing is plain HTTP. See `docs/user-guides/remote-access.md` and `docs/architecture/REMOTE_COMPANION.md` §12.
+
+Remote R2.1 (0.1.63): diagnostics, capability detection and mobile validation tooling; see `docs/architecture/REMOTE_PHASE_R2_1_IMPLEMENTATION.md`. Physical iPhone testing is outstanding and macOS is not claimed.
+
+Remote R3A (0.1.66): live scrolling and overview waveforms, dual/four-deck visual mixing and an Auto DJ waveform monitor on the phone; see `docs/architecture/REMOTE_PHASE_R3A_IMPLEMENTATION.md`.
+
+Remote R2.3 (0.1.65): browse playlists, folders, crates, smart crates, saved searches and blends from the phone, with bulk queueing; see `docs/architecture/REMOTE_PHASE_R2_3_IMPLEMENTATION.md`.
+
+Remote R2.2 (0.1.64): responsive phone/tablet/desktop layouts, persistent now-playing bar and a redesigned phone mixer; see `docs/architecture/REMOTE_PHASE_R2_2_IMPLEMENTATION.md`.

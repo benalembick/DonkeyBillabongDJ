@@ -265,6 +265,17 @@ describe("server: listening permission is separate from control permission", () 
     expect(audioMsgs().length).toBeLessThanOrEqual(30);
     p.close();
   });
+  it("limits how fast one device can start listen sessions (each builds a WebRTC connection on the host)", async () => {
+    const { cookie, id } = await pair("assistant");
+    server.setDevice(id, { audio: "all" });
+    server.configure({ audio: { ...DEFAULT_AUDIO_SETTINGS, enabled: true } });
+    const p = await Phone.open(cookie);
+    toRenderer.length = 0;
+    for (let i = 0; i < 12; i++) p.ws.send(JSON.stringify({ t: "audio", a: { op: "offer", sdp: OFFER, source: "master", quality: "low" } }));
+    await until(() => p.audio().filter((a) => a.op === "error" && a.code === "rate").length >= 8);
+    expect(audioMsgs().filter((m) => m.a.op === "offer")).toHaveLength(4);
+    p.close();
+  });
   it("turning streaming off tells every phone and the renderer; remote-only mute reflects the listener count", async () => {
     const { cookie, id } = await pair("assistant");
     server.setDevice(id, { audio: "all" });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CollectionSummary, RemoteTrack } from "../protocol";
+import { AutoMonitor } from "./Waveform";
 import { Art, Toast, fmtTime, useCan, useClient, useRemote, useToast } from "./ui";
 
 export function AutoDj() {
@@ -13,7 +14,7 @@ export function AutoDj() {
   const [confirmStop, setConfirmStop] = useState(false);
   const a = s.remote?.autodj;
   const canBrowse = s.caps.includes("library.browse");
-  useEffect(() => { if (canBrowse && canCtl) void c.collections().then((l) => { setCols(l); setPl((p) => p || l[0]?.id || ""); }).catch(() => undefined); }, [c, canBrowse, canCtl]);
+  useEffect(() => { if (canBrowse && canCtl) void c.collectionList().then((l) => { const pls = l.items.filter((x) => x.kind === "playlist").map((x) => ({ id: x.id.replace(/^pl:/, ""), kind: "playlist" as const, name: x.name, count: x.count ?? 0 })); setCols(pls); setPl((p) => p || pls[0]?.id || ""); }).catch(() => undefined); }, [c, canBrowse, canCtl]);
   useEffect(() => { if (!confirmStop) return; const t = setTimeout(() => setConfirmStop(false), 4000); return () => clearTimeout(t); }, [confirmStop]);
   if (!a || !s.remote) return <div className="empty-state">Waiting for the DJ computer…</div>;
   if (!canView) return <div className="empty-state">This device cannot view Auto DJ.</div>;
@@ -63,6 +64,8 @@ export function AutoDj() {
         </div>
       )}
       {!transitioning && a.plan && <div className="muted small">Planned: {a.plan.kind}{a.plan.seconds ? ` over ${Math.round(a.plan.seconds)} s` : ""}{a.preparing ? " · loading next track…" : nextTrack ? " · ready" : ""}</div>}
+
+      {on && <AutoMonitor />}
 
       <div className="adj-ctl">
         {!on && a.current && <button className="primary" disabled={!canCtl} onClick={() => void run(c.autodj("restart"))}>Restart</button>}

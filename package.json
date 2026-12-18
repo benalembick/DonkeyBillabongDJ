@@ -1,7 +1,7 @@
 {
   "name": "donkey-billabong-dj",
   "productName": "Donkey Billabong DJ",
-  "version": "0.1.62",
+  "version": "0.1.66",
   "private": true,
   "description": "Cross-platform two- and four-deck DJ application with first-class hardware controller support.",
   "author": "Ben Alembick",
@@ -22,7 +22,15 @@
     "test:watch": "vitest",
     "test:perf": "vitest run --project serial",
     "docs:test-matrix": "node scripts/generate-test-matrix.mjs",
-    "smoke": "npm run build && cross-env DBDJ_SMOKE_TEST=1 node scripts/run-electron.mjs"
+    "docs:remote-checklist": "node scripts/generate-remote-checklist.mjs",
+    "test:remote-browsers": "node scripts/remote-e2e/browser-matrix.mjs",
+    "test:remote-resilience": "node scripts/remote-e2e/resilience.mjs",
+    "test:remote-audio": "node scripts/remote-e2e/audio-regression.mjs",
+    "smoke": "npm run build && cross-env DBDJ_SMOKE_TEST=1 node scripts/run-electron.mjs",
+    "test:remote-layouts": "node scripts/remote-e2e/layout-matrix.mjs",
+    "test:remote-collections": "node scripts/remote-e2e/collections.mjs",
+    "test:remote-waves": "node scripts/remote-e2e/waveforms.mjs",
+    "test:remote-performance": "node scripts/remote-e2e/performance.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.9",
@@ -52,6 +60,7 @@
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "midi-file": "^1.2.4",
+    "playwright": "^1.66.0",
     "typescript": "^7.0.2",
     "unzipper": "^0.12.5",
     "vite": "^8.3.1",

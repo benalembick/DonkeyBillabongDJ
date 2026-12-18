@@ -1,0 +1,31 @@
+{
+  "waveformBytesOnWire": 2194,
+  "waveformBytesDecoded": 15088,
+  "waveformFetchMs": 3,
+  "visualErrMedianMs": 7.4,
+  "visualErrMaxMs": 30,
+  "playhead": {
+    "ticksPer5s": 106,
+    "correctionsPer5s": 106,
+    "snapsPer5s": 0,
+    "errMedianMs": 0,
+    "errP95Ms": 0,
+    "errMaxMs": 227
+  },
+  "renderFps": 30,
+  "drawMs": 8.71,
+  "renderMode": "full",
+  "heapMB": 10,
+  "audioDelayMs": 898,
+  "server": {
+    "requests": 17,
+    "hits": 13,
+    "misses": 4,
+    "bytesOut": 46273,
+    "hostMs": 16,
+    "cached": 4,
+    "cachedBytes": 13547
+  },
+  "hostCpuPercentWholeApp": 8.7,
+  "webkitFps": 22
+}

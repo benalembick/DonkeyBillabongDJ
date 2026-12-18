@@ -15,9 +15,11 @@ export const isAudioPerm = (s: unknown): s is AudioPerm => s === "off" || s === 
 
 export type AudioMode = "host" | "remote" | "both";
 export const AUDIO_MODES: { id: AudioMode; label: string; hint: string }[] = [
-  { id: "host", label: "Host only", hint: "Sound plays from this computer. Phones are controllers (and optional headphone monitors)." },
-  { id: "remote", label: "Remote only", hint: "This computer's speakers are muted while at least one remote listener is connected." },
-  { id: "both", label: "Host + remote", hint: "Sound plays here and on remote listeners at the same time (not sample-synchronised)." },
+  // These labels describe the HOST SPEAKERS only. Whether a phone can listen at all is the separate "streaming" switch,
+  // and what each phone hears (master, CUE mix, a deck) is chosen per phone.
+  { id: "host", label: "Host only", hint: "This computer's speakers play the music (default). Phones can still listen privately, for example to monitor CUE, when streaming is on and the device is allowed." },
+  { id: "remote", label: "Remote only", hint: "This computer's speakers are muted while at least one phone is really receiving the stream. The stream itself is never muted." },
+  { id: "both", label: "Host + remote", hint: "This computer's speakers play, and phones hear the same mix at the same time (not sample-synchronised)." },
 ];
 export type AudioFallback = "host" | "muted";
 export type AudioQuality = "low" | "balanced" | "high";

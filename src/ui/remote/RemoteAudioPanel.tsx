@@ -29,11 +29,13 @@ export function RemoteAudioPanel({ st, bridge }: { st: RemoteStatusDto; bridge: 
       <h4>Remote Audio Output</h4>
       <p className="hint">Listen to the mix — or just the headphone / CUE mix — on a phone, tablet or laptop. The audio is the engine's own output, sent as a live Opus stream; no music files are transferred. Off by default; each device needs its own listening permission.</p>
       {!view.supported && <p className="hint warn">This build cannot create audio streams.</p>}
+      <h5 className="remote-sub">1 · Streaming: can phones listen at all?</h5>
       <label className="remote-check"><input type="checkbox" checked={a.enabled} disabled={!view.supported} onChange={(e) => set({ enabled: e.target.checked })} /> Enable remote audio streaming</label>
+      <p className="hint">Independent of the output mode below. With this off nothing is tapped or encoded, and no phone can listen whatever the mode says.</p>
       {!st.running && a.enabled && <p className="hint warn">Remote Access is off, so nothing can listen yet.</p>}
 
       <fieldset className="remote-audio-modes" disabled={!a.enabled}>
-        <legend>Output mode</legend>
+        <legend>2 · Host speaker output: what this computer plays</legend>
         {AUDIO_MODES.map((m) => (
           <label key={m.id} className="remote-check" title={m.hint}>
             <input type="radio" name="remote-audio-mode" checked={a.mode === m.id} onChange={() => set({ mode: m.id as AudioMode })} /> <b>{m.label}</b> <span className="hint">{m.hint}</span>
@@ -62,7 +64,8 @@ export function RemoteAudioPanel({ st, bridge }: { st: RemoteStatusDto; bridge: 
         </label>
       </div>
 
-      <h4>Listening now ({view.listeners.length})</h4>
+      <h4>3 · Listening now ({view.listeners.length})</h4>
+      <p className="hint">Each phone chooses what it monitors (master mix, headphone/CUE mix, or one deck) separately from the host speakers above. You can also change it here.</p>
       {view.listeners.length === 0 ? <p className="hint">No device is listening.</p> : view.listeners.map((l) => (
         <div key={l.client} className="remote-listener">
           <div className="rl-head">
@@ -100,8 +103,8 @@ export function AudioOutputSwitch() {
   if (!st || !bridge || !st.settings.audio.enabled || !st.running) return null;
   const a = st.settings.audio;
   return (
-    <div className="audio-out-switch" role="group" aria-label="Audio output mode">
-      <span className="aos-label" title="Where the sound plays">OUT</span>
+    <div className="audio-out-switch" role="group" aria-label="Host speaker output mode">
+      <span className="aos-label" title="Host speaker output. Phones can still monitor separately when streaming is on.">OUT</span>
       {AUDIO_MODES.map((m) => (
         <button key={m.id} className={a.mode === m.id ? "active" : ""} title={`${m.label}: ${m.hint}`} aria-pressed={a.mode === m.id} onClick={() => void bridge.configure({ audio: { ...a, mode: m.id } })}>
           {m.id === "host" ? "HOST" : m.id === "remote" ? "REMOTE" : "BOTH"}

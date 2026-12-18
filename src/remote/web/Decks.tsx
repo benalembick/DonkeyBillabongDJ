@@ -1,46 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { RemoteDeck } from "../protocol";
-import { Art, HoldButton, Slider, fmtTime, useCan, useClient, useFrame, useRemote, useViewport } from "./ui";
+import { Art, HoldButton, Slider, fmtTime, useCan, useClient, useLayoutMode, usePrefs, useRemote, useViewport } from "./ui";
+import { decksShown } from "./layout";
+import { EmptyState } from "./LibraryParts";
+import { WaveformSlot, WaveformStack } from "./Waveform";
+import { PerformanceView } from "./Performance";
 
 const deckVar = (i: number) => `var(--deck-${"abcd"[i] ?? "a"})`;
 
+/** Playback state in words AND a glyph/shape, never colour alone. */
 function statusOf(d: RemoteDeck): { text: string; cls: string } {
-  if (d.status === "empty") return { text: "EMPTY", cls: "empty" };
-  if (d.status === "loading") return { text: d.loadProgress != null ? `LOADING ${Math.round(d.loadProgress * 100)}%` : "LOADING", cls: "loading" };
-  if (d.status === "error") return { text: "ERROR", cls: "error" };
-  if (d.playing) return { text: d.audible ? "PLAYING · ON AIR" : "PLAYING", cls: d.audible ? "air" : "playing" };
-  if (d.previewing) return { text: "CUE", cls: "cued" };
-  return { text: "PAUSED", cls: "paused" };
+  if (d.status === "empty") return { text: "∅ EMPTY", cls: "empty" };
+  if (d.status === "loading") return { text: d.loadProgress != null ? `⏳ LOADING ${Math.round(d.loadProgress * 100)}%` : "⏳ LOADING", cls: "loading" };
+  if (d.status === "error") return { text: "⚠ ERROR", cls: "error" };
+  if (d.playing) return { text: d.audible ? "◉ ON AIR" : "▶ PLAYING", cls: d.audible ? "air" : "playing" };
+  if (d.previewing) return { text: "◌ CUE", cls: "cued" };
+  return { text: "❚❚ PAUSED", cls: "paused" };
 }
 
-/** Playhead + progress, re-rendered per frame in isolation so the rest of the deck stays still. */
-function Progress({ d }: { d: RemoteDeck }) {
-  const c = useClient();
-  const can = useCan("decks");
-  const bar = useRef<HTMLDivElement>(null);
-  const time = useRef<HTMLSpanElement>(null);
-  const rem = useRef<HTMLSpanElement>(null);
-  const [scrub, setScrub] = useState<number | null>(null);
-  useFrame(() => {
-    const pos = scrub !== null ? scrub * d.duration : Math.min(d.duration, c.position(d.index));
-    if (bar.current) bar.current.style.setProperty("--p", String(d.duration ? pos / d.duration : 0));
-    if (time.current) time.current.textContent = fmtTime(pos);
-    if (rem.current) rem.current.textContent = `-${fmtTime(Math.max(0, d.duration - pos))}`;
-  });
-  const frac = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
-  const disabled = !can || d.status !== "ready";
-  return (
-    <div className="progress">
-      <div ref={bar} className={`bar ${disabled ? "off" : ""}`} role="slider" aria-label={`Seek deck ${d.letter}`} aria-valuemin={0} aria-valuemax={100}
-        onPointerDown={(e) => { if (disabled) return; e.currentTarget.setPointerCapture(e.pointerId); setScrub(frac(e)); }}
-        onPointerMove={(e) => { if (scrub !== null) setScrub(frac(e)); }}
-        onPointerUp={(e) => { if (scrub === null) return; const f = frac(e); setScrub(null); void c.bus(`deck${d.index + 1}.seek`, f); }}
-        onPointerCancel={() => setScrub(null)}>
-        <div className="done" /><div className="head" />
-      </div>
-      <div className="times"><span ref={time}>0:00</span><span className="muted">{fmtTime(d.duration)}</span><span ref={rem}>-0:00</span></div>
-    </div>
-  );
+/** True while Auto DJ is running and this is the deck it is playing from. */
+function useAutoOwned(index: number): boolean {
+  const a = useRemote().remote?.autodj;
+  return !!a && a.status !== "OFF" && a.deck === index;
 }
 
 export function HotCues({ d }: { d: RemoteDeck }) {
@@ -72,12 +53,13 @@ export function HotCues({ d }: { d: RemoteDeck }) {
   );
 }
 
-export function DeckCard({ d, compact }: { d: RemoteDeck; compact?: boolean }) {
+export function DeckCard({ d, compact, wave = "slot", full = false }: { d: RemoteDeck; compact?: boolean; wave?: "slot" | "none"; /** Single-deck layout: live waveform + overview + controls (R3A). */ full?: boolean }) {
   const c = useClient();
   const { remote } = useRemote();
   const can = useCan("decks");
   const [ejecting, setEjecting] = useState(false);
   const st = statusOf(d);
+  const auto = useAutoOwned(d.index);
   const t = d.track;
   const loaded = d.status === "ready";
   const tempoPct = (d.rate - 1) * 100;
@@ -86,17 +68,18 @@ export function DeckCard({ d, compact }: { d: RemoteDeck; compact?: boolean }) {
   useEffect(() => { if (!ejecting) return; const x = setTimeout(() => setEjecting(false), 4000); return () => clearTimeout(x); }, [ejecting]);
   const gridWarn = t && (d.grid === "unreliable" || d.grid === "none");
   return (
-    <section className={`deck ${compact ? "compact" : ""}`} style={{ "--deck": deckVar(d.index) } as React.CSSProperties} aria-label={`Deck ${d.letter}`}>
+    <section className={`deck ${compact ? "compact" : ""} ${d.audible && d.playing ? "onair" : ""} st-${st.cls}`} data-state={st.cls} style={{ "--deck": deckVar(d.index) } as React.CSSProperties} aria-label={`Deck ${d.letter}`}>
       <header>
         <span className="letter" data-deck={d.letter}>{d.letter}</span>
         <span className={`chip ${st.cls}`}>{st.text}</span>
+        {auto && <span className="chip tag">⟳ AUTO DJ</span>}
         {d.sync && <span className="chip tag">SYNC</span>}
         {d.master && <span className="chip tag">MASTER</span>}
         {d.loop && <span className="chip tag">LOOP</span>}
         {d.keylock && <span className="chip tag">KEY LOCK</span>}
       </header>
       <div className="meta">
-        <Art id={t?.art ?? null} size={compact ? 52 : 72} label={d.letter} />
+        <Art id={t?.art ?? null} size={compact ? 44 : 56} label={d.letter} />
         <div className="titles">
           <div className="title" title={t?.title}>{t ? t.title : d.status === "loading" ? "Loading…" : "No track loaded"}</div>
           <div className="artist">{t ? t.artist || "Unknown artist" : "Load a track from the Library"}</div>
@@ -104,13 +87,12 @@ export function DeckCard({ d, compact }: { d: RemoteDeck; compact?: boolean }) {
         </div>
       </div>
       <div className="stats">
-        <div><small>BPM</small><b>{d.bpm ? d.bpm.toFixed(1) : "—"}</b></div>
-        <div><small>ORIG</small><b className="muted">{d.originalBpm ? d.originalBpm.toFixed(1) : "—"}</b></div>
+        <div><small>BPM</small><b>{d.bpm ? d.bpm.toFixed(1) : "—"}</b>{d.originalBpm ? <small className="orig">orig {d.originalBpm.toFixed(1)}</small> : null}</div>
         <div><small>KEY</small><b>{t?.camelot ?? t?.key ?? "—"}</b></div>
         <div><small>TEMPO</small><b>{loaded ? `${tempoPct >= 0 ? "+" : ""}${tempoPct.toFixed(1)}%` : "—"}</b></div>
         <div title={d.grid}><small>GRID</small><b className={gridWarn ? "warn" : "ok"}>{!t ? "—" : d.grid === "analysed" || d.grid === "manual" ? "✓" : d.grid === "unreliable" ? "⚠" : "?"}</b></div>
       </div>
-      <Progress d={d} />
+      {wave === "slot" && <WaveformSlot d={d} kind="overview" full={full && !compact} />}
       <div className="transport">
         <HoldButton action={`deck${d.index + 1}.cue`} className="big cue-btn" disabled={!can || !loaded}>CUE</HoldButton>
         <button className={`big play ${d.playing ? "on" : ""}`} disabled={!can || !loaded} onClick={() => act("play")} aria-label={d.playing ? "Pause" : "Play"}>{d.playing ? "❚❚" : "▶"}</button>
@@ -125,7 +107,7 @@ export function DeckCard({ d, compact }: { d: RemoteDeck; compact?: boolean }) {
         <button className={`ghost small ${d.keylock ? "on" : ""}`} disabled={!can || !loaded} onClick={() => act("keylock")}>Key lock</button>
       </div>
       <HotCues d={d} />
-      <div className="eject">
+      <div className="eject" data-eject>
         {ejecting
           ? <><span className="small">{d.playing ? (d.audible ? "This deck is ON AIR. Unload it?" : "Unload the playing deck?") : "Unload this track?"}</span>
               <button className="danger small" onClick={() => { void c.command({ k: "bus", a: `deck${d.index + 1}.eject`, v: 1, confirm: true }); setEjecting(false); }}>Unload</button>
@@ -136,34 +118,49 @@ export function DeckCard({ d, compact }: { d: RemoteDeck; compact?: boolean }) {
   );
 }
 
-/** Compact one-line summary used for quick deck switching on small screens. */
+/** Quick deck switch: letter shape + state glyph + title, with the selected deck marked by a tick and a heavier border. */
 function DeckChip({ d, active, onPick }: { d: RemoteDeck; active: boolean; onPick: () => void }) {
   const st = statusOf(d);
+  const auto = useAutoOwned(d.index);
   return (
-    <button className={`deckchip ${active ? "active" : ""} ${st.cls}`} style={{ "--deck": deckVar(d.index) } as React.CSSProperties} onClick={onPick} aria-pressed={active} aria-label={`Deck ${d.letter}: ${d.track?.title ?? "empty"}, ${st.text}`}>
+    <button className={`deckchip ${active ? "active" : ""} ${st.cls}`} style={{ "--deck": deckVar(d.index) } as React.CSSProperties} onClick={onPick} aria-pressed={active}
+      aria-label={`Deck ${d.letter}: ${d.track?.title ?? "empty"}, ${st.text.replace(/^\S+\s/, "")}${auto ? ", Auto DJ" : ""}${active ? ", selected" : ""}`}>
       <span className="letter" data-deck={d.letter}>{d.letter}</span>
-      <span className="ct"><b>{d.track?.title ?? "Empty"}</b><small>{st.text}</small></span>
+      <span className="ct"><b>{d.track?.title ?? "Empty"}</b><small>{active ? "✓ " : ""}{st.text}{auto ? " · ⟳" : ""}</small></span>
     </button>
   );
 }
 
 export function Decks() {
   const s = useRemote();
-  const c = useClient();
   const vp = useViewport();
-  const [picked, setPicked] = useState(0);
+  const mode = useLayoutMode();
+  const [prefs, setPrefs] = usePrefs();
   const decks = s.remote?.decks ?? [];
-  const layout = c.layout;
-  // Auto layout: 1 deck on phones held upright, 2 on wide screens, 4 on very wide ones when the host runs 4 decks.
-  const auto = vp.w >= 1280 && decks.length >= 4 ? 4 : vp.w >= 640 && !(vp.portrait && vp.w < 700) ? Math.min(2, decks.length) : 1;
-  const n = layout === "single" ? 1 : layout === "dual" ? Math.min(2, decks.length) : layout === "four" ? decks.length : auto;
-  const idx = Math.min(picked, Math.max(0, decks.length - 1));
-  const shown = useMemo(() => (n === 1 ? decks.slice(idx, idx + 1) : n >= decks.length ? decks : [...decks.slice(0, n)]), [n, decks, idx]);
-  if (!decks.length) return <div className="empty-state">Waiting for the DJ computer…</div>;
+  const n = decksShown(mode, prefs.layout, decks.length, vp.w);
+  const idx = Math.min(prefs.deck, Math.max(0, decks.length - 1));
+  const shown = useMemo(() => {
+    if (n <= 1) return decks.slice(idx, idx + 1);
+    if (n >= decks.length) return decks;
+    const page = Math.floor(idx / n) * n; // two of four: the pair that contains the selected deck
+    return decks.slice(page, page + n);
+  }, [n, decks, idx]);
+  if (!decks.length) return <EmptyState title="Waiting for the DJ computer…" />;
+  const stacked = shown.length > 1 && prefs.waveform;
+  // Performance layout (the default): a DJ-controller view for a pair of decks, in landscape or portrait. One deck (or the Standard layout) uses the normal cards.
+  if (prefs.layout === "performance" && shown.length === 2) {
+    return (
+      <div className="decks perf" data-layout-decks="performance">
+        {decks.length > 2 && <div className="deckbar" role="group" aria-label="Choose deck pair">{decks.map((d) => <DeckChip key={d.index} d={d} active={shown.some((x) => x.index === d.index)} onPick={() => setPrefs({ deck: d.index })} />)}</div>}
+        <PerformanceView decks={shown} portrait={vp.w <= vp.h} />
+      </div>
+    );
+  }
   return (
-    <div className={`decks n${shown.length}`}>
-      {(n === 1 || decks.length > shown.length) && <div className="deckbar">{decks.map((d) => <DeckChip key={d.index} d={d} active={d.index === idx} onPick={() => setPicked(d.index)} />)}</div>}
-      <div className="deckgrid">{shown.map((d) => <DeckCard key={d.index} d={d} compact={shown.length > 2 || (vp.phoneLandscape && shown.length > 1)} />)}</div>
+    <div className={`decks n${shown.length}`} data-layout-decks={shown.length}>
+      {(n === 1 || decks.length > shown.length) && <div className="deckbar" role="group" aria-label="Choose deck">{decks.map((d) => <DeckChip key={d.index} d={d} active={shown.some((x) => x.index === d.index)} onPick={() => setPrefs({ deck: d.index })} />)}</div>}
+      {stacked && <WaveformStack decks={shown} />}
+      <div className="deckgrid">{shown.map((d) => <DeckCard key={d.index} d={d} wave={stacked ? "none" : "slot"} full={shown.length === 1} compact={shown.length > 2 || (mode === "phone-landscape" && shown.length > 1) || prefs.density === "compact"} />)}</div>
       {shown.length > 1 && shown.length < 4 && <MiniMixer />}
     </div>
   );

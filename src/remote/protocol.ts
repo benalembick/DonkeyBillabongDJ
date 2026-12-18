@@ -22,6 +22,8 @@ export const CAPABILITIES = [
   "mixer", // channel / master / crossfader / cue
   "master", // master level specifically (can be withheld from "mixer")
   "library.browse", // search + artwork
+  "collections.browse", // playlists, crates, smart crates, folders, saved searches, blends (read-only)
+  "events.view", // prepared sets and event/stage candidate pools (read-only; may reveal restricted event plans)
   "library.load", // load a track to a deck
   "queue", // add to the Auto DJ queue
   "autodj.view",
@@ -33,9 +35,9 @@ export interface PermissionProfile { id: string; label: string; description: str
 
 /** Guest / Lighting / Event profiles arrive in later phases (R4–R6); only what the host can enforce today is offered. */
 export const PROFILES: readonly PermissionProfile[] = [
-  { id: "full", label: "Full DJ", description: "Decks, mixer, library and Auto DJ", caps: ["view", "decks", "mixer", "master", "library.browse", "library.load", "queue", "autodj.view", "autodj.control"] },
-  { id: "assistant", label: "DJ Assistant", description: "Browse the library and queue tracks; no deck or mixer control", caps: ["view", "library.browse", "queue", "autodj.view"] },
-  { id: "autodj", label: "Auto DJ Supervisor", description: "Monitor and manage Auto DJ", caps: ["view", "library.browse", "queue", "autodj.view", "autodj.control"] },
+  { id: "full", label: "Full DJ", description: "Decks, mixer, library and Auto DJ", caps: ["view", "decks", "mixer", "master", "library.browse", "collections.browse", "events.view", "library.load", "queue", "autodj.view", "autodj.control"] },
+  { id: "assistant", label: "DJ Assistant", description: "Browse the library and queue tracks; no deck or mixer control", caps: ["view", "library.browse", "collections.browse", "queue", "autodj.view"] },
+  { id: "autodj", label: "Auto DJ Supervisor", description: "Monitor and manage Auto DJ", caps: ["view", "library.browse", "collections.browse", "queue", "autodj.view", "autodj.control"] },
   { id: "readonly", label: "Read Only", description: "Watch decks, mixer and Auto DJ only", caps: ["view", "autodj.view"] },
 ];
 export const DEFAULT_PROFILE = "full";
@@ -83,7 +85,7 @@ export function busRule(action: string, deckCount: number): BusRule | null {
   return null;
 }
 
-export const AUTODJ_ACTIONS = ["start", "restart", "pause", "resume", "stop", "skip", "queue.add", "queue.remove", "queue.move", "queue.playNext"] as const;
+export const AUTODJ_ACTIONS = ["start", "restart", "pause", "resume", "stop", "skip", "queue.add", "queue.addMany", "queue.remove", "queue.move", "queue.playNext"] as const;
 export type AutoDjAction = (typeof AUTODJ_ACTIONS)[number];
 export const LOAD_CAP: Capability = "library.load";
 
@@ -91,18 +93,24 @@ export const LOAD_CAP: Capability = "library.load";
 
 /** Client → host (WebSocket, JSON). */
 import { parseAudioMsg, type AudioClientMsg, type AudioServerMsg } from "./audio";
+import { parseDiag, type ClientDiag } from "./diag";
 
 export type ClientMsg =
   | { t: "hello"; v: number; now: number; layout?: string }
   | { t: "ping"; n: number; now: number }
   | { t: "resync" }
   | { t: "audio"; a: AudioClientMsg }
+  | { t: "diag"; d: ClientDiag }
   | { t: "cmd"; id: string; seq: number; ts: number; c: RemoteCommand };
 
+/** Largest single scratch movement accepted in one message (track seconds); the phone sends many small ones. */
+export const SCRATCH_MAX_STEP_S = 2;
 export type RemoteCommand =
   | { k: "bus"; a: string; v: number; confirm?: boolean }
   | { k: "load"; deck: number; track: string; confirm?: boolean }
-  | { k: "autodj"; a: AutoDjAction; playlist?: string; track?: string; index?: number; to?: number; expect?: string; confirm?: boolean };
+  /** On-screen scratch (R3A): the phone drags the live waveform. `s` = track seconds moved since the last message (negative = backwards). The host owns the scratch session and always ends it. */
+  | { k: "scratch"; deck: number; p: "begin" | "move" | "end"; s?: number }
+  | { k: "autodj"; a: AutoDjAction; playlist?: string; track?: string; tracks?: string[]; next?: boolean; index?: number; to?: number; expect?: string; confirm?: boolean };
 
 /** Host → client. */
 export type ServerMsg =
@@ -111,10 +119,18 @@ export type ServerMsg =
   | { t: "patch"; rev: number; base: number; patch: Partial<RemoteState> }
   | { t: "tick"; rev: number; at: number; decks: DeckTick[]; levels: number[]; master: number; xf: number }
   | { t: "pong"; n: number; now: number; serverTime: number }
-  | { t: "ack"; id: string; ok: boolean; reason?: string; code?: RejectCode }
+  | { t: "ack"; id: string; ok: boolean; reason?: string; code?: RejectCode; detail?: AckDetail }
   | { t: "locked"; locked: boolean }
   | { t: "audio"; a: AudioServerMsg }
   | { t: "bye"; reason: string };
+
+/** Batch results: what was queued and what was not, with a reason per rejected track. */
+export interface AckDetail { added: number; rejected: { id: string; reason: string }[]; queueLength?: number }
+export const MAX_QUEUE_BATCH = 50;
+/** Larger batches need confirm:true. */
+export const QUEUE_CONFIRM_OVER = 10;
+/** The remote refuses to grow the Auto DJ queue past this (flood guard). */
+export const MAX_QUEUE_LENGTH = 300;
 
 export type RejectCode =
   | "unauthorised" | "locked" | "forbidden" | "invalid" | "unknown" | "duplicate" | "stale" | "rate" | "confirm" | "unavailable" | "refused";
@@ -138,9 +154,19 @@ export interface RemoteTrack {
   art: string | null;
   year?: number;
   genre?: string;
+  /** Effective DJ energy (your rating, else the audio estimate). `energyOrigin` says which; null = unknown. */
   energy?: number | null;
+  energyOrigin?: "manual" | "analysis" | "legacy" | "imported" | "none";
   available: boolean;
   unavailableReason?: string;
+  /** False = no BPM/key analysis yet (different from "unknown" and from "unavailable"). */
+  analysed?: boolean;
+  rating?: number | null;
+  /** DJ danceability (1–10). Never the audio-analysis estimate. null = not rated. */
+  dance?: number | null;
+  explicit?: "clean" | "explicit" | "unverified";
+  family?: "approved" | "unsuitable" | "unreviewed";
+  tags?: string[];
 }
 export interface RemoteCue { n: number; time: number | null; name: string; color: string | null }
 export interface RemoteDeck {
@@ -171,6 +197,14 @@ export interface RemoteDeck {
   bpm: number | null;
   audible: boolean;
   loadProgress: number | null;
+  /** R3A: waveform revision (hash of the host's analysis payload) once the host has analysed this track; null = none yet (progress bar fallback). */
+  wave?: string | null;
+  /** R3A: hand-set 8-bar phrase start (s) from the canonical beat grid, if any. */
+  phrase?: number | null;
+  /** R3A: beat-grid trust (analysis confidence; 1.4+ is trusted) so the phone can warn. */
+  gridConf?: number | null;
+  /** R3A: Auto DJ currently owns this deck (waveform seeking is refused). */
+  autoOwned?: boolean;
 }
 export interface RemoteChannel { gain: number; eqHigh: number; eqMid: number; eqLow: number; filter: number; volume: number; cue: boolean; mute: boolean; xfader: "left" | "thru" | "right" }
 export interface RemoteMixer { channels: RemoteChannel[]; crossfader: number; master: number; headMix: number; headLevel: number }
@@ -186,17 +220,22 @@ export interface RemoteAutoDj {
   queueLocked: boolean;
   nextSeconds: number | null;
   transition: { progress: number; seconds: number; outDeck: number; inDeck: number } | null;
-  plan: { kind: string; seconds: number | null } | null;
+  /** `regions` is the planned transition on each deck's own timeline (seconds of track time); null mix points when unknown. */
+  plan: { kind: string; seconds: number | null; mixOut?: number; mixIn?: number; prepared?: string | null; regions?: { deck: number; role: "out" | "in"; start: number; end: number }[] } | null;
   mode: { shuffle: boolean; keyAware: boolean; repeat: boolean };
   /** Prepared (event) stage sets own the queue; remote queue edits are refused. */
   prepared: boolean;
   playlistId: string | null;
   automationDecks: number[];
 }
-export interface RemoteState { decks: RemoteDeck[]; mixer: RemoteMixer; autodj: RemoteAutoDj; meta: { deckMode: 2 | 4; lockPlayingDecks: boolean; protectMaster: boolean; tempoDownIsFaster: boolean } }
+export interface RemoteState { decks: RemoteDeck[]; mixer: RemoteMixer; autodj: RemoteAutoDj; meta: { deckMode: 2 | 4; lockPlayingDecks: boolean; protectMaster: boolean; tempoDownIsFaster: boolean; /** Bumps when collections, playlists, blends, events or the library membership change; clients refetch only what they are showing. */ collRev?: number } }
 
 /** Fast-changing per-deck values; interpolated locally between ticks. */
-export interface DeckTick { i: number; pos: number; playing: boolean; rate: number }
+export interface DeckTick {
+  i: number; pos: number; playing: boolean; rate: number;
+  /** R3A: beat-phase error vs the master deck in this deck's beats (-0.5..0.5), straight from the engine's sync; absent when it cannot be compared. */
+  ph?: number;
+}
 
 // ── Library HTTP API ───────────────────────────────────────────────────────────
 
@@ -206,9 +245,45 @@ export interface LibraryQuery {
   sort?: "title" | "artist" | "bpm" | "added" | "year"; dir?: "asc" | "desc";
   offset?: number; limit?: number;
   collection?: string;
+  energyMax?: number; ratingMin?: number; tag?: string;
+  family?: "approved" | "unsuitable" | "unreviewed"; content?: "clean" | "explicit" | "unverified"; analysis?: "analysed" | "unanalysed";
 }
-export interface LibraryPage { total: number; offset: number; items: RemoteTrack[]; nextOffset: number | null; tookMs: number }
+export interface LibraryPage { total: number; offset: number; items: RemoteTrack[]; nextOffset: number | null; tookMs: number; rev?: number; /** The collection asked for no longer exists (deleted or renamed away). */ gone?: boolean }
+/** Legacy summary shape (playlists only); kept for older clients. */
 export interface CollectionSummary { id: string; kind: "playlist"; name: string; count: number }
+
+// ── Collections (R2.3): one read model over the existing stores; ids are namespaced, never file paths ──
+
+export type RemoteCollectionKind = "playlist" | "folder" | "crate" | "smart" | "search" | "blend" | "journey" | "set" | "event" | "stage";
+export interface RemoteCollection {
+  /** pl:<id> playlist · c:<id> folder/crate/smart crate/saved search · bg:<id> blend · bj:<id> journey · set:<id> · ev:<id> · st:<event>:<stage> */
+  id: string;
+  kind: RemoteCollectionKind;
+  name: string;
+  parent: string | null;
+  /** null = not evaluated yet (dynamic collections count when opened). */
+  count: number | null;
+  color: string | null; icon: string | null; description: string;
+  pinned: boolean; favorite: boolean;
+  /** Members are derived by rules each time (smart crates, saved searches). */
+  dynamic: boolean;
+  /** Browsing only: tracks can be loaded/queued individually, but the collection cannot be started as a whole from here. */
+  readOnly: boolean;
+  /** Direct children for folders (expand/collapse). */
+  children?: number;
+  warn?: string;
+  updated: number;
+}
+export interface CollectionsPage { rev: number; items: RemoteCollection[]; truncated: boolean; /** What this host/profile cannot show, with the reason. */ notes: string[]; /** Tag names for the tag filter (ids are opaque). */ tags: { id: string; name: string; category: string }[] }
+export interface BlendMember { id: string; anchor: boolean; note: string; misses: string[] }
+export type CollectionExtra =
+  | { kind: "blend"; energy: [number, number]; bpm: [number | null, number | null]; ordering: string; locked: boolean; members: BlendMember[]; warnings: string[]; limitation: string }
+  | { kind: "journey"; groups: { id: string; name: string; count: number | null }[]; limitation: string }
+  | { kind: "set"; slots: number; minutes: number; mode: string; prepared: number; warnings: string[]; limitation: string }
+  | { kind: "event"; status: string; readiness: string | null; stages: { id: string; name: string; stageKind: string; minutes: number; candidates: number | null }[]; warnings: string[]; limitation: string }
+  | { kind: "stage"; event: string; minutes: number; energy: [number, number, number]; pools: number; selected: number; locked: number; excluded: number; warnings: string[]; limitation: string };
+export interface CollectionDetail { collection: RemoteCollection; path: { id: string; name: string }[]; total: number | null; notes: string[]; extra?: CollectionExtra; /** Direct sub-collections (folders). */ children?: RemoteCollection[] }
+export interface TrackDetail { track: RemoteTrack; memberOf: { id: string; name: string; kind: RemoteCollectionKind }[]; notes: string[]; genre: string | null; subgenres: string[]; moods: string[]; vocal: number | null; audioDance: number | null }
 
 // ── Validation (used by host main, host renderer, tests) ───────────────────────
 
@@ -227,6 +302,7 @@ export function parseClientMsg(raw: unknown): Parsed<ClientMsg> {
     case "hello": return isFiniteNumber(m.v) && isFiniteNumber(m.now) ? { ok: true, value: { t: "hello", v: m.v, now: m.now, layout: typeof m.layout === "string" ? m.layout.slice(0, 24) : undefined } } : { ok: false, reason: "bad hello" };
     case "ping": return isFiniteNumber(m.n) && isFiniteNumber(m.now) ? { ok: true, value: { t: "ping", n: m.n, now: m.now } } : { ok: false, reason: "bad ping" };
     case "resync": return { ok: true, value: { t: "resync" } };
+    case "diag": { const d = parseDiag(m.d); return d.ok ? { ok: true, value: { t: "diag", d: d.value } } : { ok: false, reason: d.reason }; }
     case "audio": { const a = parseAudioMsg(m.a); return a.ok ? { ok: true, value: { t: "audio", a: a.value } } : { ok: false, reason: a.reason }; }
     case "cmd": {
       if (typeof m.id !== "string" || !ID_RE.test(m.id)) return { ok: false, reason: "bad command id" };
@@ -253,11 +329,20 @@ export function parseCommand(raw: unknown): Parsed<RemoteCommand> {
     if (!isTrackId(c.track)) return { ok: false, reason: "bad track id" };
     return { ok: true, value: { k: "load", deck: c.deck as number, track: c.track, confirm } };
   }
+  if (c.k === "scratch") {
+    if (!Number.isInteger(c.deck) || (c.deck as number) < 0 || (c.deck as number) >= MAX_DECKS) return { ok: false, reason: "bad deck" };
+    if (c.p !== "begin" && c.p !== "move" && c.p !== "end") return { ok: false, reason: "bad scratch phase" };
+    const out: RemoteCommand = { k: "scratch", deck: c.deck as number, p: c.p };
+    if (c.s !== undefined) { if (!isFiniteNumber(c.s) || Math.abs(c.s) > SCRATCH_MAX_STEP_S) return { ok: false, reason: "scratch step out of range" }; out.s = c.s; }
+    return { ok: true, value: out };
+  }
   if (c.k === "autodj") {
     if (typeof c.a !== "string" || !(AUTODJ_ACTIONS as readonly string[]).includes(c.a)) return { ok: false, reason: "bad autodj action" };
     const out: RemoteCommand = { k: "autodj", a: c.a as AutoDjAction, confirm };
     if (c.playlist !== undefined) { if (typeof c.playlist !== "string" || c.playlist.length > 80) return { ok: false, reason: "bad playlist" }; out.playlist = c.playlist; }
     if (c.track !== undefined) { if (!isTrackId(c.track)) return { ok: false, reason: "bad track id" }; out.track = c.track; }
+    if (c.tracks !== undefined) { if (!Array.isArray(c.tracks) || c.tracks.length === 0 || c.tracks.length > MAX_QUEUE_BATCH || !c.tracks.every(isTrackId)) return { ok: false, reason: "bad track list" }; out.tracks = [...new Set(c.tracks as string[])]; }
+    if (c.next !== undefined) out.next = c.next === true;
     if (c.expect !== undefined) { if (!isTrackId(c.expect)) return { ok: false, reason: "bad expect" }; out.expect = c.expect; }
     for (const k of ["index", "to"] as const) if (c[k] !== undefined) { if (!Number.isInteger(c[k]) || (c[k] as number) < 0 || (c[k] as number) > 5000) return { ok: false, reason: `bad ${k}` }; out[k] = c[k] as number; }
     return { ok: true, value: out };
@@ -271,8 +356,9 @@ export function commandCap(c: RemoteCommand, deckCount: number): { cap: Capabili
     const r = busRule(c.a, deckCount);
     return r ? { cap: r.cap, confirm: !!r.confirm, momentary: !!r.momentary, absolute: r.kind === "absolute" } : null;
   }
+  if (c.k === "scratch") return c.deck < deckCount ? { cap: "decks", confirm: false, momentary: false, absolute: false } : null;
   if (c.k === "load") return c.deck < deckCount ? { cap: LOAD_CAP, confirm: false, momentary: false, absolute: false } : null;
-  const queueOnly = c.a === "queue.add";
+  const queueOnly = c.a === "queue.add" || c.a === "queue.addMany";
   return { cap: queueOnly ? "queue" : "autodj.control", confirm: false, momentary: false, absolute: false };
 }
 

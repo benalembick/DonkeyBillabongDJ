@@ -40,7 +40,7 @@ Use this summary when briefing another agent. It describes functionality availab
 - Architecture: `docs/architecture/AI_SET_STUDIO.md`, `PHASE_6_5_ARCHITECTURE_DISCOVERY.md`, `PREPARED_SET_VALIDATION.md`.
 - Phase 7: `docs/architecture/PHASE_7_DISCOVERY.md`, `PHASE_7_ARCHITECTURE.md`, `PHASE_7B_IMPLEMENTATION.md` and `docs/roadmaps/phase-7-event-aware-performance.md`.
 
-## Remote Access companion (0.1.60–0.1.62)
+## Remote Access companion (0.1.60–0.1.65)
 
 Scope note: this file is the project's agent handoff; the sections above are AI Set Studio. Remote Access is a separate, shipped capability.
 
@@ -48,6 +48,10 @@ Available now:
 - Opt-in, local-network phone/tablet/browser companion served by the desktop app (`electron/remote/*`, `src/remote/*`, built to `dist/remote`). Pairing by QR + PIN or host approval, revocable hashed sessions, permission profiles (Full DJ, DJ Assistant, Auto DJ Supervisor, Read Only), lock, master protection.
 - Decks, mixer, hot cues, library search/load, Auto DJ monitor and queue management, all through `CommandBus` with source `"remote"`.
 - **Remote Audio Output (R2A):** per-device-permissioned live Opus/WebRTC stream of the engine's master mix, headphone/CUE mix or one deck. Output modes Host only / Remote only / Host + remote, host-speaker fallback, optional host speaker delay (off by default), per-device volume/mute/delay, three quality presets.
+
+- **R2.1 (0.1.63, uncommitted):** diagnostics (`src/remote/diag.ts`), capability detection (`src/remote/web/caps.ts`), physical checklist (`src/remote/checklist.ts`), audio-offer rate limit, Playwright validation (`scripts/remote-e2e`). **R2.2 (0.1.64, uncommitted):** client-only redesign (`src/remote/web/layout.ts`, `prefs.ts`, `NowPlaying.tsx`, `Waveform.tsx`, `LibraryParts.tsx`, `Workspace.tsx`); R2.3 not started; wait for approval.
+
+- **R2.3 (0.1.65, uncommitted):** read-only collection browsing (`src/remote/organise.ts`, namespaced ids, no copies), shared-engine smart crates, temporary sorting, bulk `queue.addMany` (≤50 per request, confirm above 10, queue ≤300, partial-success detail), revision-aware sync (`meta.collRev`), new caps `collections.browse` and `events.view`. Remote cannot edit collections or start blends, prepared sets or events.
 
 Boundaries agents must preserve:
 - The renderer (`RemoteHost`, `RemoteAudioHost`) is the only authority; the main-process server only authenticates, permission-checks and relays. No generic command/IPC/file access is exposed; commands pass `busRule` and `commandCap`.

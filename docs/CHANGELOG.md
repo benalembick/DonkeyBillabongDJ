@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.1.66 — 2026-12-18
+
+- Remote: dragging the scrolling waveform now scratches the deck (heard on the host and over Remote Audio); landscape cue pads and the PAUSED pill no longer blow out; iOS no longer enlarges text on rotation.
+- Remote: new **Performance** layout, now the default for new devices (More > Layout > Standard brings back the original deck cards; a choice you make is remembered): a landscape DJ view with a platter, pitch fader, level meter, transport and eight hot-cue pads per deck, two stacked scrolling waveforms and overviews in the middle, and a crossfader. Dragging a platter or waveform scratches the deck. It works in portrait (decks side by side under the waveforms) and landscape. A full-screen button appears in the top bar (iPad, Android and desktop use the Fullscreen API; iPhone Safari cannot hide its bars from a web page, so the button explains Add to Home Screen, which opens the remote without browser bars).
+
+### Added (Remote Phase R3A: live waveforms and visual mixing)
+- Phone waveforms drawn from the host's own analysis: full-track overview and a smooth scrolling waveform with beat/bar lines, hot cues, loops, intro/outro suggestions, zoom (buttons, pinch, double-tap reset), collapse, and a configurable overview height.
+- Layouts: single deck (portrait), stacked dual-deck (landscape/tablet) with a host-sync phase readout, compact four-deck with per-deck expand.
+- Auto DJ waveform monitor (playing + incoming tracks, mix-out/mix-in regions, transition progress).
+- Compact cached waveform payload `GET /api/waveform/:id` (gzip, revisioned, bounded caches); no audio or images are sent.
+- Playhead timing model (host position, remote visual position, optional Remote-Audio-delay listening view) with smoothing and immediate snaps for seeks/jumps.
+- Seek safeguards enforced on the host: Auto DJ-owned decks refuse waveform seeks; a playing deck needs a deliberate unlock + confirmation; read-only devices cannot seek.
+- `npm run test:remote-waves`.
+
+### Changed
+- The R2.2 progress bar placeholder is now the real overview; it remains the fallback until the host has analysed a track.
+
+## 0.1.65 — 2026-12-18
+
+### Added (Remote Phase R2.3: remote music organisation)
+- Library tab now has **All tracks** and **Collections**. Collections browse the existing playlists, folders, crates, smart crates, saved searches, blend groups and journeys, and (with the new "events.view" permission) prepared sets, events and stages. Nothing is copied: the phone reads the same stores the desktop uses, and smart crates and saved searches are evaluated by the shared query engine.
+- Folder tree with expand/collapse, breadcrumbs, type chips, favourites/pinned and recent cards, collection-name search, dynamic and view-only labels, and warnings for broken rules.
+- Track browser: more filters (energy range, rating, tag, family suitability, content, analysis state), a temporary sort that never changes a collection's stored order, basic/detailed rows with loaded-on-deck and queued badges, and a track sheet with Load A–D (with the reason when disabled), Add to queue, Play next and details.
+- Bulk queueing: select several tracks or "Queue all" (playlists, crates, smart crates, saved searches; first 300), see count and duration, duplicates and unavailable tracks first, confirm, and get a partial-success report. Never replaces the queue.
+- Revision-aware sync: the phone refetches only what it is showing when collections, playlists, blends, events or the library change; a deleted collection shows a clear message.
+- New permissions "collections.browse" and "events.view". Read Only devices get neither; the DJ Assistant and Auto DJ Supervisor profiles get collections.browse.
+- `npm run test:remote-collections` (Playwright) and a 100,000-track performance test.
+
+### Fixed
+- "Play next" for several tracks at once keeps their order.
+
+### Not done / outstanding
+- Remote devices cannot create, edit, rename, delete or reorder collections, start a whole blend/journey/prepared set/event, or filter by "recently played" (the app does not record play history yet). Physical iPhone/iPad testing is outstanding.
+
+## 0.1.64 — 2026-12-18
+
+### Added (Remote Phase R2.2: mobile interface redesign)
+- Responsive Remote layouts from one codebase: iPhone portrait (one deck, quick A–D switching), iPhone landscape (two compact decks, mini mixer, left navigation rail), iPad portrait (two decks plus optional Library / Mixer / Auto DJ panels), iPad landscape and desktop browsers (multi-panel workspace with collapsible panels).
+- Persistent now-playing bar on every screen except Decks (Auto DJ deck or on-air deck, progress, remaining time, play/pause) and a Remote Audio status line with a quick mute.
+- Phone mixer: a Faders view (all faders and the crossfader on screen at once) and an EQ & filter view; full strips on larger screens.
+- Clearer deck states: ON AIR / PLAYING / CUE / PAUSED / EMPTY / LOADING / ERROR / AUTO DJ shown in words and symbols, not colour alone.
+- Reusable waveform containers and library components (search, breadcrumbs, playlist cards, track rows, load-more, empty/loading states) ready for later phases.
+- Display preferences on this device (density, start screen, track position area, compact library list, audio status line). Presentation only.
+- `npm run test:remote-layouts` (Playwright WebKit and Chromium).
+
+### Changed
+- Horizontal sliders no longer move when you scroll the page; a deliberate sideways drag is needed away from the handle.
+- Important controls are about 44 px; browser zoom is allowed again.
+
+### Not done / outstanding
+- Physical iPhone/iPad testing; real waveforms (R3A); collections and folders (R2.3).
+
+## 0.1.63 — 2026-12-17
+
+### Added (Remote Phase R2.1: stabilisation and mobile validation)
+- Remote diagnostics: desktop panel and phone panel with control and audio health measured separately, JSON export that never contains tokens, PINs, paths or audio.
+- Capability detection on the phone: unsupported audio features are hidden or disabled with an explanation; "Resume audio" when the browser pauses sound; optional Keep Screen Awake (needs HTTPS, so unavailable over plain HTTP; the page says why).
+- "Host only/Remote only/Host + remote" wording now clearly describes the host speakers; phones can still monitor privately.
+- A "No reply from the DJ computer" banner when the control link goes quiet.
+- Physical device acceptance checklist (also in the phone's More tab with Pass/Fail/Not tested/N/A).
+- Automated validation tooling: `npm run test:remote-browsers`, `test:remote-resilience`, `test:remote-audio` (Playwright, throwaway profile, synthetic music).
+
+### Security
+- Audio listen offers are rate-limited per client. Diagnostics input is bounded and sanitised.
+
+### Not done / outstanding
+- Physical iPhone/iPad results; HTTPS; macOS is not claimed.
+
 ## 0.1.62 — 2026-12-17
 
 ### Fixed (post-review)

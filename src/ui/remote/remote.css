@@ -42,3 +42,5 @@
 .audio-out-switch .aos-label { font-size: 10px; letter-spacing: .08em; color: var(--muted); }
 .audio-out-switch .aos-live { font-size: 11px; color: var(--muted); margin-left: 4px; }
 .audio-out-switch .aos-live.on { color: var(--ok); }
+.remote-sub { margin:10px 0 2px; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted, #8f98aa); font-weight:700; }
+.remote-diag-device { border:1px solid var(--line, #2a2f3a); border-radius:8px; padding:8px 10px; margin:8px 0; } .rd-cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .rd-cols h5 { margin:4px 0; } .remote-diag-device ul { margin:4px 0; padding-left:16px; font-size:12px; } @media (max-width:760px) { .rd-cols { grid-template-columns:1fr; } }
