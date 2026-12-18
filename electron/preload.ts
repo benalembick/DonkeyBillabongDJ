@@ -182,6 +182,12 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
     download: (req: unknown) => ipcRenderer.invoke("dbdj:acquire:download", req),
     toolStatus: (id: string, force?: boolean) => ipcRenderer.invoke("dbdj:acquire:toolStatus", id, force),
     cancelDownload: (id: string) => ipcRenderer.invoke("dbdj:acquire:cancelDownload", id),
+    ytdlp: {
+      search: (reqId: string, query: string) => ipcRenderer.invoke("dbdj:ytdlp:search", reqId, query),
+      resolve: (reqId: string, url: string) => ipcRenderer.invoke("dbdj:ytdlp:resolve", reqId, url),
+      cancelRead: (reqId: string) => ipcRenderer.invoke("dbdj:ytdlp:cancelRead", reqId),
+      download: (req: unknown) => ipcRenderer.invoke("dbdj:ytdlp:download", req),
+    },
     probe: (p: string) => ipcRenderer.invoke("dbdj:acquire:probe", p),
     loadJobs: () => ipcRenderer.invoke("dbdj:acquire:jobs:load"),
     saveJob: (job: unknown) => ipcRenderer.invoke("dbdj:acquire:jobs:save", job),

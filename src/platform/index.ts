@@ -14,6 +14,7 @@ import type { MappingStorage, ResolutionMapping } from "../matching/SmartTrackRe
 import type { SourceId } from "../matching/sources";
 import type { UpdateStatus } from "./updates";
 import type { SpotifyRef } from "../acquire/spotifyRef";
+import type { YtDownloadRequest, YtItem, YtResolved } from "../acquire/ytdlpTypes";
 import type { AcquisitionCapabilities, AcquireConfig, AudioQuality, CaptureSource, ConversionProgress, ConversionRequest, ConversionResult, DownloadResult, ImportJob, SpotifySourceResult, WatchedFile, WatchStatus } from "../acquire/types";
 import { LocalStorageStore } from "../providers/web";
 import type { StemBridge } from "../stems/StemService";
@@ -168,6 +169,13 @@ export interface AcquireBridge {
   cancelDownload(id: string): Promise<void>;
   /** External download tool installed on this computer (e.g. spotDL). */
   toolStatus?(id: string, force?: boolean): Promise<{ available: boolean; version?: string; reason?: string; setup?: string }>;
+  /** yt-dlp source (absent in preloads older than it). */
+  ytdlp?: {
+    search(reqId: string, query: string): Promise<YtItem[]>;
+    resolve(reqId: string, url: string): Promise<YtResolved>;
+    cancelRead(reqId: string): Promise<void>;
+    download(req: YtDownloadRequest): Promise<DownloadResult>;
+  };
   probe(path: string): Promise<{ ok: boolean; quality?: AudioQuality; error?: string }>;
   loadJobs(): Promise<ImportJob[]>;
   saveJob(job: ImportJob): Promise<void>;
