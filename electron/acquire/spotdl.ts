@@ -246,7 +246,7 @@ export class SpotDL {
 }
 
 /** Audio files anywhere under `dir` (a few levels deep). */
-async function audioFiles(dir: string, depth = 0): Promise<{ p: string; size: number }[]> {
+export async function audioFiles(dir: string, depth = 0): Promise<{ p: string; size: number }[]> {
   if (depth > 8) return [];
   const out: { p: string; size: number }[] = [];
   for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
@@ -268,7 +268,7 @@ export function explain(tail: string[], code: number): string {
   return pick.length ? `: ${pick.join(" · ")}` : code ? ` (exit code ${code})` : "";
 }
 
-function killTree(child: ChildProcess, platform: string): void {
+export function killTree(child: ChildProcess, platform: string): void {
   if (child.exitCode !== null || !child.pid) return;
   // spotDL starts FFmpeg children; end the whole tree.
   if (platform === "win32") execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => undefined);
