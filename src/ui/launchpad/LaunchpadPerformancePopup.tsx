@@ -1,6 +1,6 @@
 /** A live Launchpad reference that floats over the decks during a set. */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { openHelp } from "../help/HelpCenter";
+import { openProfileHelp } from "../help/helpNav";
 import { useLaunchpad } from "./hooks";
 import { VirtualLaunchpad } from "./VirtualLaunchpad";
 import "./launchpad.css";
@@ -68,7 +68,7 @@ export function LaunchpadPerformancePopup({ onClose, onOpenTools }: { onClose: (
 
   const openGuide = () => {
     onClose();
-    openHelp("launchpad");
+    openProfileHelp(snap.profile.id);
   };
 
   return (
@@ -84,7 +84,7 @@ export function LaunchpadPerformancePopup({ onClose, onOpenTools }: { onClose: (
         <span className="lpad-popup-actions">
           <button className="tiny" onClick={() => setCompact((v) => !v)} title={compact ? "Show pad labels and row details" : "Use the smallest view"}>{compact ? "Details" : "Compact"}</button>
           <button className="tiny" onClick={onOpenTools} title="Open profiles, mappings and diagnostics">Edit</button>
-          <button className="tiny" onClick={openGuide} title="Open the illustrated Launchpad guide">?</button>
+          <button className="tiny" onClick={openGuide} title="Open the guide for this profile">?</button>
           <button className="tiny lpad-popup-close" onClick={onClose} aria-label="Close Launchpad popup" title="Close">×</button>
         </span>
       </header>

@@ -95,6 +95,8 @@ export interface DeckView {
   /** SLIP mode on / a slip shadow running. */
   slip: boolean;
   slipping: boolean;
+  /** Live pitch shift in semitones (0 = off). */
+  pitchShift?: number;
   /** Beats of the beat roll being held, or null. */
   roll: number | null;
   /** A BPM is known (beat jumps and rolls need one). */

@@ -76,6 +76,7 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
         slip: d.slip,
         slipping: d.slipping,
         roll: d.roll,
+        pitchShift: d.pitchShift,
         hasBpm: !!(d.beatGrid?.bpm || d.track?.bpm),
         gridReliable: gridReliable(d.beatGrid),
         blocked: engine.performanceBlocked(index),

@@ -20,6 +20,7 @@ import { DEFAULT_COLOURS, PadActionRegistry, SEMANTIC, type ActionContext, type 
 import { registerDjActions, commandChoices } from "./djActions";
 import { registerSamplerActions } from "./samplerActions";
 import { registerPerformanceActions } from "./performanceActions";
+import { registerLiveFxActions } from "./liveFxActions";
 import { registerStemActions } from "./stemActions";
 import { registerMixerActions } from "./mixerActions";
 import { registerLightingActions } from "./lightingActions";
@@ -27,6 +28,7 @@ import { registerReactiveActions } from "./reactiveActions";
 import { registerShowActions } from "./showActions";
 import { registerIntegrationActions } from "./integrationActions";
 import { DEFAULT_MODIFIER_BUTTON, FACTORY_VERSIONS, PROFILE_IDS, defaultNavigation, exportProfileJson, factoryProfile, factoryProfileList, importProfileJson, isValidButtonId, migrateProfile, slugify, uniqueId, validateAssignment, validateProfile, type ImportResult } from "./profiles";
+import { liveFxFor, type LiveFx } from "./liveFx";
 import { DiagnosticsSession, EXIT_HOLD_MS, SIDE_TEST, type DiagnosticTest } from "./diagnostics";
 import { scaleHex } from "./palette";
 
@@ -286,6 +288,7 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
       registerDjActions(this.registry);
       registerSamplerActions(this.registry);
       registerPerformanceActions(this.registry);
+      registerLiveFxActions(this.registry);
       registerStemActions(this.registry);
       registerMixerActions(this.registry);
       registerLightingActions(this.registry);
@@ -302,7 +305,15 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
     this.profileId = this.getProfiles().some((p) => p.id === restore && p.kind === "performance") ? restore : this.getProfiles().some((p) => p.id === this.prefs.defaultProfileId && p.kind === "performance") ? this.prefs.defaultProfileId : PROFILE_IDS.dj;
     this.applyMeterPrefs();
     this.frame = this.computeFrame();
-    this.unsubscribeHost = this.host.subscribe(() => this.scheduleFrame());
+    const offHost = this.host.subscribe(() => this.scheduleFrame());
+    // Live Performance FX target / mode / active pads change what the LEDs show without any engine state changing.
+    const offLive = liveFxFor(this.host).subscribe(() => this.scheduleFrame());
+    this.unsubscribeHost = () => { offHost(); offLive(); };
+  }
+
+  /** The Live Performance FX service (target, mode, combinations) behind the profile of that name. */
+  liveFx(): LiveFx {
+    return liveFxFor(this.host);
   }
 
   dispose(): void {

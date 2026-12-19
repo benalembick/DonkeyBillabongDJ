@@ -31,6 +31,8 @@ type Msg =
   | { type: "seek"; seconds: number; seq: number }
   | { type: "rate"; rate: number }
   | { type: "keylock"; on: boolean }
+  | { type: "pitch"; factor: number }
+  | { type: "motion"; mode: "reverse" | "brake" | "tape" | null }
   | { type: "nudge"; offset: number }
   | { type: "scratch"; active: boolean; seq: number }
   | { type: "scratchMove"; seconds: number }
@@ -44,6 +46,15 @@ type Msg =
   // Loop between two track positions (seconds); null start = no loop.
   | { type: "loop"; start: number | null; end: number };
 
+// MOTION (Launchpad Live FX): the playhead speed is multiplied by mMul, which ramps to a target.
+//   reverse: -1 (quickly), brake: 0 over MOTION_BRAKE_S (vinyl stop), tape: 0 over MOTION_TAPE_S (slow tape-stop).
+// Letting go ramps back to 1 (a spin-up). The sound fades out over the last stretch of speed so a stopped
+// playhead isn't a held DC sample. Slip (landing where the track would have been) is the engine's job.
+const MOTION_REVERSE_S = 0.1;
+const MOTION_BRAKE_S = 0.7;
+const MOTION_TAPE_S = 2.2;
+const MOTION_UP_S = { brake: 0.35, tape: 0.6, reverse: 0.1 } as const;
+const MOTION_FADE_BELOW = 0.1; // |mMul| under this scales the output down to silence at 0
 const BEND_TAU_S = 0.06; // nudge decay time constant
 const BEND_MAX = 0.9;
 const FADE_S = 0.004; // play/pause de-click
@@ -115,6 +126,12 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
 
   // KEY LOCK (grain positions in source frames)
   private klOn = false;
+  /** Live pitch shift (Launchpad Live Performance FX): a frequency ratio. Anything but 1 runs the time-stretcher at the deck's tempo, reading grains at this ratio. */
+  private pitchF = 1;
+  private mMul = 1;
+  private mTarget = 1;
+  private mRampS = MOTION_REVERSE_S;
+  private mMode: "reverse" | "brake" | "tape" | null = null;
   private klAmt = 0; // 0 = varispeed, 1 = time-stretched
   private klActive = false;
   private klPhase = 0; // output samples into the current half-grain
@@ -187,6 +204,19 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
         break;
       case "keylock":
         this.klOn = m.on;
+        break;
+      case "pitch":
+        this.pitchF = Math.max(0.25, Math.min(4, m.factor));
+        break;
+      case "motion":
+        if (m.mode === null) {
+          this.mTarget = 1;
+          this.mRampS = this.mMode ? MOTION_UP_S[this.mMode] : MOTION_REVERSE_S;
+        } else {
+          this.mTarget = m.mode === "reverse" ? -1 : 0;
+          this.mRampS = m.mode === "reverse" ? MOTION_REVERSE_S : m.mode === "brake" ? MOTION_BRAKE_S : MOTION_TAPE_S;
+        }
+        this.mMode = m.mode ?? this.mMode;
         break;
       case "nudge":
         this.bend = Math.max(-BEND_MAX, Math.min(BEND_MAX, this.bend + m.offset));
@@ -458,6 +488,12 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
     this.bend *= Math.exp(-N / scope.sampleRate / BEND_TAU_S);
     if (Math.abs(this.bend) < 1e-5) this.bend = 0;
 
+    // Motion multiplier (reverse / brake / tape) ramps once per block.
+    if (this.mMul !== this.mTarget) {
+      const step = N / (scope.sampleRate * this.mRampS) * Math.max(1, Math.abs(this.mTarget - this.mMul));
+      this.mMul = this.mMul < this.mTarget ? Math.min(this.mTarget, this.mMul + step) : Math.max(this.mTarget, this.mMul - step);
+    }
+    const mg = Math.min(1, Math.abs(this.mMul) / MOTION_FADE_BELOW);
     const v0 = this.vel;
     let target: number;
     let gainTarget: number;
@@ -470,7 +506,7 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
       target = this.scratchVel;
       gainTarget = 1;
     } else if (this.playing) {
-      const normalTarget = (this.rate + this.bend) * this.ratio;
+      const normalTarget = (this.rate + this.bend) * this.ratio * this.mMul;
       if (this.scratchRecovering) {
         this.scratchRecoverElapsed += N / scope.sampleRate;
         const t = this.scratchRecoverElapsed / SCRATCH_RELEASE_S;
@@ -499,7 +535,7 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
     let g = this.gain;
     let sf = this.seekFade;
     // Key lock while moving forward under the deck's own power; never while scratching.
-    const klTarget = this.klOn && !this.scratching && target > 0 && v0 >= 0 ? 1 : 0;
+    const klTarget = (this.klOn || this.pitchF !== 1) && !this.scratching && target > 0 && v0 >= 0 ? 1 : 0;
     const klStep = 1 / (KL_BLEND_S * scope.sampleRate);
     const H = this.klH;
     const win = this.klWin;
@@ -518,7 +554,7 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
       if (g < gainTarget) g = Math.min(gainTarget, g + gStep);
       else if (g > gainTarget) g = Math.max(gainTarget, g - gStep);
       if (sf < 1) sf = Math.min(1, sf + 1 / SEEK_FADE_SAMPLES);
-      const amp = g * sf;
+      const amp = g * sf * mg;
       if (amp > 0 && pos >= 0 && pos < this.len) {
         if (hasStems) {
           for (let k = 0; k < 4; k++) {
@@ -580,7 +616,7 @@ class DeckProcessor extends scope.AudioWorkletProcessor {
         // Forward playback crossing the loop end jumps back by exactly one loop length.
         if (inLoop && pos >= this.loopEnd && prev < this.loopEnd && prev >= this.loopStart - 2) pos -= loopLen;
         if (this.klActive) {
-          const grainStep = grainScale > 0 ? (v0 + dv * (i + 1)) * grainScale : this.ratio;
+          const grainStep = grainScale > 0 ? (v0 + dv * (i + 1)) * grainScale * this.pitchF : this.ratio;
           this.klOld += grainStep;
           this.klNew += grainStep;
           if (++this.klPhase >= H) {

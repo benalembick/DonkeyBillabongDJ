@@ -31,7 +31,12 @@ export const BEATLOOP_SIZES = ["0.03125", "0.0625", "0.125", "0.25", "0.5", "1",
 /** Fixed beat-jump sizes (deckN.beatjump.forward.<n> / .back.<n>). */
 export const BEATJUMP_SIZES = [1, 2, 4, 8, 16, 32] as const;
 /** Every effect type the FX units provide (DJEngine.FX_TYPES is this list); also the per-deck deckN.fx.<type> actions. */
-export const DECK_FX_TYPES = ["echo", "delay", "reverb", "flanger", "phaser", "filter", "bitcrusher", "distortion", "gate", "roll"] as const;
+/** Semitone steps of the per-deck live pitch shift actions (deckN.pitchshift.up.N / .down.N, hold). */
+export const PITCH_SHIFT_STEPS = [2, 5, 7, 12] as const;
+/** Live playhead motions (deckN.motion.<kind>, hold): reverse, vinyl brake, slow tape-stop, one-shot backspin, automatic scratch. */
+export const MOTION_KINDS = ["reverse", "brake", "tape", "spin", "scratch"] as const;
+export type MotionKind = (typeof MOTION_KINDS)[number];
+export const DECK_FX_TYPES = ["echo", "delay", "reverb", "flanger", "phaser", "filter", "bitcrusher", "distortion", "gate", "roll", "robot"] as const;
 /** Effects that can take a single stem (send effects; the FX units' stem send — DJEngine.STEM_SEND_FX). */
 export const STEM_SEND_FX = ["echo", "delay", "reverb"] as const;
 /** Built-in stem blend presets (src/stems/StemPerformance.ts defines what each one does). */
@@ -45,7 +50,7 @@ export const BUILT_IN_BLENDS = [
   ["clean-transition", "Clean Stem Transition"],
   ["restore-all", "Restore All Stems"],
 ] as const;
-export const FX_LABELS: Record<(typeof DECK_FX_TYPES)[number], string> = { echo: "Echo", delay: "Delay", reverb: "Reverb", flanger: "Flanger", phaser: "Phaser", filter: "Filter", bitcrusher: "Bitcrusher", distortion: "Distortion", gate: "Gate", roll: "Roll" };
+export const FX_LABELS: Record<(typeof DECK_FX_TYPES)[number], string> = { echo: "Echo", delay: "Delay", reverb: "Reverb", flanger: "Flanger", phaser: "Phaser", filter: "Filter", bitcrusher: "Bitcrusher", distortion: "Distortion", gate: "Gate", roll: "Roll", robot: "Robot" };
 
 export function deckLetter(deckIndex: number): string {
   return String.fromCharCode(65 + deckIndex);
@@ -83,6 +88,13 @@ export function buildActionCatalog(deckCount = MAX_DECKS): ActionMeta[] {
       add(`${p}.fx.${t}.toggle`, `${FX_LABELS[t]} on deck ${L} (on/off)`, "button", g);
     }
     add(`${p}.fx.off`, `All effects off on deck ${L}`, "button", g);
+    for (const n of PITCH_SHIFT_STEPS) {
+      add(`${p}.pitchshift.up.${n}`, `Pitch shift +${n} semitones on deck ${L} (hold)`, "button", g);
+      add(`${p}.pitchshift.down.${n}`, `Pitch shift −${n} semitones on deck ${L} (hold)`, "button", g);
+    }
+    add(`${p}.pitchshift.reset`, `Pitch shift off on deck ${L}`, "button", g);
+    for (const k of MOTION_KINDS) add(`${p}.motion.${k}`, `${k[0].toUpperCase()}${k.slice(1)} on deck ${L} (hold)`, "button", g);
+    add(`${p}.motion.off`, `Motion effect off on deck ${L} (lands where the track would be)`, "button", g);
     add(`${p}.reverse`, `Reverse ${L}`, "button", g, false);
     add(`${p}.brake`, `Brake ${L}`, "button", g, false);
     add(`${p}.eject`, `Eject ${L}`, "button", g);
@@ -163,6 +175,8 @@ export function buildActionCatalog(deckCount = MAX_DECKS): ActionMeta[] {
 
     add(`browser.load.deck${d}`, `Load selected into deck ${L}`, "button", "Browser");
   }
+
+  add("performance.noise", "Performance noise riser level (master bus)", "absolute", "Performance");
 
   // Stem swapping between paired decks (A/B, C/D): which deck supplies each stem; blend presets.
   for (const [pair, label] of [["ab", "A/B"], ["cd", "C/D"]] as const) {

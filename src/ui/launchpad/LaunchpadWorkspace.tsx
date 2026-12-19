@@ -10,10 +10,12 @@ import { LaunchpadMappingEditor } from "./LaunchpadMappingEditor";
 import { LaunchpadProfiles } from "./LaunchpadProfiles";
 import { LaunchpadMixerPanel } from "./LaunchpadMixerPanel";
 import { LaunchpadLightingPanel } from "./LaunchpadLightingPanel";
+import { LaunchpadLiveFxPanel } from "./LaunchpadLiveFxPanel";
 import { DIAGNOSTIC_TESTS } from "../../controllers/launchpad/diagnostics";
 import type { ButtonId } from "../../controllers/launchpad/surface";
 import type { InputEvent } from "../../controllers/launchpad/LaunchpadPerformance";
 import { openHelp } from "../help/HelpCenter";
+import { openProfileHelp } from "../help/helpNav";
 import "./launchpad.css";
 
 const COMPACT_KEY = "dbdj.ui.launchpadCompact";
@@ -130,7 +132,7 @@ export function LaunchpadWorkspace() {
   const snap = useLaunchpad();
   const [mode, setMode] = useState<"play" | "edit">("play");
   const [selected, setSelected] = useState<ButtonId | null>(null);
-  const [panel, setPanel] = useState<"mapping" | "profiles" | "mixer" | "lighting" | "diagnostics" | "monitor">("mapping");
+  const [panel, setPanel] = useState<"mapping" | "profiles" | "mixer" | "livefx" | "lighting" | "diagnostics" | "monitor">("mapping");
   const [compact, setCompact] = useState(() => {
     try {
       return localStorage.getItem(COMPACT_KEY) === "1";
@@ -160,20 +162,22 @@ export function LaunchpadWorkspace() {
           <button onClick={toggleCompact} aria-pressed={compact}>{compact ? "Expand" : "Compact"}</button>
           <button onClick={() => window.dispatchEvent(new Event("dbdj:toggle-launchpad-popup"))} title="Keep a movable, resizable Launchpad reference over the DJ decks">▦ Show over decks</button>
           <button onClick={() => openHelp("launchpad")} title="Illustrated guide: profiles, the Mixer button, examples">? How to use</button>
+          <button onClick={() => openProfileHelp(snap.profile.id)} title="Guide and pad map for the profile on the Launchpad now">? Profile help</button>
         </div>
         <VirtualLaunchpad mode={snap.diagnostics.active ? "play" : mode} selected={mode === "edit" ? selected : null} onSelect={setSelected} compact={compact} />
       </section>
       <section className="lpad-right">
         <nav className="tabs">
-          {(["mapping", "profiles", "mixer", "lighting", "diagnostics", "monitor"] as const).map((p) => (
+          {(["mapping", "profiles", "mixer", "livefx", "lighting", "diagnostics", "monitor"] as const).map((p) => (
             <button key={p} className={panel === p ? "active" : ""} onClick={() => setPanel(p)}>
-              {p === "mapping" ? "Mapping" : p === "profiles" ? "Profiles" : p === "mixer" ? "Mixer" : p === "lighting" ? "Lighting" : p === "diagnostics" ? "Diagnostics" : "Input monitor"}
+              {p === "mapping" ? "Mapping" : p === "profiles" ? "Profiles" : p === "mixer" ? "Mixer" : p === "livefx" ? "Live FX" : p === "lighting" ? "Lighting" : p === "diagnostics" ? "Diagnostics" : "Input monitor"}
             </button>
           ))}
         </nav>
         {panel === "mapping" && <LaunchpadMappingEditor selected={mode === "edit" ? selected : null} />}
         {panel === "profiles" && <LaunchpadProfiles />}
         {panel === "mixer" && <LaunchpadMixerPanel />}
+        {panel === "livefx" && <LaunchpadLiveFxPanel />}
         {panel === "lighting" && <LaunchpadLightingPanel />}
         {panel === "diagnostics" && <DiagnosticsPanel />}
         {panel === "monitor" && <LaunchpadMonitor />}

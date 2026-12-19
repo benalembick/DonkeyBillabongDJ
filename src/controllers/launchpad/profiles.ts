@@ -20,6 +20,7 @@ export const PROFILE_IDS = {
   eqMixer: "eq-mixer",
   filterPan: "filter-pan",
   fxMixer: "fx-mixer",
+  liveFx: "live-performance-fx",
   performanceMixer: "performance-mixer",
   meterBridge: "audio-meter-bridge",
   diagnostics: "hardware-diagnostics",
@@ -81,6 +82,7 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.eqMixer]: 1,
   [PROFILE_IDS.filterPan]: 1,
   [PROFILE_IDS.fxMixer]: 1,
+  [PROFILE_IDS.liveFx]: 1,
   [PROFILE_IDS.performanceMixer]: 1,
   [PROFILE_IDS.meterBridge]: 1,
   [PROFILE_IDS.diagnostics]: 1,
@@ -565,6 +567,46 @@ export function fxMixerProfile(): LaunchpadProfile {
 }
 
 /** Common mixing and transport controls for all four decks at once (two columns per deck). */
+/**
+ * Live Performance FX: eight rows of performance effects aimed at the Live (audible) deck, Master or one deck.
+ * Bank 1 is the instrument; bank 2 (bank buttons) picks the target and Hold / Latch. Pads whose effect the app
+ * doesn't have is registered as "livefx.unavailable" (none are used by the factory layout any more).
+ */
+export function liveFxProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const row = (r: number, f: (c: number) => PadAssignment) => { for (let c = 0; c < GRID_SIZE; c++) pads[r * GRID_SIZE + c] = f(c); };
+  // Mixer + pad shifts the vocals only (the vocal stem alone, shifted).
+  row(0, (c) => ({ action: "livefx.pitch", params: { semitones: [-12, -7, -5, -2, 2, 5, 7, 12][c] }, modifier: { action: "livefx.pitch", params: { semitones: [-12, -7, -5, -2, 2, 5, 7, 12][c], vocals: 1 } } }));
+  row(1, (c) => ({ action: "livefx.roll", params: { beats: [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4][c] } }));
+  row(2, (c) => ({ action: "livefx.effect", params: { effect: ["echo", "reverb", "flanger", "phaser", "delay", "bitcrusher", "gate", "robot"][c] } }));
+  row(3, (c) => ({ action: "livefx.filter", params: { side: c < 4 ? "lp" : "hp", amount: [0.75, 0.5, 0.25, 0.1, 0.25, 0.5, 0.75, 0.9][c] } }));
+  row(4, (c) => ({ action: "livefx.buildup", params: { kind: ["rise", "sweep", "noise", "spiral", "rollup", "echoup", "build", "drop"][c] } }));
+  row(5, (c) => ({ action: "livefx.playback", params: { kind: ["reverse", "brake", "spin", "scratch", "tape", "stutter", "freeze", "glitch"][c] } }));
+  row(6, (c) => ({ action: "livefx.stem", params: { pad: ["vocal", "drums", "bass", "other", "vecho", "vpitch", "droll", "bcut"][c] } }));
+  row(7, (c) => ({ action: "livefx.combo", params: { slot: c + 1 } }));
+  const reset = (what: string): PadAssignment => ({ action: "livefx.reset", params: { what } });
+  const side = ["pitch", "roll", "fx", "filter", "cancel", "release", "stems", "panic"].map(reset);
+  const setup = emptyPads();
+  ["live", "master", "a", "b", "c", "d"].forEach((t, c) => (setup[c] = { action: "livefx.target", params: { target: t } }));
+  setup[6] = { action: "livefx.mode", params: { mode: "hold" } };
+  setup[7] = { action: "livefx.mode", params: { mode: "latch" } };
+  return {
+    schema: PROFILE_SCHEMA,
+    id: PROFILE_IDS.liveFx,
+    name: "Live Performance FX",
+    kind: "performance",
+    factory: PROFILE_IDS.liveFx,
+    factoryVersion: FACTORY_VERSIONS[PROFILE_IDS.liveFx],
+    colour: "#00c8ff",
+    studio: "dj",
+    description: "Rows: pitch shift · beat rolls · live effects · filters · build-ups · playback tricks · stem effects · eight editable combinations. Hold a pad (default) or latch. Bank 2 (bank buttons) chooses the target — Live (the audible deck), Master (all playing decks) or one deck — and Hold / Latch. Side: Pitch 0, Roll off, FX off, Filter 0, Cancel build-up, Release, Stems 0, Panic. Mixer + a pitch pad shifts the vocals only.",
+    banks: [
+      { name: "Performance", pads, side, rows: ["Pitch shift −12 … +12", "Beat rolls 1/32 … 4", "Live effects", "Filters LP → HP", "Build-ups and drop", "Playback tricks", "Stem effects", "Combinations 1–8"] },
+      { name: "Target and mode", pads: setup, side: [null, null, null, null, null, null, null, reset("panic")], rows: ["Target: Live · Master · Deck A–D · Hold · Latch", null, null, null, null, null, null, null] },
+    ],
+  };
+}
+
 export function performanceMixerProfile(): LaunchpadProfile {
   const pads = emptyPads();
   DECK_CHANNELS.forEach((ch, d) => {
@@ -1671,6 +1713,7 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.eqMixer]: "mixer",
   [PROFILE_IDS.filterPan]: "mixer",
   [PROFILE_IDS.fxMixer]: "mixer",
+  [PROFILE_IDS.liveFx]: "mixer",
   [PROFILE_IDS.performanceMixer]: "mixer",
   [PROFILE_IDS.meterBridge]: "mixer",
   [PROFILE_IDS.diagnostics]: "diagnostics",
@@ -1768,6 +1811,7 @@ export function factoryProfiles(): LaunchpadProfile[] {
     eqMixerProfile(),
     filterPanProfile(),
     fxMixerProfile(),
+    liveFxProfile(),
     performanceMixerProfile(),
     meterBridgeProfile(),
     diagnosticsProfile(),

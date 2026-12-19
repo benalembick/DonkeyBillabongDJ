@@ -147,3 +147,18 @@ body.launchpad-popup-dragging, body.launchpad-popup-dragging * { cursor: move !i
 .lpad-popup-content .lpad-profile { flex: 1 1 0; }
 .lpad-popup-content .lpad-profile > .hint, .lpad-popup-content .lpad-profile > .lpad-chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lpad-popup-content .lpad-picker { flex: none; }
+
+/* Live Performance FX panel (Tools → Launchpad → Live FX) */
+.lpad-fx-panel { display: flex; flex-direction: column; gap: 10px; }
+.lpad-fx-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.lpad-fx-controls label, .lpad-fx-controls > div { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+.lpad-fx-label { font-size: 11px; color: var(--muted); }
+.lpad-fx-actions { gap: 8px; }
+.lpad-fx-status { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; color: var(--muted); }
+.lpad-fx-status.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.lpad-fx-combos { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.lpad-fx-combos h4 { margin: 0; font-size: 13px; }
+.lpad-fx-slots { display: flex; flex-wrap: wrap; gap: 4px; }
+.lpad-fx-slots button { font-size: 11px; padding: 3px 8px; }
+.lpad-fx-slots button.active { border-color: #e0b020; color: #e0b020; }
+.lpad-fx-step { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

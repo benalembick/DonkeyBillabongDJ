@@ -3,7 +3,7 @@
  * tempo, hot cues, mixer curves). It receives Commands from the CommandBus and
  * drives an AudioEngine. It knows nothing about React, MIDI or files.
  */
-import { actionCatalog, BEATJUMP_SIZES, BEATLOOP_SIZES, DECK_FX_TYPES, HOTCUE_COUNT, STEM_SEND_FX as STEM_SEND_FX_IDS, deckLetter, STEM_NAMES, STEM_LABELS, type StemName } from "../actions";
+import { actionCatalog, MOTION_KINDS, PITCH_SHIFT_STEPS, type MotionKind, BEATJUMP_SIZES, BEATLOOP_SIZES, DECK_FX_TYPES, HOTCUE_COUNT, STEM_SEND_FX as STEM_SEND_FX_IDS, deckLetter, STEM_NAMES, STEM_LABELS, type StemName } from "../actions";
 import type { CommandBus } from "../commands";
 import { Emitter } from "../events";
 import type { EventLog } from "../log";
@@ -162,6 +162,8 @@ export interface DeckState {
   tempoRange: number;
   rate: number;
   keylock: boolean;
+  /** Live pitch shift in semitones (Launchpad Live Performance FX); 0 = off. Never persisted. */
+  pitchShift: number;
   vinyl: boolean;
   sync: boolean;
   jogTouched: boolean;
@@ -198,7 +200,7 @@ export const BEAT_JUMP_SIZES = BEATJUMP_SIZES;
 /** Effects that can take a single stem (send effects: the stem feeds the effect, the dry mix is untouched). */
 export const STEM_SEND_FX: FxType[] = [...STEM_SEND_FX_IDS];
 /** What started a slip shadow (decides which release ends it). */
-export type SlipCause = "loop" | "hotcue" | "beatjump" | "roll" | "scratch";
+export type SlipCause = "loop" | "hotcue" | "beatjump" | "roll" | "scratch" | "motion";
 
 export interface ChannelState {
   gain: number;
@@ -375,6 +377,7 @@ function initialDeck(index: number): DeckState {
     tempoRange: 0.1,
     rate: 1,
     keylock: false,
+    pitchShift: 0,
     vinyl: true,
     sync: false,
     jogTouched: false,
@@ -428,6 +431,9 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
   private warnedUnimplemented = new Set<string>();
   private readonly now: () => number;
   /** Per-deck slip shadow: where the track would be without the temporary action. */
+  /** Live motion effects running per deck (reverse / brake / tape on the worklet; spin / scratch driven from here). */
+  private motions: ({ kind: MotionKind; timer: ReturnType<typeof setInterval> | null; t0: number; last: number } | null)[] = [];
+  private noiseLevel = 0;
   private slipShadow: ({ pos: number; at: number; cause: SlipCause } | null)[] = [];
   /** Beat roll sizes currently held, oldest first (the newest one plays). */
   private rollStack: number[][] = [];
@@ -1447,9 +1453,76 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
   exitPerformance(deck: number): void {
     const d = this.state.decks[deck];
     if (!d || d.status !== "ready") return;
+    this.endMotion(deck);
     if (this.rolls[deck]) this.finishRoll(deck);
     if (this.state.decks[deck].loop?.active) this.setLoop(deck, { ...this.state.decks[deck].loop!, active: false });
     this.endSlip(deck, true);
+  }
+
+  // ───────────────────────────── LIVE MOTION (Launchpad Live FX) ─────────────────────────────
+
+  /**
+   * Reverse / vinyl brake / tape-stop / backspin / automatic scratch on a playing deck. Always slips: when it ends the
+   * track lands where it would have been. One motion per deck at a time. Returns false when it can't start.
+   */
+  startMotion(deck: number, kind: MotionKind): boolean {
+    const d = this.state.decks[deck];
+    if (!d || d.status !== "ready" || !d.playing || d.scratching || d.jogTouched) return false;
+    if (this.blocked(deck, `${kind} effect`)) return false;
+    if (this.motions[deck]) this.endMotion(deck);
+    this.beginSlip(deck, "motion");
+    const m = { kind, timer: null as ReturnType<typeof setInterval> | null, t0: this.now(), last: 0 };
+    this.motions[deck] = m;
+    if (kind === "reverse" || kind === "brake" || kind === "tape") this.audio.setMotion(deck, kind);
+    else {
+      this.beginScratch(deck);
+      m.timer = setInterval(() => this.motionTick(deck), 25);
+    }
+    this.patchDeck(deck, {});
+    return true;
+  }
+
+  /** Drives backspin and the automatic scratch (called by the interval; public so tests can step it on the manual clock). */
+  motionTick(deck: number): void {
+    const m = this.motions[deck];
+    const d = this.state.decks[deck];
+    if (!m) return;
+    if (!d?.playing || d.status !== "ready") { this.endMotion(deck); return; }
+    const e = (this.now() - m.t0) / 1000;
+    if (m.kind === "spin") {
+      const SPIN_S = 1;
+      if (e >= SPIN_S) { this.endMotion(deck); return; }
+      // The record is thrown backwards ~6x and slows to a stop; letting go eases the platter back up to speed.
+      this.scratchBy(deck, -6 * (1 - e / SPIN_S) * (e - m.last));
+    } else if (m.kind === "scratch") {
+      // A baby scratch: ±90 ms of record, once per eighth note.
+      const period = Math.max(0.2, 30 / (this.getBpm(deck) ?? 120));
+      const x = (t: number) => 0.09 * Math.sin((2 * Math.PI * t) / period);
+      this.scratchBy(deck, x(e) - x(m.last));
+    }
+    m.last = e;
+  }
+
+  endMotion(deck: number): void {
+    const m = this.motions[deck];
+    if (!m) return;
+    this.motions[deck] = null;
+    if (m.timer) clearInterval(m.timer);
+    if (m.kind === "spin" || m.kind === "scratch") this.endScratch(deck);
+    else this.audio.setMotion(deck, null);
+    if (this.slipShadow[deck]?.cause === "motion") this.endSlip(deck, true);
+    this.patchDeck(deck, {});
+  }
+
+  /** White-noise riser on the master bus: 0 = off … 1; the high-pass opens as the level rises. */
+  setNoiseRise(level: number): void {
+    const v = Math.max(0, Math.min(1, Number.isFinite(level) ? level : 0));
+    this.noiseLevel = v;
+    this.audio.setNoise(v, 400 * Math.pow(22.5, v));
+  }
+
+  getNoiseRise(): number {
+    return this.noiseLevel;
   }
 
   // ───────────────────────────── BEAT JUMP ─────────────────────────────
@@ -1817,6 +1890,10 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
           return d.loop?.active ? 1 : 0;
         case "keylock":
           return d.keylock ? 1 : 0;
+        case "pitchshift":
+          return d.pitchShift !== 0 ? 1 : 0;
+        case "motion":
+          return this.motions[d.index] ? 1 : 0;
         case "vinyl":
           return d.vinyl ? 1 : 0;
         case "loaded":
@@ -1832,6 +1909,10 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
         return g === "manual" || g === "analysed" ? 1 : 0;
       }
       if (f === "performance.blocked") return this.performanceBlocked(d.index) ? 1 : 0;
+      const mm = /^motion\.(\w+)$/.exec(f);
+      if (mm) return this.motions[d.index]?.kind === mm[1] ? 1 : 0;
+      const psm = /^pitchshift\.(up|down)\.(\d+)$/.exec(f);
+      if (psm) return d.pitchShift === (psm[1] === "up" ? 1 : -1) * Number(psm[2]) ? 1 : 0;
       const fxm = /^fx\.(\w+)$/.exec(f);
       if (fxm) return this.deckFxActive(d.index, fxm[1] as FxType) ? 1 : 0;
       const sfx = /^stem\.(\w+)\.fx\.(\w+)$/.exec(f);
@@ -1995,6 +2076,19 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
       on(`${p}.cue`, (v) => this.onCue(i, v > 0));
       on(`${p}.vinyl`, pressed(() => this.toggleVinyl(i)));
       on(`${p}.keylock`, pressed(() => this.setKeylock(i, !this.state.decks[i].keylock)));
+      for (const n of PITCH_SHIFT_STEPS) {
+        on(`${p}.pitchshift.up.${n}`, (v) => this.setPitchShift(i, v > 0 ? n : 0));
+        on(`${p}.pitchshift.down.${n}`, (v) => this.setPitchShift(i, v > 0 ? -n : 0));
+      }
+      on(`${p}.pitchshift.reset`, pressed(() => this.setPitchShift(i, 0)));
+      for (const k of MOTION_KINDS) {
+        on(`${p}.motion.${k}`, (v) => {
+          if (v > 0) this.startMotion(i, k);
+          else if (k !== "spin" && this.motions[i]?.kind === k) this.endMotion(i); // a backspin always runs its course
+        });
+      }
+      on(`${p}.motion.off`, pressed(() => this.endMotion(i)));
+      if (i === 0) on("performance.noise", (v) => this.setNoiseRise(v));
       on(`${p}.eject`, pressed(() => this.eject(i)));
       on(`${p}.stems`, pressed(() => this.setStemsEnabled(i, !this.state.decks[i].stems.enabled)));
       STEM_NAMES.forEach((s, k) => {
@@ -2275,6 +2369,7 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
     this.loadTokens[deck]++;
     this.loadAborts[deck]?.abort();
     this.audio.unloadDeck(deck);
+    if (this.state.decks[deck].pitchShift) this.audio.setPitchShift(deck, 0);
     this.slipShadow[deck] = null;
     this.rollStack[deck] = [];
     this.patchDeck(deck, { ...initialDeck(deck), tempo: d.tempo, tempoRange: d.tempoRange, rate: d.rate, vinyl: d.vinyl, keylock: d.keylock, slip: d.slip, quantize: d.quantize, beatJumpSize: d.beatJumpSize });
@@ -2342,6 +2437,14 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
     this.patchDeck(deck, { tempoRange });
     this.takeOverTempoLeadIn(deck);
     this.applyTempo(deck, d.tempo);
+  }
+
+  /** Live pitch shift in semitones without changing the tempo (time-stretched in the deck worklet); 0 switches it off. */
+  setPitchShift(deck: number, semitones: number): void {
+    const st = Math.max(-24, Math.min(24, Math.round(semitones)));
+    if (!this.state.decks[deck] || this.state.decks[deck].pitchShift === st) return;
+    this.audio.setPitchShift(deck, st);
+    this.patchDeck(deck, { pitchShift: st });
   }
 
   /** Key lock: tempo changes keep the track's pitch (time-stretched in the deck worklet). */

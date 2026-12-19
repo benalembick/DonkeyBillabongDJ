@@ -242,7 +242,7 @@ describe("navigation, safety and parity", () => {
     tap(topId(TOP.session));
     tap(topId(TOP.down));
     tap(topId(TOP.down));
-    tap(padId(0, 0));
+    tap(padId(1, 0)); // Live Performance FX (after FX Mixer) pushed Lighting Diagnostics to the first row of page 3
     expect(r.lp.activeProfile().id).toBe(PROFILE_IDS.lightingPerformance);
     tap(topId(TOP.user1));
     expect(r.lp.activeProfile().id).toBe(PROFILE_IDS.dj);

@@ -5,6 +5,7 @@
  */
 import { useEffect, useState, type ComponentType } from "react";
 import { LaunchpadHelpArticle } from "./LaunchpadHelpArticle";
+import { LaunchpadProfilesHelpArticle } from "./LaunchpadProfilesHelpArticle";
 import { LaunchpadLightingHelpArticle } from "./LaunchpadLightingHelpArticle";
 import { VirtualStageHelpArticle } from "./VirtualStageHelpArticle";
 import {
@@ -146,6 +147,15 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     summary: "Connect a Launchpad MK2, change profiles, play hot cues, samples and stems, and mix on the pads.",
     icon: "▦",
     Component: LaunchpadHelpArticle,
+  },
+  {
+    id: "launchpad-profiles",
+    category: "deck",
+    title: "Launchpad profile guides",
+    summary: "A guide and pad map for every Launchpad profile — DJ, stems, mixers, Live Performance FX, lighting — chosen from a list.",
+    icon: "▦",
+    badge: "New",
+    Component: LaunchpadProfilesHelpArticle,
   },
   {
     id: "lighting-start",

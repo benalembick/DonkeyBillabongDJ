@@ -331,7 +331,7 @@ describe("navigation and profiles", () => {
   it("the mixer profiles are on selector page 2; User 1 / User 2 still go to DJ / Sampler", () => {
     tap(topId(TOP.session));
     tap(topId(TOP.down));
-    tap(padId(4, 0)); // row 5 of page 2 = Performance Mixer
+    tap(padId(5, 0)); // row 6 of page 2 = Performance Mixer (Live Performance FX sits after FX Mixer)
     expect(h.lp.activeProfile().id).toBe(PROFILE_IDS.performanceMixer);
     tap(topId(TOP.user1));
     expect(h.lp.activeProfile().id).toBe(PROFILE_IDS.dj);

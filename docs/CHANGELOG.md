@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.68 — 2026-12-19
+
+- **Launchpad profile guides.** New Help article with a dropdown of every Launchpad profile, each with a written guide and its real pad map. Open it from the new "? Profile help" button on the Launchpad page, the "?" on the over-decks popup, or the "Guide for each profile" section of the general guide, which is unchanged.
+
+- Launchpad: new **Live Performance FX** profile, listed right after FX Mixer (Mixer group). Rows: pitch shift · beat rolls · live effects · filters · build-ups · playback tricks · stem effects · eight editable combinations (The Drop, Alien Invasion, Monster Voice, Underwater, Festival Build, Time Warp, Vocal Dream, Goodbye). Pads act on the Live (audible) deck, Master (all playing decks) or one deck; Hold is the default, Latch optional (bank 2 of the profile). Side buttons: Pitch 0, Roll off, FX off, Filter 0, Cancel build-up, Release, Stems 0, Panic.
+- Tools → Launchpad → **Live FX** tab: effect target (Live / Master / Deck A–D), Hold or Latch, build-up length, Test flanger / Test pitch +12, Reset FX, a live status line, and an editor for the eight effect combinations (rename, add/remove up to six steps of effect, beat roll, filter, pitch or stem, Test, Save, Revert, Factory). Saved combinations are what the pads run.
+- New live **pitch shift** on every deck (deckN.pitchshift.up/down.2/5/7/12, hold): shifts pitch without changing tempo using the key-lock time-stretcher. Not yet audited by ear — best within ±7 semitones.
+- Every Live Performance FX pad is now a real effect: **Robot** (ring-mod + comb insert effect, also available in the FX units), **Reverse**, **Brake** (vinyl stop, ~0.7 s), **Tape** stop (~2 s), **Spin** (one-second backspin) and **Scratch** (automatic baby scratch) — all slip-aware, so letting go lands where the track would have been — a master-bus **Noise** riser, **Spiral** (sweep + phaser + echo), and Mixer + a pitch pad for **vocals-only pitch** (the vocal stem alone, shifted). **V Pitch** and **D Roll** isolate the vocals / drums first (the vocal stem alone up a fifth; the drums alone rolling in eighths): shifting or rolling one stem inside a full mix isn't possible with the current stem engine. New step types for combinations: playback trick, noise and fade-out; Festival Build now has real noise, Time Warp the tape stop, Goodbye a fade-out.
+- New bus actions: deckN.motion.reverse / brake / tape / spin / scratch / off and performance.noise.
+- The profile selector pages shift by one row after FX Mixer (Performance Mixer, Meter Bridge and everything after move down one place).
+
 ## 0.1.67 — 2026-12-18
 
 - Mac: the deck waveform/playhead no longer sits at the start of the track while playing. The UI's playhead extrapolation trusted the browser's output-timestamp even when it was stuck or lagging (seen on macOS); it is now checked against the render clock and ignored when implausible.
