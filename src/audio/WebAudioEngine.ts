@@ -191,6 +191,19 @@ export class WebAudioEngine implements AudioEngine {
     input.connect(this.masterGain); return { context: this.ctx, input, headphones: false };
   }
 
+  /**
+   * Track Tracer's reference channel. It reaches the speakers through the host gate, AFTER the master-recorder tap and
+   * the remote-audio taps, and bypasses the master bus, meters and studio buses, so a reference track is heard but is
+   * never captured by a mix recording, a stream or the Production Studio export.
+   */
+  async createReferenceOutput(): Promise<{ context: AudioContext; input: GainNode }> {
+    await this.start();
+    if (!this.ctx || !this.hostGate) throw new Error("Audio engine output is unavailable");
+    const input = this.ctx.createGain();
+    input.connect(this.hostGate);
+    return { context: this.ctx, input };
+  }
+
   async createProductionOutput(tag: StudioBus = "studio"): Promise<{ context: AudioContext; input: GainNode }> {
     await this.start();
     if (!this.ctx || !this.masterGain) throw new Error("Audio engine output is unavailable");

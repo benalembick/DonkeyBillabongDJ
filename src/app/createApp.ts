@@ -94,8 +94,14 @@ import { SetStore } from "../setstudio/SetStore";
 import { LibraryIntelligence } from "../setstudio/LibraryIntelligence";
 import { SetStudioService } from "../setstudio/SetStudioService";
 import { regionsFromEnvelope, vocalEnvelopeFromStems } from "../transitions/vocals";
+import { migrateTemplate } from "../tracer/arrangement/templates";
+import type { ArrangementTemplate } from "../tracer/arrangement/types";
 import { DocStore, LocalStorageDocs, withLocalFallback } from "../setstudio/DocStore";
 import { DrumTranscriber } from "../production/drums/DrumTranscriber";
+import { TrackTracer } from "../tracer/TrackTracer";
+import { CoachService } from "../tracer/coach/CoachService";
+import { workerAnalyse } from "../tracer/analysis/runner";
+import { migrateReference, type ReferenceDoc } from "../tracer/types";
 import { migrateMapPreset, migrateTranscription, type DrumMapPreset, type DrumTranscription } from "../production/drums/types";
 import { contentTrackId } from "../preparation/types";
 import { isManualGrid } from "../preparation/beatGrid";
@@ -193,6 +199,9 @@ export interface App {
   looper: LiveLooper;
   /** Production Studio → Drum Transcriber: audio → editable MIDI drums (see docs/DRUM-TRANSCRIBER.md). */
   drums: DrumTranscriber;
+  /** Production Studio → Track Tracer: reference-track mapping (docs/architecture/TRACK_TRACER_DISCOVERY.md). */
+  tracer: TrackTracer;
+  coach: CoachService;
   /** Learn → Teach Me: Live Looping — isolated lesson sandbox (its own ProductionStudio + LiveLooper, pad-only). */
   teachLoop: TeachLoopService;
   /** Library track preview in the headphones only (needs 4-channel routing); never touches the decks or master. */
@@ -596,7 +605,7 @@ export function createApp(): App {
   // Drum Transcriber — reuses Production Studio sources (files, recordings, stems), the audio engine's decoder and
   // Production output, library beat grids (hand-edited ones win) and the shared versioned document store.
   // Saves fall back to localStorage if the running Electron main predates the drum document kinds (until restart).
-  const drumDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.drums.docs.")); let drumsRef: DrumTranscriber | null = null;
+  const drumDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.drums.docs.")); let drumsRef: DrumTranscriber | null = null; let tracerRef: TrackTracer | null = null;
   const drumsErr = (what: string) => (err: unknown) => { log.warn("drums", `${what}: ${String(err)}`); drumsRef?.reportError(`${what} storage problem — ${err instanceof Error ? err.message : String(err)}`); };
   const drums = new DrumTranscriber({
     readBytes: (ref) => production.sourceBytes(ref),
@@ -612,6 +621,28 @@ export function createApp(): App {
     storage: (() => { try { return localStorage; } catch { return null; } })(),
   });
   drumsRef = drums;
+  // Track Tracer — the reference plays on its own speakers-only channel (never the arrangement, export or recorder); the library is read-only here.
+  const tracerDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.tracer.docs."));
+  const tracer = new TrackTracer({
+    readBytes: (ref) => production.sourceBytes(ref),
+    decode: async (bytes) => { const d = await audio.decode(bytes); const b = d.handle as AudioBuffer; return { buffer: b, duration: b.duration }; },
+    hash: contentTrackId,
+    store: new DocStore<ReferenceDoc>("tracerref", tracerDocs, migrateReference, (err) => { log.warn("tracer", `Reference storage: ${String(err)}`); tracerRef?.reportError(`Reference storage problem — ${err instanceof Error ? err.message : String(err)}`); }),
+    templates: new DocStore<ArrangementTemplate>("tracertemplate", tracerDocs, migrateTemplate, (err) => log.warn("tracer", `Template storage: ${String(err)}`)),
+    output: () => audio.createReferenceOutput(),
+    analyse: workerAnalyse(),
+    stems: { status: (ref) => stems.index()[ref], data: (ref) => stems.renderData(ref) },
+    // Live decks keep priority: while any deck plays, the analysis sleeps between its small work chunks.
+    throttleMs: () => engine.getState().decks.some((d) => d.playing) ? 40 : 0,
+    libraryGrid: (hash, ref) => { const g = (preparation.get(hash) ?? preparation.forRef(ref))?.beatGrid; return g && g.bpm > 0 && Number.isFinite(g.firstBeat) ? { bpm: g.bpm, firstBeat: g.firstBeat, confidence: g.confidence, manual: isManualGrid(g) } : null; },
+    studio: production,
+    storage: (() => { try { return localStorage; } catch { return null; } })(),
+  });
+  tracerRef = tracer;
+  // Production Coach: rule-based; the optional AI explanation uses the Library Assistant's provider and settings (text only, sent only on request).
+  const coach = new CoachService({ tracer, studio: production, ai: { status: () => { const p = assistant.provider(); const a = assistant.aiAvailable(); return { ok: !!p && a.ok, reason: a.reason, label: p?.label ?? "Local only", remote: !!p && (p.remote || !p.simulated), simulated: p?.simulated }; },
+    complete: async (system, user, signal) => { const p = assistant.provider(); if (!p || !assistant.aiAvailable().ok) throw new Error("AI is not available or not approved in Settings"); return p.complete({ system, user, maxTokens: 700, timeoutMs: 30000, signal }); } } });
+  void preparation.ready.then(() => tracer.init()).catch((err) => log.warn("tracer", String(err)));
   void preparation.ready.then(() => drums.init()).catch((err) => log.warn("drums", String(err)));
   const autoCue = new AutoCueService({
     preparation,
@@ -1052,7 +1083,7 @@ export function createApp(): App {
   assistant.suggestions.drainBatch = () => (anyPlaying() ? 10 : 100); assistant.suggestions.drainDelay = () => (anyPlaying() ? 60 : 0);
   // One second is plenty for meaningful-play detection and costs nothing while no session runs.
   const liveTimer = window.setInterval(() => { if (!document.hidden) live.tick(); }, 1000);
-  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); if (planningIndexTimer) clearTimeout(planningIndexTimer); planningIndex.dispose(); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); void eventPlans.flush(); void eventOptimisation.flush(); void legacyIntelligence.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
+  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); if (planningIndexTimer) clearTimeout(planningIndexTimer); planningIndex.dispose(); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); void eventPlans.flush(); void eventOptimisation.flush(); void legacyIntelligence.flush(); transitionLab.stop(); drums.dispose(); tracer.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); } });
 
   log.info("app", `Donkey Billabong DJ starting (${platform.kind} mode, ${platform.os})`);
@@ -1132,6 +1163,8 @@ export function createApp(): App {
     pitch,
     looper,
     drums,
+    tracer,
+    coach,
     teachLoop,
     preview,
     setStudio,
