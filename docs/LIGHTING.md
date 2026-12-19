@@ -276,3 +276,7 @@ The visualiser is approximate, not photometric or confirmed fixture feedback. Tr
 **Scenes** are implemented (Phase L1) as stored performance-layer states — see the Lighting Performance docs. **Chases and BPM Sync** fit straight into this design:
 - A chase steps scenes on `beat`/`bar` events from the deck's grid, e.g. a 4-colour chase locked to 128 BPM.
 - Section-aware looks (build-ups, drops, breakdowns, phrase boundaries) now exist through the L3 Lighting Director and section looks. Auto DJ integration — preparing the next deck's lighting before a transition — is planned for L5 (see the lighting roadmap).
+
+## Laser Studio (LS1A / LS1B)
+
+Lighting → **Laser Studio**: a virtual-only pattern library, preview and hardware diagnostics for lasers. Every patched laser (PES Motoreight definitions are built in) is held at its documented dark values by a central gate in the one DMX output path — the Desk, Virtual Console, sound-to-light (even with "Allow lasers"), Performance, Launchpad, identify and incoming Art-Net cannot light it. Connecting an interface never enables emission, and this build has no emission path. Disarm, blackout and quitting darken laser channels. Software is not a substitute for a physical interlock and an independent emergency stop. Details: `docs/architecture/LASER_STUDIO_LS1A_IMPLEMENTATION.md`, `..._LS1B_IMPLEMENTATION.md`; Help → "Getting Started with Laser Studio".

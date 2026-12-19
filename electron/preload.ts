@@ -140,7 +140,7 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
   lighting: {
     load: () => ipcRenderer.invoke("dbdj:lighting:load"),
     save: (cfg: unknown) => ipcRenderer.invoke("dbdj:lighting:save", cfg),
-    configure: (io: unknown, exit: unknown) => ipcRenderer.invoke("dbdj:dmx:configure", io, exit),
+    configure: (io: unknown, exit: unknown, laserDark?: unknown) => ipcRenderer.invoke("dbdj:dmx:configure", io, exit, laserDark),
     frame: (universe: number, data: Uint8Array) => ipcRenderer.send("dbdj:dmx:frame", universe, data),
     onStatus: (cb: (universe: number, status: unknown) => void) => {
       const h = (_e: unknown, u: number, s: unknown) => cb(u, s);

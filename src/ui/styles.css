@@ -985,6 +985,7 @@ button.tiny.master-lit { background: #ffb020; border-color: #ffb020; color: #000
 .lx-colour-wrap { display: inline-flex; align-items: center; }
 .lx-badge.auto { background: #8a3cff; color: #fff; }
 .lx-tabs .lx-tab-fixtures { --tab-c: #b57bff; }
+.lx-tabs .lx-tab-laser { --tab-c: #ff4d6d; }
 .lx-tabs .lx-tab-io { --tab-c: #3ddc6e; }
 .lx-tabs .lx-tab-studio { --tab-c: #ff9030; }
 .lx-tabs .lx-tab-dj { --tab-c: #40c0ff; }
@@ -3088,3 +3089,35 @@ button.status:focus-visible { outline: 2px solid #63bfff; outline-offset: 1px; }
 .tt-single { grid-template-columns: minmax(0, 1fr) !important; } .tt-minimap { display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 1px; margin-top: 3px; max-width: 360px; } .tt-minimap i { display: block; height: 100%; }
 .tt-rolesel { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #9fb0c6; font-weight: 700; } .tt-norm { display: flex; flex-direction: column; gap: 4px; } .tt-normrow { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; font-size: 10.5px; color: #c2cfe0; } .tt-normbar { display: flex; height: 22px; border-radius: 4px; overflow: hidden; gap: 1px; } .tt-normbar i { font-style: normal; font-size: 9px; font-weight: 800; color: #0b0f16; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; }
 .tt-energysvg { width: 100%; height: 130px; background: #0b1018; border: 1px solid #1c2636; border-radius: 6px; }
+
+/* Laser Studio (LS1B) */
+.ls { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ls-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ls-head h2 { margin: 0; }
+.ls-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.ls-nav button.active, .ls-toolbar button.active { outline: 2px solid #ff4d6d; }
+.ls-banner { border-left: 4px solid #ff4d6d; background: rgba(255,77,109,.1); padding: 8px 10px; margin: 6px 0; }
+.ls-note { opacity: .8; font-size: 12px; margin: 4px 0; }
+.ls-warn { color: #ffb347; }
+.ls-toolbar, .ls-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ls-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+.ls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-content: start; }
+.ls-list { display: flex; flex-direction: column; gap: 4px; }
+.ls-card { display: flex; gap: 8px; align-items: center; padding: 6px; border: 1px solid rgba(255,255,255,.15); border-radius: 6px; cursor: pointer; position: relative; }
+.ls-card.active { border-color: #ff4d6d; }
+.ls-card small { display: block; opacity: .7; }
+.ls-fav { margin-left: auto; background: none; border: 0; font-size: 16px; cursor: pointer; color: inherit; }
+.ls-unknown { width: 64px; height: 64px; display: grid; place-items: center; border: 1px dashed rgba(255,255,255,.3); border-radius: 4px; opacity: .6; flex: none; }
+.ls-unknown.big { width: 100%; height: 120px; }
+.ls-inspector label, .ls-form label { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; font-size: 12px; }
+.ls-controls { display: grid; gap: 4px; margin: 6px 0; }
+.ls-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.ls-tile { border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; }
+.ls-table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 6px 0; }
+.ls-table th, .ls-table td { border-bottom: 1px solid rgba(255,255,255,.1); padding: 3px 6px; text-align: left; vertical-align: top; }
+.ls-stages { display: flex; gap: 4px; flex-wrap: wrap; padding: 0; list-style: none; font-size: 11px; }
+.ls-stages li { padding: 2px 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); opacity: .5; }
+.ls-stages li.now { opacity: 1; border-color: #ff4d6d; }
+.ls-fixture { border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 8px; margin: 6px 0; }
+.ls-future { border: 1px dashed rgba(255,255,255,.3); border-radius: 8px; padding: 16px; }
+@media (max-width: 900px) { .ls-cols { grid-template-columns: 1fr; } }

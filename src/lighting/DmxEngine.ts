@@ -23,6 +23,11 @@ export const LAYER_INPUT = "input";
 export const LAYER_PERFORM = "perform";
 /** Diagnostics fixture identification (low-intensity, steady). Highest claim priority below blackout. */
 export const LAYER_IDENTIFY = "identify";
+/**
+ * Laser Studio's layer (Phase LS1A). The ONLY layer whose values can reach a laser fixture's channels, and only through
+ * LaserOutputPolicy (src/laser/policy.ts). Nothing writes it in LS1 — there is no emission path yet.
+ */
+export const LAYER_LASER = "laser";
 
 export class DmxEngine extends Emitter<{ change: void }> {
   private universes = new Set<number>([1]);
@@ -116,6 +121,11 @@ export class DmxEngine extends Emitter<{ change: void }> {
 
   getLayerValue(layer: LayerId, u: number, channel: number): number {
     return this.layers.get(layer)?.get(u)?.[channel - 1] ?? 0;
+  }
+
+  /** Every layer that has been written to (diagnostics: who asked for a laser channel). */
+  layerIds(): LayerId[] {
+    return [...this.layers.keys()];
   }
 
   getLayer(layer: LayerId, u: number): Uint8Array {

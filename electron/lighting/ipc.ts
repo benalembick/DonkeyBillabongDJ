@@ -33,6 +33,19 @@ function sanitize(list: unknown): UniverseIo[] {
   });
 }
 
+/** Laser channels and their documented dark values (Phase LS1A); only well-formed entries are kept. */
+function sanitizeLaserDark(list: unknown): { universe: number; channel: number; value: number }[] {
+  if (!Array.isArray(list)) return [];
+  const out: { universe: number; channel: number; value: number }[] = [];
+  for (const raw of list.slice(0, 4096)) {
+    const r = (raw ?? {}) as { universe?: unknown; channel?: unknown; value?: unknown };
+    if (Number.isInteger(r.universe) && Number.isInteger(r.channel) && Number.isInteger(r.value) && (r.universe as number) >= 1 && (r.universe as number) <= 32767 && (r.channel as number) >= 1 && (r.channel as number) <= 512 && (r.value as number) >= 0 && (r.value as number) <= 255) {
+      out.push({ universe: r.universe as number, channel: r.channel as number, value: r.value as number });
+    }
+  }
+  return out;
+}
+
 export function registerLightingIpc(): void {
   const net = new NetDmx();
   let exit: ExitBehaviour = "blackout";
@@ -54,8 +67,9 @@ export function registerLightingIpc(): void {
     await fs.writeFile(tmp, JSON.stringify(cfg, null, 1));
     await fs.rename(tmp, configFile());
   });
-  ipcMain.handle("dbdj:dmx:configure", async (_e, list: unknown, exitBehaviour: unknown) => {
+  ipcMain.handle("dbdj:dmx:configure", async (_e, list: unknown, exitBehaviour: unknown, laserDark?: unknown) => {
     exit = exitBehaviour === "hold" ? "hold" : "blackout";
+    net.setLaserDark(sanitizeLaserDark(laserDark));
     const io = sanitize(list);
     await net.configure(io);
     return io.map((c) => ({ universe: c.universe, status: net.getStatus(c.universe) }));
@@ -71,7 +85,19 @@ export function registerLightingIpc(): void {
     if (zeroed) return;
     zeroed = true;
     if (exit !== "blackout") {
-      net.close();
+      // "Hold last look" holds conventional fixtures, never a laser (Phase LS1A): darken laser channels first.
+      if (!net.hasLaserDark()) {
+        net.close();
+        return;
+      }
+      e.preventDefault();
+      void net
+        .darkLasers()
+        .catch(() => undefined)
+        .finally(() => {
+          net.close();
+          app.quit();
+        });
       return;
     }
     e.preventDefault();

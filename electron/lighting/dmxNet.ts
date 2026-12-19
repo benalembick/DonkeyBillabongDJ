@@ -98,6 +98,28 @@ export class NetDmx {
     }
   }
 
+  /** Laser channels and their documented dark value (Phase LS1A), set by the renderer's laser policy. */
+  private laserDark: { universe: number; channel: number; value: number }[] = [];
+  setLaserDark(list: { universe: number; channel: number; value: number }[]): void {
+    this.laserDark = list;
+  }
+  hasLaserDark(): boolean {
+    return this.laserDark.length > 0;
+  }
+  /** "Hold last look" exit: resend the held frames with every laser channel dark (a few times, UDP is lossy). */
+  async darkLasers(): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      for (const c of this.cfg.values()) {
+        const held = this.last.get(c.universe);
+        const out = new Uint8Array(DMX_SLOTS);
+        if (held) out.set(held);
+        for (const d of this.laserDark) if (d.universe === c.universe) out[d.channel - 1] = d.value;
+        this.send(c, out);
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  }
+
   close(): void {
     for (const t of this.timers) clearInterval(t);
     this.timers = [];

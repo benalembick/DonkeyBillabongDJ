@@ -240,11 +240,11 @@ export function saveDjSet(s: { id?: unknown; schemaVersion?: unknown; updatedAt?
 export function removeDjSet(id: string): void { open().prepare("DELETE FROM dj_sets WHERE id=?").run(id); }
 
 /** AI Set Studio Phase 2 documents (prepared transitions, presets, blend groups, journeys). */
-const DOC_KINDS = new Set(["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event", "eventplan", "eventproposal", "legacyreview", "tracerref", "tracertemplate"]); // + Track Tracer reference maps, Event Sets / immutable plans and optimisation proposals, legacy review, Drum Transcriber, AI Library Assistant
+const DOC_KINDS = new Set(["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event", "eventplan", "eventproposal", "legacyreview", "tracerref", "tracertemplate", "laserprofile", "laserpattern", "laserverify", "laserpreview"]); // + Laser Studio (profile state, pattern metadata, verification records, preview configs), Track Tracer reference maps, Event Sets / immutable plans and optimisation proposals, legacy review, Drum Transcriber, AI Library Assistant
 function docKind(kind: unknown): string { if (typeof kind !== "string" || !DOC_KINDS.has(kind)) throw new Error("Invalid document kind"); return kind; }
 export function loadDocs(kind: string): unknown[] { return (open().prepare("SELECT data FROM setstudio_docs WHERE kind=? ORDER BY updated_at DESC").all(docKind(kind)) as { data: string }[]).map((r) => JSON.parse(r.data)); }
 export function saveDoc(kind: string, d: { id?: unknown; updatedAt?: unknown }): void {
-  if (!d || typeof d.id !== "string" || !/^[a-z]+_[a-z0-9_]+$/i.test(d.id)) throw new Error("Invalid document");
+  if (!d || typeof d.id !== "string" || !(/^[a-z]+_[a-z0-9_]+$/i.test(d.id) || (/^[a-z][a-z0-9_:.#\/-]{0,127}$/i.test(d.id) && !d.id.includes("..")))) throw new Error("Invalid document");
   open().prepare("INSERT INTO setstudio_docs(kind,id,data,updated_at) VALUES (?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at").run(docKind(kind), d.id, JSON.stringify(d), Number(d.updatedAt) || Date.now());
 }
 export function removeDoc(kind: string, id: string): void { open().prepare("DELETE FROM setstudio_docs WHERE kind=? AND id=?").run(docKind(kind), String(id)); }

@@ -3,7 +3,7 @@
  * Presentation only — all state lives in the LightingService / DmxEngine, so the
  * lights keep running (and the DDJ-SB can control them later) whichever page is open.
  */
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useApp } from "../context";
 import { openHelp } from "../help/helpNav";
 import { StageDemoWindow } from "./StageDemoWindow";
@@ -23,7 +23,9 @@ import { INPUT_LABELS, OUTPUT_LABELS, type InputKind, type LinkState, type Outpu
 import { DEFAULT_LOOK, FIXTURE_DRIVES, STROBE_MAX_HZ, type FixtureDrive, type FixtureLook, type StrobeSettings } from "../../lighting/SoundToLight";
 import { DEFAULT_MAPPINGS, LINK_MODES, LINK_SOURCES, linkSteps, MOVEMENT_PATTERNS, type ChannelLink, type LinkMode, type LinkSource, type MovementPattern, type MovementSettings, type SoundInput, type SoundMapping, type SoundSettings, type SoundSource } from "../../lighting/SoundToLight";
 
-type Tab = "console" | "performance" | "studio" | "dj" | "stage" | "pixel" | "review" | "academy" | "desk" | "fixtures" | "io";
+const LaserStudioTab = lazy(() => import("../laser/LaserStudioTab").then((m) => ({ default: m.LaserStudioTab })));
+
+type Tab = "console" | "performance" | "studio" | "dj" | "stage" | "pixel" | "review" | "academy" | "laser" | "desk" | "fixtures" | "io";
 /** The Help guide that explains each tab (Tools → Help → Lighting). */
 const TAB_HELP: Record<Tab, string> = {
   console: "lighting-console",
@@ -34,6 +36,7 @@ const TAB_HELP: Record<Tab, string> = {
   pixel: "lighting-creative",
   review: "lighting-creative",
   academy: "lighting-creative",
+  laser: "laser-getting-started",
   desk: "lighting-fixtures-io",
   fixtures: "lighting-fixtures-io",
   io: "lighting-fixtures-io",
@@ -47,6 +50,7 @@ const TABS: [Tab, string][] = [
   ["pixel", "Pixel Studio"],
   ["review", "Performance Studio"],
   ["academy", "Academy"],
+  ["laser", "Laser Studio"],
   ["desk", "DMX Desk"],
   ["fixtures", "Fixtures"],
   ["io", "Inputs / Outputs"],
@@ -61,6 +65,7 @@ const TAB_ICONS: Record<Tab, ReactNode> = {
   pixel: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></>,
   review: <><circle cx="8" cy="12" r="5"/><path d="m7 9 4 3-4 3zM15 7h6M15 12h6M15 17h6"/></>,
   academy: <><path d="m3 8 9-5 9 5-9 5z"/><path d="M6 10v6c3 3 9 3 12 0v-6"/></>,
+  laser: <><circle cx="5" cy="12" r="2" /><path d="M7 12h14M7 12l12-6M7 12l12 6" /></>,
   desk: <><path d="M6 3v18M12 3v18M18 3v18" /><rect x="4" y="13" width="4" height="3" rx="1" /><rect x="10" y="7" width="4" height="3" rx="1" /><rect x="16" y="15" width="4" height="3" rx="1" /></>,
   fixtures: <><path d="M8 3h8l-1.5 7h-5z" /><path d="M9.5 10 6 20M14.5 10 18 20M12 10v11" /></>,
   io: <><path d="M3 8h10m0 0-3-3m3 3-3 3" /><path d="M21 16H11m0 0 3-3m-3 3 3 3" /><path d="M17 4v8M7 12v8" /></>,
@@ -151,6 +156,7 @@ export function LightingWorkspace() {
         {tab === "pixel" && <PixelStudioTab />}
         {tab === "review" && <PerformanceStudioTab />}
         {tab === "academy" && <LightingAcademyTab />}
+        {tab === "laser" && <Suspense fallback={<p className="hint">Loading Laser Studio…</p>}><LaserStudioTab /></Suspense>}
         {tab === "desk" && <DmxDesk l={lighting} />}
         {tab === "fixtures" && <Fixtures l={lighting} />}
         {tab === "io" && <InputsOutputs l={lighting} />}
@@ -404,7 +410,7 @@ function SoundWidget({ l }: { l: LightingService }) {
                 type="checkbox"
                 checked={s.allowLasers}
                 onChange={(e) => {
-                  if (e.target.checked && !confirm("Allow sound-to-light to control lasers?\n\nOnly do this if your lasers are aimed safely (above head height, never at the audience) and you understand the risks.")) return;
+                  if (e.target.checked && !confirm("Allow sound-to-light to control lasers?\n\nNote: the Laser Studio output gate still holds every laser dark in this build, whatever you choose here.\n\nOnly do this if your lasers are aimed safely (above head height, never at the audience) and you understand the risks.")) return;
                   set({ allowLasers: e.target.checked, fixtures: e.target.checked ? s.fixtures : s.fixtures.filter((id) => !findDef(l.defs, fixtures.find((x) => x.id === id)?.defId ?? "")?.laser) });
                 }}
               />

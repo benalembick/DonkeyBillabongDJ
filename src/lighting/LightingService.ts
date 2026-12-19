@@ -28,6 +28,9 @@ import { sanitiseIntegration } from "./integration/config";
 import { UsbProOutput } from "./usbPro";
 import { assignFixtureSlots } from "./performance/registry";
 import { sanitiseCalibration } from "./performance/movement";
+import { LaserOutputPolicy, type LaserRigFixture } from "../laser/policy";
+import { builtinProfile, LASER_FIXTURE_DEFS } from "../laser/pes";
+import { darkValues } from "../laser/profile";
 import { effectSettings, isEffectType } from "./performance/effects";
 import { LightingTimingDiagnostics } from "./timing/TimingDiagnostics";
 
@@ -103,7 +106,8 @@ export function defaultLightingConfig(): LightingConfig {
 export interface LightingBridge {
   load(): Promise<unknown>;
   save(cfg: LightingConfig): Promise<void>;
-  configure(io: UniverseIo[], exit: ExitBehaviour): Promise<void>;
+  /** `laserDark` (LS1A): every laser channel and its documented dark value, so a held look is darkened at exit. */
+  configure(io: UniverseIo[], exit: ExitBehaviour, laserDark?: { universe: number; channel: number; value: number }[]): Promise<void>;
   frame(universe: number, data: Uint8Array): void;
   onStatus(cb: (universe: number, s: IoStatus) => void): () => void;
   onInput(cb: (universe: number, data: Uint8Array) => void): () => void;
@@ -159,7 +163,7 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   /** Built-in generic fixtures + imported definitions. */
   get defs(): FixtureDef[] {
     const custom = this.cfg?.customDefs ?? [];
-    if (this.defsCache?.custom !== custom) this.defsCache = { custom, all: [...GENERIC_FIXTURES, ...custom] };
+    if (this.defsCache?.custom !== custom) this.defsCache = { custom, all: [...GENERIC_FIXTURES, ...LASER_FIXTURE_DEFS, ...custom] };
     return this.defsCache.all;
   }
   readonly sound: SoundToLight;
@@ -177,12 +181,21 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   private readonly log: EventLog;
   /** Output arming (runtime): false = nothing is transmitted (Phase L1). */
   private armed = false;
+  /**
+   * Phase LS1A: the central, fail-closed gate for every channel of a patched laser fixture. It runs on the final frame of
+   * every transmitted universe (tick), after the flash guard, so no layer can bypass it. See src/laser/policy.ts.
+   */
+  readonly laser: LaserOutputPolicy;
 
-  constructor(opts: { bus: CommandBus; log: EventLog; dj: DJEngine; audio: AnalysisTapProvider; bridge: LightingBridge | null; /** Analysed sections of the track on a deck (for strobe-on-drop). */ sections?: (deck: number) => { kind: string; start: number }[] | null }) {
+  constructor(opts: { bus: CommandBus; log: EventLog; dj: DJEngine; audio: AnalysisTapProvider; bridge: LightingBridge | null; /** Analysed sections of the track on a deck (for strobe-on-drop). */ sections?: (deck: number) => { kind: string; start: number }[] | null; /** Tests inject a policy with a mock emission path; production never does. */ laserPolicy?: LaserOutputPolicy }) {
     super();
     this.bridge = opts.bridge;
     this.log = opts.log;
-    this.usb = new UsbProOutput(() => this.emit("status", undefined));
+    this.laser = opts.laserPolicy ?? new LaserOutputPolicy();
+    this.usb = new UsbProOutput(() => {
+      this.syncLaserInterfaces();
+      this.emit("status", undefined);
+    });
     this.sound = new SoundToLight({
       engine: this.engine,
       probe: makeProbe(opts.audio, this.mic),
@@ -191,6 +204,7 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
     });
     this.bridge?.onStatus((u, s) => {
       this.netStatus.set(u, s);
+      this.syncLaserInterfaces();
       this.emit("status", undefined);
     });
     this.bridge?.onInput((u, data) => {
@@ -241,7 +255,9 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
 
   /** Safe output on exit: zero the lights unless the user chose "hold". (Network outputs are also zeroed by the main process.) */
   shutdown(): void {
+    this.laser.revokeAll("application shutdown");
     if (this.cfg.exitBehaviour === "blackout") void this.usb.zero();
+    else this.darkenLasersOnHold();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
   }
@@ -276,6 +292,8 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
       armAtStart: typeof c.armAtStart === "boolean" ? c.armAtStart : !!raw,
     };
     this.armed = this.cfg.armAtStart;
+    // The laser gate never inherits anything from a saved setup: authorisation is session-only and starts closed.
+    this.laser.noteArmed(this.armed);
     if (raw) this.log.info("lighting", `Lighting setup restored: ${this.cfg.fixtures.length} fixture(s), ${this.cfg.universes.length} universe(s)`);
     this.apply(true);
   }
@@ -328,7 +346,50 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
     this.sound.settings = this.cfg.sound;
     this.sound.flashingAllowed = !this.cfg.safety.noRapidFlashing;
     if (this.cfg.safety.noRapidFlashing && this.sound.manualStrobe) this.sound.setManualStrobe(false);
-    if (reconfigureOutputs) void this.bridge?.configure(this.cfg.universes, this.cfg.exitBehaviour).catch((err) => this.log.error("lighting", `DMX output: ${String(err)}`));
+    this.syncLaserRig();
+    if (reconfigureOutputs) void this.bridge?.configure(this.cfg.universes, this.cfg.exitBehaviour, this.laser.darkSpec()).catch((err) => this.log.error("lighting", `DMX output: ${String(err)}`));
+  }
+
+  // ───────────────────────── laser output gate (Phase LS1A) ─────────────────────────
+
+  /** Tell the laser policy which patched fixtures are lasers (explicit definition metadata) and what output exists. */
+  private syncLaserRig(): void {
+    const fx = this.cfg.fixtures;
+    const rig: LaserRigFixture[] = [];
+    for (const f of fx) {
+      if (!findDef(this.defs, f.defId)?.laser) continue;
+      const profile = builtinProfile(f.defId);
+      const conflict = fx.some((o) => o.id !== f.id && o.universe === f.universe && o.address < f.address + f.channelCount && f.address < o.address + o.channelCount);
+      rig.push({ id: f.id, name: f.name, universe: f.universe, address: f.address, channelCount: f.channelCount, defId: f.defId, profileId: profile?.id ?? null, dark: profile ? darkValues(profile) : [], conflict });
+    }
+    const key = JSON.stringify([rig.map((r) => [r.id, r.universe, r.address, r.channelCount, r.defId, r.profileId, r.conflict]), this.cfg.universes.map((u) => [u.universe, u.output, u.artnet.host, u.artnet.portAddress, u.sacn.universe, u.sacn.host])]);
+    this.laser.setRig(rig, key, this.cfg.universes.filter((u) => u.output !== "none").map((u) => u.universe));
+    this.syncLaserInterfaces();
+  }
+
+  /** Feed the interface state of every outputting universe to the gate; any state change revokes authorisation. */
+  private syncLaserInterfaces(): void {
+    if (!this.laser.hasLasers()) return;
+    for (const io of this.cfg.universes) if (io.output !== "none") this.laser.noteConnection(io.universe, this.statusOf(io.universe).output);
+  }
+
+  /**
+   * "Hold last look" holds conventional fixtures, never a laser: before the output stops, send the last frame with every
+   * laser channel dark. (The main process does the same at quit — a laser is never left running by a held frame.)
+   */
+  private darkenLasersOnHold(): void {
+    if (!this.laser.hasLasers() || !this.armed) return;
+    let usbUsed = false;
+    for (const io of this.cfg.universes) {
+      if (io.output === "none") continue;
+      const base = this.lastSent.get(io.universe)?.data ?? new Uint8Array(DMX_SLOTS);
+      const dark = this.laser.darkened(io.universe, base);
+      if (io.output === "usb-pro") {
+        if (usbUsed) continue;
+        usbUsed = true;
+        this.usb.send(dark);
+      } else this.bridge?.frame(io.universe, dark);
+    }
   }
 
   // ───────────────────────── output loop ─────────────────────────
@@ -356,7 +417,9 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
     let submitted = false;
     for (const io of this.cfg.universes) {
       if (io.output === "none") continue;
-      const frame = this.guardFlashing(io.universe, this.engine.compute(io.universe), dt);
+      let frame = this.guardFlashing(io.universe, this.engine.compute(io.universe), dt);
+      // Phase LS1A: the laser gate is the LAST step — nothing after it can change a laser channel, nothing before it can bypass it.
+      if (this.laser.hasLasers()) frame = this.laser.apply(io.universe, frame.slice(), this.engine, this.engine.isBlackout());
       const prev = this.lastSent.get(io.universe);
       const changed = !prev || prev.data.some((v, i) => v !== frame[i]);
       if (io.output === "usb-pro") {
@@ -409,6 +472,7 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   arm(): void {
     if (this.armed) return;
     this.armed = true;
+    this.laser.noteArmed(true); // arming conventional output grants a laser nothing
     this.lastSent.clear();
     this.flashGuard.clear();
     this.log.info("lighting", "Lighting output ARMED — DMX is being transmitted");
@@ -421,14 +485,16 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
    */
   disarm(): void {
     if (!this.armed) return;
+    this.laser.revokeAll("lighting output disarmed");
     if (this.cfg.exitBehaviour === "blackout") {
       const zero = new Uint8Array(DMX_SLOTS);
       for (const io of this.cfg.universes) {
         if (io.output === "usb-pro") void this.usb.zero();
         else if (io.output !== "none") this.bridge?.frame(io.universe, zero);
       }
-    }
+    } else this.darkenLasersOnHold(); // hold keeps conventional fixtures — never a laser
     this.armed = false;
+    this.laser.noteArmed(false);
     this.lastSent.clear();
     this.log.info("lighting", "Lighting output DISARMED — nothing is transmitted");
     this.emit("status", undefined);

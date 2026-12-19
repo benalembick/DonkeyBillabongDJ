@@ -11,6 +11,7 @@ import { VirtualStageHelpArticle } from "./VirtualStageHelpArticle";
 import {
   LightingConsoleHelpArticle,
   LightingCreativeHelpArticle,
+  LaserStudioHelpArticle,
   LightingDjHelpArticle,
   LightingFixturesHelpArticle,
   LightingPerformanceHelpArticle,
@@ -227,6 +228,15 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     icon: "◈",
     badge: "New",
     Component: LightingCreativeHelpArticle,
+  },
+  {
+    id: "laser-getting-started",
+    category: "lighting",
+    title: "Getting Started with Laser Studio",
+    summary: "Virtual-only laser pattern library, preview and connectivity diagnostics — and why no laser is ever switched on by this release.",
+    icon: "✦",
+    badge: "New",
+    Component: LaserStudioHelpArticle,
   },
   {
     id: "launchpad-lighting",

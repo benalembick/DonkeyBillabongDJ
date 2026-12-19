@@ -99,6 +99,11 @@ import type { ArrangementTemplate } from "../tracer/arrangement/types";
 import { DocStore, LocalStorageDocs, withLocalFallback } from "../setstudio/DocStore";
 import { DrumTranscriber } from "../production/drums/DrumTranscriber";
 import { TrackTracer } from "../tracer/TrackTracer";
+import { LaserStudio } from "../laser/LaserStudio";
+import { migrateProfileState, type LaserProfileState } from "../laser/profile";
+import { migrateCatalogue, type PatternCatalogueDoc } from "../laser/patterns";
+import { migrateVerification, type LaserVerificationRecord } from "../laser/verification";
+import { migratePreview, type SavedPreview } from "../laser/preview";
 import { CoachService } from "../tracer/coach/CoachService";
 import { workerAnalyse } from "../tracer/analysis/runner";
 import { migrateReference, type ReferenceDoc } from "../tracer/types";
@@ -201,6 +206,8 @@ export interface App {
   drums: DrumTranscriber;
   /** Production Studio → Track Tracer: reference-track mapping (docs/architecture/TRACK_TRACER_DISCOVERY.md). */
   tracer: TrackTracer;
+  /** Laser Studio (Phases LS1A/LS1B): fixture profiles, verification, pattern library, virtual preview. Virtual-only — physical output is decided by lighting.laser (src/laser/policy.ts). */
+  laserStudio: LaserStudio;
   coach: CoachService;
   /** Learn → Teach Me: Live Looping — isolated lesson sandbox (its own ProductionStudio + LiveLooper, pad-only). */
   teachLoop: TeachLoopService;
@@ -639,6 +646,16 @@ export function createApp(): App {
     storage: (() => { try { return localStorage; } catch { return null; } })(),
   });
   tracerRef = tracer;
+  // Laser Studio — documents only; it never writes DMX (the central laser gate lives in LightingService).
+  const laserDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.laser.docs."));
+  const laserErr = (what: string) => (err: unknown) => log.warn("lighting", `Laser Studio ${what} storage: ${String(err)}`);
+  const laserStudio = new LaserStudio({ lighting, stores: {
+    profiles: new DocStore<LaserProfileState>("laserprofile", laserDocs, migrateProfileState, laserErr("profile")),
+    patterns: new DocStore<PatternCatalogueDoc>("laserpattern", laserDocs, migrateCatalogue, laserErr("pattern")),
+    verify: new DocStore<LaserVerificationRecord>("laserverify", laserDocs, migrateVerification, laserErr("verification")),
+    previews: new DocStore<SavedPreview>("laserpreview", laserDocs, migratePreview, laserErr("preview")),
+  }, onError: laserErr("import") });
+  void laserStudio.load().catch(laserErr("load"));
   // Production Coach: rule-based; the optional AI explanation uses the Library Assistant's provider and settings (text only, sent only on request).
   const coach = new CoachService({ tracer, studio: production, ai: { status: () => { const p = assistant.provider(); const a = assistant.aiAvailable(); return { ok: !!p && a.ok, reason: a.reason, label: p?.label ?? "Local only", remote: !!p && (p.remote || !p.simulated), simulated: p?.simulated }; },
     complete: async (system, user, signal) => { const p = assistant.provider(); if (!p || !assistant.aiAvailable().ok) throw new Error("AI is not available or not approved in Settings"); return p.complete({ system, user, maxTokens: 700, timeoutMs: 30000, signal }); } } });
@@ -1164,6 +1181,7 @@ export function createApp(): App {
     looper,
     drums,
     tracer,
+    laserStudio,
     coach,
     teachLoop,
     preview,
