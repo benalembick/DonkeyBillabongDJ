@@ -22,9 +22,9 @@ case $manager in
   dnf)
     libs="gtk3 nss alsa-lib mesa-libgbm"; [ "$kind" = rpm ] && libs=$pkg
     dnf install -y -q xorg-x11-server-Xvfb xauth util-linux $libs ;;
-  zypper)
+  zypper) # the bare image has no fonts at all, which no desktop lacks and Chromium cannot start without
     libs="libgtk-3-0 mozilla-nss libasound2 libgbm1"; [ "$kind" = rpm ] && libs=$pkg
-    zypper --non-interactive --no-gpg-checks install --allow-unsigned-rpm xvfb-run xauth util-linux tar gzip $libs ;;
+    zypper --non-interactive --no-gpg-checks install --allow-unsigned-rpm dejavu-fonts xvfb-run xauth util-linux tar gzip $libs ;;
   pacman)
     libs="gtk3 nss alsa-lib mesa"; [ "$kind" = pacman ] && libs=""
     pacman -Syu --needed --noconfirm --noprogressbar xorg-server-xvfb xorg-xauth $libs
