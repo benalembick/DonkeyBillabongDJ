@@ -2958,3 +2958,6 @@ button.status:focus-visible { outline: 2px solid #63bfff; outline-offset: 1px; }
 .pkg-progress { margin: 10px 0; font-size: 12px; color: var(--muted, #9aa7b8); }
 .pkg-bar { height: 6px; border-radius: 3px; background: #ffffff18; overflow: hidden; margin-bottom: 4px; }
 .pkg-bar > i { display: block; height: 100%; background: var(--accent, #4aa3ff); transition: width .2s; }
+
+/* Lite graphics (Settings): drop the effects that cost most on slow or missing GPUs. */
+.lite-graphics *, .lite-graphics *::before, .lite-graphics *::after { animation: none !important; transition: none !important; box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important; }

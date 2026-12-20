@@ -1,6 +1,6 @@
 # Donkey Billabong DJ
 
-A cross-platform (macOS / Windows) two-deck DJ application, built around hardware control. The first target controller is the **Pioneer DDJ-SB**.
+A cross-platform (macOS / Windows / Linux) two-deck DJ application, built around hardware control. The first target controller is the **Pioneer DDJ-SB**.
 
 React + TypeScript UI · Electron desktop shell · Web Audio / AudioWorklet engine · Web MIDI controller engine · normalised controller mappings with a **Mixxx mapping importer**.
 
@@ -23,6 +23,8 @@ Loading music:
 - DDJ-SB: turn the browse encoder, then press **LOAD A/B**.
 
 Streaming: Library → MUSIC → **Spotify** or **Apple Music** walks you through connecting your account. **Smart Match** then finds each Spotify/Apple track in your own library (by ISRC, then title, artist, version and length) and loads *your file*, or the same recording from **Audius** (free, playable in the decks) (see [docs/STREAMING-INTEGRATIONS.md](docs/STREAMING-INTEGRATIONS.md)). **Spotify → Local** turns a Spotify playlist, track or search selection into a local playlist of real files in the same order: it reuses your library, picks up files your converter saves into a watched folder, and can download missing tracks through Audius or your installed spotDL (only download tracks you have permission to), while ready tracks are already playable and queueable in Auto DJ (see [docs/SPOTIFY-LOCAL.md](docs/SPOTIFY-LOCAL.md)).
+
+YouTube: Library → AUDIO SOURCES → **YouTube (yt-dlp)** searches YouTube or opens a pasted link (a video, a playlist or a channel) with your installed [yt-dlp](https://github.com/yt-dlp/yt-dlp), then downloads the audio into your library, straight onto a deck, or a whole playlist into a local playlist. No account is needed. Only download audio you have permission to use (see [docs/YTDLP.md](docs/YTDLP.md)).
 
 ## What works now (Phase 1)
 
@@ -98,7 +100,8 @@ Choose a layout in the top bar. Your choice, the library height and the waveform
 - [Spotify → Local](docs/SPOTIFY-LOCAL.md): Spotify playlists prepared as local playlists (library reuse, watched download folder, authorised providers, Auto DJ)
 - [Drum Transcriber](docs/DRUM-TRANSCRIBER.md): Production Studio audio → editable MIDI drums (pipeline, classifier, accuracy, limitations, roadmap)
 - [STEMS](docs/STEMS.md): stem separation architecture, model, acceleration, measured speed, cache, controls
-- [Development](docs/DEVELOPMENT.md): running, building macOS / Windows, layout, conventions
+- [Development](docs/DEVELOPMENT.md): running, building macOS / Windows / Linux, layout, conventions
+- [Linux](docs/LINUX.md): which package to choose, requirements, troubleshooting
 - [Hardware test plan](docs/HARDWARE-TEST-PLAN.md) and the generated [DDJ-SB test matrix](docs/DDJ-SB-TEST-MATRIX.md)
 - Lighting: [DMX lighting](docs/LIGHTING.md), [Launchpad lighting guide (L1–L4)](docs/user-guides/launchpad-lighting-guide.md), [lighting architecture (L1–L3)](docs/architecture/lighting-performance-integration.md), [Show Studio architecture (L4)](docs/architecture/lighting-show-studio.md), [DJ ↔ lighting integration (L5)](docs/architecture/dj-lighting-integration.md), [lighting roadmap (L5–L6)](docs/roadmaps/lighting-development-roadmap.md)
 - Launchpad MK2: [user guide](docs/user-guides/launchpad-performance-guide.md), [architecture](docs/architecture/launchpad-performance-integration.md), [protocol reference](docs/hardware/launchpad-mk2.md), [roadmap (Phases 2–5)](docs/roadmaps/launchpad-development-roadmap.md), [hardware test checklist](docs/testing/launchpad-hardware-test-checklist.md)

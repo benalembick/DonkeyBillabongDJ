@@ -108,8 +108,8 @@ export function StemSettings() {
             Device{" "}
             <select value={cfg.device} onChange={(e) => void setConfig({ device: e.target.value as StemDevice })}>
               <option value="auto">Auto</option>
-              <option value="gpu" disabled={platform.os === "darwin"}>
-                {platform.os === "darwin" ? "GPU unavailable for this model (uses CPU)" : "GPU (DirectML)"}
+              <option value="gpu" disabled={platform.os !== "win32"}>
+                {platform.os !== "win32" ? "GPU unavailable for this model (uses CPU)" : "GPU (DirectML)"}
               </option>
               <option value="cpu">CPU</option>
             </select>
@@ -121,7 +121,7 @@ export function StemSettings() {
         {st.settings.mode === "automatic" && "Automatic: a track loaded onto a deck by hand is separated from the playhead. Auto DJ loads wait until you switch STEMS on for that deck, so an unattended set doesn't spend CPU/GPU separating tracks nobody's listening to in stems. "}
         {st.settings.mode === "preanalyse" && "Pre-analyse: separation starts when you switch STEMS on, or from the library (right-click → Analyse STEMS). "}
         {st.settings.mode === "realtime" && "Real-time: a track loaded onto a deck by hand is separated just ahead of the playhead. Auto DJ loads wait until you switch STEMS on for that deck. "}
-        Quality sets segment overlap (10 / 25 / 50%). {platform.os === "darwin" ? "This model uses CPU on Apple Silicon; CoreML is incompatible." : "Device Auto uses the GPU only if it passes a test run."}
+        Quality sets segment overlap (10 / 25 / 50%). {platform.os === "darwin" ? "This model uses CPU on Apple Silicon; CoreML is incompatible." : platform.os === "linux" ? "This model uses the CPU on Linux." : "Device Auto uses the GPU only if it passes a test run."}
       </p>
       <p className="hint">
         Worker: {st.worker.state}

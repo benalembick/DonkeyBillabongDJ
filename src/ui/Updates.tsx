@@ -62,7 +62,7 @@ export function UpdatePanel() {
   const b = bridge();
   if (!b || !s) return null;
   const checking = s.state === "checking";
-  const isMac = window.dbdjDesktop?.platform === "darwin";
+  const os = window.dbdjDesktop?.platform;
 
   let message: ReactNode;
   switch (s.state) {
@@ -80,9 +80,11 @@ export function UpdatePanel() {
         s.mode === "manual" ? (
           <>
             Version <b>{s.version}</b> is available.{" "}
-            {isMac
+            {os === "darwin"
               ? "Download it, open the .dmg and drag the app to Applications to replace this one. Your library and settings are kept."
-              : "Download and run the installer. Your library and settings are kept."}
+              : os === "linux"
+                ? "Download it and install it over this one the way you installed it before (or replace the folder, for the .tar.gz). Your library and settings are kept."
+                : "Download and run the installer. Your library and settings are kept."}
           </>
         ) : (
           <>Version <b>{s.version}</b> is available.</>

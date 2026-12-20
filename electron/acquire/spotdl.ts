@@ -95,6 +95,14 @@ export async function toolEnv(base: NodeJS.ProcessEnv = process.env, platform = 
   extra.push(path.join(home, ".spotdl"));
   const key = Object.keys(base).find((k) => k.toLowerCase() === "path") ?? "PATH";
   const sep = platform === "win32" ? ";" : ":";
+  base = { ...base };
+  // The AppImage launcher points these at its own libraries; the system's Python and yt-dlp must use the system's.
+  if (platform === "linux" && base.APPIMAGE) {
+    const own = base.APPDIR ?? "";
+    const libs = (base.LD_LIBRARY_PATH ?? "").split(":").filter((d) => d && !(own && d.startsWith(own)));
+    if (libs.length) base.LD_LIBRARY_PATH = libs.join(":");
+    else delete base.LD_LIBRARY_PATH;
+  }
   return { ...base, [key]: [base[key] ?? "", ...extra].filter(Boolean).join(sep), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
 }
 
@@ -130,7 +138,7 @@ export class SpotDL {
       return (this.status = {
         available: false,
         reason: "spotDL isn't installed (or isn't on PATH).",
-        setup: this.platform === "win32" ? "Install Python 3, then in a terminal run: pip install spotdl  and then: spotdl --download-ffmpeg" : "Install Python 3, then run: pip3 install spotdl  and then: spotdl --download-ffmpeg",
+        setup: this.platform === "win32" ? "Install Python 3, then in a terminal run: pip install spotdl  and then: spotdl --download-ffmpeg" : this.platform === "linux" ? "Run: pipx install spotdl  and then: spotdl --download-ffmpeg" : "Install Python 3, then run: pip3 install spotdl  and then: spotdl --download-ffmpeg",
       });
     }
     const ffmpegName = this.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
@@ -246,7 +254,7 @@ export class SpotDL {
 }
 
 /** Audio files anywhere under `dir` (a few levels deep). */
-async function audioFiles(dir: string, depth = 0): Promise<{ p: string; size: number }[]> {
+export async function audioFiles(dir: string, depth = 0): Promise<{ p: string; size: number }[]> {
   if (depth > 8) return [];
   const out: { p: string; size: number }[] = [];
   for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
@@ -268,7 +276,7 @@ export function explain(tail: string[], code: number): string {
   return pick.length ? `: ${pick.join(" · ")}` : code ? ` (exit code ${code})` : "";
 }
 
-function killTree(child: ChildProcess, platform: string): void {
+export function killTree(child: ChildProcess, platform: string): void {
   if (child.exitCode !== null || !child.pid) return;
   // spotDL starts FFmpeg children; end the whole tree.
   if (platform === "win32") execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => undefined);

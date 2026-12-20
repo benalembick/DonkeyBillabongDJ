@@ -9,6 +9,10 @@ describe("stem runtime platform isolation", () => {
       enableCpuMemArena: false, enableMemPattern: false,
     });
   });
+  it("runs on the CPU without pooled allocations on Linux", () => {
+    expect(gpuProvider("linux")).toBeNull();
+    expect(sessionOptions("linux", "cpu", 4)).toMatchObject({ executionProviders: ["cpu"], enableCpuMemArena: false, enableMemPattern: false });
+  });
   it("preserves Windows DirectML and CPU options", () => {
     expect(gpuProvider("win32")).toBe("dml");
     expect(sessionOptions("win32", "dml", 8)).toEqual({
