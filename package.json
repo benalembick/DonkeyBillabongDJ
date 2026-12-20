@@ -155,6 +155,7 @@
         "!node_modules/onnxruntime-node/bin/napi-v6/win32/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/linux/!(${arch})/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/linux/**/libonnxruntime_providers_*",
         "!node_modules/loopback-capture/**",
         "!**/node_modules/**/*.log",
         "!**/node_modules/**/build/config.gypi",

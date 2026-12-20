@@ -28,6 +28,8 @@ jobs:
           cache: npm
       - run: sudo apt-get update -q && sudo apt-get install -y -q rpm libarchive-tools
       - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip # its extra download is for NVIDIA CUDA, which the app does not use
       - run: npm run typecheck
       - run: npm run dist:linux
       - run: ls -la release
