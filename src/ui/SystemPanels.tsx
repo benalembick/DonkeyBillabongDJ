@@ -519,6 +519,10 @@ export function Settings() {
           <input type="checkbox" checked={layout.jogArtwork} onChange={(e) => setLayout({ jogArtwork: e.target.checked })} />
           Show track artwork on the jog wheels
         </label>
+        <label title="For older or slower computers: the screen updates about 30 times a second instead of 60, and shadows, blur, animations and turning artwork are off. Sound and timing don't change.">
+          <input type="checkbox" checked={layout.liteGraphics} onChange={(e) => setLayout({ liteGraphics: e.target.checked })} />
+          Lite graphics (for slow computers)
+        </label>
         <label>
           Crossfader curve
           <select value={settings.crossfaderCurve} onChange={(e) => app.saveEngineSettings({ crossfaderCurve: e.target.value as CrossfaderCurve })}>

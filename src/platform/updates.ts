@@ -1,9 +1,9 @@
 /**
  * Desktop app updates: the status shared by electron/updater.ts and the UI.
  *
- * "auto": the installed Windows app downloads the update in the background and
- * installs it on restart. "manual": macOS (unsigned apps can't self-update) and
- * dev builds — the UI offers the new installer as a browser download.
+ * "auto": the installed Windows app and the Linux AppImage download the update in the
+ * background and install it on restart. "manual": macOS (unsigned apps can't self-update),
+ * Linux packages (installing one needs the administrator password) and dev builds — the UI offers the new installer as a browser download.
  */
 export type UpdateMode = "auto" | "manual";
 
@@ -32,6 +32,21 @@ export function compareVersions(a: string, b: string): number {
   if (!x.pre) return 1;
   if (!y.pre) return -1;
   return x.pre < y.pre ? -1 : 1;
+}
+
+export type LinuxPackage = "AppImage" | "deb" | "rpm" | "pacman" | "tar.gz";
+
+/** The Linux release file for a package type and CPU, named as electron-builder names it (build.linux.artifactName). */
+export function linuxAssetName(kind: LinuxPackage, arch: string): string {
+  const arm = arch === "arm64";
+  const cpu: Record<LinuxPackage, string> = {
+    AppImage: arm ? "arm64" : "x86_64",
+    deb: arm ? "arm64" : "amd64",
+    rpm: arm ? "aarch64" : "x86_64",
+    pacman: arm ? "aarch64" : "x64",
+    "tar.gz": arm ? "arm64" : "x64",
+  };
+  return `DonkeyBillabongDJ-Linux-${cpu[kind]}.${kind}`;
 }
 
 export const isNewerVersion = (candidate: string, current: string) => compareVersions(candidate, current) > 0;

@@ -270,7 +270,7 @@ function registerIpc(): void {
     return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   });
 
-  // macOS: audio Chromium can't decode (Apple Lossless…) → WAV via afconvert. null elsewhere / on failure.
+  // macOS / Linux: audio Chromium can't decode (Apple Lossless…) → WAV. null on Windows / on failure.
   ipcMain.handle("dbdj:audio:transcode", async (_e, data: ArrayBuffer) => {
     const wav = await transcodeToWav(new Uint8Array(data));
     return wav ? wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) : null;

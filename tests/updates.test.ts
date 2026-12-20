@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, isNewerVersion } from "../src/platform/updates";
+import { compareVersions, isNewerVersion, linuxAssetName } from "../src/platform/updates";
 
 describe("app update version comparison", () => {
   it("compares numerically, not as text", () => {
@@ -19,5 +19,14 @@ describe("app update version comparison", () => {
     expect(isNewerVersion("0.2.0", "0.2.0-beta.1")).toBe(true);
     expect(isNewerVersion("0.2.0-beta.1", "0.2.0")).toBe(false);
     expect(isNewerVersion("0.2.0-beta.2", "0.2.0-beta.1")).toBe(true);
+  });
+});
+
+describe("Linux release files", () => {
+  it("names the file for each package type and CPU", () => {
+    expect(linuxAssetName("AppImage", "x64")).toBe("DonkeyBillabongDJ-Linux-x86_64.AppImage");
+    expect(linuxAssetName("deb", "x64")).toBe("DonkeyBillabongDJ-Linux-amd64.deb");
+    expect(linuxAssetName("rpm", "arm64")).toBe("DonkeyBillabongDJ-Linux-aarch64.rpm");
+    expect(linuxAssetName("tar.gz", "arm64")).toBe("DonkeyBillabongDJ-Linux-arm64.tar.gz");
   });
 });

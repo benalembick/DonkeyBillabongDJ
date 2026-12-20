@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { getLayout } from "./layout";
 
 type Subscribe = (cb: () => void) => () => void;
 
@@ -28,17 +29,25 @@ export function useFrameStore<T>(subscribe: Subscribe, getSnapshot: () => T): T 
   return useSyncExternalStore(subRef.current, getSnapshot);
 }
 
-/** Run `fn` every animation frame while mounted (for playheads, meters, clocks). */
+/** Lite graphics: draw again only once this long has passed (just under 1/30 s, so a 60 Hz screen shows every second frame). */
+export const LITE_FRAME_MS = 30;
+export const frameDue = (t: number, last: number, lite: boolean) => !lite || t - last >= LITE_FRAME_MS;
+
+/** Run `fn` every animation frame while mounted (for playheads, meters, clocks); about 30 times a second with Lite graphics. */
 export function useAnimationFrame(fn: (t: number) => void): void {
   const ref = useRef(fn);
   ref.current = fn;
   useEffect(() => {
     let id = 0;
+    let last = -Infinity;
     const loop = (t: number) => {
-      try {
-        ref.current(t);
-      } catch (err) {
-        console.error(err);
+      if (frameDue(t, last, getLayout().liteGraphics)) {
+        last = t;
+        try {
+          ref.current(t);
+        } catch (err) {
+          console.error(err);
+        }
       }
       id = requestAnimationFrame(loop);
     };

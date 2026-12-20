@@ -284,7 +284,7 @@ export function createApp(): App {
   const audioConfig = load<AudioConfig>(AUDIO_KEY, DEFAULT_AUDIO_CONFIG);
   const audio = new WebAudioEngine(DECK_COUNT, audioConfig);
   const desktop = platform.kind === "desktop" ? window.dbdjDesktop : undefined;
-  if (desktop?.platform === "darwin" && desktop.transcodeAudio) audio.setDecodeFallback((bytes) => desktop.transcodeAudio!(bytes));
+  if ((desktop?.platform === "darwin" || desktop?.platform === "linux") && desktop.transcodeAudio) audio.setDecodeFallback((bytes) => desktop.transcodeAudio!(bytes));
   const storedSettings = load<Partial<EngineSettings>>(ENGINE_KEY, {});
   const engine = new DJEngine({
     bus,

@@ -783,6 +783,7 @@ function Shell() {
   const app = useApp();
   const { platform } = app;
   const layout = useLayout();
+  useEffect(() => { document.documentElement.classList.toggle("lite-graphics", layout.liteGraphics); }, [layout.liteGraphics]);
   // Launchpad LEDs use the same deck identity and hot cue colours as the screen.
   useEffect(() => app.launchpad.setColours({ decks: [0, 1, 2, 3].map((d) => deckTheme(d).primary), hotcues: [...HOTCUE_COLORS], stems: STEM_NAMES.map((s) => STEM_COLORS[s]) }), [app.launchpad]);
   // Opt-in Launchpad studio following (Settings → Launchpad): Production Studio vs. the DJ decks.

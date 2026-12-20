@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Node.js 22+ (developed on Node 24) and npm.
-- macOS 12+ or Windows 10/11.
+- macOS 12+, Windows 10/11 or 64-bit Linux.
 - Optional: a Pioneer DDJ-SB. Close Serato, rekordbox and Mixxx first, because Windows MIDI ports are single-client.
 
 ```bash
@@ -34,7 +34,10 @@ npm install
 ```bash
 npm run dist:win   # on Windows → release/DonkeyBillabongDJ-Setup.exe
 npm run dist:mac   # on macOS   → release/DonkeyBillabongDJ-macOS.dmg (universal)
+npm run dist:linux # on Linux   → release/DonkeyBillabongDJ-Linux-*.{AppImage,deb,rpm,pacman,tar.gz}
 ```
+
+Linux packages are built for the CPU of the computer building them and need `rpm` and `bsdtar` (Debian/Ubuntu: `sudo apt install rpm libarchive-tools`; Arch: `sudo pacman -S rpm-tools libxcrypt-compat`). `.github/workflows/linux.yml` installs and starts them on a range of distributions. See [LINUX.md](LINUX.md).
 
 > On this PC the build fails with `EPERM … rename win-unpacked.tmp` inside Documents, because Windows protection (Controlled Folder Access or OneDrive) blocks it. Build to another folder instead:
 > `npx electron-builder --win --publish never --config.directories.output=C:/Temp/dbdj-release`
@@ -48,7 +51,7 @@ The browser version's **⬇ Get the desktop app** button links to the *latest Gi
    ```bash
    git tag v0.1.2 && git push origin main v0.1.2
    ```
-3. `.github/workflows/release.yml` builds on Windows and macOS runners, runs the tests, and builds each installer, then a final job publishes whatever built to a GitHub Release marked "latest", so one platform failing does not block the other.
+3. `.github/workflows/release.yml` builds on Windows, macOS and Linux runners, runs the tests, and builds each installer, then a final job publishes whatever built to a GitHub Release marked "latest", so one platform failing does not block the other.
 4. Optional signing: add the secrets listed in the workflow to remove the SmartScreen and Gatekeeper warnings.
 
 For distribution without warnings:

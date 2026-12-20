@@ -1,7 +1,8 @@
 {
   "name": "donkey-billabong-dj",
   "productName": "Donkey Billabong DJ",
-  "version": "0.1.67",
+  "desktopName": "donkey-billabong-dj.desktop",
+  "version": "0.1.68",
   "private": true,
   "description": "Cross-platform two- and four-deck DJ application with first-class hardware controller support.",
   "author": "Ben Alembick",
@@ -17,6 +18,7 @@
     "start": "node scripts/run-electron.mjs",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && node scripts/dist-linux.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -80,7 +82,6 @@
       "!dist-electron/**/*.map",
       "package.json",
       "build/window-icon.png",
-      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
       "node_modules/loopback-capture/**",
       "!**/node_modules/**/*.log",
       "!**/node_modules/**/build/config.gypi",
@@ -103,6 +104,7 @@
         "NSMicrophoneUsageDescription": "Used only if you choose the microphone as the Lighting sound-to-light source."
       },
       "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/win32/**",
         "!node_modules/loopback-capture/**"
       ],
@@ -113,6 +115,7 @@
         "nsis"
       ],
       "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
         "!node_modules/loopback-capture/prebuilds/linux/**"
@@ -122,6 +125,91 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "DonkeyBillabongDJ-Setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm",
+        "pacman",
+        "tar.gz"
+      ],
+      "executableName": "donkey-billabong-dj",
+      "syncDesktopName": true,
+      "artifactName": "DonkeyBillabongDJ-Linux-${arch}.${ext}",
+      "icon": "build/icons",
+      "category": "AudioVideo;Audio;Music;Midi",
+      "maintainer": "Ben Alembick <benalembick@users.noreply.github.com>",
+      "desktop": {
+        "entry": {
+          "Keywords": "dj;mix;deck;music;midi;"
+        }
+      },
+      "files": [
+        "dist/**",
+        "!dist/**/*.map",
+        "dist-electron/**",
+        "!dist-electron/**/*.map",
+        "package.json",
+        "build/window-icon.png",
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/linux/!(${arch})/**",
+        "!node_modules/loopback-capture/**",
+        "!**/node_modules/**/*.log",
+        "!**/node_modules/**/build/config.gypi",
+        "!*.log"
+      ],
+      "extraFiles": [
+        {
+          "from": "build/linux/start.sh",
+          "to": "start.sh"
+        }
+      ]
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libasound2 | libasound2t64",
+        "libgbm1",
+        "libnotify4",
+        "libxss1",
+        "libxtst6",
+        "libatspi2.0-0",
+        "libsecret-1-0",
+        "libuuid1",
+        "xdg-utils"
+      ]
+    },
+    "rpm": {
+      "depends": [
+        "(gtk3 or libgtk-3-0)",
+        "(nss or mozilla-nss)",
+        "(alsa-lib or libasound2)",
+        "(mesa-libgbm or libgbm1)",
+        "(libnotify or libnotify4)",
+        "(libXScrnSaver or libXss1)",
+        "(libXtst or libXtst6)",
+        "at-spi2-core",
+        "(libsecret or libsecret-1-0)",
+        "(libuuid or libuuid1)",
+        "xdg-utils"
+      ]
+    },
+    "pacman": {
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "mesa",
+        "libnotify",
+        "libxss",
+        "libxtst",
+        "at-spi2-core",
+        "libsecret",
+        "xdg-utils"
+      ]
     },
     "publish": [
       {
@@ -138,7 +226,10 @@
       "node_modules/onnxruntime-node/**",
       "node_modules/ffmpeg-static/**",
       "node_modules/loopback-capture/prebuilds/**"
-    ]
+    ],
+    "toolsets": {
+      "appimage": "1.0.3"
+    }
   },
   "repository": {
     "type": "git",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.68 — 2026-12-20
+
+- **Linux** (64-bit Intel/AMD and ARM): AppImage, .deb, .rpm, .pacman and portable .tar.gz packages, with STEMS (processor only), Apple Lossless playback and update notices; the AppImage updates itself. See docs/LINUX.md.
+- **YouTube (yt-dlp)** audio source: search or paste a link, then download into the library, onto a deck or into a playlist.
+- Tracks whose files were deleted outside the app leave the library; tracks on a disconnected drive are kept and marked unavailable.
+- **Lite graphics** (Settings → Controllers / Jog) for slow computers: about half the screen updates and no shadows, blur or animations.
+
 ## 0.1.67 — 2026-12-18
 
 - Mac: the deck waveform/playhead no longer sits at the start of the track while playing. The UI's playhead extrapolation trusted the browser's output-timestamp even when it was stuck or lagging (seen on macOS); it is now checked against the render clock and ignored when implausible.

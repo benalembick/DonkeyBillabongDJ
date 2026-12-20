@@ -141,7 +141,7 @@ export class YtDlp {
             ? "Install it with: winget install yt-dlp  (or, with Python 3: pip install -U \"yt-dlp[default]\")"
             : this.platform === "darwin"
               ? "Install it with: brew install yt-dlp  (or: pip3 install -U \"yt-dlp[default]\")"
-              : "Install it with your package manager (Arch: sudo pacman -S yt-dlp) or: pip3 install -U \"yt-dlp[default]\"",
+              : "Install it with your package manager (Arch: sudo pacman -S yt-dlp, Fedora: sudo dnf install yt-dlp) or, for the newest version: pipx install \"yt-dlp[default]\"",
       });
     }
     // YouTube needs a JavaScript runtime in current yt-dlp. Deno is used by default; Node must be named.

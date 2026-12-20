@@ -1,6 +1,6 @@
 # Donkey Billabong DJ
 
-A cross-platform (macOS / Windows) two-deck DJ application, built around hardware control. The first target controller is the **Pioneer DDJ-SB**.
+A cross-platform (macOS / Windows / Linux) two-deck DJ application, built around hardware control. The first target controller is the **Pioneer DDJ-SB**.
 
 React + TypeScript UI · Electron desktop shell · Web Audio / AudioWorklet engine · Web MIDI controller engine · normalised controller mappings with a **Mixxx mapping importer**.
 
@@ -100,7 +100,8 @@ Choose a layout in the top bar. Your choice, the library height and the waveform
 - [Spotify → Local](docs/SPOTIFY-LOCAL.md): Spotify playlists prepared as local playlists (library reuse, watched download folder, authorised providers, Auto DJ)
 - [Drum Transcriber](docs/DRUM-TRANSCRIBER.md): Production Studio audio → editable MIDI drums (pipeline, classifier, accuracy, limitations, roadmap)
 - [STEMS](docs/STEMS.md): stem separation architecture, model, acceleration, measured speed, cache, controls
-- [Development](docs/DEVELOPMENT.md): running, building macOS / Windows, layout, conventions
+- [Development](docs/DEVELOPMENT.md): running, building macOS / Windows / Linux, layout, conventions
+- [Linux](docs/LINUX.md): which package to choose, requirements, troubleshooting
 - [Hardware test plan](docs/HARDWARE-TEST-PLAN.md) and the generated [DDJ-SB test matrix](docs/DDJ-SB-TEST-MATRIX.md)
 - Lighting: [DMX lighting](docs/LIGHTING.md), [Launchpad lighting guide (L1–L4)](docs/user-guides/launchpad-lighting-guide.md), [lighting architecture (L1–L3)](docs/architecture/lighting-performance-integration.md), [Show Studio architecture (L4)](docs/architecture/lighting-show-studio.md), [DJ ↔ lighting integration (L5)](docs/architecture/dj-lighting-integration.md), [lighting roadmap (L5–L6)](docs/roadmaps/lighting-development-roadmap.md)
 - Launchpad MK2: [user guide](docs/user-guides/launchpad-performance-guide.md), [architecture](docs/architecture/launchpad-performance-integration.md), [protocol reference](docs/hardware/launchpad-mk2.md), [roadmap (Phases 2–5)](docs/roadmaps/launchpad-development-roadmap.md), [hardware test checklist](docs/testing/launchpad-hardware-test-checklist.md)
