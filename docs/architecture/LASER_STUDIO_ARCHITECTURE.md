@@ -310,3 +310,11 @@ implementations (timecode); intent families (`LaserIntent` vs future `LaserFrame
 - **Requested / authorised / confirmed** are reported separately; physical state is always "unknown".
 - Persistence uses four DocStore kinds; no new SQL tables.
 - Updated phase order: see `LASER_STUDIO_ROADMAP.md`.
+
+## Update — LS1C / LS2 / LS3A (2026-12-20)
+
+- **Layers added.** `src/laser/effects/*` (effect model, pure evaluator, compatibility, renderer, presets, `EffectLibrary`), `src/laser/show/*` (show model, timeline arithmetic, pure show evaluator, compatibility, templates, `ShowLibrary`), `src/laser/rehearsal.ts` (rehearsal clock), `src/laser/stagePreview.ts` (Virtual Stage driver), `src/laser/thumbnails.ts` (shared thumbnail scheduler), `src/laser/readiness.ts` (hardware readiness tracks). UI: `LaserEffects.tsx`, `LaserDesigner.tsx`, `LaserShared.tsx` (lazy chunks).
+- **Still one DMX engine and one gate.** Nothing in effects, shows or rehearsal touches the 40 Hz tick or `LAYER_LASER`; they are virtual evaluators feeding the on-screen preview and the existing Virtual Stage test look.
+- **One clock for music.** Rehearsal uses `audio.createReferenceOutput()` (the Track Tracer channel), never a deck. Timeline, effect preview and Virtual Stage driver all read its position.
+- **Persistence:** DocStore kinds `lasereffect` and `lasershow` (six laser kinds total); both whitelisted in `src/setstudio/DocStore.ts` and `electron/library/db.ts`; no SQL tables.
+- Details: `LASER_STUDIO_EFFECT_MODEL.md`, `LASER_STUDIO_TIMELINE_MODEL.md`, `LASER_STUDIO_HARDWARE_READINESS.md`.

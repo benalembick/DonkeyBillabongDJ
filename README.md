@@ -27,6 +27,7 @@ Streaming: Library → MUSIC → **Spotify** or **Apple Music** walks you throug
 ## What works now (Phase 1)
 
 - **Laser Studio (LS1, virtual only):** Lighting → Laser Studio adds a pattern library, virtual preview, PES profiles, hardware diagnostics and a central fail-closed laser output gate; no laser emission path exists in this build. See [the guide](docs/user-guides/laser-studio-guide.md).
+- **Laser Studio effects and shows (LS2/LS3A, built after 0.1.70, virtual only):** an Effect Builder (presets, layers, keyframes, rehearsal to music) and a song-based Show Designer with a show library. No physical hardware has been tested.
 - **Phase L6 creative lighting:** native desktop master-WAV recording; audio-backed semantic performance replay; saved Virtual Stage venues and logical fixture visualisation; an 8×8 Launchpad pixel editor, bounded animations and shared-analysis reactive displays; Lighting Academy; safer external Art-Net ownership; profile favourites/search/recents/pins and five visual-performance profiles. These reuse the existing audio, lighting, analysis and MIDI paths. Physical acceptance remains outstanding; virtual output is approximate. See [Phase L6 architecture](docs/architecture/phase-l6.md).
 
 - **Playlists + Auto DJ:** persistent ordered playlists, multi-select additions, drag ordering, duplication, artwork and a temporary editable Auto DJ queue. Start a playlist to load, analyse, prepare, Sync and crossfade through the existing decks. Manual control pauses automation. See [the playlist and Auto DJ guide](docs/auto-dj.md).

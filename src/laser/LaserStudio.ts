@@ -7,6 +7,7 @@ import { Emitter } from "../core/events";
 import type { DocStore } from "../setstudio/DocStore";
 import type { LightingService } from "../lighting/LightingService";
 import type { Eligibility, LaserFixtureStatus } from "./policy";
+import { LaserLiveDriver } from "./liveOutput";
 import { CAPABILITY_IDS, STATUS_RANK, type CapabilityId, type CapabilityStatus } from "./capability";
 import { BUILTIN_LASER_PROFILES, DEFAULT_LASER_PROFILE_ID, builtinProfile } from "./pes";
 import { effectiveProfile, emptyProfileState, migrateProfileState, profileRef, sameProfileRevision, statusChangeError, type LaserFixtureProfile, type LaserProfileState, type LaserVariant } from "./profile";
@@ -14,6 +15,9 @@ import { emptyVerification, evaluateEligibility, redactVerification, migrateVeri
 import {
   emptyCatalogue,
   emptyMeta,
+  SHAPE_CAPTURE_LIMIT,
+  type LaserPath,
+  type ShapeCapture,
   fixturePatternEntries,
   migrateCatalogue,
   VIRTUAL_CATALOGUE_ID,
@@ -92,6 +96,79 @@ export class LaserStudio extends Emitter<{ change: void }> {
   }
 
   // ───────────── profiles ─────────────
+
+  /** Live DMX driver for the patched laser fixtures (operator-managed; goes through the one DMX engine). */
+  private live: LaserLiveDriver | null = null;
+  liveDriver(): LaserLiveDriver {
+    if (!this.live) {
+      this.live = new LaserLiveDriver(this.opts.lighting);
+      this.live.setLibrary({ resolve: (profileId, ref) => this.resolveLive(profileId, ref) });
+    }
+    return this.live;
+  }
+
+  /** Which of the operator's taught slots an effect's pattern reference means, with the DMX values learned for it. */
+  resolveLive(profileId: string, ref: string | null): { slot: number; pattern?: number; size?: number } | "unmapped" | null {
+    if (!ref) return null;
+    const prof = this.profile(profileId);
+    let v: PatternView | undefined;
+    if (ref.startsWith("virtual/")) {
+      v = this.views(profileId).find((x) => x.entry.source === "fixture" && x.meta.standIn.includes(ref));
+      if (!v) return "unmapped";
+    } else {
+      const m = /#(\d+)$/.exec(ref);
+      if (!m) return null;
+      const slot = parseInt(m[1], 10);
+      v = this.views(profileId).find((x) => x.entry.source === "fixture" && x.entry.id.endsWith(`#${slot}`));
+      if (!v) return { slot };
+    }
+    const slot = Number(/#(\d+)$/.exec(v.entry.id)?.[1] ?? 1);
+    const base = v.meta.shapes.find((c) => c.baseline);
+    const pOff = prof?.mode.channels.find((c) => c.role === "pattern")?.offset;
+    const sOff = prof?.mode.channels.find((c) => c.role === "size")?.offset;
+    return { slot, pattern: base && pOff ? base.dmx[pOff - 1] : undefined, size: base && sOff ? base.dmx[sOff - 1] : undefined };
+  }
+
+  /** Built-in shape → the slot chosen as the laser's version of it (null when none). */
+  standInSlot(profileId: string, virtualId: string): PatternView | null {
+    return this.views(profileId).find((x) => x.entry.source === "fixture" && x.meta.standIn.includes(virtualId)) ?? null;
+  }
+
+  /** Choose which taught slot stands in for a built-in shape on the real laser (one slot per shape). */
+  setStandIn(profileId: string, virtualId: string, slotId: string | null): void {
+    this.editCatalogue(profileId, (d) => {
+      for (const e of this.entries(profileId)) {
+        if (e.source !== "fixture") continue;
+        const cur = d.meta[e.id] ?? emptyMeta(e.id);
+        const has = cur.standIn.includes(virtualId);
+        const want = e.id === slotId;
+        if (has === want) continue;
+        d.meta[e.id] = { ...cur, standIn: want ? [...cur.standIn, virtualId] : cur.standIn.filter((x) => x !== virtualId), updatedAt: this.now() };
+      }
+    });
+  }
+
+  /** The best line shape known for a pattern reference: a taught slot's traced photo, else null. */
+  tracedShape(profileId: string, ref: string): LaserPath[] | null {
+    const v = ref.startsWith("virtual/") ? this.standInSlot(profileId, ref) : this.views(profileId).find((x) => x.entry.id === ref);
+    const c = v?.meta.shapes.find((s) => s.baseline && s.paths) ?? v?.meta.shapes.find((s) => s.paths);
+    return c?.paths ?? null;
+  }
+
+  /** Can Laser Studio drive the patched lasers right now? `problems` is empty when it can. */
+  outputStatus(): { ready: boolean; problems: string[]; lasers: number } {
+    const hw = this.hardware();
+    const lg = this.opts.lighting;
+    const problems: string[] = [];
+    if (hw.fixtures.length === 0) problems.push("No laser fixture is patched — add a PES Motoreight laser under Lighting → Fixtures.");
+    if (!hw.armed) problems.push("Lighting output is not armed — press Arm output.");
+    const outs = hw.universes.filter((u) => u.output !== "none" && u.status !== "disabled");
+    if (outs.length === 0) problems.push("No DMX output is configured — set one up under Lighting → Inputs / Outputs.");
+    for (const u of outs) if (["error", "disconnected", "unavailable"].includes(u.status)) problems.push(`Universe ${u.universe} output is ${u.status}${u.detail ? ` — ${u.detail}` : ""}.`);
+    if (lg.engine.isBlackout()) problems.push("Blackout is active — release it to output.");
+    if (!lg.laser.emissionSupported) problems.push("The laser output path is disabled in this build.");
+    return { ready: problems.length === 0, problems, lasers: hw.fixtures.length };
+  }
 
   profiles(): LaserFixtureProfile[] {
     return BUILTIN_LASER_PROFILES.map((b) => effectiveProfile(b, this.opts.stores.profiles.get(b.id)));
@@ -294,14 +371,41 @@ export class LaserStudio extends Emitter<{ change: void }> {
     }, false);
   }
 
+  /** Shape Lab: store a captured setup. A baseline capture replaces the previous baseline; the list is capped (oldest dropped). */
+  addShapeCapture(catalogue: string, patternId: string, cap: Omit<ShapeCapture, "id" | "at">): void {
+    this.editCatalogue(catalogue, (d) => {
+      const cur = d.meta[patternId] ?? emptyMeta(patternId);
+      const rest = cap.baseline ? cur.shapes.filter((c) => !c.baseline) : cur.shapes;
+      const next: ShapeCapture = { ...cap, id: `cap-${this.now().toString(36)}-${rest.length}`, at: this.now(), label: cap.label.slice(0, 80), note: cap.note.slice(0, 1000), dmx: cap.dmx.slice(0, 16) };
+      d.meta[patternId] = { ...cur, shapes: [...rest, next].slice(-SHAPE_CAPTURE_LIMIT), updatedAt: this.now() };
+    });
+  }
+
+  /** Edit a saved look (label, note, settings, photo, traced shape). */
+  updateShapeCapture(catalogue: string, patternId: string, captureId: string, patch: Partial<Pick<ShapeCapture, "label" | "note" | "dmx" | "image" | "paths">>): void {
+    this.editCatalogue(catalogue, (d) => {
+      const cur = d.meta[patternId];
+      if (!cur) return;
+      d.meta[patternId] = { ...cur, shapes: cur.shapes.map((c) => (c.id === captureId ? { ...c, ...patch, label: (patch.label ?? c.label).slice(0, 80), note: (patch.note ?? c.note).slice(0, 1000), dmx: (patch.dmx ?? c.dmx).slice(0, 16) } : c)), updatedAt: this.now() };
+    });
+  }
+
+  removeShapeCapture(catalogue: string, patternId: string, captureId: string): void {
+    this.editCatalogue(catalogue, (d) => {
+      const cur = d.meta[patternId];
+      if (cur) d.meta[patternId] = { ...cur, shapes: cur.shapes.filter((c) => c.id !== captureId), updatedAt: this.now() };
+    });
+  }
+
   /** Record what an operator observed for a fixture slot during separately authorised verification. No emission happens here. */
   recordObservation(catalogue: string, patternId: string, obs: Omit<ObservedPattern, "status"> & { status?: ObservedPattern["status"] }, evidence?: EvidenceRef): string | null {
     const e = this.entries(catalogue).find((x) => x.id === patternId);
     if (!e || e.source !== "fixture") return "Only fixture pattern slots can have observations";
     const status = obs.status === "verified" ? "verified" : "observed";
+    if (status === "verified" && (!obs.mappingEvidence?.trim() || !obs.verifiedOn)) return "A verified pattern needs mapping evidence and a verification date — save it as an observation otherwise";
     this.editCatalogue(catalogue, (d) => {
       const cur = d.meta[patternId] ?? emptyMeta(patternId);
-      d.meta[patternId] = { ...cur, observed: { ...obs, status, identity: obs.identity.slice(0, 200), characteristics: obs.characteristics.slice(0, 1000), supportedTransforms: obs.supportedTransforms.slice(0, 500), limitations: obs.limitations.slice(0, 1000) }, evidence: evidence ? [...cur.evidence, evidence].slice(-30) : cur.evidence, updatedAt: this.now() };
+      d.meta[patternId] = { ...cur, observed: { ...obs, status, identity: obs.identity.slice(0, 200), characteristics: obs.characteristics.slice(0, 1000), supportedTransforms: obs.supportedTransforms.slice(0, 500), limitations: obs.limitations.slice(0, 1000), verifiedId: (obs.verifiedId ?? "").slice(0, 80), geometryCategory: (obs.geometryCategory ?? "").slice(0, 60), variants: (obs.variants ?? "").slice(0, 200), mappingEvidence: (obs.mappingEvidence ?? "").slice(0, 1000), referencePhoto: (obs.referencePhoto ?? "").replace(/^.*[\\/]/, "").slice(0, 200), verificationNotes: (obs.verificationNotes ?? "").slice(0, 1000), virtualApproximation: obs.virtualApproximation && VIRTUAL_DEFS.some((d) => `virtual/${d.id}` === obs.virtualApproximation) ? obs.virtualApproximation : null }, evidence: evidence ? [...cur.evidence, evidence].slice(-30) : cur.evidence, updatedAt: this.now() };
     });
     return null;
   }

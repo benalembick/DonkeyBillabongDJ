@@ -98,6 +98,12 @@ export interface EngineView {
 export interface PolicyOptions {
   /** Whether this build has an emission-capable output path at all. Production LS1: false. Tests may pass true with a mock. */
   emissionSupported?: boolean;
+  /**
+   * Operator-managed mode (owner decision 2026-12-20: physical safety is provided outside the software). The gate opens for
+   * every patched laser fixture once lighting output is armed and its universe has an output; no verification record or
+   * authorisation is required, and every layer (desk, console, shows) may write laser channels. Blackout still darkens.
+   */
+  operatorManaged?: boolean;
   now?: () => number;
   /** How long an authorisation lives. Default 30 minutes. */
   authorisationTtlMs?: number;
@@ -107,6 +113,7 @@ const OK_INTERFACE = new Set(["connected", "sending"]);
 
 export class LaserOutputPolicy {
   readonly emissionSupported: boolean;
+  readonly managed: boolean;
   private readonly now: () => number;
   private readonly ttl: number;
   private rig = new Map<string, LaserRigFixture>();
@@ -129,6 +136,7 @@ export class LaserOutputPolicy {
 
   constructor(opts: PolicyOptions = {}) {
     this.emissionSupported = opts.emissionSupported === true;
+    this.managed = opts.operatorManaged === true;
     this.now = opts.now ?? (() => Date.now());
     this.ttl = Math.max(1000, opts.authorisationTtlMs ?? 30 * 60_000);
   }
@@ -190,6 +198,11 @@ export class LaserOutputPolicy {
     const f = this.rig.get(fixtureId);
     if (!f) return ["Fixture is not patched"];
     const out: string[] = [];
+    if (this.managed) {
+      if (!this.armed) out.push("Lighting output is not armed");
+      if (!this.configured.has(f.universe)) out.push(`Universe ${f.universe} has no output configured`);
+      return out;
+    }
     if (!this.emissionSupported) out.push("Physical emission is not enabled in this build — the emission-capable output path has not been implemented");
     if (f.conflict) out.push("Patch conflict: this fixture overlaps another fixture");
     if (!f.profileId) out.push("No Laser Studio fixture profile for this laser definition");
@@ -252,6 +265,11 @@ export class LaserOutputPolicy {
     if (this.auth.size && this.now() >= this.nextExpiry) this.sweepExpired();
     for (const f of list) {
       const allowed = !blackout && this.open.has(f.id);
+      if (this.managed) {
+        // Operator-managed: every layer drives the fixture; only blackout / a closed output darkens it.
+        if (!allowed) for (let i = 0; i < Math.min(f.channelCount, DMX_SLOTS - (f.address - 1)); i++) frame[f.address - 1 + i] = f.dark[i] ?? 0;
+        continue;
+      }
       const n = Math.min(f.channelCount, DMX_SLOTS - (f.address - 1));
       let requested = false;
       let foreign = false;
@@ -368,9 +386,9 @@ export class LaserOutputPolicy {
     for (const f of this.rig.values()) {
       const pre = this.preconditions(f.id);
       const a = this.auth.get(f.id);
-      if (!pre.length && a) {
+      if (!pre.length && (a || this.managed)) {
         this.open.add(f.id);
-        soonest = Math.min(soonest, a.expiresAt);
+        if (a) soonest = Math.min(soonest, a.expiresAt);
       } else this.reasons.set(f.id, pre.length ? pre : ["Operator authorisation required"]);
     }
     this.nextExpiry = soonest;

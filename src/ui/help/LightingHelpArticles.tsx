@@ -212,7 +212,7 @@ export function LightingFixturesHelpArticle() {
           <tbody>
             <tr>
               <td>Art-Net</td>
-              <td>UDP to a node IP or broadcast. Shows <b>Connected</b> only after a node answers ArtPoll (every 3 s).</td>
+              <td>UDP to a node IP or broadcast. Shows <b>Connected</b> when a node answers ArtPoll (every 3 s); otherwise <b>Sending</b>, because many nodes never answer.</td>
             </tr>
             <tr>
               <td>sACN / E1.31</td>
@@ -662,7 +662,10 @@ export function LaserStudioHelpArticle() {
 
       <section>
         <h3>1 · Find it</h3>
-        <p>Open <b>Lighting → Laser Studio</b>. Sections: Overview and Patterns work today; Effects, Designer and Perform are labelled future workspaces; Library holds saved previews, profiles and export/import.</p>
+        <p>
+          Open <b>Lighting → Laser Studio</b>. Sections: Overview (hardware and readiness), Patterns, <b>Effects</b> (build and animate reusable looks), <b>Designer</b> (song-based show timeline) and Library (saved shows, previews, profiles and
+          export/import). Perform is a labelled future workspace. New to it? Start with the <Link to="laser-quick-start">Laser Studio quick start</Link>.
+        </p>
       </section>
 
       <section>

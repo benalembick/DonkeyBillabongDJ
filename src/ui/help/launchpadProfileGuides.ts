@@ -357,4 +357,13 @@ export const PROFILE_GUIDES: Record<string, ProfileGuide> = {
     use: ["Blackout affects lighting only; it never stops audio recording or DJ playback."],
     see: lighting,
   },
+  [PROFILE_IDS.laserPerformance]: {
+    summary: "Trigger Laser Studio effects live: 16 slots as hold and latch pads, blackout, stop, record and quantise.",
+    use: [
+      "Assign an effect to each slot in Laser Studio → Perform. Rows 1–2 are hold pads (active while held); rows 3–4 latch the same slots.",
+      "Side buttons: blackout (hold), blackout (latch), stop all, record and quantise (off → beat → bar, from the master deck).",
+      "Pads only request. The real lasers are driven only while “Perform live to lasers” is on in Laser Studio and Lighting output is armed; no pad turns it on. A blackout pad is not a safety function.",
+    ],
+    see: lighting,
+  },
 };

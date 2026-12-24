@@ -272,6 +272,20 @@ export interface StageCameraState {
   fieldOfView?: number;
 }
 
+/** LS5: what a laser draws on the stage. Shape geometry is only known for virtual patterns; a DMX-driven fixture pattern is drawn as its scan envelope. */
+export interface LaserRenderState {
+  /** Normalised shape paths (about −1…1 on both axes). Empty when the geometry is unknown. */
+  paths: { pts: [number, number][]; closed: boolean }[];
+  shapeKnown: boolean;
+  emitting: boolean;
+  /** Half-angle of the scan envelope in degrees (the PES manual's ±25° — interpretation unverified). */
+  scanDeg: number;
+  rotationDeg: number;
+  size: number;
+  /** Where the state came from: the real DMX values, or an on-screen effect preview. */
+  source: "dmx" | "preview";
+}
+
 export interface StageRenderFixture extends StageFixture {
   brightness: number;
   colour: string;
@@ -281,10 +295,14 @@ export interface StageRenderFixture extends StageFixture {
   gobo: number;
   zoom: number;
   status: "virtual" | "logical" | "test";
+  /** Set for lasers (LS5). */
+  laser?: LaserRenderState;
 }
 
 export interface StageTestLook {
   enabled: boolean;
+  /** LS5: an effect preview's shape, drawn on the stage for a laser fixture. */
+  laserShape?: { paths: { pts: [number, number][]; closed: boolean }[]; size: number };
   intensity: number;
   colour: string;
   pan: number;

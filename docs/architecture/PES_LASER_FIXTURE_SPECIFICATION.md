@@ -238,3 +238,9 @@ exactly what the venue assessment would have to address; it is noted here as a f
 - 25 pattern slots are named only "Pattern 01–25"; no boundaries or geometry are documented.
 - LS0's Desk finding is confirmed: a patched laser could be driven from the Desk. It is now held dark by the gate.
 - No fixture or interface was tested.
+
+## Update — LS1C (2026-12-20)
+
+- Still no fixture or DMX interface was available; **nothing above is verified**. All 25 pattern slots remain "Pattern 01–25" with unknown geometry and DMX boundaries; the colour variant remains provisional RGB; head count remains unknown (the 四头步进 footer is not assumed).
+- The verification record now has fields for serial, firmware, head count, controllable colours, assessment status/date/required measures and acceptance status. The catalogue has a "verified entry" form that refuses `verified` without mapping evidence and a date. Neither promotes anything automatically.
+- The independent assessment is a **user-confirmed project decision**; its conditions are not recorded in the repository.

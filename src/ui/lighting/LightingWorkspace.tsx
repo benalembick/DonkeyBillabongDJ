@@ -1294,7 +1294,7 @@ function InputsOutputs({ l }: { l: LightingService }) {
       </div>
       <p className="hint">
         Art-Net and sACN are sent by the desktop app over your network (Art-Net port 6454, sACN multicast 239.255.x.x:5568). “Connected” for Art-Net means a node answered
-        ArtPoll; sACN has no acknowledgement, so it shows “Sending”. USB DMX works with Enttec Pro-compatible interfaces (they confirm, so “Connected”) and bare FTDI “Open DMX” cables (output only, so “Sending”); other USB chipsets need a companion
+        ArtPoll; if it stays silent (many nodes never answer) or for sACN, which has no acknowledgement, it shows “Sending”. USB DMX works with Enttec Pro-compatible interfaces (they confirm, so “Connected”) and bare FTDI “Open DMX” cables (output only, so “Sending”); other USB chipsets need a companion
         service and aren't supported yet (see docs/LIGHTING.md).
       </p>
     </div>

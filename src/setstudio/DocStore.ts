@@ -6,7 +6,7 @@
 import { Emitter } from "../core/events";
 
 /** Also used by Production Studio's Drum Transcriber ("drumtx" transcriptions, "drummap" note-map presets). */
-export const DOC_KINDS = ["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event", "eventplan", "eventproposal", "legacyreview", "tracerref", "tracertemplate", "laserprofile", "laserpattern", "laserverify", "laserpreview"] as const;
+export const DOC_KINDS = ["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event", "eventplan", "eventproposal", "legacyreview", "tracerref", "tracertemplate", "laserprofile", "laserpattern", "laserverify", "laserpreview", "lasereffect", "lasershow"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 export interface Doc { id: string; updatedAt: number }
 export interface DocPersistence {

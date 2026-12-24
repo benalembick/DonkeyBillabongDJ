@@ -12,6 +12,7 @@ import type { IntelligentLighting } from "../../lighting/intelligence/Intelligen
 import type { ShowStudio } from "../../lighting/show/ShowStudio";
 import type { DjLightingIntegration } from "../../lighting/integration/DjLightingIntegration";
 import type { AutoDjControl } from "./integrationActions";
+import type { LaserPerformance } from "../../laser/performance";
 
 export type LedMode = "static" | "flash" | "pulse";
 
@@ -187,6 +188,8 @@ export interface PerformanceHost {
   readonly dj?: DjLightingIntegration | null;
   /** Auto DJ transport (Phase L5 hybrid profiles), when the app provides it. */
   readonly autoDj?: AutoDjControl | null;
+  /** Live laser performance (LS6), when the app provides it. Pads only REQUEST; they never enable physical output. */
+  readonly laser?: LaserPerformance | null;
   /** A controller went away: cancel what it queued and release its momentary holds. */
   releaseOwner?(owner: string): void;
 }

@@ -7,6 +7,7 @@
  *        └──── LED feedback ←── engine state
  */
 import { AnalysisService } from "../analysis/AnalysisService";
+import { LaserOutputPolicy } from "../laser/policy";
 import { WebAudioEngine } from "../audio/WebAudioEngine";
 import { CommandBus } from "../core/commands";
 import { DJEngine, DEFAULT_ENGINE_SETTINGS, cueSourceFor, type EngineSettings } from "../core/engine/DJEngine";
@@ -104,6 +105,15 @@ import { migrateProfileState, type LaserProfileState } from "../laser/profile";
 import { migrateCatalogue, type PatternCatalogueDoc } from "../laser/patterns";
 import { migrateVerification, type LaserVerificationRecord } from "../laser/verification";
 import { migratePreview, type SavedPreview } from "../laser/preview";
+import { EffectLibrary } from "../laser/effects/EffectLibrary";
+import { migrateEffect, type EffectDoc } from "../laser/effects/model";
+import { ShowLibrary } from "../laser/show/ShowLibrary";
+import { migrateShow, type ShowDoc } from "../laser/show/model";
+import { LaserRehearsal } from "../laser/rehearsal";
+import { LaserDeckSync } from "../laser/deckSync";
+import { LaserPerformance } from "../laser/performance";
+import { StagePreviewDriver } from "../laser/stagePreview";
+import { drawState } from "../laser/effects/render";
 import { CoachService } from "../tracer/coach/CoachService";
 import { workerAnalyse } from "../tracer/analysis/runner";
 import { migrateReference, type ReferenceDoc } from "../tracer/types";
@@ -208,6 +218,14 @@ export interface App {
   tracer: TrackTracer;
   /** Laser Studio (Phases LS1A/LS1B): fixture profiles, verification, pattern library, virtual preview. Virtual-only — physical output is decided by lighting.laser (src/laser/policy.ts). */
   laserStudio: LaserStudio;
+  /** Laser Studio LS2/LS3A: reusable effects, song shows and the isolated rehearsal clock. Virtual only. */
+  laserEffects: EffectLibrary;
+  laserShows: ShowLibrary;
+  laserRehearsal: LaserRehearsal;
+  /** LS4: follows a DJ deck as the show clock (read-only; never controls a deck). */
+  laserDeckSync: LaserDeckSync;
+  /** LS6: live laser performance (pad / screen triggers, record). Physical output is a separate on-screen switch. */
+  laserPerformance: LaserPerformance;
   coach: CoachService;
   /** Learn → Teach Me: Live Looping — isolated lesson sandbox (its own ProductionStudio + LiveLooper, pad-only). */
   teachLoop: TeachLoopService;
@@ -403,7 +421,8 @@ export function createApp(): App {
     // Coaching names the keyboard/mouse controls when no mapped controller is connected.
     keyboardOnly: () => !controllers.getControllers().some((c) => c.connected && c.mappingId),
     keyFor: (action, value) => keyboard.getKeymap().find((k) => k.action === action && !k.shift && !k.ctrl && !k.alt && Math.sign(k.value ?? 1) === Math.sign(value))?.code ?? null });
-  const lighting = new LightingService({ bus, log, dj: engine, audio, sections: (deck) => analysis.get(deck)?.sections ?? null, bridge: platform.kind === "desktop" ? (window.dbdjDesktop?.lighting ?? null) : null });
+  // Owner decision 2026-12-20: laser emission is enabled and operator-managed (physical safety is handled outside the software).
+  const lighting = new LightingService({ laserPolicy: new LaserOutputPolicy({ emissionSupported: true, operatorManaged: true }), bus, log, dj: engine, audio, sections: (deck) => analysis.get(deck)?.sections ?? null, bridge: platform.kind === "desktop" ? (window.dbdjDesktop?.lighting ?? null) : null });
   void lighting.start();
   const autoDJ = new AutoDJ({ engine, bus, audio, library, playlists, analysis, stemAvailable: (ref) => stems.index()[ref] === "complete",
     // AI Set Studio prepared transitions: the playing set's (found via the playlist made from it), else a set-independent one.
@@ -656,6 +675,42 @@ export function createApp(): App {
     previews: new DocStore<SavedPreview>("laserpreview", laserDocs, migratePreview, laserErr("preview")),
   }, onError: laserErr("import") });
   void laserStudio.load().catch(laserErr("load"));
+  const laserEffects = new EffectLibrary({ store: new DocStore<EffectDoc>("lasereffect", laserDocs, migrateEffect, laserErr("effect")), studio: laserStudio });
+  const laserShows = new ShowLibrary({ store: new DocStore<ShowDoc>("lasershow", laserDocs, migrateShow, laserErr("show")), studio: laserStudio, effects: laserEffects });
+  void laserEffects.load().then(() => laserShows.load()).catch(laserErr("load"));
+  // Rehearsal plays on the speakers-only reference channel (like Track Tracer) — never a deck, the master recorder or a loaded track. Track Tracer documents are read-only here.
+  const rehearsalTracerDocs = new DocStore<ReferenceDoc>("tracerref", tracerDocs, migrateReference);
+  const laserRehearsal = new LaserRehearsal({
+    readBytes: async (ref) => { await rehearsalTracerDocs.load(); return production.sourceBytes(ref); },
+    decode: async (bytes) => { const d = await audio.decode(bytes); const b = d.handle as AudioBuffer; return { buffer: b, duration: b.duration }; },
+    hash: contentTrackId,
+    output: () => audio.createReferenceOutput(),
+    libraryGrid: (hash, ref) => { const g = (preparation.get(hash) ?? preparation.forRef(ref))?.beatGrid; return g && g.bpm > 0 && Number.isFinite(g.firstBeat) ? { bpm: g.bpm, firstBeat: g.firstBeat, confidence: g.confidence, manual: isManualGrid(g) } : null; },
+    tracer: rehearsalTracerDocs,
+  });
+  const laserDeckSync = new LaserDeckSync({
+    now: () => performance.now() / 1000,
+    deckCount: () => engine.getState().decks.length,
+    masterDeck: () => engine.getState().masterDeck,
+    sample: (deck) => { const d = engine.getState().decks[deck]; if (!d || d.status !== "ready") return null; return { playing: d.playing, position: engine.getPosition(deck), rate: d.rate, trackId: d.track?.trackId ?? null, loop: d.loop?.active ? { start: d.loop.start, end: d.loop.end } : null, scratching: d.scratching, jogTouched: d.jogTouched }; },
+  });
+  // LS6: live performance. Output goes to the Virtual Stage always, and to the real lasers only while its on-screen switch is on.
+  const perfStage = new StagePreviewDriver({ renderState: () => virtualStage.renderState(), setTestLook: (id, p) => virtualStage.setTestLook(id, p), clearTestLook: (id) => virtualStage.clearTestLook(id) }, 66, (st) => drawState(st));
+  let perfWrote = false;
+  const laserPerformance = new LaserPerformance({
+    effect: (id) => laserEffects.get(id),
+    now: () => performance.now() / 1000,
+    clock: () => { const t = scheduler.masterTiming(); return t && t.bpm > 0 ? { bpm: t.bpm, beat: t.beat } : null; },
+    output: (st, physical) => {
+      const d = laserStudio.liveDriver();
+      if (st) perfStage.apply(st); else perfStage.clear();
+      if (physical && st) { d.setOverride(true); d.apply(st); perfWrote = true; }
+      else { if (perfWrote) { d.apply(null); perfWrote = false; } d.setOverride(false); }
+    },
+    load: () => load<{ slots?: (string | null)[]; quantise?: "off" | "beat" | "bar" } | null>("dbdj.laser.perf", null),
+    save: (v) => save("dbdj.laser.perf", v),
+  });
+  laserShows.trackAvailable = (show) => { const ref = show.track?.ref; if (!ref) return null; const t = library.getState().tracks.find((x) => x.ref === ref || (show.track?.trackId && x.trackId === show.track.trackId)); return t ? !t.unavailableReason : false; };
   // Production Coach: rule-based; the optional AI explanation uses the Library Assistant's provider and settings (text only, sent only on request).
   const coach = new CoachService({ tracer, studio: production, ai: { status: () => { const p = assistant.provider(); const a = assistant.aiAvailable(); return { ok: !!p && a.ok, reason: a.reason, label: p?.label ?? "Local only", remote: !!p && (p.remote || !p.simulated), simulated: p?.simulated }; },
     complete: async (system, user, signal) => { const p = assistant.provider(); if (!p || !assistant.aiAvailable().ok) throw new Error("AI is not available or not approved in Settings"); return p.complete({ system, user, maxTokens: 700, timeoutMs: 30000, signal }); } } });
@@ -852,7 +907,7 @@ export function createApp(): App {
   mixer.register(vocalProvider({ getState: () => vocal.getState(), setSettings: (p) => vocal.setSettings(p), subscribe: (l) => vocal.subscribe(l) }));
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
-  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
+  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, laser: laserPerformance, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
   const virtualStage = new VirtualStage(lighting);
   virtualStage.intel = intelligentLighting;
   const pixelStudio = new PixelStudio((frame, owner) => launchpad.setPixelDisplay(frame, owner === "editor" ? "hybrid" : "dedicated"));
@@ -1182,6 +1237,11 @@ export function createApp(): App {
     drums,
     tracer,
     laserStudio,
+    laserEffects,
+    laserShows,
+    laserRehearsal,
+    laserDeckSync,
+    laserPerformance,
     coach,
     teachLoop,
     preview,

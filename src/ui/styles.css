@@ -3121,3 +3121,72 @@ button.status:focus-visible { outline: 2px solid #63bfff; outline-offset: 1px; }
 .ls-fixture { border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 8px; margin: 6px 0; }
 .ls-future { border: 1px dashed rgba(255,255,255,.3); border-radius: 8px; padding: 16px; }
 @media (max-width: 900px) { .ls-cols { grid-template-columns: 1fr; } }
+.ls-checks { list-style: none; padding: 0; font-size: 12px; } .ls-check-missing b { opacity: .5; } .ls-check-blocked b { color: #ff6b6b; }
+
+/* ── Laser Studio LS2 / LS3A ── */
+.ls-spacer { flex: 1; }
+.ls-time { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .85; }
+.ls-warn { color: #ffb347; font-size: 12px; }
+.ls-chip { border: 1px solid rgba(255,255,255,.3); border-radius: 10px; padding: 2px 8px; font-size: 12px; background: rgba(255,255,255,.06); }
+.ls-compat-virtual-only { color: #9ad; } .ls-compat-provisional { color: #ffd259; } .ls-compat-verified { color: #7dff9a; } .ls-compat-incompatible { color: #ff6b6b; } .ls-compat-empty { color: #999; }
+.ls-rehearsal { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; }
+.ls-num { display: inline-flex; gap: 4px; align-items: center; }
+.ls-thumb { background: #0b0d12; border-radius: 4px; flex: none; }
+.ls-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ls-grid-2 label { display: flex; flex-direction: column; font-size: 12px; }
+.ls-overridden { color: #ffd259; }
+.ls-fx, .ls-ds { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.ls-fx-body, .ls-ds-body { display: flex; gap: 8px; min-height: 360px; align-items: stretch; }
+.ls-fx-left, .ls-ds-left { width: 260px; flex: none; resize: horizontal; overflow: auto; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; }
+.ls-fx-right, .ls-ds-right { width: 300px; flex: none; resize: horizontal; overflow: auto; max-height: 70vh; direction: rtl; }
+.ls-fx-right > *, .ls-ds-right > * { direction: ltr; }
+.ls-fx-centre, .ls-ds-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ls-ds-main { align-items: stretch; }
+.ls-fx-list { display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+.ls-fx-list.ls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ls-fx-list .ls-card { cursor: pointer; }
+.ls-fx-list .ls-fav, .ls-showlist .ls-fav { margin-left: auto; background: none; border: none; cursor: pointer; font-size: 16px; color: #ffd259; }
+.ls-fx-bottom { border-top: 1px solid rgba(255,255,255,.15); padding-top: 6px; resize: vertical; overflow: auto; }
+.ls-anim-body { display: flex; gap: 8px; }
+.ls-anim-layers { list-style: none; margin: 0; padding: 0; width: 130px; flex: none; font-size: 12px; }
+.ls-anim-layers li.active { background: rgba(255,255,255,.08); }
+.ls-anim-layers button { background: none; border: none; cursor: pointer; }
+.ls-anim-scroll { overflow-x: auto; flex: 1; border: 1px solid rgba(255,255,255,.12); }
+.ls-layers { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 3px; }
+.ls-layers li { display: flex; gap: 4px; align-items: center; }
+.ls-layers li.active { background: rgba(255,255,255,.07); }
+.ls-layer-name { flex: 1; text-align: left; padding-left: 6px; }
+.ls-layer-editor { border: 1px solid rgba(255,255,255,.15); margin: 6px 0; padding: 6px; }
+.ls-layer-editor label { display: flex; flex-direction: column; font-size: 12px; margin: 3px 0; }
+.ls-ds-scroll { overflow: auto; border: 1px solid rgba(255,255,255,.15); max-height: 380px; outline: none; }
+.ls-ds-scroll:focus-visible { outline: 2px solid #ff4d6d; }
+.ls-ds-preview { display: flex; gap: 10px; align-items: center; }
+.ls-ds-preview > div { display: flex; flex-direction: column; gap: 3px; }
+.ls-report { border: 1px solid rgba(255,255,255,.2); padding: 8px; border-radius: 6px; }
+.ls-showlist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ls-showlist li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+.ls-ready { margin: 6px 0 10px; padding: 6px 10px; border-left: 3px solid #3ddc84; background: rgba(61,220,132,.08); color: #9be8b8; font-size: 12px; }
+.ls-test { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--border, #2a2f3a); border-radius: 6px; }
+.ls-test .ls-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 6px 0; }
+
+
+/* Laser Studio — Shape Lab */
+.ls-lab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; margin: 8px 0; }
+.ls-lab-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.ls-lab-grid small { opacity: 0.7; }
+.ls-captures { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ls-capture { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border: 1px solid var(--border, #333); border-radius: 6px; }
+.ls-capture.base { border-color: #40a060; }
+.ls-capture > div { display: flex; flex-direction: column; flex: 1; font-size: 12px; }
+.ls-capture.editing { border-color: #e0a030; }
+/* Patterns: cards show the (traced) shape large on top */
+.ls-patterns .ls-catalogue.ls-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.ls-patterns .ls-catalogue.ls-grid .ls-card { flex-direction: column; align-items: stretch; }
+.ls-patterns .ls-catalogue.ls-grid .ls-card > img { width: 100%; height: 110px; object-fit: contain; }
+.ls-patterns .ls-catalogue.ls-grid .ls-card .ls-unknown { width: 100%; height: 110px; }
+.ls-patterns .ls-catalogue.ls-grid .ls-card .ls-fav { position: absolute; top: 4px; right: 4px; }
+.ls-map { margin-bottom: 8px; border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 6px; }
+.ls-map-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 12px; }
+.ls-map-grid label { display: flex; flex-direction: column; }
+.ls-map-grid label.used { color: #40ff70; }

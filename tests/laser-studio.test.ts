@@ -170,8 +170,8 @@ describe("capability model, intent resolution and adapters", () => {
 describe("verification records", () => {
   const complete = (): LaserVerificationRecord => {
     const r = emptyVerification(PES_MULTI_PROFILE, "verify:x", 1);
-    r.hardware = { photos: [], documentation: [{ id: "d", kind: "manual", label: "m", ref: "manual.pdf", addedAt: 1 }], classification: "as labelled", warningLabelText: "label", dmxChannelCount: 9, opticalConfiguration: "x", supportedColours: "x" };
-    r.assessment = { reference: "REF-1", assessor: "A", date: "2026-01-01", restrictions: "as stated", permittedScope: "scope", documentRef: null };
+    r.hardware = { ...r.hardware, photos: [], documentation: [{ id: "d", kind: "manual", label: "m", ref: "manual.pdf", addedAt: 1 }], classification: "as labelled", warningLabelText: "label", dmxChannelCount: 9, opticalConfiguration: "x", supportedColours: "x", serial: "", firmware: "", headCount: null, controllableColours: "" };
+    r.assessment = { ...r.assessment, reference: "REF-1", assessor: "A", date: "2026-01-01", restrictions: "as stated", permittedScope: "scope", documentRef: null, status: "documented", confirmedOn: "", requiredMeasures: "" };
     r.protective = { physicalInterlock: true, independentEStop: true, notes: "" };
     r.verifiedOn = "2026-01-02";
     r.operator = "op";
@@ -429,5 +429,17 @@ describe("LaserStudio service: persistence, versioning, undo, import/export", ()
   it("the policy default stays closed for the built-in eligibility result", () => {
     const p = new LaserOutputPolicy();
     expect(p.emissionSupported).toBe(false);
+  });
+});
+
+describe("LS1C: verified pattern entries need evidence", () => {
+  it("refuses 'verified' without mapping evidence and date; accepts it with both; unknown stand-ins are dropped", async () => {
+    const { s } = await studio();
+    const cat = PES_MULTI_ID; const id = `${PES_MULTI_ID}#3`;
+    const base = { identity: "ring", characteristics: "", supportedTransforms: "", limitations: "", verifiedOn: null };
+    expect(s.recordObservation(cat, id, { ...base, status: "verified" })).toMatch(/needs mapping evidence/);
+    expect(s.recordObservation(cat, id, { ...base, verifiedOn: "2026-12-20", mappingEvidence: "photo 1", status: "verified", virtualApproximation: "virtual/nope" })).toBeNull();
+    const v = s.views(cat).find((x) => x.entry.id === id)!;
+    expect(v.meta.observed!.status).toBe("verified"); expect(v.meta.observed!.virtualApproximation).toBeNull(); expect(v.geometry).toBe("verified");
   });
 });

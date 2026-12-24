@@ -39,3 +39,8 @@ See roadmap decision register (D1–D17). Must-answer before LS1: D1 (physical s
 
 Built and uncommitted: gate, capability model, adapters, verification workflow, PES provisional profiles, pattern library, virtual preview, Laser Studio tab. See `docs/architecture/LASER_STUDIO_LS1A_IMPLEMENTATION.md`, `..._LS1B_IMPLEMENTATION.md`, `..._LS1_ACCEPTANCE.md`.
 Rules for future phases: never write laser DMX except through `LAYER_LASER` and the gate; the production build has no emission path; the independent assessment's conditions are required before any emission work; no hardware was tested in LS1; do not start LS2 without approval.
+
+## Update — LS1C / LS2 / LS3A built (2026-12-20, uncommitted on top of 0.1.70)
+
+0.1.70 (LS1A + LS1B) is committed locally (`cfcd986`, tag `v0.1.70`, not pushed). LS1C hardware-readiness workflow, LS2 Effect Builder/animation/music preview and LS3A Show Designer are built on top and uncommitted. Read `docs/architecture/LASER_STUDIO_{LS1C,LS2,LS3A}_IMPLEMENTATION.md`, `..._EFFECT_MODEL.md`, `..._TIMELINE_MODEL.md`, `..._HARDWARE_READINESS.md` and the three `..._ACCEPTANCE.md` records.
+Rules for the next agent: **real DMX interface and fixture acceptance never happened** (no hardware); "assessments complete" is a user-confirmed decision whose conditions are not in the repo — do not invent them; keep compatibility, assessment, authorisation and hardware acceptance as separate states; effects and shows are virtual evaluators and must never write DMX except through the existing gate; no audience scanning, automated emission sweeps or unattended emission tests; LS3B and later are not started and need approval. Electron has no `window.prompt` — use `usePrompt`.

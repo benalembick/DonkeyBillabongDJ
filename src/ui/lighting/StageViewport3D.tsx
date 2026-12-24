@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import type { StageCameraState, StagePoint, StageRenderFixture, StageView, VenueLayout } from "../../lighting/stage/types";
+import type { LaserRenderState, StageCameraState, StagePoint, StageRenderFixture, StageView, VenueLayout } from "../../lighting/stage/types";
 import { modelKey, releaseModel, retainModel } from "../../lighting/stage/modelLoader";
 import { photoTexture } from "../../lighting/stage/photoTextures";
 import { referencePhotos } from "../../lighting/stage/multiPhoto";
@@ -651,8 +651,11 @@ function addBeam(group: THREE.Group, origin: THREE.Vector3, target: THREE.Vector
   const dark = fixture.brightness <= .015;
   const delta = target.clone().sub(origin); const distance = Math.max(.2, delta.length());
   const angle = THREE.MathUtils.degToRad(Math.max(3, fixture.beamAngle * (.45 + fixture.zoom)));
-  if (!dark && fixture.kind === "laser") {
-    const geometry = new THREE.BufferGeometry().setFromPoints([origin, target]); const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: fixture.colour, transparent: true, opacity: .35 + fixture.brightness * .65 })); group.add(line); return;
+  if (fixture.kind === "laser") {
+    // LS5: a laser is drawn from its command — scan envelope, projected shape and beam lines — not as a cone.
+    if (fixture.laser) { addLaser(group, origin, target, fixture, fixture.laser, layout, quality); return; }
+    if (!dark) { const geometry = new THREE.BufferGeometry().setFromPoints([origin, target]); group.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: fixture.colour, transparent: true, opacity: .35 + fixture.brightness * .65 }))); }
+    return;
   }
   const radius = Math.tan(angle / 2) * distance;
   if (!dark) {
@@ -671,6 +674,44 @@ function addBeam(group: THREE.Group, origin: THREE.Vector3, target: THREE.Vector
   if (beamIndex === 0 && quality !== "low" && fixtureIndex < (quality === "high" ? 16 : 8)) {
     const light = new THREE.SpotLight(fixture.colour, fixture.brightness * 55, distance * 1.2, angle / 2, .55, 1.4); light.position.copy(origin); const aim = new THREE.Object3D(); aim.position.copy(target); group.add(aim); light.target = aim; group.add(light);
   }
+}
+
+/** LS5 laser drawing: dashed scan envelope on the target surface, the projected shape (when its geometry is known), and beam lines. */
+function addLaser(group: THREE.Group, origin: THREE.Vector3, aim: THREE.Vector3, fixture: StageRenderFixture, laser: LaserRenderState, layout: VenueLayout, quality: "low" | "medium" | "high") {
+  const dir = aim.clone().sub(origin); const dist = Math.max(.5, dir.length()); dir.normalize();
+  const worldUp = Math.abs(dir.y) > .95 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(dir, worldUp).normalize(); const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+  const half = Math.tan(THREE.MathUtils.degToRad(laser.scanDeg)) * dist;
+  // Where the beam is steered: pan / tilt move the centre inside the envelope.
+  const cu = (fixture.pan - .5) * 2 * half * .5, cv = (fixture.tilt - .5) * 2 * half * .5;
+  const at = (u: number, v: number) => origin.clone().addScaledVector(dir, dist).addScaledVector(right, cu + u).addScaledVector(up, cv + v);
+  const envelope = [at(-half, -half), at(half, -half), at(half, half), at(-half, half)];
+  group.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(envelope), new THREE.LineBasicMaterial({ color: 0x5b6b7a, transparent: true, opacity: laser.emitting ? .35 : .15, depthWrite: false })));
+  if (!laser.emitting) return;
+  const colour = fixture.colour; const haze = layout.haze ?? 0.3;
+  const beamMat = new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: Math.min(.55, .12 + haze * .35) * (layout.beamVisibility ?? 1), blending: THREE.AdditiveBlending, depthWrite: false });
+  const pts: THREE.Vector3[] = [];
+  const rot = THREE.MathUtils.degToRad(laser.rotationDeg); const cs = Math.cos(rot), sn = Math.sin(rot);
+  const sz = Math.max(.1, laser.size) * half * .55;
+  if (laser.shapeKnown && laser.paths.length) {
+    const lineMat = new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: .95, depthWrite: false });
+    for (const path of laser.paths) {
+      const v = path.pts.map(([x, y]) => at((x * cs - y * sn) * sz, (x * sn + y * cs) * sz));
+      if (v.length < 2) continue;
+      group.add(path.closed ? new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(v), lineMat) : new THREE.Line(new THREE.BufferGeometry().setFromPoints(v), lineMat));
+      pts.push(...v);
+    }
+  } else {
+    // Geometry unknown: a spot at the aim point and a small cross (honest: this is where it points, not what it draws).
+    const c = at(0, 0); const k = sz * .25;
+    group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([at(-k, 0), at(k, 0), at(0, -k), at(0, k)]), new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: .9, depthWrite: false })));
+    pts.push(c);
+  }
+  // Beam volume: lines from the laser head to sampled points of the shape.
+  const maxBeams = quality === "low" ? 4 : quality === "medium" ? 10 : 24;
+  const step = Math.max(1, Math.ceil(pts.length / maxBeams)); const seg: THREE.Vector3[] = [];
+  for (let i = 0; i < pts.length; i += step) seg.push(origin, pts[i]);
+  if (seg.length) group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg), beamMat));
 }
 
 function disposeObject(object: THREE.Object3D) {

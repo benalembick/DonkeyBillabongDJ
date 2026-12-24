@@ -10,6 +10,8 @@ import { migrateLegacyStageImage } from "./assets";
 import { applyRegeneration, generatePlanObjects, planRegeneration, type RegenerationPlan } from "./floorPlan";
 import { PRIMARY_REFERENCE_ID, referencePhotos } from "./multiPhoto";
 import { DEFAULT_SNAP, mirrorSelection, snapPosition, type MirrorAxis, type MirrorResult } from "./tools";
+import { builtinProfile } from "../../laser/pes";
+import { decodeLaserDmx, SCAN_HALF_ANGLE_DEG } from "../../laser/stageState";
 import type { SavedStageRig, StageCaptureData, StageEnvironmentPreset, StageFixture, StageFixtureKind, StageFloorPlan, StageLibraryItem, StageMode, StageModelRef, StageMount, StageObject, StageObjectType, StagePhotoMatch, StagePoint, StageReferencePhoto, StageRenderFixture, StageSceneMeasurement, StageSnapSettings, StageSurfaceMaterial, StageTestLook, StageView, VenueLayout } from "./types";
 
 const KEY = "dbdj.virtual-stage.v1";
@@ -372,7 +374,10 @@ export class VirtualStage extends Emitter<{ change: void }> {
       const resolved = { ...f, position: { ...f.position }, target: { ...(tracked ? tracked.position : f.target) } };
       const patched = f.fixtureId ? cfg.fixtures.find((x) => x.id === f.fixtureId) : null;
       const test = this.tests.get(f.id);
-      if (test?.enabled) return { ...resolved, brightness: test.intensity, colour: test.colour, pan: test.pan, tilt: test.tilt, strobe: test.strobe, gobo: test.gobo, zoom: test.zoom, status: "test" };
+      if (test?.enabled) {
+        const shape = test.laserShape && f.kind === "laser" ? { paths: test.laserShape.paths, shapeKnown: true, emitting: test.intensity > 0.015, scanDeg: SCAN_HALF_ANGLE_DEG, rotationDeg: 0, size: test.laserShape.size, source: "preview" as const } : undefined;
+        return { ...resolved, brightness: test.intensity, colour: test.colour, pan: test.pan, tilt: test.tilt, strobe: test.strobe, gobo: test.gobo, zoom: test.zoom, status: "test", ...(shape ? { laser: shape } : {}) };
+      }
       if (!patched) {
         const gain = this.liveGain();
         const base = stagePreviewLevel(this.mode);
@@ -383,6 +388,12 @@ export class VirtualStage extends Emitter<{ change: void }> {
       }
       const mode = modeOf(this.lighting.defs, patched);
       const values = this.lighting.engine.compute(patched.universe);
+      // LS5: a patched laser is drawn from its real DMX values (it has no intensity or RGB channel to read).
+      const laserProfile = f.kind === "laser" ? builtinProfile(patched.defId) : undefined;
+      if (laserProfile) {
+        const d = decodeLaserDmx(laserProfile, values, patched.address);
+        return { ...resolved, brightness: this.lighting.engine.isBlackout() ? 0 : d.brightness, colour: d.colour, pan: d.pan, tilt: d.tilt, strobe: 0, gobo: 0, zoom: d.zoom, status: "logical", laser: d.laser };
+      }
       const index = (type: ChannelType) => mode?.channels.findIndex((x) => x.type === type) ?? -1;
       const value = (type: ChannelType) => { const i = index(type); return i < 0 ? 0 : (values[patched.address - 1 + i] ?? 0) / 255; };
       const brightness = index("intensity") >= 0 ? value("intensity") : Math.max(value("red"), value("green"), value("blue"));

@@ -36,7 +36,34 @@ export interface ObservedPattern {
   limitations: string;
   verifiedOn: string | null;
   status: "observed" | "verified";
+  /** LS1C verified-catalogue fields (all operator-entered; never inferred). */
+  verifiedId?: string;
+  geometryCategory?: string;
+  variants?: string;
+  mappingEvidence?: string;
+  referencePhoto?: string;
+  verificationNotes?: string;
+  /** A virtual pattern id (e.g. "virtual/star") used ONLY as an approximate on-screen stand-in; never an exact representation. */
+  virtualApproximation?: string | null;
 }
+
+/** One captured laser setup (Shape Lab): the exact DMX values sent, what the operator saw, and an optional small photo. */
+export interface ShapeCapture {
+  id: string;
+  label: string;
+  /** The first, unmodified look of the slot; later captures are shown as differences from it. */
+  baseline: boolean;
+  /** DMX values for channels 1..N exactly as sent. */
+  dmx: number[];
+  note: string;
+  /** Small JPEG/PNG data URL (≤ 24 KB) of what the operator photographed. */
+  image: string | null;
+  /** A line shape traced from the photo (approximate, in [-1, 1] space), or null. */
+  paths: LaserPath[] | null;
+  at: number;
+}
+
+export const SHAPE_CAPTURE_LIMIT = 24;
 
 export interface PatternMeta {
   id: string;
@@ -54,6 +81,10 @@ export interface PatternMeta {
   observed: ObservedPattern | null;
   /** A small image (SVG/PNG data URL ≤ 24 KB), e.g. a captured virtual thumbnail or an approved reference image. */
   thumbnail: string | null;
+  /** Shape Lab captures: the initial shape and how it changed with other channel values. */
+  shapes: ShapeCapture[];
+  /** Built-in shapes (e.g. "virtual/star") this laser slot stands in for when an effect uses them on the real laser. */
+  standIn: string[];
   updatedAt: number;
   lastViewedAt: number;
 }
@@ -70,7 +101,7 @@ export interface PatternCatalogueDoc {
 
 export const VIRTUAL_CATALOGUE_ID = "virtual";
 export const emptyCatalogue = (id: string, now = Date.now()): PatternCatalogueDoc => ({ id, schema: PATTERN_SCHEMA, updatedAt: now, meta: {}, recent: [] });
-export const emptyMeta = (id: string): PatternMeta => ({ id, name: "", description: "", category: "", tags: [], favourite: false, notes: "", visual: [], evidence: [], associations: [], observed: null, thumbnail: null, updatedAt: 0, lastViewedAt: 0 });
+export const emptyMeta = (id: string): PatternMeta => ({ id, name: "", description: "", category: "", tags: [], favourite: false, notes: "", visual: [], evidence: [], associations: [], observed: null, thumbnail: null, shapes: [], standIn: [], updatedAt: 0, lastViewedAt: 0 });
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -153,6 +184,29 @@ export function virtualPaths(id: string): LaserPath[] {
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 const strs = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, max)).slice(0, n) : []);
 
+function migratePaths(raw: unknown): LaserPath[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out = raw.slice(0, 24).map((p: Record<string, unknown>) => ({
+    closed: p?.closed === true,
+    pts: Array.isArray(p?.pts) ? (p.pts as unknown[]).slice(0, 220).filter((q): q is [number, number] => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).map(([x, y]) => [Math.max(-1.5, Math.min(1.5, x)), Math.max(-1.5, Math.min(1.5, y))] as [number, number]) : [],
+  })).filter((p) => p.pts.length >= 2);
+  return out.length ? out : null;
+}
+
+function migrateShapes(raw: unknown): ShapeCapture[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, SHAPE_CAPTURE_LIMIT).filter((c) => c && typeof c === "object").map((c: Record<string, unknown>) => ({
+    id: s(c.id, 64) || `cap-${Math.random().toString(36).slice(2, 10)}`,
+    label: s(c.label, 80),
+    baseline: c.baseline === true,
+    dmx: Array.isArray(c.dmx) ? c.dmx.slice(0, 16).map((v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0)))) : [],
+    note: s(c.note, 1000),
+    image: typeof c.image === "string" && c.image.length <= 90_000 && /^data:image\/(png|jpeg|webp)/.test(c.image) ? c.image : null,
+    paths: migratePaths(c.paths),
+    at: Number(c.at) || 0,
+  }));
+}
+
 export function migrateMeta(raw: unknown, id: string): PatternMeta {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const o = r.observed && typeof r.observed === "object" ? (r.observed as Record<string, unknown>) : null;
@@ -167,8 +221,10 @@ export function migrateMeta(raw: unknown, id: string): PatternMeta {
     visual: strs(r.visual, 20, 30),
     evidence: Array.isArray(r.evidence) ? (r.evidence as EvidenceRef[]).filter((e) => e && typeof e.id === "string").slice(0, 30).map((e) => ({ id: s(e.id, 64), kind: e.kind ?? "note", label: s(e.label, 200), ref: s(e.ref, 400).replace(/^.*[\\/]/, ""), addedAt: Number(e.addedAt) || 0 })) : [],
     associations: strs(r.associations, 20, 120),
-    observed: o ? { identity: s(o.identity, 200), characteristics: s(o.characteristics, 1000), supportedTransforms: s(o.supportedTransforms, 500), limitations: s(o.limitations, 1000), verifiedOn: typeof o.verifiedOn === "string" ? o.verifiedOn.slice(0, 40) : null, status: o.status === "verified" ? "verified" : "observed" } : null,
+    observed: o ? { identity: s(o.identity, 200), characteristics: s(o.characteristics, 1000), supportedTransforms: s(o.supportedTransforms, 500), limitations: s(o.limitations, 1000), verifiedOn: typeof o.verifiedOn === "string" ? o.verifiedOn.slice(0, 40) : null, status: o.status === "verified" ? "verified" : "observed", verifiedId: s(o.verifiedId, 80), geometryCategory: s(o.geometryCategory, 60), variants: s(o.variants, 200), mappingEvidence: s(o.mappingEvidence, 1000), referencePhoto: s(o.referencePhoto, 200).replace(/^.*[\\/]/, ""), verificationNotes: s(o.verificationNotes, 1000), virtualApproximation: typeof o.virtualApproximation === "string" && /^virtual\/[a-z0-9-]{1,40}$/.test(o.virtualApproximation) ? o.virtualApproximation : null } : null,
     thumbnail: typeof r.thumbnail === "string" && r.thumbnail.length <= 24_000 && /^data:image\/(svg\+xml|png|jpeg|webp)/.test(r.thumbnail) ? r.thumbnail : null,
+    shapes: migrateShapes(r.shapes),
+    standIn: strs(r.standIn, 40, 60).filter((x) => /^virtual\/[a-z0-9-]{1,40}$/.test(x)),
     updatedAt: Number(r.updatedAt) || 0,
     lastViewedAt: Number(r.lastViewedAt) || 0,
   };

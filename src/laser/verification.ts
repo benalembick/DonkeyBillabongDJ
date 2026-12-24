@@ -43,6 +43,13 @@ export interface LaserVerificationRecord {
     dmxChannelCount: number | null;
     opticalConfiguration: string;
     supportedColours: string;
+    /** LS1C hardware identity (all optional operator-entered facts; nothing is assumed). */
+    serial: string;
+    firmware: string;
+    /** Optical head count as READ OFF THE FIXTURE — null until recorded. Never assumed from the manual's footer. */
+    headCount: number | null;
+    /** Which colours the operator confirmed are independently controllable (free text; never assumed). */
+    controllableColours: string;
   };
   assessment: {
     reference: string;
@@ -52,6 +59,11 @@ export interface LaserVerificationRecord {
     restrictions: string;
     permittedScope: string;
     documentRef: EvidenceRef | null;
+    /** "user-confirmed": the project owner states an independent assessment is complete (2026-12-20); the conditions themselves may still be unrecorded. */
+    status: AssessmentStatus;
+    confirmedOn: string;
+    /** Independent protective measures the assessment requires (as stated) — e.g. interlock, e-stop, key switch. */
+    requiredMeasures: string;
   };
   protective: { physicalInterlock: boolean | null; independentEStop: boolean | null; notes: string };
   capabilityObservations: Partial<Record<CapabilityId, { status: CapabilityStatus; note: string; evidenceIds: string[]; at: number }>>;
@@ -63,7 +75,12 @@ export interface LaserVerificationRecord {
   notes: string;
   /** Imported from a file: never counts towards eligibility until re-confirmed locally. */
   imported: boolean;
+  /** LS1C: physical-operation acceptance is tracked separately from every software check. */
+  acceptance: { status: AcceptanceStatus; date: string; note: string };
 }
+
+export type AssessmentStatus = "not-recorded" | "user-confirmed" | "documented";
+export type AcceptanceStatus = "not-started" | "blocked" | "in-progress" | "accepted";
 
 const str = (v: unknown, max = 2000): string => (typeof v === "string" ? v.slice(0, max) : "");
 const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);
@@ -87,8 +104,8 @@ export function emptyVerification(profile: Pick<LaserFixtureProfile, "id" | "man
     variant: profile.selectedVariant,
     manufacturer: profile.manufacturer,
     model: profile.model,
-    hardware: { photos: [], documentation: [], classification: "", warningLabelText: "", dmxChannelCount: null, opticalConfiguration: "", supportedColours: "" },
-    assessment: { reference: "", assessor: "", date: "", restrictions: "", permittedScope: "", documentRef: null },
+    hardware: { photos: [], documentation: [], classification: "", warningLabelText: "", dmxChannelCount: null, opticalConfiguration: "", supportedColours: "", serial: "", firmware: "", headCount: null, controllableColours: "" },
+    assessment: { reference: "", assessor: "", date: "", restrictions: "", permittedScope: "", documentRef: null, status: "not-recorded", confirmedOn: "", requiredMeasures: "" },
     protective: { physicalInterlock: null, independentEStop: null, notes: "" },
     capabilityObservations: {},
     resolvedAmbiguities: {},
@@ -97,6 +114,7 @@ export function emptyVerification(profile: Pick<LaserFixtureProfile, "id" | "man
     operator: "",
     notes: "",
     imported: false,
+    acceptance: { status: "not-started", date: "", note: "" },
   };
 }
 
@@ -139,8 +157,12 @@ export function migrateVerification(raw: unknown): LaserVerificationRecord {
       dmxChannelCount: Number.isInteger(hw.dmxChannelCount) ? (hw.dmxChannelCount as number) : null,
       opticalConfiguration: str(hw.opticalConfiguration, 500),
       supportedColours: str(hw.supportedColours, 500),
+      serial: str(hw.serial, 120),
+      firmware: str(hw.firmware, 120),
+      headCount: Number.isInteger(hw.headCount) && (hw.headCount as number) >= 0 && (hw.headCount as number) <= 16 ? (hw.headCount as number) : null,
+      controllableColours: str(hw.controllableColours, 300),
     },
-    assessment: { reference: str(as.reference, 300), assessor: str(as.assessor, 300), date: str(as.date, 40), restrictions: str(as.restrictions, 4000), permittedScope: str(as.permittedScope, 2000), documentRef: evidence(as.documentRef) },
+    assessment: { reference: str(as.reference, 300), assessor: str(as.assessor, 300), date: str(as.date, 40), restrictions: str(as.restrictions, 4000), permittedScope: str(as.permittedScope, 2000), documentRef: evidence(as.documentRef), status: as.status === "user-confirmed" || as.status === "documented" ? as.status : "not-recorded", confirmedOn: str(as.confirmedOn, 40), requiredMeasures: str(as.requiredMeasures, 2000) },
     protective: { physicalInterlock: bool(pr.physicalInterlock), independentEStop: bool(pr.independentEStop), notes: str(pr.notes, 1000) },
     capabilityObservations: obs,
     resolvedAmbiguities: resolved,
@@ -149,6 +171,7 @@ export function migrateVerification(raw: unknown): LaserVerificationRecord {
     operator: str(r.operator, 120),
     notes: str(r.notes, 4000),
     imported: r.imported === true,
+    acceptance: (() => { const a = (r.acceptance && typeof r.acceptance === "object" ? r.acceptance : {}) as Record<string, unknown>; return { status: a.status === "blocked" || a.status === "in-progress" || a.status === "accepted" ? a.status : "not-started", date: str(a.date, 40), note: str(a.note, 1000) } as LaserVerificationRecord["acceptance"]; })(),
   };
 }
 

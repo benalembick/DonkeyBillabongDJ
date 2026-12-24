@@ -18,6 +18,7 @@ import {
   LightingShowStudioHelpArticle,
   LightingStartHelpArticle,
 } from "./LightingHelpArticles";
+import { LaserQuickStartHelpArticle, LaserHardwareHelpArticle, LaserEffectsHelpArticle, LaserTimingHelpArticle, LaserDesignerHelpArticle, LaserCompatHelpArticle } from "./LaserStudioGuides";
 import { HELP_ARTICLE_KEY, openHelp } from "./helpNav";
 import { CratesHelpArticle } from "./CratesHelpArticle";
 import { TrackIntelligenceHelpArticle } from "./TrackIntelligenceHelpArticle";
@@ -238,6 +239,12 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     badge: "New",
     Component: LaserStudioHelpArticle,
   },
+  { id: "laser-quick-start", category: "lighting", title: "Laser Studio quick start", summary: "Make an effect, animate it, rehearse it to music and build a first show — all virtual.", icon: "✦", badge: "New", Component: LaserQuickStartHelpArticle },
+  { id: "laser-hardware", category: "lighting", title: "Laser hardware, readiness and verification", summary: "What connected means, the four readiness tracks, verification records and diagnostics.", icon: "⌁", Component: LaserHardwareHelpArticle },
+  { id: "laser-effects", category: "lighting", title: "Building laser effects", summary: "Presets, animation layers, keyframes and curves, the effect library and animated thumbnails.", icon: "◎", badge: "New", Component: LaserEffectsHelpArticle },
+  { id: "laser-timing-music", category: "lighting", title: "Musical timing and rehearsal", summary: "Beats, bars and phrases, tempo sources, speakers-only rehearsal and Virtual Stage preview.", icon: "♪", badge: "New", Component: LaserTimingHelpArticle },
+  { id: "laser-designer", category: "lighting", title: "The Laser Show Designer", summary: "Timeline editing, songs by content identity, blackouts, saving and reusing shows.", icon: "▤", badge: "New", Component: LaserDesignerHelpArticle },
+  { id: "laser-compat", category: "lighting", title: "Laser compatibility and troubleshooting", summary: "What the compatibility chip means, the five-part show report and common fixes.", icon: "✓", Component: LaserCompatHelpArticle },
   {
     id: "launchpad-lighting",
     category: "lighting",

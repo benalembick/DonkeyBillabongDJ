@@ -204,7 +204,7 @@ describe("network output (real UDP on localhost)", () => {
     const statuses: IoStatus[] = [];
     net.onStatus((_u, s) => statuses.push(s));
     await net.configure([{ ...defaultIo(1), output: "artnet", artnet: { host: "127.0.0.1", portAddress: 0, inputPortAddress: 0 } }]);
-    expect(net.getStatus(1).output).toBe("disconnected"); // nobody answered yet
+    expect(net.getStatus(1).output).toBe("sending"); // nobody answered yet: sending, unconfirmed
     net.frame(1, frame([[1, 255], [2, 128]]));
     expect(await until(() => node.got.some((g) => parseArtDmx(g.msg)))).toBe(true);
     const dmx = node.got.map((g) => parseArtDmx(g.msg)).find(Boolean)!;

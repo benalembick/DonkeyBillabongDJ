@@ -264,8 +264,8 @@ export class NetDmx {
         const host = c.artnet.host?.trim() || "255.255.255.255";
         const nodes = [...this.nodes.values()];
         const target = host === "255.255.255.255" || host.endsWith(".255") ? nodes : nodes.filter((n) => n.ip === host);
-        output = target.length ? "connected" : "disconnected";
-        detail = target.length ? `Art-Net node: ${target.map((n) => `${n.name} (${n.ip})`).join(", ")}` : `Sending to ${host} — no Art-Net node has answered ArtPoll`;
+        output = target.length ? "connected" : "sending"; // many simple nodes never answer ArtPoll, so silence is not "disconnected"
+        detail = target.length ? `Art-Net node: ${target.map((n) => `${n.name} (${n.ip})`).join(", ")}` : `Sending Art-Net to ${host} — this node has not answered ArtPoll (many nodes never do), so delivery cannot be confirmed here`;
       }
     } else if (c.output === "sacn") {
       output = "sending";

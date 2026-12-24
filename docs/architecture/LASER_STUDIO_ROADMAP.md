@@ -144,3 +144,27 @@ LS2 Effect Builder · LS3 Show Designer + music sync · LS4 advanced deck sync �
 
 **Decisions (user, 2026-12-20):** D1 — physical connectivity is in scope, but connecting an interface never enables emission, unverified capabilities stay restricted, and physical output needs explicit operator authorisation and the independent safety assessment's conditions (not yet in the repo); no audience scanning. D3 — central fail-closed per-fixture gate (built). D5 — initial variant RGB, provisional; no assumption about heads. LS9 is now *advanced physical readiness* and still requires explicit approval and the assessment conditions before any emission code.
 Hardware connectivity and diagnostics were pulled forward into LS1A (read-only/diagnostic; no emission).
+
+## Update — LS1C, LS2 and LS3A built (2026-12-20)
+
+| Phase | Scope | Status |
+|---|---|---|
+| LS0 | Discovery | Done |
+| LS1A | Safety gate, capability model, connectivity | Done (released in 0.1.70) |
+| LS1B | PES provisional profile, pattern library, virtual preview | Done (released in 0.1.70) |
+| LS1C | Stabilisation, hardware readiness workflow, verification record, verified-catalogue form | Built, uncommitted. **Real interface/fixture acceptance pending (no hardware)** |
+| LS2A | Effect Builder and Effect Library | Built, uncommitted |
+| LS2B | Animation layers, generators, keyframes, curves, musical timing | Built, uncommitted |
+| LS2C | Music preview (rehearsal), animated thumbnails, Virtual Stage effect preview | Built, uncommitted |
+| LS3A | Show Designer: timeline, clips, markers, blackouts, track association, show library, templates, compatibility report | Built, uncommitted |
+| LS3B | Multi-fixture groups, advanced lane targets (all / group / fixture), chase and mirror | Built 2026-12-20 (first slice), uncommitted; per-fixture pattern/colour mapping not done |
+| LS3C | Reusable musical templates, show packaging | Not started |
+| LS4 | Advanced DJ transport and deck sync, latency offset, tempo changes | Built 2026-12-20 (first slice), uncommitted; real-deck/hardware pass outstanding; no measured latency calibration |
+| LS5 | Advanced Virtual Stage (shape rendering, beam volumes, rehearsal) | Built 2026-12-20 (first slice), uncommitted; 3D drawing not yet seen in a real window; no GL performance measurement; no layout schema bump or haze/projection-on-surface work |
+| LS6 | Live performance and Launchpad | Built 2026-12-20 (first slice), uncommitted: 16 slots hold/latch, blackout, stop, beat/bar quantise, record → editable show, Perform tab, Launchpad "Laser Performance" profile; no layering, no floating display, no real Launchpad test |
+| LS7 | DJ, Auto DJ and Event integration | Not started |
+| LS8 | AI Show Designer | Not started |
+| LS9 | Advanced physical show execution | Gated: needs verified hardware, the assessment's conditions and explicit approval |
+| LS10 | Professional laser systems (ILDA etc.) | Deferred |
+
+See `LASER_STUDIO_LS1C_ACCEPTANCE.md`, `LASER_STUDIO_LS2_ACCEPTANCE.md` and `LASER_STUDIO_LS3A_ACCEPTANCE.md`.

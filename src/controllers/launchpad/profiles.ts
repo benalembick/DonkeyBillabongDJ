@@ -62,6 +62,8 @@ export const PROFILE_IDS = {
   pixelAnimator: "pixel-animator",
   virtualStage: "virtual-stage-control",
   avPerformance: "audio-visual-performance",
+  // LS6
+  laserPerformance: "laser-performance",
 } as const;
 
 /**
@@ -119,6 +121,7 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.pixelAnimator]: 1,
   [PROFILE_IDS.virtualStage]: 1,
   [PROFILE_IDS.avPerformance]: 1,
+  [PROFILE_IDS.laserPerformance]: 1,
 };
 
 /** Loop lengths on DJ Performance rows 3–4 (⅛ … 16 beats) — also the roll row lengths. */
@@ -1695,6 +1698,15 @@ export function avPerformanceProfile(): LaunchpadProfile {
   return lpHybrid(PROFILE_IDS.avPerformance, "Audio-Visual Performance", "#ff6050", "Master recording and isolated performance-replay controls. Blackout affects lighting only and never stops audio recording or DJ playback.", [{ name: "A/V", pads, side: [commandPad("mixrec.record"), commandPad("mixrec.pause"), commandPad("mixrec.resume"), commandPad("mixrec.stop"), commandPad("performance.replay"), commandPad("performance.pause"), commandPad("performance.stop"), blackoutPad()], rows: ["Master recorder", "Preview replay", "Performance", "Performance", "Performance", "Performance", "Performance", "Performance"] }]);
 }
 
+/** LS6: 16 effect slots — rows 1–2 HOLD, rows 3–4 LATCH (same slots). Side: blackout (hold), blackout (latch), stop all, record, quantise. Pads only request; they never enable physical output. */
+export function laserPerformanceProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const slot = (n: number, mode: "hold" | "latch"): PadAssignment => ({ action: "laser.slot", params: { slot: n, mode }, colour: mode === "hold" ? "#20c8ff" : "#a060ff" });
+  for (let i = 0; i < 16; i++) { pads[i] = slot(i + 1, "hold"); pads[16 + i] = slot(i + 1, "latch"); }
+  const side: (PadAssignment | null)[] = [{ action: "laser.blackout", params: { mode: "hold" } }, { action: "laser.blackout", params: { mode: "latch" } }, { action: "laser.stop" }, { action: "laser.record" }, { action: "laser.quantise" }, null, null, null];
+  return lpProfile(PROFILE_IDS.laserPerformance, "Laser Performance", "#40ff70", "Trigger Laser Studio effects live: slots 1–16 as hold pads (rows 1–2) and latch pads (rows 3–4). Side: blackout hold / latch, stop all, record, quantise. Pads only request: the real lasers are driven only while 'Perform live to lasers' is on in Laser Studio and Lighting output is armed. A blackout pad is not a safety function.", [{ name: "Laser", pads, side, rows: ["Slots 1–8 · hold", "Slots 9–16 · hold", "Slots 1–8 · latch", "Slots 9–16 · latch", null, null, null, null] }]);
+}
+
 const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });
 
 /** Profile categories (selector pages and the profile list): page 1 = DJ, Sampler and Stems; page 2 = Mixer, Hardware and Lighting Diagnostics; page 3 = Lighting. */
@@ -1751,6 +1763,7 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.pixelAnimator]: "lighting",
   [PROFILE_IDS.virtualStage]: "lighting",
   [PROFILE_IDS.avPerformance]: "hybrid",
+  [PROFILE_IDS.laserPerformance]: "lighting",
 };
 
 /** Phase L4: lighting profiles split further for filtering (the selector pages and categories don't change). */
@@ -1784,6 +1797,7 @@ const SUBCATEGORY_BY_FACTORY: Record<string, LightingSubcategory> = {
   [PROFILE_IDS.pixelArtist]: "performance",
   [PROFILE_IDS.pixelAnimator]: "sequencing",
   [PROFILE_IDS.virtualStage]: "performance",
+  [PROFILE_IDS.laserPerformance]: "performance",
 };
 /** A lighting profile's sub-category (custom profiles inherit their factory's), or null for non-lighting profiles. */
 export function lightingSubcategory(p: Pick<LaunchpadProfile, "id" | "factory" | "kind" | "studio">): LightingSubcategory | null {
@@ -1854,6 +1868,8 @@ export function factoryProfiles(): LaunchpadProfile[] {
     pixelAnimatorProfile(),
     virtualStageProfile(),
     avPerformanceProfile(),
+    // LS6: live laser performance.
+    laserPerformanceProfile(),
   ];
 }
 
