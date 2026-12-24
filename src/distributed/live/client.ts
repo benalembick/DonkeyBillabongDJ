@@ -25,6 +25,10 @@ import { RemoteLibrary } from "../library/client";
 import { RemoteMonitor } from "../audio/monitor";
 import { RemotePreview } from "../audio/preview";
 import { RemoteMidi } from "../midi/client";
+import { RemoteLighting, RemoteStageSync } from "../lighting/client";
+import { RemoteShows } from "../shows/client";
+import { RemotePresence } from "../collab/client";
+import { VirtualStage } from "../../lighting/stage/VirtualStage";
 import { wireToEngineState, type LiveEngineWire, type LiveTick } from "./model";
 import type { DesktopOps } from "./ops";
 import { deskBusRule } from "./rules";
@@ -356,7 +360,7 @@ export class RemoteAutoDJ extends Emitter<{ change: unknown }> {
 
 // ── assembly ────────────────────────────────────────────────────────────────────
 
-export interface RemoteLive { link: RemoteLink; clock: PlayheadClock; engine: RemoteEngine; bus: RemoteBus; audio: RemoteAudio; analysis: RemoteAnalysis; autoDJ: RemoteAutoDJ; library: RemoteLibrary; monitor: RemoteMonitor; preview: RemotePreview; midi: RemoteMidi; clockStats(): ClockStats; dispose(): void }
+export interface RemoteLive { link: RemoteLink; clock: PlayheadClock; engine: RemoteEngine; bus: RemoteBus; audio: RemoteAudio; analysis: RemoteAnalysis; autoDJ: RemoteAutoDJ; library: RemoteLibrary; monitor: RemoteMonitor; preview: RemotePreview; midi: RemoteMidi; lighting: RemoteLighting; stage: VirtualStage; stageSync: RemoteStageSync; shows: RemoteShows; presence: RemotePresence; clockStats(): ClockStats; dispose(): void }
 
 export function createRemoteLive(service: RemoteService, now: () => number = Date.now): RemoteLive {
   const clock = new PlayheadClock(now);
@@ -370,7 +374,13 @@ export function createRemoteLive(service: RemoteService, now: () => number = Dat
   const monitor = new RemoteMonitor(link);
   const preview = new RemotePreview(link);
   const midi = new RemoteMidi(link);
-  return { link, clock, engine, bus, audio, analysis, autoDJ, library, monitor, preview, midi, clockStats: () => clock.stats(), dispose: () => { engine.dispose(); analysis.dispose(); autoDJ.dispose(); library.dispose(); monitor.dispose(); preview.dispose(); midi.dispose(); } };
+  const lighting = new RemoteLighting(link);
+  // This computer's own Virtual Stage (same class and viewport as the master's), kept in step with the master's venues. Separate storage keys.
+  const stage = new VirtualStage(lighting, { prefix: "dbdj.remote." });
+  const stageSync = new RemoteStageSync(link, stage);
+  const shows = new RemoteShows(link);
+  const presence = new RemotePresence(link);
+  return { link, clock, engine, bus, audio, analysis, autoDJ, library, monitor, preview, midi, lighting, stage, stageSync, shows, presence, clockStats: () => clock.stats(), dispose: () => { engine.dispose(); analysis.dispose(); autoDJ.dispose(); library.dispose(); monitor.dispose(); preview.dispose(); midi.dispose(); stageSync.dispose(); lighting.dispose(); } };
 }
 
 

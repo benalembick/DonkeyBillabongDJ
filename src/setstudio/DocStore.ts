@@ -39,6 +39,8 @@ export class DocStore<T extends Doc> extends Emitter<{ change: T[] }> {
     this.emit("change", this.docs);
     return doc;
   }
+  /** Validate (migrate) a document that came from elsewhere, then save it. Throws if it is not a valid document. */
+  ingest(raw: unknown): T { return this.save(this.validate(raw)); }
   async remove(id: string): Promise<void> {
     this.docs = this.docs.filter((d) => d.id !== id);
     this.emit("change", this.docs);

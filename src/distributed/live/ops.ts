@@ -13,6 +13,8 @@ import { deskBusRule } from "./rules";
 import { defineLibraryOps, type LibraryOps } from "../library/ops";
 import { defineAudioOps, type AudioOps } from "../audio/ops";
 import { defineMidiOps, type MidiOps } from "../midi/ops";
+import { defineLightingOps, type LightingOps } from "../lighting/ops";
+import { defineShowOps, type ShowOps } from "../shows/ops";
 
 export const WAVE_CHUNK_BYTES = 24 * 1024;
 
@@ -33,7 +35,7 @@ export interface LiveOps extends OpMap {
   "wave.info": { in: { deck: number }; out: { rev: string | null; bytes: number; chunks: number; track: string | null } };
   "wave.chunk": { in: { deck: number; rev: string; index: number }; out: { b64: string } };
 }
-export interface DesktopOps extends LiveOps, LibraryOps, AudioOps, MidiOps {
+export interface DesktopOps extends LiveOps, LibraryOps, AudioOps, MidiOps, LightingOps, ShowOps {
   "playlists.list": { in: Record<string, never>; out: { rev: number; items: PlaylistRow[] } };
   "playlists.rename": { in: { id: string; name: string }; out: { rev: number } };
 }
@@ -145,7 +147,7 @@ export function createDesktopRegistry(): OperationRegistry {
         return { ok: true, value: { deck: o.deck, rev: o.rev, index: o.index as number } };
       },
     });
-  return defineMidiOps(defineAudioOps(defineLibraryOps(definePlaylistOps(reg))));
+  return defineShowOps(defineLightingOps(defineMidiOps(defineAudioOps(defineLibraryOps(definePlaylistOps(reg))))));
 }
 
 /** Thrown by handlers for refusals that are the master's policy rather than a malformed request. */

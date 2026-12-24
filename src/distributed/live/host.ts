@@ -29,6 +29,9 @@ import { PlaylistRevisions, playlistHandlers, playlistTopic } from "../slice";
 import { libraryHandlers, libraryTopic, type LibraryDeps } from "../library/host";
 import { audioHandlers, type AudioDeps } from "../audio/host";
 import type { RemoteMidiHost } from "../midi/host";
+import { lightingHost, type LightingHostDeps } from "../lighting/host";
+import { showsHost, type ShowsHostDeps } from "../shows/host";
+import { CollabHub } from "../collab/hub";
 import { buildEngineWire, buildTick, type LiveEngineWire, type LiveTick } from "./model";
 import { WAVE_CHUNK_BYTES, createDesktopRegistry, refuse, type LiveOps } from "./ops";
 import { deskBusRule } from "./rules";
@@ -49,6 +52,10 @@ export interface DesktopDeps {
   audioTools?: Omit<AudioDeps, "library" | "ids" | "log">;
   /** WP6: relayed controllers. Absent = those operations answer "unavailable". */
   midiHost?: RemoteMidiHost;
+  /** WP7: read-only lighting status / DMX values and Virtual Stage venue sync. Absent = those operations answer "unavailable". */
+  lightingTools?: Omit<LightingHostDeps, "log">;
+  /** WP7B: show-design documents (Show Studio, lighting libraries, laser creative documents). */
+  showTools?: Omit<ShowsHostDeps, "log">;
   libraryTools?: Omit<LibraryDeps, "library" | "playlists" | "ids" | "log" | "playlistRevisions">;
   log: { info(src: string, msg: string): void; warn(src: string, msg: string): void };
   now?: () => number;
@@ -67,7 +74,7 @@ function bytesToB64(bytes: Uint8Array): string {
   return btoa(text);
 }
 
-export interface DesktopHostParts { executor: Executor; revisions: PlaylistRevisions; stats(): { scratching: number; held: number; tickSubscribers: number }; dispose(): void }
+export interface DesktopHostParts { executor: Executor; collab: CollabHub; revisions: PlaylistRevisions; stats(): { scratching: number; held: number; tickSubscribers: number }; dispose(): void }
 
 export function createDesktopExecutor(d: DesktopDeps): DesktopHostParts {
   const now = d.now ?? Date.now;
@@ -188,6 +195,9 @@ export function createDesktopExecutor(d: DesktopDeps): DesktopHostParts {
   const registered = new Set<string>();
 
   // ── handlers ─────────────────────────────────────────────────────────────────
+  const sh = d.showTools ? showsHost({ ...d.showTools, log: d.log }) : null;
+  const lt = d.lightingTools ? lightingHost({ ...d.lightingTools, log: d.log }) : null;
+  const emptyTopic = (cap: "lighting.view") => ({ cap, get: () => ({}), rev: () => 0, subscribe: () => () => undefined });
   const handlers: Handlers = {
     "bus.send": ((input: LiveOps["bus.send"]["in"], ctx) => {
       const rule = deskBusRule(input.action, ctx.env.deckCount);
@@ -306,17 +316,21 @@ export function createDesktopExecutor(d: DesktopDeps): DesktopHostParts {
 
     ...playlistHandlers(d.playlists, revisions),
     ...(d.midiHost ? d.midiHost.handlers() : {}),
+    ...(lt ? lt.handlers : {}),
+    ...(sh ? sh.handlers : {}),
     ...(d.audioTools ? audioHandlers({ ...d.audioTools, library: d.library, ids: d.ids, log: d.log }) : {}),
     ...(d.libraryTools ? libraryHandlers({ ...d.libraryTools, library: d.library, playlists: d.playlists, ids: d.ids, log: d.log, playlistRevisions: revisions }) : {}),
   };
 
-  const topics: Topics = { "midi.out": d.midiHost ? d.midiHost.topic() : { cap: "midi.control", get: () => ({}), rev: () => 0, subscribe: () => () => undefined }, engine: engineTopic, clock: clockTopic, autodj: autoTopic, playlists: playlistTopic(d.playlists, revisions), library: d.libraryTools
+  const topics: Topics = { ...(lt ? lt.topics : { lighting: emptyTopic("lighting.view"), stage: emptyTopic("lighting.view"), dmx: emptyTopic("lighting.view") }), "midi.out": d.midiHost ? d.midiHost.topic() : { cap: "midi.control", get: () => ({}), rev: () => 0, subscribe: () => () => undefined }, engine: engineTopic, clock: clockTopic, autodj: autoTopic, playlists: playlistTopic(d.playlists, revisions), library: d.libraryTools
       ? libraryTopic({ library: d.library, playlists: d.playlists, collections: d.libraryTools.collections, intel: d.libraryTools.intel })
       // Every client subscribes to "library"; a master without the tools still serves it (empty), so the link is never held back waiting for a topic.
       : { cap: "library.browse", get: () => ({ rev: 1, tracks: 0, analysed: 0, crates: 0, playlists: 0, tags: 0 }), rev: () => 1, subscribe: () => () => undefined } };
   const registry = createDesktopRegistry();
   // A master built without the library tools (tests, or a platform that lacks them) still answers every registered operation, honestly.
   for (const id of registry.ids()) if (!handlers[id]) handlers[id] = (() => { throw refuse("The library tools are not available on this master"); }) as Handlers[string];
-  const executor = new Executor({ registry, handlers, topics, env: () => ({ deckCount: deckCount() }), now: d.now, audit: d.audit });
-  return { executor, revisions, stats: () => ({ scratching: scratches.size, held: [...held.values()].filter(Boolean).length, tickSubscribers: tickSubs }), dispose: () => { disposers.forEach((x) => x()); disposers.length = 0; } };
+  const collab = new CollabHub(d.now);
+  topics.presence = collab.topic();
+  const executor = new Executor({ registry, handlers, topics, env: () => ({ deckCount: deckCount() }), now: d.now, audit: (e) => { collab.note(e); d.audit?.(e); } });
+  return { executor, collab, revisions, stats: () => ({ scratching: scratches.size, held: [...held.values()].filter(Boolean).length, tickSubscribers: tickSubs }), dispose: () => { collab.dispose(); disposers.forEach((x) => x()); disposers.length = 0; } };
 }

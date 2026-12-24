@@ -20,7 +20,7 @@ export const MAX_DIST_MESSAGE_BYTES = 64 * 1024;
 // ── Permissions ────────────────────────────────────────────────────────────────
 
 /** New capabilities on top of the mobile set. Mobile capabilities keep their meaning. */
-export const DIST_EXTRA_CAPS = ["playlists.edit", "library.edit", "collections.edit", "library.import", "audio.monitor", "midi.control"] as const;
+export const DIST_EXTRA_CAPS = ["playlists.edit", "library.edit", "collections.edit", "library.import", "audio.monitor", "midi.control", "lighting.view", "stage.edit", "shows.view", "shows.edit"] as const;
 export type DistCap = Capability | (typeof DIST_EXTRA_CAPS)[number];
 export const ALL_DIST_CAPS: readonly DistCap[] = [...CAPABILITIES, ...DIST_EXTRA_CAPS];
 export const isDistCap = (s: unknown): s is DistCap => typeof s === "string" && (ALL_DIST_CAPS as readonly string[]).includes(s);
@@ -40,10 +40,10 @@ export const isRole = (s: unknown): s is Role => typeof s === "string" && (ROLES
 
 /** Role → capabilities. Lighting is intentionally view-only for now: its operation set arrives with WP7, behind existing permissions. */
 export const ROLE_CAPS: Record<Role, readonly DistCap[]> = {
-  operator: ["view", "decks", "mixer", "master", "library.browse", "collections.browse", "events.view", "library.load", "queue", "autodj.view", "autodj.control", "playlists.edit", "library.edit", "collections.edit", "library.import", "audio.monitor", "midi.control"],
+  operator: ["view", "decks", "mixer", "master", "library.browse", "collections.browse", "events.view", "library.load", "queue", "autodj.view", "autodj.control", "playlists.edit", "library.edit", "collections.edit", "library.import", "audio.monitor", "midi.control", "lighting.view", "stage.edit", "shows.view", "shows.edit"],
   library: ["view", "library.browse", "collections.browse", "events.view", "queue", "autodj.view", "playlists.edit", "library.edit", "collections.edit", "library.import"],
-  lighting: ["view", "library.browse", "collections.browse"],
-  observer: ["view", "library.browse", "collections.browse", "autodj.view", "audio.monitor"],
+  lighting: ["view", "library.browse", "collections.browse", "lighting.view", "stage.edit", "shows.view", "shows.edit"],
+  observer: ["view", "library.browse", "collections.browse", "autodj.view", "audio.monitor", "lighting.view", "shows.view"],
 };
 
 // ── Errors ─────────────────────────────────────────────────────────────────────

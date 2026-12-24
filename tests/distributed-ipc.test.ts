@@ -122,10 +122,10 @@ describe("IpcAdapter capabilities (regression: a real Electron remote saw none, 
     await tick(10);
     expect(ipc.negotiated()).toBeNull();
     push(dto("live", "operator"));
-    expect(ipc.negotiated()?.caps).toEqual(expect.arrayContaining(["midi.control", "audio.monitor"]));
+    expect(ipc.negotiated()?.caps).toEqual(expect.arrayContaining(["lighting.view", "stage.edit", "midi.control", "audio.monitor"]));
     push(dto("live", "observer"));
-    expect(ipc.negotiated()?.caps).toContain("audio.monitor");
-    expect(ipc.negotiated()?.caps).not.toContain("midi.control");
+    expect(ipc.negotiated()?.caps).toContain("lighting.view");
+    expect(ipc.negotiated()?.caps).not.toContain("stage.edit");
     push(dto("disconnected", "observer"));
     expect(ipc.negotiated()).toBeNull();
     ipc.dispose();

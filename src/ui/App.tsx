@@ -13,7 +13,7 @@ import { useFrameStore, useTick } from "./hooks";
 import { LibraryPanel, type MainBrowserArea } from "./LibraryPanel";
 import { MatchDialogHost } from "./MatchDialog";
 import { Mixer } from "./Mixer";
-import { Diagnostics, Settings } from "./SystemPanels";
+import { Diagnostics, Settings, showSettingsCategory } from "./SystemPanels";
 import { FxBar, FxSummary } from "./FxBar";
 import { LiveSamplerBar } from "./LiveSamplerBar";
 import { HOTCUE_COLORS, STEM_COLORS, getLayout, setLayout, useLayout, zoom, type LayoutMode, type LibraryViewMode } from "./layout";
@@ -66,6 +66,7 @@ export class Boundary extends Component<{ name: string; children: ReactNode }, {
 
 /** Open Tools → Settings and scroll to a section (a CSS selector inside the Settings panel). */
 function openSettingsAt(selector: string) {
+  showSettingsCategory(selector === ".launchpad-settings" || selector.includes("controllers") ? "controllers" : "audio");
   window.dispatchEvent(new CustomEvent("dbdj:open-tool", { detail: "Settings" }));
   // The panel mounts after the tab opens; retry briefly until the section exists.
   let tries = 0;

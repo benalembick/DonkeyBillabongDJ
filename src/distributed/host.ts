@@ -21,9 +21,9 @@ export type SendFn = (text: string) => boolean;
 
 export class HostRouter {
   private conns = new Set<HostConnection>();
-  constructor(private o: { executor: Executor; host: HostInfoDto | (() => HostInfoDto); limits?: Partial<HostLimits> }) {}
+  constructor(private o: { executor: Executor; host: HostInfoDto | (() => HostInfoDto); limits?: Partial<HostLimits>; /** WP8: a connection has said hello / has closed (presence). Observational only. */ onSession?: (e: { type: "open" | "close"; session: Session }) => void }) {}
   accept(session: Session, send: SendFn): HostConnection {
-    const c = new HostConnection(this.o.executor, typeof this.o.host === "function" ? this.o.host() : this.o.host, session, send, { ...DEFAULT_LIMITS, ...this.o.limits }, () => this.conns.delete(c));
+    const c = new HostConnection(this.o.executor, typeof this.o.host === "function" ? this.o.host() : this.o.host, session, send, { ...DEFAULT_LIMITS, ...this.o.limits }, () => { this.conns.delete(c); }, this.o.onSession);
     this.conns.add(c);
     return c;
   }
@@ -47,7 +47,7 @@ export class HostConnection {
   private refilled: number;
   private caller: Caller;
 
-  constructor(private ex: Executor, private host: HostInfoDto, readonly session: Session, private send: SendFn, private lim: HostLimits, private onClosed: () => void) {
+  constructor(private ex: Executor, private host: HostInfoDto, readonly session: Session, private send: SendFn, private lim: HostLimits, private onClosed: () => void, private onSession?: (e: { type: "open" | "close"; session: Session }) => void) {
     this.tokens = lim.burst;
     this.refilled = ex.now();
     this.caller = { session: session.id, name: session.name, role: session.role, kind: session.kind };
@@ -91,6 +91,7 @@ export class HostConnection {
       this.close("incompatible protocol", "incompatible"); return;
     }
     this.greeted = true;
+    try { this.onSession?.({ type: "open", session: this.session }); } catch { /* presence must never break a connection */ }
     const caps = [...this.session.caps];
     const n: Negotiated = {
       protocol: Math.min(m.v, DIST_PROTOCOL), session: this.session.id, role: this.session.role, caps, host: this.host, serverTime: this.ex.now(),
@@ -190,6 +191,7 @@ export class HostConnection {
     this.subs.clear();
     // Release anything the client was holding (momentary controls) so a vanished remote can never leave a deck cue/scratch stuck.
     for (const r of this.releases.splice(0)) { try { r(); } catch { /* best effort */ } }
+    if (this.greeted) { try { this.onSession?.({ type: "close", session: this.session }); } catch { /* ignore */ } }
     this.onClosed();
   }
 }

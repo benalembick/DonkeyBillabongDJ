@@ -65,6 +65,9 @@ export function createRemoteApp(bridge: DistBridge): RemoteAppBundle {
   const base: Record<string, unknown> = {
     platform: { kind: "desktop", pickAudioFiles: async () => { live.link.notify("info", "Load tracks from the master's library with the Find tracks panel."); return []; }, refsFromDrop: async () => { live.link.notify("info", "Files on this computer are not loaded into the master. Use Find tracks."); return []; }, embeddedCues: false },
     remote: { live, service, bridge },
+    // Lighting: a READ-ONLY mirror (no arm / blackout / DMX methods exist on it) and this computer's own Virtual Stage.
+    lighting: new Proxy(live.lighting as unknown as Record<string, unknown>, { get: (t, k) => (typeof k === "symbol" || k in t ? (t[k as string] as unknown) : ghost(`lighting.${String(k)}`, seen, (p) => log.add("debug", "remote", `A component used "${p}", which a Desktop Remote does not have.`))) }),
+    virtualStage: live.stage,
     service, engine: live.engine, bus: live.bus, audio: live.audio, analysis: live.analysis, autoDJ: live.autoDJ, workspace, log,
     keyboard: { bindingFor: () => null, on: () => () => undefined },
     controllers: { layers: new DeckLayers({ ...DEFAULT_LAYER_SETTINGS }), takeover: undefined, getControllers: () => [] },

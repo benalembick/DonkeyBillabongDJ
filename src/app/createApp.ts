@@ -679,15 +679,19 @@ export function createApp(): App {
   // Laser Studio — documents only; it never writes DMX (the central laser gate lives in LightingService).
   const laserDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.laser.docs."));
   const laserErr = (what: string) => (err: unknown) => log.warn("lighting", `Laser Studio ${what} storage: ${String(err)}`);
+  const laserPatternStore = new DocStore<PatternCatalogueDoc>("laserpattern", laserDocs, migrateCatalogue, laserErr("pattern"));
+  const laserPreviewStore = new DocStore<SavedPreview>("laserpreview", laserDocs, migratePreview, laserErr("preview"));
+  const laserEffectStore = new DocStore<EffectDoc>("lasereffect", laserDocs, migrateEffect, laserErr("effect"));
+  const laserShowStore = new DocStore<ShowDoc>("lasershow", laserDocs, migrateShow, laserErr("show"));
   const laserStudio = new LaserStudio({ lighting, stores: {
     profiles: new DocStore<LaserProfileState>("laserprofile", laserDocs, migrateProfileState, laserErr("profile")),
-    patterns: new DocStore<PatternCatalogueDoc>("laserpattern", laserDocs, migrateCatalogue, laserErr("pattern")),
+    patterns: laserPatternStore,
     verify: new DocStore<LaserVerificationRecord>("laserverify", laserDocs, migrateVerification, laserErr("verification")),
-    previews: new DocStore<SavedPreview>("laserpreview", laserDocs, migratePreview, laserErr("preview")),
+    previews: laserPreviewStore,
   }, onError: laserErr("import") });
   void laserStudio.load().catch(laserErr("load"));
-  const laserEffects = new EffectLibrary({ store: new DocStore<EffectDoc>("lasereffect", laserDocs, migrateEffect, laserErr("effect")), studio: laserStudio });
-  const laserShows = new ShowLibrary({ store: new DocStore<ShowDoc>("lasershow", laserDocs, migrateShow, laserErr("show")), studio: laserStudio, effects: laserEffects });
+  const laserEffects = new EffectLibrary({ store: laserEffectStore, studio: laserStudio });
+  const laserShows = new ShowLibrary({ store: laserShowStore, studio: laserStudio, effects: laserEffects });
   void laserEffects.load().then(() => laserShows.load()).catch(laserErr("load"));
   // Rehearsal plays on the speakers-only reference channel (like Track Tracer) — never a deck, the master recorder or a loaded track. Track Tracer documents are read-only here.
   const rehearsalTracerDocs = new DocStore<ReferenceDoc>("tracerref", tracerDocs, migrateReference);
@@ -884,9 +888,12 @@ export function createApp(): App {
   const hostLabelRef = { name: "DonkeyBillabongDJ" };
   const distBridgeForImport = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
   const importer = distBridgeForImport?.importConfig ? new ImportService({ bridge: distBridgeForImport, addFiles: (refs) => addFiles(refs), library, ids: distIds, log }) : undefined;
+  const virtualStage = new VirtualStage(lighting);
   const midiHost = new RemoteMidiHost({ log });
   const desktopHost = createDesktopExecutor({
     midiHost,
+    lightingTools: { lighting, stage: virtualStage },
+    showTools: { lighting, laser: { lasereffect: laserEffectStore, lasershow: laserShowStore, laserpreview: laserPreviewStore, laserpattern: laserPatternStore } as never },
     bus, engine, audio, library, playlists, autoDJ, workspace, analysis, ids: distIds, log,
     audioTools: remote ? { audioHost: remote.audio, hostName: () => hostLabelRef.name, readBytes: async (ref) => new Uint8Array(await platform.readAudio(ref)) } : undefined,
     libraryTools: { collections, intel: trackIntelligence, organise, edit: { setRating: (ref, rating) => appRef!.setRating(ref, rating), updateMetadata: (ref, patch) => appRef!.updateTrackMetadata(ref, patch) }, importer },
@@ -901,7 +908,7 @@ export function createApp(): App {
     const applyAudio = (st: { settings: { audioMonitoring: boolean; remoteControllers: boolean; sessionName: string }; hostName: string }) => { remote?.audio.setDesktopEnabled(st.settings.audioMonitoring); midiHost.setEnabled(st.settings.remoteControllers); hostLabelRef.name = st.settings.sessionName || st.hostName; };
     distBridge.onStatus((st) => applyAudio(st));
     void distBridge.status().then((st) => { applyAudio(st); hostLabel = { name: st.settings.sessionName || st.hostName, appVersion: st.appVersion }; }).catch(() => undefined);
-    const router = new HostRouter({ executor: sliceExecutor, host: () => ({ ...hostLabel, platform: window.dbdjDesktop?.platform ?? "unknown", deckCount: workspace.get().deckMode === 4 ? 4 : 2 }) });
+    const router = new HostRouter({ executor: sliceExecutor, host: () => ({ ...hostLabel, platform: window.dbdjDesktop?.platform ?? "unknown", deckCount: workspace.get().deckMode === 4 ? 4 : 2 }), onSession: desktopHost.collab.session });
     new HostRelay(router, distBridge).start();
   }
   const storedControllerPrefs = load<{ layers?: Partial<LayerSettings>; takeover?: Partial<TakeoverSettings> }>(CONTROLLER_PREFS_KEY, {});
@@ -946,7 +953,6 @@ export function createApp(): App {
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
   const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, laser: laserPerformance, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
-  const virtualStage = new VirtualStage(lighting);
   virtualStage.intel = intelligentLighting;
   const pixelStudio = new PixelStudio((frame, owner) => launchpad.setPixelDisplay(frame, owner === "editor" ? "hybrid" : "dedicated"));
   lighting.on("tick", () => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.73 — 2026-12-25
+
+- **Desktop Remote: lighting and Virtual Stage.** Read-only lighting status, patch and live DMX mirror; the Virtual Stage is rendered locally on the remote and venues sync both ways with conflict copies. No arming, blackout, DMX or patch control exists remotely.
+- **Desktop Remote: Shows tab.** Revision-checked editing of Show Studio, lighting libraries/music-sync settings and Laser Studio effects, shows, previews and patterns (design data only; universes, safety, laser profiles and verification are not reachable).
+- **Presence and attribution.** An "N connected" badge lists connected computers and recent actions by name.
+- **Settings sub-menu.** Settings is now split into Audio, Controllers, Decks & display, Remote & network and Library & streaming, with a side menu (your last section is remembered).
+- New docs: `docs/DISTRIBUTED-DESKTOP.md`, `docs/DISTRIBUTED-TEST-PLAN.md`. Physical two-computer tests have not been run.
+
 ## 0.1.72
 
 - **Fix:** a Desktop Remote in the desktop app could not see its granted capabilities, so capability-gated subscriptions (remote controller LED/identity feedback) never started. Capabilities are now derived from the role the master granted. Also makes the backpressure test independent of timer resolution (it failed on the macOS CI runner).

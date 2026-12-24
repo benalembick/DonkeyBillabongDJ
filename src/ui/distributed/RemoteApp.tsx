@@ -13,6 +13,8 @@ import { DistributedSettings } from "./DistributedSettings";
 import { RemoteLibraryPanel } from "./RemoteLibraryPanel";
 import { RemoteAudioPanel, PreviewBar } from "./RemoteAudioPanel";
 import { RemoteControllersPanel } from "./RemoteControllersPanel";
+import { RemoteLightingPanel } from "./RemoteLightingPanel";
+import { RemoteShowsPanel } from "./RemoteShowsPanel";
 import { createRemoteApp, type RemoteAppBundle } from "../../app/createRemoteApp";
 import type { DistBridge, DistStatusDto } from "../../distributed/bridge";
 import type { LinkNotice, RemoteLive } from "../../distributed/live/client";
@@ -175,7 +177,27 @@ function AutoDjPanel() {
 
 // ── shell ───────────────────────────────────────────────────────────────────────
 
-type Tab = "tracks" | "library" | "audio" | "controllers" | "autodj";
+function PresenceBadge() {
+  const live = (useApp() as unknown as { remote: { live: RemoteLive } }).remote.live;
+  const [open, setOpen] = useState(false); const [, bump] = useState(0);
+  useEffect(() => live.presence.on("change", () => bump((n) => n + 1)), [live]);
+  const cs = live.presence.clients(); const act = live.presence.activity().slice(0, 12);
+  const ago = (t: number) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`; };
+  return (
+    <div className="presence">
+      <button aria-expanded={open} onClick={() => setOpen((v) => !v)} title="Computers connected to this master, and recent actions">{cs.length} connected{live.presence.isStale() ? " (stale)" : ""}</button>
+      {open && (
+        <div className="presence-pop" role="dialog" aria-label="Connected computers">
+          <ul>{cs.map((c) => <li key={c.id}><b>{c.name}</b> · {c.role}{c.cmds ? ` · ${c.cmds} actions` : ""}</li>)}</ul>
+          <h5>Recent actions</h5>
+          {act.length === 0 ? <p className="hint">Nothing yet.</p> : <ul>{act.map((a, i) => <li key={i}>{a.who}: {a.op}{a.n > 1 ? ` ×${a.n}` : ""}{a.ok ? "" : " (refused)"} <span className="hint">{ago(a.at)}</span></li>)}</ul>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Tab = "tracks" | "library" | "audio" | "controllers" | "lighting" | "shows" | "autodj";
 
 function RemoteShell({ st }: { st: DistStatusDto }) {
   const { live } = useRemoteCtx();
@@ -187,6 +209,8 @@ function RemoteShell({ st }: { st: DistStatusDto }) {
   useTicker(500);
   const stale = !live.link.isLive() || live.engine.isStale();
   const c = live.link.connection();
+  const caps = live.link.service.negotiated()?.caps ?? [];
+  const hasLighting = caps.includes("lighting.view"); const canEditStage = caps.includes("stage.edit"); const hasShows = caps.includes("shows.view"); const canEditShows = caps.includes("shows.edit");
   return (
     <div className={`app remote-app layout-${layout.mode}${stale ? " remote-stale" : ""}`}>
       <header className="topbar">
@@ -199,6 +223,7 @@ function RemoteShell({ st }: { st: DistStatusDto }) {
           </div>
           <button className={`fx-strip-toggle${fx ? " active" : ""}`} aria-expanded={fx} onClick={() => setFx((v) => !v)}><span aria-hidden>{fx ? "▾" : "▸"}</span> FX</button>
         </div>
+        <PresenceBadge />
         <LinkBar st={st} />
       </header>
       {stale && <div className="remote-stale-banner" role="alert">{c.status === "resyncing" ? "Resynchronising with the master… controls are off until the state is confirmed." : "Connection to the master lost. Controls are off. The master keeps playing. This computer will keep trying to reconnect."}</div>}
@@ -211,9 +236,11 @@ function RemoteShell({ st }: { st: DistStatusDto }) {
           <button role="tab" aria-selected={tab === "library"} className={tab === "library" ? "active" : ""} onClick={() => setTab("library")}>Library</button>
           <button role="tab" aria-selected={tab === "audio"} className={tab === "audio" ? "active" : ""} onClick={() => setTab("audio")}>Audio</button>
           <button role="tab" aria-selected={tab === "controllers"} className={tab === "controllers" ? "active" : ""} onClick={() => setTab("controllers")}>Controllers</button>
+          {hasLighting && <button role="tab" aria-selected={tab === "lighting"} className={tab === "lighting" ? "active" : ""} onClick={() => setTab("lighting")}>Lighting</button>}
+          {hasShows && <button role="tab" aria-selected={tab === "shows"} className={tab === "shows" ? "active" : ""} onClick={() => setTab("shows")}>Shows</button>}
           <button role="tab" aria-selected={tab === "autodj"} className={tab === "autodj" ? "active" : ""} onClick={() => setTab("autodj")}>Auto DJ</button>
         </nav>
-        <div className="remote-lower-body"><Boundary name={tab}>{tab === "tracks" ? <TrackFinder /> : tab === "library" ? <RemoteLibraryPanel /> : tab === "audio" ? <RemoteAudioPanel st={st} /> : tab === "controllers" ? <RemoteControllersPanel /> : <AutoDjPanel />}</Boundary></div>
+        <div className="remote-lower-body"><Boundary name={tab}>{tab === "tracks" ? <TrackFinder /> : tab === "library" ? <RemoteLibraryPanel /> : tab === "audio" ? <RemoteAudioPanel st={st} /> : tab === "controllers" ? <RemoteControllersPanel /> : tab === "lighting" ? <RemoteLightingPanel canEdit={canEditStage} /> : tab === "shows" ? <RemoteShowsPanel canEdit={canEditShows} /> : <AutoDjPanel />}</Boundary></div>
       </section>
       <Notices />
     </div>

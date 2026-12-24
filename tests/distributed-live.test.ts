@@ -64,10 +64,10 @@ describe("desktop command rules", () => {
     const ids = createDesktopRegistry().ids().sort();
     // WP3 (live) + WP4 (library, crates, playlists, import): the complete list, so nothing can be added to the network surface unnoticed.
     expect(ids).toEqual([
-      "audio.signal", "audio.status", "autodj.do", "autodj.set", "bus.send", "col.add", "col.create", "col.drop", "col.move", "col.remove", "col.rename", "col.reorder", "deck.load", "deck.setBeatJump", "fx.setSlotType",
+      "audio.signal", "audio.status", "autodj.do", "autodj.set", "bus.send", "col.add", "col.create", "col.drop", "col.move", "col.remove", "col.rename", "col.reorder", "deck.load", "deck.setBeatJump", "doc.chunk", "doc.info", "doc.list", "doc.putBegin", "doc.putChunk", "doc.putCommit", "doc.remove", "fx.setSlotType",
       "import.begin", "import.cancel", "import.chunk", "import.commit", "import.config", "import.status",
       "lib.bulk", "lib.collection", "lib.collections", "lib.edit", "lib.rate", "lib.search", "lib.tagCreate", "lib.tags", "lib.track", "library.find", "midi.attach", "midi.detach", "midi.in", "midi.status",
-      "pl.add", "pl.create", "pl.drop", "pl.move", "pl.remove", "playlists.list", "playlists.rename", "preview.chunk", "preview.info", "scratch.step", "wave.chunk", "wave.info", "workspace.setDeckMode",
+      "pl.add", "pl.create", "pl.drop", "pl.move", "pl.remove", "playlists.list", "playlists.rename", "preview.chunk", "preview.info", "scratch.step", "stage.chunk", "stage.info", "stage.list", "stage.putBegin", "stage.putChunk", "stage.putCommit", "stage.remove", "wave.chunk", "wave.info", "workspace.setDeckMode",
     ]);
     for (const id of ids) expect(id).not.toMatch(/^(laser|dmx|output|safety|ipc|fs|shell)\./);
   });

@@ -117,7 +117,7 @@ const STORAGE_KEY = "dbdj.lighting.v1";
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1);
 
 /** Older setups have no performance section; keep only well-formed entries. */
-function migratePerformance(raw: unknown): LightingPerformanceConfig {
+export function migratePerformance(raw: unknown): LightingPerformanceConfig {
   const base = defaultPerformanceConfig();
   if (!raw || typeof raw !== "object") return base;
   const r = raw as Partial<LightingPerformanceConfig>;

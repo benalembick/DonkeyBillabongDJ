@@ -361,8 +361,26 @@ function HotCueSettings() {
   );
 }
 
+/** Settings sub-menu: one group at a time instead of one long page. */
+export type SettingsCategory = "audio" | "controllers" | "decks" | "network" | "library";
+const SETTINGS_CATEGORIES: { id: SettingsCategory; label: string; hint: string }[] = [
+  { id: "audio", label: "Audio", hint: "Output device, routing, latency" },
+  { id: "controllers", label: "Controllers", hint: "Jog, crossfader, DDJ-SB, Launchpad, Mixxx import" },
+  { id: "decks", label: "Decks & display", hint: "4-deck mode, hot cues, waveforms, stems" },
+  { id: "network", label: "Remote & network", hint: "Phone remote, Master / Desktop Remote" },
+  { id: "library", label: "Library & streaming", hint: "Streaming accounts, Audius, metadata matching" },
+];
+const SETTINGS_CAT_KEY = "dbdj.settings.category";
+let pendingSettingsCategory: SettingsCategory | null = null;
+/** Called before Settings opens (e.g. from a status badge) so the right group is showing. */
+export function showSettingsCategory(c: SettingsCategory): void { pendingSettingsCategory = c; window.dispatchEvent(new CustomEvent("dbdj:settings-category", { detail: c })); }
+const isCategory = (v: unknown): v is SettingsCategory => SETTINGS_CATEGORIES.some((c) => c.id === v);
+
 export function Settings() {
   const app = useApp();
+  const [cat, setCat] = useState<SettingsCategory>(() => { const p = pendingSettingsCategory; pendingSettingsCategory = null; if (p) return p; try { const v = localStorage.getItem(SETTINGS_CAT_KEY); return isCategory(v) ? v : "audio"; } catch { return "audio"; } });
+  useEffect(() => { const h = (e: Event) => { const d = (e as CustomEvent).detail; if (isCategory(d)) { pendingSettingsCategory = null; setCat(d); } }; window.addEventListener("dbdj:settings-category", h); return () => window.removeEventListener("dbdj:settings-category", h); }, []);
+  useEffect(() => { try { localStorage.setItem(SETTINGS_CAT_KEY, cat); } catch { /* not persisted */ } }, [cat]);
   const { audio, engine, controllers, platform, log } = app;
   useEngineState();
   const [devices, setDevices] = useState<OutputDevice[]>([]);
@@ -422,7 +440,12 @@ export function Settings() {
   const quadFellBack = cfg.routing === "quad" && !cueActive && liveStatus.state === "running";
 
   return (
-    <div className="settings">
+    <div className="settings-shell">
+    <nav className="settings-nav" role="tablist" aria-label="Settings sections">
+      {SETTINGS_CATEGORIES.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={cat === c.id ? "active" : ""} title={c.hint} onClick={() => setCat(c.id)}><span>{c.label}</span><small>{c.hint}</small></button>)}
+    </nav>
+    <div className={`settings${cat === "network" ? " settings-single" : ""}`}>
+      {cat === "audio" && <>
       <fieldset>
         <legend>AUDIO</legend>
         <label>
@@ -490,7 +513,9 @@ export function Settings() {
         )}
         <p className="hint">Changing sample rate, latency or routing restarts the audio engine (loaded tracks are kept).</p>
       </fieldset>
+      </>}
 
+      {cat === "controllers" && <>
       <fieldset data-settings="controllers">
         <legend>CONTROLLERS / JOG</legend>
         <label>
@@ -553,19 +578,26 @@ export function Settings() {
         </div>
       </fieldset>
 
+      <LaunchpadSettings />
+      </>}
+      {cat === "network" && <>
       <RemoteSettings />
       <DistributedSettings />
-      <LaunchpadSettings />
+      </>}
+      {cat === "decks" && <>
       <FourDeckSettings />
       <HotCueSettings />
-      <StreamingSettings />
       <WaveformSettings />
       <StemSettings />
+      </>}
+      {cat === "library" && <>
+      <StreamingSettings />
       <AudiusSettings />
       <ProviderStatusTable />
       <SmartMatchSettings />
+      </>}
 
-      {imported && (
+      {cat === "controllers" && imported && (
         <fieldset className="import-report">
           <legend>MIXXX IMPORT — {imported.report.controllerName}</legend>
           <p>
@@ -599,6 +631,7 @@ export function Settings() {
           </div>
         </fieldset>
       )}
+    </div>
     </div>
   );
 }
