@@ -275,7 +275,9 @@ describe("remote adapter: network-boundary rules", () => {
     for (let i = 0; i < 30; i++) w.playlists.create(`P${i}`);
     await tick(60);
     expect(seen.at(-1)!.state.items).toHaveLength(30);
-    expect(seen.length - before).toBeLessThan(8);
+    // A backlog would show up as intermediate states (1..29 playlists). A slow client only ever sees the old state or the fresh one.
+    // (How many repeated fresh snapshots arrive depends on timer resolution, so the count itself is not asserted.)
+    expect(seen.slice(before).filter((u) => u.state.items.length > 0 && u.state.items.length < 30)).toHaveLength(0);
     expect(seen.at(-1)!.stale).toBe(false);
   });
 });

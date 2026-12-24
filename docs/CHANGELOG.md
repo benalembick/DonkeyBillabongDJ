@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.72
+
+- **Fix:** a Desktop Remote in the desktop app could not see its granted capabilities, so capability-gated subscriptions (remote controller LED/identity feedback) never started. Capabilities are now derived from the role the master granted. Also makes the backpressure test independent of timer resolution (it failed on the macOS CI runner).
+
 ## 0.1.71
 
 - **Distributed Desktop DJ (Master / Desktop Remote), WP0–WP6.** One master instance plus full-desktop-UI remotes over pinned-TLS (distributed protocol 2; the mobile remote protocol 1 is unchanged). Live deck/mixer/FX/Auto DJ control, remote library browse/edit/crates/playlists and file upload, remote audio monitoring (master / cue, local device and buffer, stream health) and local track preview, and relaying a DDJ-SB or Launchpad MK2 plugged into a remote (MIDI only; relayed controllers can never arm lighting/laser output). Master-side switches for audio monitoring and remote controllers are OFF by default. Verified by automated and simulated-link tests and a one-PC two-instance run; **physical two-computer, audio-latency and controller tests have not been run.** See docs/architecture/DESKTOP_REMOTE_WP*_IMPLEMENTATION.md.

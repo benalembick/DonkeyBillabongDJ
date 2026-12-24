@@ -112,3 +112,22 @@ describe("renderer -> main -> master", () => {
     await expect(h.ipc.command("deck.load", { deck: 3, track: "nope" })).rejects.toBeInstanceOf(DistError);
   });
 });
+
+describe("IpcAdapter capabilities (regression: a real Electron remote saw none, so capability-gated tabs and subscriptions never started)", () => {
+  it("derives the granted capabilities from the status main reports, only while live", async () => {
+    const dto = (status: string, role: string) => ({ remote: { connection: { status }, lastError: null, negotiated: { protocol: 2, role, hostName: "Master", hostPlatform: "darwin", hostVersion: "0.1.71", ops: 3, topics: ["lighting"] } } }) as unknown as DistStatusDto;
+    let push: (s: DistStatusDto) => void = () => undefined;
+    const bridge = { status: async () => dto("disconnected", "operator"), onStatus: (cb: (s: DistStatusDto) => void) => { push = cb; return () => undefined; }, svcCall: async () => ({ ok: true as const, value: null }), svcSub: () => undefined, svcUnsub: () => undefined, onSvcUpdate: () => () => undefined } as unknown as IpcBridge;
+    const ipc = new IpcAdapter<DesktopOps>(bridge);
+    await tick(10);
+    expect(ipc.negotiated()).toBeNull();
+    push(dto("live", "operator"));
+    expect(ipc.negotiated()?.caps).toEqual(expect.arrayContaining(["midi.control", "audio.monitor"]));
+    push(dto("live", "observer"));
+    expect(ipc.negotiated()?.caps).toContain("audio.monitor");
+    expect(ipc.negotiated()?.caps).not.toContain("midi.control");
+    push(dto("disconnected", "observer"));
+    expect(ipc.negotiated()).toBeNull();
+    ipc.dispose();
+  });
+});

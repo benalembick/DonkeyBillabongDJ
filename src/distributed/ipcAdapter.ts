@@ -5,7 +5,7 @@
  * is never stored or replayed, a command in flight when the link dies is reported as unknown-outcome and never retried,
  * and a mirrored value is flagged stale whenever the link is not live.
  */
-import { DistError, type Negotiated } from "./contracts";
+import { DistError, ROLE_CAPS, type Negotiated } from "./contracts";
 import type { DistBridge, DistStatusDto } from "./bridge";
 import type { AppService, CallOptions, ConnectionState, OpMap, TopicUpdate, Unsubscribe } from "./service";
 
@@ -50,7 +50,14 @@ export class IpcAdapter<M extends OpMap = OpMap> implements AppService<M> {
 
   connection(): ConnectionState { return this.conn; }
   onConnection(cb: (c: ConnectionState) => void): Unsubscribe { this.connCbs.add(cb); return () => { this.connCbs.delete(cb); }; }
-  negotiated(): Negotiated | null { return null; }
+  /**
+   * What the master granted this computer, as far as the UI needs it (capabilities, topics, host label). The session itself
+   * lives in the main process; the role is the same one the master used to compute these capabilities.
+   */
+  negotiated(): Negotiated | null {
+    const n = this.lastStatus?.remote.negotiated; if (!n || this.conn.status !== "live") return null;
+    return { protocol: n.protocol, session: "", role: n.role, caps: [...ROLE_CAPS[n.role]], host: { name: n.hostName, platform: n.hostPlatform, appVersion: n.hostVersion, deckCount: 2 }, serverTime: 0, ops: [], topics: n.topics } as Negotiated;
+  }
 
   private async call(kind: "command" | "query", op: string, input: unknown, opts: CallOptions = {}): Promise<unknown> {
     if (this.conn.status !== "live") throw new DistError("disconnected", this.conn.status === "resyncing" ? "Resynchronising with the master; controls are disabled until it finishes" : "Not connected to the master");
