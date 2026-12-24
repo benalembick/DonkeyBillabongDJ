@@ -426,6 +426,8 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   // Phase L4C: the lighting recorder's tap (semantic actions only)
   private recordTap: ((e: LxRecordEvent, ctx: LxRecordContext) => void) | null = null;
   private launchCtx: LxRecordContext | null = null;
+  /** Returns a reason when a pad may not arm the output right now (set by the app: a relayed controller is attached). */
+  armGuard: (() => string | null) | null = null;
 
   constructor(opts: { host: LightingHost; scheduler?: ActionScheduler | null; log?: EventLog | null; now?: () => number }) {
     super();
@@ -2751,9 +2753,13 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         if (!this.host.isArmed()) return this.say("Output is already disarmed — hold Mixer and press OUTPUT to arm it");
         this.host.disarm();
         return null;
-      case "output.arm":
+      case "output.arm": {
+        // A relayed (Desktop Remote) controller never arms physical output: that stays a deliberate decision on this computer.
+        const why = this.armGuard?.();
+        if (why) return this.say(why);
         this.host.arm();
         return null;
+      }
       case "freeze":
         this.host.setFrozen(!this.isFrozen());
         return null;

@@ -26,6 +26,7 @@ import type { DJSet, SetPersistence } from "../setstudio/types";
 import { LocalStorageSets } from "../setstudio/SetStore";
 import type { MixRecordingBridge } from "../recording/types";
 import type { RemoteBridge } from "../remote/bridge";
+import type { DistBridge } from "../distributed/bridge";
 import { LocalStorageDocs, type DocPersistence } from "../setstudio/DocStore";
 
 /**
@@ -92,6 +93,8 @@ export interface DesktopBridge {
   packages?: PackageBridge;
   /** Remote Access (phone companion) control + state/command relay. */
   remote?: RemoteBridge;
+  /** Distributed Desktop DJ (Master / Desktop Remote): mode, pairing, discovery, connections. */
+  distributed?: DistBridge;
   /** Save dialog + binary write of a WAV / MP3; resolves to the saved path, or null when cancelled. */
   saveAudioFile?(name: string, data: ArrayBuffer, ext: string): Promise<string | null>;
   readTags(paths: string[]): Promise<TagResult[]>;

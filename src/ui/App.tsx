@@ -34,6 +34,7 @@ import { useMediaQuery } from "./workspaceHooks";
 import { KeyboardShortcutsPanel } from "./KeyboardShortcutsPanel";
 import { keyBindingLabel } from "../input/keyboard";
 import { LaunchpadWorkspace } from "./launchpad/LaunchpadWorkspace";
+import { StartupModeChooser } from "./distributed/StartupModeChooser";
 import { LaunchpadPerformancePopup } from "./launchpad/LaunchpadPerformancePopup";
 import { useLaunchpad } from "./launchpad/hooks";
 import { StemBlendPanel } from "./StemBlendPanel";
@@ -45,7 +46,7 @@ const SMALL_FOUR_DECK = "(max-width: 1279px), (max-height: 819px)";
 import { STEM_NAMES, deckLetter } from "../core/actions";
 
 /** Contains UI crashes to one panel; the engine/audio keep running regardless. */
-class Boundary extends Component<{ name: string; children: ReactNode }, { error: Error | null }> {
+export class Boundary extends Component<{ name: string; children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -660,16 +661,17 @@ function DeckColumn({ side, variant: preferred }: { side: 0 | 1; variant: "full"
   );
 }
 
-function Stage({ mode }: { mode: LayoutMode }) {
+/** The decks, waveforms and mixer. `remote` omits the master-local panels (lighting dashboard, controller-side selector). */
+export function Stage({ mode, remote = false }: { mode: LayoutMode; remote?: boolean }) {
   const ws = useWorkspace();
   const four = ws.deckMode === 4;
   if (mode === "vertical") {
     return (
       <main className={`stage vertical${four ? " four" : ""}`}>
-        {four && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
+        {four && !remote && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
         <DeckColumn side={0} variant="full" />
         <div className="center-col">
-          <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>
+          {!remote && <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>}
           <Boundary name="Waveforms"><WaveformStack orientation="vertical" /></Boundary>
           <Boundary name="Mixer"><Mixer dense /></Boundary>
         </div>
@@ -682,8 +684,8 @@ function Stage({ mode }: { mode: LayoutMode }) {
     <main className={`stage ${mode}${four ? " four" : ""}`}>
       <Boundary name="Waveforms"><WaveformStack orientation="horizontal" /></Boundary>
       <WaveResizer mode={mode} />
-      <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>
-      {four && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
+      {!remote && <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>}
+      {four && !remote && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
       <div className={`deck-row-3${four ? " four" : ""}`}>
         <DeckColumn side={0} variant={compact ? "compact" : "full"} />
         <Boundary name="Mixer"><Mixer dense={compact} /></Boundary>
@@ -870,6 +872,7 @@ function Shell() {
       </section>
       </>}
       {tool && <ToolsOverlay tab={tool} setTab={setTool} onClose={() => setTool(null)} />}
+      <StartupModeChooser />
       {launchpadPopup && <Boundary name="Launchpad live reference"><LaunchpadPerformancePopup onClose={() => setLaunchpadPopup(false)} onOpenTools={() => { setLaunchpadPopup(false); setTool("Launchpad"); }} /></Boundary>}
       <Toasts />
       <MatchDialogHost />

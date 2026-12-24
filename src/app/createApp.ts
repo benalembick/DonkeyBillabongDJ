@@ -40,6 +40,15 @@ import { AudiusStore, BrowserRouter } from "../providers/audius/AudiusStore";
 import { audiusIdFromRef } from "../providers/audius/audiusTracks";
 import { StemService } from "../stems/StemService";
 import { RemoteHost } from "../remote/RemoteHost";
+import { LocalAdapter } from "../distributed/service";
+import { createDesktopExecutor } from "../distributed/live/host";
+import { RemoteMidiHost } from "../distributed/midi/host";
+import { ImportService } from "../distributed/library/importer";
+import type { OrganiseSources } from "../remote/organise";
+import type { DesktopOps } from "../distributed/live/ops";
+import { TrackIdIndex } from "../remote/trackIds";
+import { HostRouter } from "../distributed/host";
+import { HostRelay } from "../distributed/rendererHost";
 import { LightingService } from "../lighting/LightingService";
 import { resetAllLighting } from "../lighting/resetAll";
 import { LightingPerformance } from "../lighting/performance/LightingPerformance";
@@ -145,6 +154,8 @@ export interface App {
   library: LibraryStore;
   /** Remote Access (phone companion): publishes state and executes validated remote commands. Null in browser mode. */
   remote: RemoteHost | null;
+  /** Common application service (distributed desktop, WP1). Standalone and Master use the local adapter; a Desktop Remote will inject a RemoteAdapter instead. */
+  service: LocalAdapter<DesktopOps>;
   playlists: PlaylistStore;
   /** Virtual folders and crates; memberships point at library refs and never alter files. */
   collections: CollectionStore;
@@ -853,19 +864,46 @@ export function createApp(): App {
   // Four-deck workspace + controller deck layers (left side A/C, right side B/D) with soft takeover.
   const workspace = new WorkspaceStore();
   const remoteBridge = platform.kind === "desktop" ? (window.dbdjDesktop?.remote ?? null) : null;
+  // R2.3: read-only windows onto the existing stores. Remote Access never owns or copies any of this data. (Desktop Remotes use the same read model.)
+  const organise: OrganiseSources & { watch?(onChange: () => void): (() => void)[] } = {
+    tracks: () => library.getState().tracks, byRef: (r) => library.getByRef(r), collections: () => collections.getState().collections, playlists: () => playlists.getState().playlists,
+    intel: () => trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref),
+    blends: { all: () => blendGroups.all(), get: (id) => blendGroups.get(id), journeys: () => blendGroups.journeys(), members: (g) => blendGroups.members(g) },
+    sets: { all: () => sets.getState().sets, get: (id) => sets.get(id) },
+    events: { all: () => events.all(), get: (id) => events.get(id), readiness: (id) => events.readiness(id), preview: (pool) => events.preview(pool) },
+    watch: (onChange) => [collections.on("change", onChange), trackIntelligence.on("change", onChange), blendGroups.on("change", onChange), sets.on("change", onChange), events.on("change", onChange)],
+  };
   const remote = remoteBridge ? new RemoteHost({
     bus, engine, audio, library, playlists, autoDJ, workspace, bridge: remoteBridge, log, analysis,
-    // R2.3: read-only windows onto the existing stores. Remote Access never owns or copies any of this data.
-    organise: {
-      tracks: () => library.getState().tracks, byRef: (r) => library.getByRef(r), collections: () => collections.getState().collections, playlists: () => playlists.getState().playlists,
-      intel: () => trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref),
-      blends: { all: () => blendGroups.all(), get: (id) => blendGroups.get(id), journeys: () => blendGroups.journeys(), members: (g) => blendGroups.members(g) },
-      sets: { all: () => sets.getState().sets, get: (id) => sets.get(id) },
-      events: { all: () => events.all(), get: (id) => events.get(id), readiness: (id) => events.readiness(id), preview: (pool) => events.preview(pool) },
-      watch: (onChange) => [collections.on("change", onChange), trackIntelligence.on("change", onChange), blendGroups.on("change", onChange), sets.on("change", onChange), events.on("change", onChange)],
-    },
+    organise,
   }) : null;
   remote?.start();
+  // The desktop service: the same registered operations and topics serve this computer's own UI (LocalAdapter) and every authenticated Desktop Remote (HostRouter).
+  const distIds = (() => { let salt = 0x5eed; try { const k = "dbdj.dist.idsalt.v1"; const s = localStorage.getItem(k); if (s) salt = Number(s) || salt; else { salt = Math.floor(Math.random() * 2 ** 31) + 1; localStorage.setItem(k, String(salt)); } } catch { /* private mode: fixed salt */ } return new TrackIdIndex(salt); })();
+  let appRef: App | null = null;
+  const hostLabelRef = { name: "DonkeyBillabongDJ" };
+  const distBridgeForImport = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
+  const importer = distBridgeForImport?.importConfig ? new ImportService({ bridge: distBridgeForImport, addFiles: (refs) => addFiles(refs), library, ids: distIds, log }) : undefined;
+  const midiHost = new RemoteMidiHost({ log });
+  const desktopHost = createDesktopExecutor({
+    midiHost,
+    bus, engine, audio, library, playlists, autoDJ, workspace, analysis, ids: distIds, log,
+    audioTools: remote ? { audioHost: remote.audio, hostName: () => hostLabelRef.name, readBytes: async (ref) => new Uint8Array(await platform.readAudio(ref)) } : undefined,
+    libraryTools: { collections, intel: trackIntelligence, organise, edit: { setRating: (ref, rating) => appRef!.setRating(ref, rating), updateMetadata: (ref, patch) => appRef!.updateTrackMetadata(ref, patch) }, importer },
+  });
+  const sliceExecutor = desktopHost.executor;
+  const service = new LocalAdapter<DesktopOps>(sliceExecutor);
+  // Master endpoint (renderer half): authenticated Desktop Remotes arrive from the main process and are served by the same executor the local UI uses.
+  const distBridge = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
+  if (distBridge) {
+    let hostLabel = { name: "DonkeyBillabongDJ", appVersion: "" };
+    // Monitoring by Desktop Remotes follows the master's own setting (off by default).
+    const applyAudio = (st: { settings: { audioMonitoring: boolean; remoteControllers: boolean; sessionName: string }; hostName: string }) => { remote?.audio.setDesktopEnabled(st.settings.audioMonitoring); midiHost.setEnabled(st.settings.remoteControllers); hostLabelRef.name = st.settings.sessionName || st.hostName; };
+    distBridge.onStatus((st) => applyAudio(st));
+    void distBridge.status().then((st) => { applyAudio(st); hostLabel = { name: st.settings.sessionName || st.hostName, appVersion: st.appVersion }; }).catch(() => undefined);
+    const router = new HostRouter({ executor: sliceExecutor, host: () => ({ ...hostLabel, platform: window.dbdjDesktop?.platform ?? "unknown", deckCount: workspace.get().deckMode === 4 ? 4 : 2 }) });
+    new HostRelay(router, distBridge).start();
+  }
   const storedControllerPrefs = load<{ layers?: Partial<LayerSettings>; takeover?: Partial<TakeoverSettings> }>(CONTROLLER_PREFS_KEY, {});
   const layers = new DeckLayers({ ...DEFAULT_LAYER_SETTINGS, ...storedControllerPrefs.layers });
   const takeover = new SoftTakeover((action) => engine.getActionValue(action), { ...DEFAULT_TAKEOVER, ...storedControllerPrefs.takeover });
@@ -921,6 +959,9 @@ export function createApp(): App {
   const lightingAcademy = new LightingAcademy();
   const launchpadDriver = new LaunchpadMk2Driver(launchpad, log);
   const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover, drivers: [launchpadDriver] });
+  midiHost.bind(controllers);
+  // A pad on a relayed controller can never arm output (arming is a deliberate decision on this computer).
+  if (lightingPerformance) lightingPerformance.armGuard = () => (midiHost.relayedPadsAttached() ? "Output can only be armed from this computer while a Desktop Remote has a controller connected" : null);
   // MIDI keyboards and drum controllers without a DJ mapping play the Sampler pads / chromatic instrument.
   controllers.on("monitor", (entry) => { if (!entry.mapping && entry.message.deviceId !== "simulator") production.handleSamplerMidi(entry.message); });
   // No jog wheel left to drive it: a live Adjust Loop Out would otherwise get stuck showing its indicator.
@@ -1179,8 +1220,9 @@ export function createApp(): App {
   // Sync phase lock (and other time-based engine work) runs off the UI frame loop.
   setInterval(() => { engine.tick(); autoDJ.tick(); liveMashup.tick(); practice.tick(); }, 40);
 
-  return {
+  const built: App = {
     bus,
+    service,
     log,
     audio,
     engine,
@@ -1317,6 +1359,8 @@ export function createApp(): App {
       save(KEYMAP_KEY, keymapOverrides);
     },
   };
+  appRef = built;
+  return built;
 
   async function addFiles(refs: AudioFileRef[], loadIntoDeck?: number): Promise<number> {
     await libraryReady;

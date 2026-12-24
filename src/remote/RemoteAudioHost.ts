@@ -50,6 +50,7 @@ interface Deps {
   createPeer?: () => RTCPeerConnection;
 }
 
+const isDesk = (client: string): boolean => client.startsWith("d:");
 const GATHER_MS = 2000;
 const DROP_GRACE_MS = 8000;
 const STATS_MS = 2000;
@@ -66,6 +67,11 @@ export class RemoteAudioHost {
   private unsub: (() => void) | null = null;
   private disposed = false;
   private lastLive = -1;
+  /** Desktop Remotes (ids start with "d:") are authorised by the distributed session, not by the phone settings: their own switch and permissions. */
+  private desktopEnabled = false;
+  private deskPerm = new Map<string, AudioPerm>();
+  private deskInbox = new Map<string, AudioServerMsg[]>();
+  private deskLast = new Map<string, AudioServerMsg>();
 
   constructor(private d: Deps) {
     this.view = this.makeView();
@@ -89,10 +95,11 @@ export class RemoteAudioHost {
   /** Settings + addresses pushed by the main process (status). */
   applyStatus(st: RemoteStatusDto): void {
     this.hostIp = st.address?.address ?? null;
-    this.names = new Map(st.clients.map((c) => [c.id, c.name]));
+    const desk = [...this.names].filter(([k]) => isDesk(k));
+    this.names = new Map([...st.clients.map((c): [string, string] => [c.id, c.name]), ...desk]);
     const before = JSON.stringify(this.settings);
     this.settings = st.settings.audio ?? { ...DEFAULT_AUDIO_SETTINGS };
-    if (!this.settings.enabled) for (const l of [...this.listeners.values()]) this.close(l, "Remote audio was turned off", true);
+    if (!this.settings.enabled) for (const l of [...this.listeners.values()]) if (!isDesk(l.client)) this.close(l, "Remote audio was turned off", true);
     if (before !== JSON.stringify(this.settings)) this.updateHost();
     this.emit();
   }
@@ -101,6 +108,7 @@ export class RemoteAudioHost {
   setClients(enabled: boolean, perms: Record<string, AudioPerm>): void {
     this.perms = new Map(Object.entries(perms));
     for (const l of [...this.listeners.values()]) {
+      if (isDesk(l.client)) continue;
       const p = this.perms.get(l.client) ?? "off";
       if (!enabled || p === "off") this.close(l, "Listening permission removed", true);
       else if (!sourceAllowed(p, l.source, this.d.deckCount())) this.close(l, "That source is not allowed for this device", true);
@@ -119,7 +127,7 @@ export class RemoteAudioHost {
     if (patch.muted !== undefined) l.muted = patch.muted;
     if (patch.offsetMs !== undefined) l.offsetMs = Math.max(0, Math.min(MAX_DEVICE_OFFSET_MS, Math.round(patch.offsetMs)));
     this.applyChain(l);
-    if (patch.source && patch.source !== l.source && sourceAllowed(this.perms.get(client) ?? "off", patch.source, this.d.deckCount())) this.switchSource(l, patch.source);
+    if (patch.source && patch.source !== l.source && sourceAllowed(isDesk(client) ? this.deskPerm.get(client) ?? "off" : this.perms.get(client) ?? "off", patch.source, this.d.deckCount())) this.switchSource(l, patch.source);
     this.tell(l);
     this.emit();
   }
@@ -135,8 +143,9 @@ export class RemoteAudioHost {
         if (l) { l.phoneJitterMs = a.jitterMs; l.concealedPct = a.concealedPct; l.phonePlaying = a.playing; if (l.status === "live" && !a.playing) this.setStatus(l, "buffering"); else if (l.status === "buffering" && a.playing) this.setStatus(l, "live"); }
         return;
       }
-      const effective = this.perms.has(client) ? this.perms.get(client)! : perm;
-      if (!this.settings.enabled || effective === "off") return this.reply(client, { op: "error", code: this.settings.enabled ? "forbidden" : "disabled", reason: this.settings.enabled ? "This device is not allowed to listen" : "Remote audio is turned off on the host" });
+      const effective = isDesk(client) ? perm : this.perms.has(client) ? this.perms.get(client)! : perm;
+      const on = isDesk(client) ? this.desktopEnabled : this.settings.enabled;
+      if (!on || effective === "off") return this.reply(client, { op: "error", code: on ? "forbidden" : "disabled", reason: on ? "This device is not allowed to listen" : isDesk(client) ? "Audio monitoring is turned off on the master (Settings → Distributed DJ)" : "Remote audio is turned off on the host" });
       if (a.op === "set") {
         const l = this.listeners.get(client);
         if (l && a.source && a.source !== l.source) {
@@ -327,7 +336,34 @@ export class RemoteAudioHost {
     } catch { /* not supported: the SDP already caps the bitrate */ }
   }
 
-  private reply(client: string, a: AudioServerMsg): void { try { this.d.bridge.publish({ type: "audio", client, a }); } catch { /* window closing */ } }
+  private reply(client: string, a: AudioServerMsg): void {
+    if (isDesk(client)) { const q = this.deskInbox.get(client); if (q) q.push(a); if (a.op !== "answer") this.deskLast.set(client, a); return; }
+    try { this.d.bridge.publish({ type: "audio", client, a }); } catch { /* window closing */ }
+  }
+
+  // ── Desktop Remotes ─────────────────────────────────────────────────────────
+
+  /** The master's switch for monitoring by Desktop Remotes (off by default: nothing is tapped or encoded while off). */
+  setDesktopEnabled(on: boolean): void {
+    this.desktopEnabled = on;
+    if (!on) for (const l of [...this.listeners.values()]) if (isDesk(l.client)) this.close(l, "Audio monitoring was turned off on the master", true);
+    this.emit();
+  }
+  desktopEnabledNow(): boolean { return this.desktopEnabled; }
+  supportsCue(): boolean { return this.d.audio.getStatus().routing === "quad"; }
+  /** One request from a Desktop Remote; resolves with every reply it produced (the answer to an offer, an error, …). */
+  async onDesktopMessage(client: string, name: string, perm: AudioPerm, a: AudioClientMsg): Promise<AudioServerMsg[]> {
+    if (!isDesk(client)) return [];
+    this.names.set(client, name); this.deskPerm.set(client, perm);
+    const out: AudioServerMsg[] = []; this.deskInbox.set(client, out);
+    try { await this.onClientMessage(client, perm, a); } finally { this.deskInbox.delete(client); }
+    return out;
+  }
+  /** What the master last said to this stream outside a request (a state change, or why it ended). */
+  desktopLast(client: string): AudioServerMsg | null { return this.deskLast.get(client) ?? null; }
+  desktopListener(client: string): ListenerView | null { return this.view.listeners.find((x) => x.client === client) ?? null; }
+  /** A Desktop Remote's session ended: its streams end with it. */
+  desktopGone(sessionPrefix: string): void { for (const l of [...this.listeners.values()]) if (l.client.startsWith(sessionPrefix)) this.close(l, "Device disconnected", false); for (const k of [...this.deskLast.keys()]) if (k.startsWith(sessionPrefix)) this.deskLast.delete(k); }
   private tell(l: Listener): void { this.reply(l.client, { op: "state", source: l.source, quality: l.quality, muted: l.muted, bitrate: l.adapter.current }); }
 
   private makeView(): AudioView {

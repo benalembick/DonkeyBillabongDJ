@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased (after 0.1.70)
+## 0.1.71
+
+- **Distributed Desktop DJ (Master / Desktop Remote), WP0–WP6.** One master instance plus full-desktop-UI remotes over pinned-TLS (distributed protocol 2; the mobile remote protocol 1 is unchanged). Live deck/mixer/FX/Auto DJ control, remote library browse/edit/crates/playlists and file upload, remote audio monitoring (master / cue, local device and buffer, stream health) and local track preview, and relaying a DDJ-SB or Launchpad MK2 plugged into a remote (MIDI only; relayed controllers can never arm lighting/laser output). Master-side switches for audio monitoring and remote controllers are OFF by default. Verified by automated and simulated-link tests and a one-PC two-instance run; **physical two-computer, audio-latency and controller tests have not been run.** See docs/architecture/DESKTOP_REMOTE_WP*_IMPLEMENTATION.md.
+
+### Laser Studio (carried from Unreleased)
 
 - **Laser Shape Lab** (Patterns tab): send any slot to the real laser with every other channel adjustable (raw 0–255 with the manual's range label), then capture the initial shape and variations (exact DMX, note, optional photo, auto-diff vs the initial shape).
 - **Laser colours** now use the CH9 values observed on the PES000: 1–21 all colours, 55–65 red, 66–76 green, 77–87 blue.

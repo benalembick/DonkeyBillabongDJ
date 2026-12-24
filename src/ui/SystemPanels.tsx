@@ -15,6 +15,7 @@ import { setLayout, useLayout } from "./layout";
 import { FourDeckDiagnostics, FourDeckSettings } from "./FourDeckSettings";
 import { LaunchpadSettings } from "./launchpad/LaunchpadSettings";
 import { RemoteSettings } from "./remote/RemoteSettings";
+import { DistributedSettings } from "./distributed/DistributedSettings";
 
 const audiusAppName = () => AUDIUS_APP_NAME;
 import type { SourceId } from "../matching/sources";
@@ -123,7 +124,7 @@ export function Diagnostics() {
           <dd>
             {controllers.getControllers().map((c) => (
               <div key={c.portName}>
-                {c.portName} — {c.connected ? "connected" : "disconnected"} — {c.mappingName ?? "no mapping"}
+                {c.portName}{c.origin ? ` (via ${c.origin})` : ""} — {c.connected ? "connected" : "disconnected"} — {c.mappingName ?? "no mapping"}
                 {c.connected && !c.hasOutput ? " (no LED output)" : ""}
               </div>
             ))}
@@ -553,6 +554,7 @@ export function Settings() {
       </fieldset>
 
       <RemoteSettings />
+      <DistributedSettings />
       <LaunchpadSettings />
       <FourDeckSettings />
       <HotCueSettings />

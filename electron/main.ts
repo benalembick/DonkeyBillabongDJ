@@ -15,6 +15,7 @@ import { registerAcquireIpc } from "./acquire/ipc";
 import { registerStemIpc } from "./stems/host";
 import { registerPackageIpc } from "./package/ipc";
 import { registerRemoteIpc } from "./remote/ipc";
+import { registerDistributedIpc } from "./distributed/ipc";
 import { registerLightingIpc } from "./lighting/ipc";
 import { registerUpdater } from "./updater";
 import { transcodeToWav } from "./audio/transcode";
@@ -82,6 +83,8 @@ app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
 app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+// Audio monitoring (phones and Desktop Remotes) negotiates WebRTC on the local network. Chromium hides LAN addresses behind random ".local" names that many peers cannot resolve; this app is not a web page that needs that privacy, so offer the real LAN address.
+app.commandLine.appendSwitch("disable-features", "WebRtcHideLocalIpsWithMdns");
 
 function isAudioFile(p: string): boolean {
   return AUDIO_EXTENSIONS.has(path.extname(p).toLowerCase());
@@ -120,6 +123,7 @@ function registerIpc(): void {
   registerMixRecorderIpc();
   registerPackageIpc();
   registerRemoteIpc();
+  registerDistributedIpc();
   ipcMain.handle("dbdj:preparation:load", () => libraryDb.loadPreparationChunked());
   ipcMain.handle("dbdj:preparation:save", (_e, r) => libraryDb.savePreparation(r));
   ipcMain.handle("dbdj:preparation:waveform", (_e, id: string) => libraryDb.loadWaveform(String(id)));
