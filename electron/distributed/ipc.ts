@@ -5,6 +5,7 @@
 import { app, BrowserWindow, ipcMain, powerMonitor, safeStorage, type WebContents } from "electron";
 import os from "node:os";
 import path from "node:path";
+import fs from "node:fs";
 import { isRole } from "../../src/distributed/contracts";
 import { isOperatingMode } from "../../src/distributed/mode";
 import type { HostRelayEvent } from "../../src/distributed/bridge";
@@ -30,10 +31,29 @@ export function registerDistributedIpc(): void {
     if (b) return b;
     // Bundled into main.cjs by esbuild, so a synchronous require is fine here.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require("bonjour-service") as { Bonjour?: new (o?: unknown) => BonjourLike; default?: new (o?: unknown) => BonjourLike };
+    const mod = require("bonjour-service") as { Bonjour?: new (o?: unknown, cb?: (e: unknown) => void) => BonjourLike; default?: new (o?: unknown, cb?: (e: unknown) => void) => BonjourLike };
     const Ctor = (mod.Bonjour ?? mod.default)!;
-    return (b = new Ctor(iface ? { interface: iface } : undefined));
+    // Do NOT bind multicast-dns to one interface address: on macOS that fails with EADDRINUSE because the system mDNS responder owns port 5353,
+    // and the unhandled socket error crashed the main process. Bind the default way (all interfaces, shared), and never let a discovery
+    // problem throw: discovery is optional (manual address always works).
+    void iface;
+    const inst = new Ctor(undefined, () => undefined) as unknown as BonjourLike & { server?: { mdns?: { on(ev: string, cb: () => void): void } } };
+    try { inst.server?.mdns?.on("error", () => undefined); inst.server?.mdns?.on("warning", () => undefined); } catch { /* best effort */ }
+    return (b = inst);
   };
+  // Master log: one small file (rotated at 512 KB) so a connection that drops can be explained afterwards. It never contains tokens, PINs or DJ data.
+  const logFile = path.join(app.getPath("userData"), "distributed", "master.log");
+  const masterLog = (msg: string): void => {
+    try {
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      try { if (fs.statSync(logFile).size > 512 * 1024) fs.renameSync(logFile, `${logFile}.old`); } catch { /* none yet */ }
+      fs.appendFileSync(logFile, `${new Date().toISOString()} ${msg}\n`);
+    } catch { /* logging must never break the app */ }
+  };
+  masterLog(`--- start v${app.getVersion()} ${process.platform} ${process.arch} electron ${process.versions.electron} ---`);
+  // Monitor only (does not change crash behaviour): record what killed or upset the main process.
+  process.on("uncaughtExceptionMonitor", (e) => masterLog(`uncaught exception: ${String((e as Error)?.stack ?? e)}`));
+  process.on("unhandledRejection", (e) => masterLog(`unhandled rejection: ${String((e as Error)?.stack ?? e)}`));
   const m = new DistributedManager({
     store, interfaces: () => os.networkInterfaces(),
     app: { version: app.getVersion(), platform: process.platform, hostName: os.hostname().replace(/\.local$/i, "").slice(0, 40) || "DJ computer" },
@@ -41,7 +61,7 @@ export function registerDistributedIpc(): void {
     svcUpdate: (subId, u) => { try { appWindow()?.send("dbdj:dist:svcUpdate", subId, u); } catch { /* window closing */ } },
     bonjour: smoke && !process.env.DBDJ_DIST_MDNS ? null : lazy,
     importsDir: path.join(app.getPath("userData"), "Remote Imports"),
-    log: () => undefined,
+    log: masterLog,
   });
   manager = m;
   m.onStatus((s) => { try { appWindow()?.send("dbdj:dist:status", s); } catch { /* window closing */ } });

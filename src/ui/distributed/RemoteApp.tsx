@@ -226,7 +226,7 @@ function RemoteShell({ st }: { st: DistStatusDto }) {
         <PresenceBadge />
         <LinkBar st={st} />
       </header>
-      {stale && <div className="remote-stale-banner" role="alert">{c.status === "resyncing" ? "Resynchronising with the master… controls are off until the state is confirmed." : "Connection to the master lost. Controls are off. The master keeps playing. This computer will keep trying to reconnect."}</div>}
+      {stale && <div className="remote-stale-banner" role="alert">{c.status === "resyncing" ? "Resynchronising with the master… controls are off until the state is confirmed." : "Connection to the master lost. Controls are off. The master keeps playing. This computer will keep trying to reconnect."}{c.status !== "resyncing" && st.remote.lastError ? ` Last problem: ${st.remote.lastError}${st.remote.attempt ? ` (attempt ${st.remote.attempt})` : ""}.` : ""}</div>}
       <div className="top-tools">{fx && live.engine.hasState() && <div id="fx-bar" className="fx-bar-slot"><Boundary name="FX"><FxBar /></Boundary></div>}</div>
       {live.engine.hasState() ? <Stage mode={layout.mode} remote /> : <div className="remote-waiting">Waiting for the master's state…</div>}
       <section className="remote-lower">

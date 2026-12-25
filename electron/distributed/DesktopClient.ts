@@ -106,7 +106,7 @@ export function connectPinned(ep: Endpoint, pinnedPem: string, token: string, o:
     ws.on("message", (d, bin) => { if (!bin) msg(d.toString("utf8")); });
     ws.on("unexpected-response", (_q, res) => { res.resume(); reject(new DistError(res.statusCode === 401 ? "unauthorised" : "unavailable", res.statusCode === 401 ? "This computer's pairing was revoked or has expired. Pair again." : `The master refused the connection (${res.statusCode})`)); });
     ws.on("error", (e) => { if (!opened) reject(new DistError("disconnected", /pinned|certificate/i.test(String(e.message)) ? "The master's certificate changed. Pair again only if you expect this." : `Could not reach the master: ${e.message}`)); });
-    ws.on("close", (_c, r) => closed(r.toString() || "connection closed"));
+    ws.on("close", (c, r) => closed(r.toString() || `connection closed (code ${c})`));
     ws.on("open", () => {
       opened = true;
       resolve({ send: (t) => { if (ws.readyState !== ws.OPEN) return false; ws.send(t); return ws.bufferedAmount < 256 * 1024; }, onMessage: (cb) => { msg = cb; }, onClose: (cb) => { closed = cb; }, close: () => { try { ws.close(); } catch { /* gone */ } } });

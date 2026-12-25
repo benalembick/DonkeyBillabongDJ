@@ -12,7 +12,7 @@ export function StartupModeChooser() {
   const [st, setSt] = useState<DistStatusDto | null>(null);
   useEffect(() => { if (bridge && !answered) void bridge.status().then(setSt).catch(() => undefined); }, [bridge]);
   if (!bridge || !st || answered || !st.settings.askAtStartup) return null;
-  const choose = (mode: OperatingMode) => { answered = true; setSt(null); if (mode !== st.settings.mode) void bridge.setMode(mode); };
+  const choose = (mode: OperatingMode) => { answered = true; setSt(null); if (mode !== st.settings.mode) void bridge.setMode(mode).then(() => { /* the window is built for one mode at boot: entering or leaving Desktop Remote needs a reload */ if (mode === "remote" || st.settings.mode === "remote") window.location.reload(); }); };
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Choose how to start" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "center", zIndex: 9999 }}>
       <div className="remote-block" style={{ background: "var(--panel, #1b1d22)", padding: 20, borderRadius: 10, maxWidth: 460 }}>

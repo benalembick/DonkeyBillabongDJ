@@ -64,7 +64,9 @@ export class DesktopHost {
     const server = https.createServer({ key: this.o.identity.keyPem, cert: this.o.identity.certPem, minVersion: "TLSv1.3" }, (req, res) => { void this.onRequest(req, res); });
     const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_DIST_MESSAGE_BYTES, perMessageDeflate: false });
     server.on("upgrade", (req, socket, head) => this.onUpgrade(req, socket, head));
-    server.on("clientError", (_e, socket) => { try { socket.destroy(); } catch { /* gone */ } });
+    server.on("clientError", (e, socket) => { this.o.log?.(`clientError: ${String((e as Error)?.message ?? e)}`); try { socket.destroy(); } catch { /* gone */ } });
+    server.on("tlsClientError", (e) => this.o.log?.(`tlsClientError: ${String((e as Error)?.message ?? e)}`));
+    server.on("error", (e) => this.o.log?.(`server error: ${String((e as Error)?.message ?? e)}`));
     await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen({ host: this.o.bind.host, port: this.o.bind.port, exclusive: true }, () => { server.off("error", reject); resolve(); }); });
     this.server = server; this.wss = wss;
     this.sweeper = setInterval(() => this.sweep(), this.o.sweepMs ?? 10_000);
@@ -158,6 +160,7 @@ export class DesktopHost {
 
   private onConnection(ws: WebSocket, deviceId: string, name: string, role: Role, ip: string): void {
     this.stats.upgrades++;
+    this.o.log?.(`ws open from ${ip} as "${name}" (${role})`);
     // One live connection per device: a reconnect replaces a half-dead old one.
     for (const old of [...this.live.values()]) if (old.deviceId === deviceId) this.drop(old, "replaced by a newer connection", 4000);
     const connId = `dc${++this.counter}`;
@@ -170,12 +173,12 @@ export class DesktopHost {
       if (ws.bufferedAmount > SLOW_BYTES) { L.behind = true; this.watchDrain(L); return false; }
       return true;
     };
-    L.conn = this.o.sink.open(connId, session, send);
+    try { L.conn = this.o.sink.open(connId, session, send); } catch (e) { this.o.log?.(`sink.open threw: ${String((e as Error)?.stack ?? e)}`); try { ws.close(1011, "master error"); } catch { /* gone */ } return; }
     this.live.set(connId, L);
-    ws.on("message", (data, isBinary) => { L.alive = Date.now(); if (isBinary) { this.drop(L, "binary frames are not accepted", 1003); return; } L.conn.receive(data.toString("utf8")); });
+    ws.on("message", (data, isBinary) => { L.alive = Date.now(); if (isBinary) { this.drop(L, "binary frames are not accepted", 1003); return; } try { L.conn.receive(data.toString("utf8")); } catch (e) { this.o.log?.(`receive threw: ${String((e as Error)?.stack ?? e)}`); this.drop(L, "master error", 1011); } });
     ws.on("pong", () => { L.alive = Date.now(); });
-    ws.on("close", () => this.drop(L, "closed", 1000, true));
-    ws.on("error", () => this.drop(L, "socket error", 1011, true));
+    ws.on("close", (c, r) => { this.o.log?.(`ws close from ${ip}: code ${c} ${r.toString()}`); this.drop(L, "closed", 1000, true); });
+    ws.on("error", (e) => { this.o.log?.(`ws error from ${ip}: ${String((e as Error)?.message ?? e)}`); this.drop(L, "socket error", 1011, true); });
   }
 
   private watchDrain(L: Live): void {
@@ -185,6 +188,7 @@ export class DesktopHost {
 
   private drop(L: Live, reason: string, code: number, fromSocket = false): void {
     if (!this.live.delete(L.connId)) return;
+    this.o.log?.(`drop ${L.connId} ${L.name}: ${reason} (code ${code}, ${fromSocket ? "by peer" : "by master"}, up ${Math.round(((this.o.now ?? Date.now)() - L.since) / 1000)}s)`);
     if (L.timer) { clearInterval(L.timer); L.timer = null; }
     try { L.conn.close(reason); } catch { /* sink must not break teardown */ }
     if (!fromSocket) { try { L.ws.close(code, reason.slice(0, 100)); } catch { /* gone */ } setTimeout(() => { try { L.ws.terminate(); } catch { /* gone */ } }, 500).unref?.(); }
@@ -193,7 +197,7 @@ export class DesktopHost {
   private pingAll(): void {
     const dead = this.o.deadMs ?? 15_000;
     for (const l of [...this.live.values()]) {
-      if (Date.now() - l.alive > dead) { this.drop(l, "no heartbeat", 1006); try { l.ws.terminate(); } catch { /* gone */ } continue; }
+      if (Date.now() - l.alive > dead) { this.o.log?.(`no heartbeat from ${l.ip} for ${Math.round((Date.now() - l.alive) / 1000)}s`); this.drop(l, "no heartbeat", 1006); try { l.ws.terminate(); } catch { /* gone */ } continue; }
       try { l.ws.ping(); } catch { /* closing */ }
     }
   }

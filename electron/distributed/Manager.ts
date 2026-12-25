@@ -158,7 +158,7 @@ export class DistributedManager {
 
   private sink: HostSink = {
     open: (connId, session, send) => {
-      if (!this.rendererIsReady) { setTimeout(() => this.host?.disconnectAll("master not ready"), 0); return { receive() { /* dropped */ }, close() { /* nothing */ } }; }
+      if (!this.rendererIsReady) { this.d.log?.("connection refused: renderer relay not ready"); setTimeout(() => this.host?.disconnectAll("master not ready"), 0); return { receive() { /* dropped */ }, close() { /* nothing */ } }; }
       this.sends.set(connId, send);
       this.d.toRenderer({ t: "open", connId, session: { id: session.id, name: session.name, role: session.role, kind: "desktop", caps: [...session.caps] } });
       return {
@@ -170,6 +170,7 @@ export class DistributedManager {
   };
 
   private async startHost(): Promise<void> {
+    this.d.log?.("starting master listener");
     await this.stopHost();
     try {
       this.identity = this.d.store.loadIdentity(this.s.sessionName || this.d.app.hostName);
@@ -188,8 +189,9 @@ export class DistributedManager {
       }
     } catch (e) {
       this.hostError = (e as NodeJS.ErrnoException).code === "EADDRINUSE" ? `Port ${this.s.port} is already in use. Choose another port in Settings.` : e instanceof Error ? e.message : "Could not start the master";
-      this.host = null; this.bound = null;
+      this.host = null; this.bound = null; this.d.log?.(`master listener failed: ${this.hostError}`);
     }
+    if (this.host) this.d.log?.(`master listening on ${this.bound?.host}:${this.bound?.port}`);
     this.push();
   }
 
@@ -210,7 +212,7 @@ export class DistributedManager {
   disconnectDevice(id: string): DistStatusDto { this.host?.disconnectDevice(id); this.push(); return this.status(); }
 
   // renderer relay
-  relayReady(): void { this.rendererIsReady = true; }
+  relayReady(): void { this.rendererIsReady = true; this.d.log?.("renderer relay ready"); }
   relayOut(connId: string, text: string): void { const f = this.sends.get(connId); if (f && typeof text === "string") f(text); }
   relayClosed(connId: string): void { /* renderer closed its side: drop the socket */ const l = this.host?.clients().find((c) => c.connId === connId); if (l) this.host?.disconnectDevice(l.deviceId, "closed by the master"); }
 
