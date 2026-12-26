@@ -14,6 +14,7 @@ import { WaveformSettings } from "./WaveStylePicker";
 import { setLayout, useLayout } from "./layout";
 import { FourDeckDiagnostics, FourDeckSettings } from "./FourDeckSettings";
 import { LaunchpadSettings } from "./launchpad/LaunchpadSettings";
+import { buildAudioReport } from "./audioReport";
 import { RemoteNetworkSettings, networkIcon } from "./network/RemoteNetworkSettings";
 import { NETWORK_PAGES, useNetworkPage } from "./network/networkNav";
 
@@ -90,6 +91,16 @@ function SmartMatchDiagnostics() {
 export function Diagnostics() {
   const { audio, controllers, engine, log } = useApp();
   useTick(500);
+  const [report, setReport] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const makeReport = async () => {
+    setReportBusy(true);
+    try {
+      const text = await buildAudioReport({ audio, log, controllers });
+      setReport(text);
+      try { await navigator.clipboard.writeText(text); } catch { /* the text box below can be copied by hand */ }
+    } finally { setReportBusy(false); }
+  };
   const s = audio.getStatus();
   const state = engine.getState();
   const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
@@ -144,6 +155,11 @@ export function Diagnostics() {
           <dd>{mem ? `${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : "n/a"}</dd>
         </dl>
       </div>
+      <div className="row" style={{ margin: "8px 0" }}>
+        <button disabled={reportBusy} onClick={() => void makeReport()} title="Collects your audio settings, what each output device exposes (for example whether it has 4 channels for headphone cue) and recent audio log lines, and copies them so you can paste them to support. Nothing is played or sent anywhere.">{reportBusy ? "Collecting…" : "Copy audio report"}</button>
+        <span className="hint">For headphone or output problems: copies a text report (settings, each output device's channel count, recent log).</span>
+      </div>
+      {report && <textarea readOnly value={report} rows={10} style={{ width: "100%", fontFamily: "monospace", fontSize: 11 }} onFocus={(e) => e.currentTarget.select()} />}
       <FourDeckDiagnostics />
       <StemDiagnostics />
       <AudiusDiagnostics />

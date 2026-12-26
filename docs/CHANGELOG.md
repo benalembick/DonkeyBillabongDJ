@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.77 — 2026-12-26
+
+- **Copy audio report** (Settings → Diagnostics): collects your audio settings, live status, every output device with the channel count the app can use (headphone cue needs a device with 4+ channels), connected controllers and recent audio log lines, and copies them for troubleshooting. Nothing is played or sent anywhere.
+
 ## 0.1.76 — 2026-12-26
 
 - **Fix (mode switching in the installed app):** switching to or from Desktop Remote never reloaded the window, so a computer set to Desktop Remote kept showing and playing the local app. The app blocked all page navigation (to stop dropped files replacing the window) and that included reloading itself; a reload of the same page is now allowed.
