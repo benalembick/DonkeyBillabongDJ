@@ -249,7 +249,7 @@ function RemoteShell({ st }: { st: DistStatusDto }) {
 
 function ConnectScreen() {
   return (
-    <div className="remote-connect">
+    <div className="dist-connect">
       <img className="brand-logo" src={brandLogo} alt="Donkey Billabong DJ" width={800} height={267} draggable={false} />
       <h2>Desktop Remote</h2>
       <p className="hint">This computer is set to operate another DonkeyBillabongDJ (the master). Choose or pair with a master below. Nothing here plays audio; the master does.</p>
@@ -260,7 +260,7 @@ function ConnectScreen() {
 
 function RemoteGate({ bridge }: { bridge: DistBridge }) {
   const st = useStatus(bridge);
-  if (!st) return <div className="remote-connect"><p className="hint">Loading…</p></div>;
+  if (!st) return <div className="dist-connect"><p className="hint">Loading…</p></div>;
   const p = st.remote.phase;
   const inSession = (p === "live" || p === "resyncing" || p === "retrying") && st.remote.host !== null;
   return inSession ? <RemoteShell st={st} /> : <ConnectScreen />;

@@ -10,7 +10,7 @@
 import https from "node:https";
 import { X509Certificate, randomBytes } from "node:crypto";
 import WebSocket from "ws";
-import { DistError, MAX_DIST_MESSAGE_BYTES, type Role } from "../../src/distributed/contracts";
+import { DistError, MAX_DIST_HOST_MESSAGE_BYTES, type Role } from "../../src/distributed/contracts";
 import type { Transport } from "../../src/distributed/remoteAdapter";
 import { fingerprintOfDer } from "./cert";
 import { pairProof, type PairPoll } from "./devices";
@@ -97,7 +97,7 @@ export function connectPinned(ep: Endpoint, pinnedPem: string, token: string, o:
   const fp = fingerprintOfDer(new X509Certificate(pinnedPem).raw);
   return new Promise((resolve, reject) => {
     const opts = {
-      ca: pinnedPem, minVersion: "TLSv1.3", maxPayload: MAX_DIST_MESSAGE_BYTES, perMessageDeflate: false, handshakeTimeout: o.timeoutMs ?? 6000,
+      ca: pinnedPem, minVersion: "TLSv1.3", maxPayload: MAX_DIST_HOST_MESSAGE_BYTES, perMessageDeflate: false, handshakeTimeout: o.timeoutMs ?? 6000,
       headers: { authorization: `Bearer ${token}` },
       checkServerIdentity: (_h: string, cert: { raw: Buffer }) => (fingerprintOfDer(cert.raw) === fp ? undefined : new Error("certificate does not match the pinned host")),
     } as unknown as WebSocket.ClientOptions;

@@ -16,6 +16,8 @@ export const DIST_PROTOCOL = 2;
 export const DIST_MIN_PROTOCOL = 2;
 /** Control-channel message ceiling. Bulk data (library pages, waveforms, uploads) uses separate bounded channels later. */
 export const MAX_DIST_MESSAGE_BYTES = 64 * 1024;
+/** Largest single frame a Desktop Remote accepts FROM its paired master (snapshots of a big library/playlist set can exceed the 64 KiB a client may send). */
+export const MAX_DIST_HOST_MESSAGE_BYTES = 16 * 1024 * 1024;
 
 // ── Permissions ────────────────────────────────────────────────────────────────
 

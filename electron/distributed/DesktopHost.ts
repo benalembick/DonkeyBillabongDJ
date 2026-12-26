@@ -168,9 +168,11 @@ export class DesktopHost {
     const L: Live = { connId, deviceId, ws, ip, since: (this.o.now ?? Date.now)(), name, role, behind: false, alive: Date.now(), timer: null, conn: null as unknown as SinkConnection };
     const send = (text: string): boolean => {
       if (ws.readyState !== ws.OPEN) return false;
-      if (ws.bufferedAmount > CUT_BYTES) { this.drop(L, "client too slow", 4002); return false; }
+      // Judge the backlog from BEFORE this frame: one large snapshot must not mark a healthy client "behind" (that would resend it forever).
+      const before = ws.bufferedAmount;
+      if (before > CUT_BYTES) { this.drop(L, "client too slow", 4002); return false; }
       ws.send(text);
-      if (ws.bufferedAmount > SLOW_BYTES) { L.behind = true; this.watchDrain(L); return false; }
+      if (before > SLOW_BYTES) { L.behind = true; this.watchDrain(L); return false; }
       return true;
     };
     try { L.conn = this.o.sink.open(connId, session, send); } catch (e) { this.o.log?.(`sink.open threw: ${String((e as Error)?.stack ?? e)}`); try { ws.close(1011, "master error"); } catch { /* gone */ } return; }

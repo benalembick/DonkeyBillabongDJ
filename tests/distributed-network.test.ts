@@ -109,6 +109,18 @@ describe("pairing", () => {
     svc.disconnect();
   });
 
+  it("a master with a large library/playlist set (frames over 64 KiB) still connects, and the client is not cut with 1009", async () => {
+    const { ep, start, paired } = await pair(m);
+    for (let i = 0; i < 900; i++) m.playlists.create(`Playlist ${i} ${"x".repeat(120)}`);
+    const svc = new RemoteAdapter<SliceOps>({ connect: () => connectPinned(ep, start.certPem, paired.token), client: { name: "Windows PC", kind: "desktop" }, coalesceKey: sliceCoalesceKey });
+    await svc.connect();
+    let rows = 0; const off = svc.subscribe<{ items?: unknown[] } | null>("playlists", (u) => { rows = u.state?.items?.length ?? 0; });
+    await until(() => rows >= 900, 5000);
+    expect(JSON.stringify(m.playlists.getState()).length).toBeGreaterThan(64 * 1024);
+    expect(svc.connection().status).toBe("live");
+    off(); svc.disconnect();
+  });
+
   it("the pairing window is single-use: a second device with the same PIN is refused", async () => {
     const win = m.pairing.open();
     const ep = { host: "127.0.0.1", port: m.port };

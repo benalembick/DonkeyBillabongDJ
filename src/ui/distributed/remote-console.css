@@ -26,8 +26,14 @@
 .remote-notice { padding: 8px 12px; border-radius: 8px; background: #1b222b; border: 1px solid #3a4655; color: #e6edf5; box-shadow: 0 4px 16px #000a; }
 .remote-notice.warn { border-color: #8a6a1f; background: #2b2410; }
 .remote-notice.error { border-color: #8a2d2d; background: #2b1010; }
-.remote-connect { max-width: 900px; margin: 0 auto; padding: 18px 20px; overflow: auto; height: 100%; }
-.remote-connect .brand-logo { width: 220px; height: auto; }
+/* Connect screen (own class: ".remote-connect" belongs to the phone remote and is a two-column grid). */
+.dist-connect { display: block; max-width: 920px; margin: 0 auto; padding: 24px 24px 40px; overflow: auto; height: 100%; box-sizing: border-box; }
+.dist-connect .brand-logo { width: 220px; height: auto; margin: 0 0 10px; }
+.dist-connect > h2 { margin: 0 0 6px; font-size: 20px; }
+.dist-connect > .hint { margin: 0 0 18px; max-width: 70ch; line-height: 1.45; color: #9aa8b8; }
+.dist-connect fieldset { min-width: 0; margin: 0 0 14px; }
+.dist-connect h4 { margin: 18px 0 8px; }
+.dist-connect label { max-width: 100%; }
 .remote-waiting { display: grid; place-items: center; min-height: 160px; color: #9aa8b8; }
 .rl-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .rl-sub { display: flex; gap: 4px; margin-bottom: 4px; }
