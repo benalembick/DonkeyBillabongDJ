@@ -337,7 +337,7 @@ export class WebAudioEngine implements AudioEngine {
     if (this.config.routing === "quad" && !quad) {
       this.emit({
         type: "error",
-        message: `Output device exposes ${ctx.destination.maxChannelCount} channels; 4 are needed for headphone cueing. Falling back to stereo.`,
+        message: `Output device exposes ${ctx.destination.maxChannelCount} channels; 4 are needed for headphone cueing. Falling back to stereo. (macOS: Audio MIDI Setup → Configure Speakers → Multichannel → Quadraphonic → Apply, then restart the app.)`,
       });
     }
 

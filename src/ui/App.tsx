@@ -263,7 +263,7 @@ const UTILITIES: { tool: ToolTab; icon: string; label: string; title: string; ex
   { tool: "Launchpad", icon: "▦", label: "Launchpad", title: "Launchpad MK2: Virtual Launchpad, mappings, profiles and diagnostics" },
   { tool: "Keyboard shortcuts", icon: "⌨", label: "Shortcuts", title: "View all active keyboard shortcuts" },
   { tool: "Diagnostics", icon: "◫", label: "Diagnostics", title: "Audio, engine and performance diagnostics" },
-  { tool: "Settings", icon: "⚙", label: "Settings", title: "Audio output, library and app settings" },
+  { tool: "Settings", icon: "⚙", label: "Settings", title: "Audio output, library and app settings (Ctrl+, / Cmd+,)" },
   { tool: "About", icon: "ⓘ", label: "About", title: "Version, updates and features" },
 ];
 
@@ -707,6 +707,17 @@ function Shell() {
     };
     window.addEventListener("dbdj:open-tool", open);
     return () => window.removeEventListener("dbdj:open-tool", open);
+  }, []);
+  // Ctrl+, (Windows/Linux) or Cmd+, (macOS) opens Settings — the usual shortcut for preferences.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "," || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setTool("Settings");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
   // The top-bar DMX badge: open Lighting → Inputs / Outputs.
   useEffect(() => {

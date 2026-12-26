@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.78 — 2026-12-26
+
+- **Settings shortcut:** Ctrl+, (Windows/Linux) or Cmd+, (macOS) opens Settings from anywhere.
+- **Headphone cue tip:** when 4-channel routing falls back to stereo, Settings → Audio and the audio log now explain the macOS fix (Audio MIDI Setup → Configure Speakers → Multichannel → Quadraphonic → Apply, then restart the app). On a Mac the DDJ-SB's 4 outputs are only seen by the app once that layout is applied.
+
 ## 0.1.77 — 2026-12-26
 
 - **Copy audio report** (Settings → Diagnostics): collects your audio settings, live status, every output device with the channel count the app can use (headphone cue needs a device with 4+ channels), connected controllers and recent audio log lines, and copies them for troubleshooting. Nothing is played or sent anywhere.

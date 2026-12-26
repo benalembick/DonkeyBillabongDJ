@@ -522,6 +522,11 @@ export function Settings() {
           Headphone cue: {cueActive ? "active — master on outputs 1/2, headphones on 3/4" : `off — audio is stereo (${liveStatus.maxOutputChannels || 2} output channels)`}
           {quadFellBack && " · the selected device doesn't expose 4 channels, so 4-channel routing fell back to stereo"}
         </p>
+        {quadFellBack && (
+          <p className="hint">
+            <b>Tip (macOS):</b> if the device really has 4 outputs (the DDJ-SB does) but the app only sees 2, open <b>Audio MIDI Setup</b> → select the device → Output → <b>Configure Speakers…</b> → Multichannel → choose <b>Quadraphonic</b>, assign channels 1–4, press <b>Apply</b>, then restart this app. On Windows, check the device is not set to stereo-only in Sound settings. Diagnostics → <b>Copy audio report</b> shows how many channels each device exposes.
+          </p>
+        )}
         {ddjConnected && (!usingDdjAudio || !cueActive) && (
           <div className="hardware-audio-notice">
             <b>DDJ-SB headphones &amp; level knobs</b>
