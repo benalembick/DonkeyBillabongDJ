@@ -1,5 +1,5 @@
 /** Diagnostics + Settings (audio, controller/jog, Mixxx import). */
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import type { AudioConfig, OutputDevice } from "../core/engine/types";
 import type { CrossfaderCurve } from "../core/engine/mixerMath";
 import { cueSourceFor, withCueSource, type CueSource } from "../core/engine/DJEngine";
@@ -14,8 +14,8 @@ import { WaveformSettings } from "./WaveStylePicker";
 import { setLayout, useLayout } from "./layout";
 import { FourDeckDiagnostics, FourDeckSettings } from "./FourDeckSettings";
 import { LaunchpadSettings } from "./launchpad/LaunchpadSettings";
-import { RemoteSettings } from "./remote/RemoteSettings";
-import { DistributedSettings } from "./distributed/DistributedSettings";
+import { RemoteNetworkSettings, networkIcon } from "./network/RemoteNetworkSettings";
+import { NETWORK_PAGES, useNetworkPage } from "./network/networkNav";
 
 const audiusAppName = () => AUDIUS_APP_NAME;
 import type { SourceId } from "../matching/sources";
@@ -367,7 +367,7 @@ const SETTINGS_CATEGORIES: { id: SettingsCategory; label: string; hint: string }
   { id: "audio", label: "Audio", hint: "Output device, routing, latency" },
   { id: "controllers", label: "Controllers", hint: "Jog, crossfader, DDJ-SB, Launchpad, Mixxx import" },
   { id: "decks", label: "Decks & display", hint: "4-deck mode, hot cues, waveforms, stems" },
-  { id: "network", label: "Remote & network", hint: "Phone remote, Master / Desktop Remote" },
+  { id: "network", label: "Remote & network", hint: "Mobile and desktop connections" },
   { id: "library", label: "Library & streaming", hint: "Streaming accounts, Audius, metadata matching" },
 ];
 const SETTINGS_CAT_KEY = "dbdj.settings.category";
@@ -383,6 +383,7 @@ export function Settings() {
   useEffect(() => { try { localStorage.setItem(SETTINGS_CAT_KEY, cat); } catch { /* not persisted */ } }, [cat]);
   const { audio, engine, controllers, platform, log } = app;
   useEngineState();
+  const [netPage, setNetPage] = useNetworkPage();
   const [devices, setDevices] = useState<OutputDevice[]>([]);
   const [cfg, setCfg] = useState<AudioConfig>(audio.getConfig());
   const [busy, setBusy] = useState(false);
@@ -442,7 +443,16 @@ export function Settings() {
   return (
     <div className="settings-shell">
     <nav className="settings-nav" role="tablist" aria-label="Settings sections">
-      {SETTINGS_CATEGORIES.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={cat === c.id ? "active" : ""} title={c.hint} onClick={() => setCat(c.id)}><span>{c.label}</span><small>{c.hint}</small></button>)}
+      {SETTINGS_CATEGORIES.map((c) => (
+        <Fragment key={c.id}>
+          <button role="tab" aria-selected={cat === c.id} aria-expanded={c.id === "network" ? cat === "network" : undefined} className={cat === c.id ? "active" : ""} title={c.hint} onClick={() => setCat(c.id)}><span>{c.label}</span><small>{c.hint}</small>{c.id === "network" && <span className="ns-caret" aria-hidden="true">{cat === "network" ? "▾" : "▸"}</span>}</button>
+          {c.id === "network" && cat === "network" && (
+            <div className="settings-subnav" role="group" aria-label="Remote and network pages">
+              {NETWORK_PAGES.map((p) => <button key={p.id} type="button" className={netPage === p.id ? "active" : ""} aria-current={netPage === p.id ? "page" : undefined} onClick={() => setNetPage(p.id)}>{networkIcon(p.id)}<span>{p.label}</span></button>)}
+            </div>
+          )}
+        </Fragment>
+      ))}
     </nav>
     <div className={`settings${cat === "network" ? " settings-single" : ""}`}>
       {cat === "audio" && <>
@@ -580,10 +590,7 @@ export function Settings() {
 
       <LaunchpadSettings />
       </>}
-      {cat === "network" && <>
-      <RemoteSettings />
-      <DistributedSettings />
-      </>}
+      {cat === "network" && <RemoteNetworkSettings />}
       {cat === "decks" && <>
       <FourDeckSettings />
       <HotCueSettings />

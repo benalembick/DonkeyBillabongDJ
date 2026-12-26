@@ -1,0 +1,63 @@
+/* Distributed DJ: mode cards, sections, rows. Shared by Settings, the start-up dialog and the Desktop Remote connect screen. */
+.dx { --dx-accent: #f97316; --dx-accent-soft: #f973161f; --dx-card: #14171c; --dx-line: #2a313b; --dx-text: #e8edf3; --dx-muted: #94a1b2; }
+.dx-modes { display: grid; gap: 10px; margin: 10px 0 12px; }
+.dx-mode { display: grid; grid-template-columns: 44px minmax(0, 1fr) 22px; align-items: center; gap: 14px; text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--dx-line, #2a313b); background: var(--dx-card, #14171c); color: var(--dx-text, #e8edf3); cursor: pointer; font: inherit; transition: border-color .12s, background .12s; }
+.dx-mode:hover:not(:disabled) { border-color: #4a5565; background: #181c22; }
+.dx-mode:focus-visible { outline: 2px solid var(--dx-accent, #f97316); outline-offset: 2px; }
+.dx-mode.sel { border-color: var(--dx-accent, #f97316); background: var(--dx-accent-soft, #f973161f); }
+.dx-mode:disabled { opacity: .6; cursor: default; }
+.dx-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #1d222a; color: #cbd5e1; }
+.dx-mode.sel .dx-ico { background: #f9731633; color: var(--dx-accent, #f97316); }
+.dx-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dx-mode-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dx-mode-text b { font-size: 15px; font-weight: 700; }
+.dx-mode-text em { font-style: normal; font-size: 13px; font-weight: 600; color: #cbd5e1; }
+.dx-mode.sel .dx-mode-text em { color: var(--dx-accent, #f97316); }
+.dx-mode-text small { font-size: 12px; color: var(--dx-muted, #94a1b2); line-height: 1.4; }
+.dx-radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #4a5565; display: grid; place-items: center; font-size: 13px; font-weight: 800; line-height: 1; color: #1a1005; box-sizing: border-box; }
+.dx-mode.sel .dx-radio { background: var(--dx-accent, #f97316); border-color: var(--dx-accent, #f97316); }
+.dx-check { display: flex; flex-direction: row !important; align-items: center; gap: 8px; margin: 2px 0 14px; font-size: 13px; color: var(--dx-muted, #94a1b2); cursor: pointer; }
+.dx-sections { display: grid; gap: 14px; margin-top: 6px; }
+.dx-card { border: 1px solid var(--dx-line, #2a313b); border-radius: 12px; background: var(--dx-card, #14171c); padding: 14px 16px; min-width: 0; }
+.dx-card h4 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.dx-card .hint { color: var(--dx-muted, #94a1b2); font-size: 12px; line-height: 1.45; margin: 4px 0 8px; }
+.dx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.dx-head h4 { margin: 0; }
+.dx-item { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 0; border-top: 1px solid #222831; }
+.dx-item:first-of-type { border-top: 0; }
+.dx-head + .dx-item, h4 + .dx-item, .hint + .dx-item { border-top: 0; }
+.dx-main { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dx-main b { font-size: 14px; }
+.dx-main .hint { margin: 0; overflow-wrap: anywhere; }
+.dx-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 16px; align-items: start; margin: 8px 0 4px; }
+.dx-form label, .dx-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dx-muted, #94a1b2); }
+.dx-form label.check { flex-direction: row; align-items: flex-start; gap: 8px; color: #cbd5e1; }
+.dx-form input:not([type="checkbox"]), .dx-form select, .dx-input { background: #0e1115; border: 1px solid var(--dx-line, #2a313b); border-radius: 8px; padding: 7px 10px; color: var(--dx-text, #e8edf3); font: inherit; min-width: 0; }
+.dx-input { flex: 1 1 220px; }
+.dx-field { flex-direction: column; }
+.dx-alert { margin: 8px 0; padding: 9px 12px; border-radius: 8px; border: 1px solid #8a6a1f; background: #2b2410; color: #f3d98b; font-size: 12.5px; }
+.dx-probe { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #0e1115; border: 1px solid var(--dx-line, #2a313b); }
+.dx button, .dx-startup button { font: inherit; }
+.dx .dx-primary, .dx-startup .dx-primary { background: var(--dx-accent, #f97316); border-color: var(--dx-accent, #f97316); color: #1a1005; font-weight: 700; }
+.dx .dx-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.dx .dx-primary:disabled { opacity: .45; }
+/* Desktop Remote connect screen: identical panel, cards and spacing to the start-up "Choose your DJ mode" dialog; masters are cards too. */
+.dist-connect .dc-panel { margin: auto; width: min(560px, 100%); box-sizing: border-box; }
+.dist-connect .dc-panel .brand-logo { width: 110px; margin: 0 auto 6px; }
+.dist-connect .dx-screen-body .dx-sections, .dx-startup .dx-sections { gap: 8px; margin-top: 0; }
+:is(.dist-connect, .dx-startup) .dx-card { border: 0; background: none; padding: 0; }
+:is(.dist-connect, .dx-startup) .dx-card h4 { margin: 4px 0 8px; font-size: 15px; }
+:is(.dist-connect, .dx-startup) .dx-head { margin-bottom: 8px; }
+:is(.dist-connect, .dx-startup) .dx-item, :is(.dist-connect, .dx-startup) .dx-details, :is(.dist-connect, .dx-startup) .dx-probe { border: 1px solid var(--dx-line, #2a313b); border-radius: 12px; background: var(--dx-card, #14171c); padding: 12px 14px; margin: 0 0 8px; }
+:is(.dist-connect, .dx-startup) .dx-details .dx-item { border: 0; padding: 4px 0 0; margin: 0; background: none; }
+:is(.dist-connect, .dx-startup) .dx-card .hint { margin: 0 0 8px; }
+:is(.dist-connect, .dx-startup) .dx-details > .hint { margin: 0 0 6px; }
+.dx-details > summary { cursor: pointer; font-weight: 700; font-size: 14px; list-style-position: inside; }
+.dx-details[open] > summary { margin-bottom: 6px; }
+
+/* Start-up mode dialog */
+.dx-startup { position: fixed; inset: 0; z-index: 9999; display: flex; background: rgba(0,0,0,.72); padding: 20px; overflow: auto; }
+.dx-startup-panel { margin: auto; width: min(560px, 100%); background: #0f1216; border: 1px solid var(--dx-line, #2a313b); border-radius: 16px; padding: 26px 24px 22px; box-shadow: 0 24px 80px #000a; }
+.dx-startup-panel h2 { margin: 0; text-align: center; font-size: 22px; }
+.dx-startup-panel > .sub { margin: 4px 0 18px; text-align: center; color: var(--dx-muted, #94a1b2); font-size: 13px; }
+.dx-startup-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px; margin-top: 6px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; border: 0; }

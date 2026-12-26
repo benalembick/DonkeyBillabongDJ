@@ -249,11 +249,13 @@ function RemoteShell({ st }: { st: DistStatusDto }) {
 
 function ConnectScreen() {
   return (
-    <div className="dist-connect">
-      <img className="brand-logo" src={brandLogo} alt="Donkey Billabong DJ" width={800} height={267} draggable={false} />
-      <h2>Desktop Remote</h2>
-      <p className="hint">This computer is set to operate another DonkeyBillabongDJ (the master). Choose or pair with a master below. Nothing here plays audio; the master does.</p>
-      <DistributedSettings />
+    <div className="dx dist-connect">
+      <div className="dx-startup-panel dc-panel">
+        <img className="brand-logo" src={brandLogo} alt="Donkey Billabong DJ" width={800} height={267} draggable={false} />
+        <h2>Choose your DJ mode</h2>
+        <p className="sub">How would you like to use DonkeyBillabongDJ today? This computer is a Desktop Remote: pick a master below to connect, or switch mode.</p>
+        <DistributedSettings variant="screen" />
+      </div>
     </div>
   );
 }

@@ -880,9 +880,13 @@ function createWindow(): void {
   }
 
   // Dropping a file on the window must never navigate away from the app (Electron's default).
+  // A reload of the page itself (same URL) is allowed: switching to or from Desktop Remote mode rebuilds the window with window.location.reload().
   win.webContents.on("will-navigate", (e, url) => {
     const devServer = process.env.DBDJ_DEV_SERVER;
-    if (!(devServer && url.startsWith(devServer))) e.preventDefault();
+    if (devServer && url.startsWith(devServer)) return;
+    const strip = (u: string) => u.split("#")[0];
+    if (strip(url) === strip(win.webContents.getURL())) return;
+    e.preventDefault();
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 

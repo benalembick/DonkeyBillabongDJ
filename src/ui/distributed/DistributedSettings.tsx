@@ -1,19 +1,41 @@
 /** Settings → Distributed DJ: operating mode, Master pairing + connected devices, Desktop Remote discovery + connection diagnostics. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { useApp, useEngineState } from "../context";
 import type { DistBridge, DistProbeDto, DistStatusDto } from "../../distributed/bridge";
 import { ROLES, type Role } from "../../distributed/contracts";
 import { canSwitchMode, type OperatingMode } from "../../distributed/mode";
 import "../remote/remote.css";
+import "./dist-ui.css";
+import { reloadForMode } from "./modeReload";
 
 const ROLE_LABEL: Record<Role, string> = { operator: "Full DJ operator", library: "Library & preparation", lighting: "Lighting operator (view only for now)", observer: "Read-only observer" };
-const MODES: { id: OperatingMode; label: string; hint: string }[] = [
-  { id: "standalone", label: "Standalone", hint: "This computer plays and is controlled only from itself (and from phones through Remote Access)." },
-  { id: "master", label: "Master (host a session)", hint: "This computer plays the music and owns the library. Other DonkeyBillabongDJ computers can connect to it after you approve them." },
-  { id: "remote", label: "Desktop Remote (connect to a master)", hint: "Connect to a master on your network and operate its decks, mixer, FX and Auto DJ from this computer. This window reloads into the remote console; this computer plays nothing itself." },
+const ICONS: Record<OperatingMode, ReactElement> = {
+  standalone: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.2" /><rect x="17" y="14" width="4" height="6" rx="1.2" /></svg>,
+  master: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></svg>,
+  remote: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>,
+};
+export const MODES: { id: OperatingMode; label: string; tagline: string; hint: string; start: string }[] = [
+  { id: "standalone", label: "Standalone", tagline: "DJ on this computer", hint: "Play music and manage your library on this computer on its own. Phones can still connect through Remote Access.", start: "Start" },
+  { id: "master", label: "Master / Host", tagline: "Host a shared DJ session", hint: "Play music on this computer and let other DonkeyBillabongDJ computers connect to it, after you approve each one.", start: "Start hosting" },
+  { id: "remote", label: "Desktop Remote", tagline: "Connect to another computer", hint: "Control a Master's decks, mixer, FX and library from this computer using the full desktop interface. This computer plays nothing itself.", start: "Connect to a master" },
 ];
 
-function useDist(): { bridge: DistBridge | null; st: DistStatusDto | null } {
+/** The three-way mode picker (shared by Settings, the start-up dialog and the Desktop Remote connect screen). */
+export function ModeCards({ value, onPick, disabled }: { value: OperatingMode; onPick: (m: OperatingMode) => void; disabled?: boolean }) {
+  return (
+    <div className="dx-modes" role="radiogroup" aria-label="Operating mode">
+      {MODES.map((m) => (
+        <button key={m.id} type="button" role="radio" aria-checked={value === m.id} disabled={disabled} className={`dx-mode${value === m.id ? " sel" : ""}`} onClick={() => onPick(m.id)} title={`${m.label}: ${m.hint}`}>
+          <span className="dx-ico">{ICONS[m.id]}</span>
+          <span className="dx-mode-text"><b>{m.label}</b><em>{m.tagline}</em><small>{m.hint}</small></span>
+          <span className="dx-radio" aria-hidden="true">{value === m.id ? "✓" : ""}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function useDist(): { bridge: DistBridge | null; st: DistStatusDto | null } {
   const { platform } = useApp();
   const bridge = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
   const [st, setSt] = useState<DistStatusDto | null>(null);
@@ -30,7 +52,7 @@ function useDist(): { bridge: DistBridge | null; st: DistStatusDto | null } {
 
 const ago = (ms: number) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
 
-export function DistributedSettings() {
+export function DistributedSettings({ variant = "settings" }: { variant?: "settings" | "screen" | "mode" } = {}) {
   const { bridge, st } = useDist();
   const engine = useEngineState();
   const [busy, setBusy] = useState(false);
@@ -47,39 +69,35 @@ export function DistributedSettings() {
     setBlocked(null);
     // Becoming (or leaving) a Desktop Remote swaps this window between the full local app and the remote console: the page reloads. It never touches a master's playback.
     const toggles = mode === "remote" || st.settings.mode === "remote";
-    void run(async (b) => { await b.setMode(mode); if (toggles) window.location.reload(); });
+    void run(async (b) => { await b.setMode(mode); if (toggles) reloadForMode(); });
   };
 
-  return (
-    <fieldset data-settings="distributed" className="remote-settings">
-      <legend>DISTRIBUTED DJ — MASTER / DESKTOP REMOTE</legend>
-      <p className="hint">Run one DonkeyBillabongDJ as the <b>Master</b> (it plays, and owns the library) and connect other computers to it over your network. Phones keep using Remote Access above, unchanged. The master keeps playing if any remote disconnects.</p>
+  const body = (
+    <>
+      {variant === "settings" && <p className="hint">Run one DonkeyBillabongDJ as the <b>Master</b> (it plays, and owns the library) and connect other computers to it over your network. Phones keep using Remote Access above, unchanged. The master keeps playing if any remote disconnects.</p>}
+      <ModeCards value={st.settings.mode} disabled={busy} onPick={(m) => { if (m !== st.settings.mode) trySwitch(m); }} />
+      {blocked && (
+        <div className="dx-alert" role="alert">
+          {blocked.reason}{" "}
+          <button title="Switch mode now even though the warning above applies" onClick={() => trySwitch(blocked.mode, true)}>Switch anyway</button> <button title="Keep the current mode" onClick={() => setBlocked(null)}>Cancel</button>
+        </div>
+      )}
+      <label className="dx-check" title="Next time the app starts it opens straight into the mode chosen above. Untick it to be asked again at every start."><input type="checkbox" checked={!st.settings.askAtStartup} onChange={(e) => void run((b) => b.configure({ askAtStartup: !e.target.checked }))} /> Remember my choice and skip this screen next time</label>
 
-      <div className="remote-block" role="radiogroup" aria-label="Operating mode">
-        {MODES.map((m) => (
-          <label key={m.id} className="remote-row">
-            <input type="radio" name="dist-mode" checked={st.settings.mode === m.id} disabled={busy} onChange={() => trySwitch(m.id)} />
-            <b>{m.label}</b><span className="hint"> — {m.hint}</span>
-          </label>
-        ))}
-        {blocked && (
-          <div className="remote-warn" role="alert">
-            {blocked.reason}{" "}
-            <button onClick={() => trySwitch(blocked.mode, true)}>Switch anyway</button> <button onClick={() => setBlocked(null)}>Cancel</button>
-          </div>
-        )}
-        <label className="remote-row"><input type="checkbox" checked={st.settings.askAtStartup} onChange={(e) => void run((b) => b.configure({ askAtStartup: e.target.checked }))} /> Show the mode choice every time the app starts</label>
-      </div>
-
-      {st.settings.mode === "master" && <MasterPanel st={st} run={run} />}
-      {st.settings.mode === "remote" && <RemotePanel st={st} run={run} />}
-    </fieldset>
+      {variant !== "mode" && st.settings.mode === "master" && <MasterPanel st={st} run={run} />}
+      {variant !== "mode" && st.settings.mode === "remote" && <RemotePanel st={st} run={run} />}
+    </>
   );
+  return variant === "mode"
+    ? <div data-settings="distributed" className="dx dx-mode-page">{body}</div>
+    : variant === "screen"
+    ? <div data-settings="distributed" className="dx dx-screen-body">{body}</div>
+    : <fieldset data-settings="distributed" className="remote-settings dx"><legend>DISTRIBUTED DJ — MASTER / DESKTOP REMOTE</legend>{body}</fieldset>;
 }
 
 type Run = (f: (b: DistBridge) => Promise<unknown>) => Promise<void>;
 
-function MasterPanel({ st, run }: { st: DistStatusDto; run: Run }) {
+function MasterPanel({ st, run, part }: { st: DistStatusDto; run: Run; part?: "hosting" | "devices" }) {
   const h = st.host;
   const [role, setRole] = useState<Role>("operator");
   const [name, setName] = useState(st.settings.sessionName);
@@ -88,13 +106,15 @@ function MasterPanel({ st, run }: { st: DistStatusDto; run: Run }) {
   const pin = h.pairing && h.pairing.expiresAt > Date.now() ? h.pairing : null;
   const left = pin ? Math.max(0, Math.round((pin.expiresAt - Date.now()) / 1000)) : 0;
   return (
-    <div className="remote-block">
+    <div className="dx-sections">
+      {part !== "devices" && <>
+      <section className="dx-card">
       <h4>This computer is the Master</h4>
       <p><span className={`remote-pill ${h.running ? "ok" : "warn"}`}>{h.running ? `Listening on ${h.address?.host}:${h.address?.port}` : h.error ?? "Not listening"}</span>{" "}
         {h.running && <span className="hint">{h.advertising ? "Visible to other computers on this network." : "Not advertised: remotes must enter this address manually."}</span>}</p>
       <p className="hint">Certificate fingerprint (confirm it matches on the remote when pairing): <b>{h.fingerprintShort || "—"}</b>{!h.keyProtected && h.running && " · The key is stored in a protected file, not the system keychain."}</p>
       {!st.secureStorage && <p className="remote-warn">Secure credential storage is unavailable on this computer. Trusted devices still work; the key is kept in a protected file.</p>}
-      <div className="remote-row">
+      <div className="dx-form">
         <label>Session name <input value={name} maxLength={40} placeholder={st.hostName} onChange={(e) => setName(e.target.value)} onBlur={() => name !== st.settings.sessionName && void run((b) => b.configure({ sessionName: name }))} /></label>
         <label className="check" title="Lets a connected Desktop Remote listen to this computer's master mix (and the headphone cue mix, if this computer has a cue output) through its own speakers or headphones. This computer keeps playing exactly as before; the remote only receives a copy. Off by default."><input type="checkbox" checked={st.settings.audioMonitoring} onChange={(e) => void run((b) => b.configure({ audioMonitoring: e.target.checked }))} /> Allow Desktop Remotes to listen (audio monitoring)</label>
         <label className="check" title="Lets a Desktop Remote relay a DJ controller (DDJ-SB, Launchpad MK2) that is plugged into it, so it drives this session. Only MIDI is relayed, never audio. A relayed controller can never arm lighting or laser output. Off by default."><input type="checkbox" checked={st.settings.remoteControllers} onChange={(e) => void run((b) => b.configure({ remoteControllers: e.target.checked }))} /> Allow Desktop Remotes to connect controllers</label>
@@ -106,43 +126,79 @@ function MasterPanel({ st, run }: { st: DistStatusDto; run: Run }) {
         </select></label>
       </div>
 
+      </section>
+
+      <section className="dx-card">
       <h4>Pair a desktop</h4>
+      <p className="hint">To let another computer control this one: choose a role, press “Show a pairing PIN”, then type the PIN on the other computer (Desktop Remote mode).</p>
       {pin ? (
         <div className="remote-pin" aria-live="polite">
           <div>PIN <b style={{ fontSize: "1.6em", letterSpacing: "0.15em" }}>{pin.pin}</b> <span className="hint">· {left}s · single use · role: {ROLE_LABEL[pin.role]}</span></div>
-          <button onClick={() => void run((b) => b.closePairing())}>Cancel</button>
+          <button title="Close the pairing window; the PIN stops working" onClick={() => void run((b) => b.closePairing())}>Cancel</button>
         </div>
       ) : (
-        <div className="remote-row">
+        <div className="dx-item">
           <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Role for the new device">{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
-          <button disabled={!h.running} onClick={() => void run((b) => b.openPairing(role))}>Show a pairing PIN</button>
+          <button className="dx-primary" disabled={!h.running} title="Show a one-time 6-digit PIN for 2 minutes. Type it on the other computer (Desktop Remote mode) to pair; you then approve that computer here." onClick={() => void run((b) => b.openPairing(role))}>Show a pairing PIN</button>
         </div>
       )}
       {h.pending.map((p) => (
         <div key={p.id} className="remote-approval" role="alert">
           <b>{p.name}</b> ({p.os}, v{p.appVersion}, {p.ip}) wants to connect as <b>{ROLE_LABEL[p.role]}</b>.<br />
           <span className="hint">Approve only if that device shows the code <b>{h.fingerprintShort}</b> on its screen. A different code means something is intercepting the connection.</span>{" "}
-          <button onClick={() => void run((b) => b.decide(p.id, true, p.role))}>Approve</button> <button onClick={() => void run((b) => b.decide(p.id, false))}>Deny</button>
+          <button className="dx-primary" title="Let this computer connect as the role shown. Only approve if the code matches what it shows." onClick={() => void run((b) => b.decide(p.id, true, p.role))}>Approve</button> <button title="Refuse this computer" onClick={() => void run((b) => b.decide(p.id, false))}>Deny</button>
         </div>
       ))}
 
-      <h4>Connected and trusted desktops</h4>
+      </section>
+      </>}
+
+      {part !== "hosting" && <section className="dx-card">
+      <h4>Connected and paired desktops</h4>
       {h.devices.length === 0 && <p className="hint">No desktops are paired yet.</p>}
       {h.devices.map((d) => (
-        <div key={d.id} className="remote-row">
-          <b>{d.name}</b> <span className="hint">{d.os} · v{d.appVersion} · {d.connected ? "connected" : `last seen ${ago(d.lastSeen)}`} · expires {new Date(d.expiresAt).toLocaleDateString()}</span>
+        <div key={d.id} className="dx-item">
+          <div className="dx-main"><b>{d.name}</b><span className="hint">{d.os} · v{d.appVersion} · {d.connected ? "connected" : `last seen ${ago(d.lastSeen)}`} · expires {new Date(d.expiresAt).toLocaleDateString()}</span></div>
           <select value={d.role} onChange={(e) => void run((b) => b.setDeviceRole(d.id, e.target.value as Role))} aria-label={`Role for ${d.name}`}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
-          {d.connected && <button onClick={() => void run((b) => b.disconnectDevice(d.id))}>Disconnect</button>}
-          <button onClick={() => void run((b) => b.revokeDevice(d.id))}>Revoke</button>
+          {d.connected && <button title="Cut this computer off now. It stays paired and can reconnect." onClick={() => void run((b) => b.disconnectDevice(d.id))}>Disconnect</button>}
+          <button className="danger" title="Remove this computer's access immediately. It has to pair again with a new PIN." onClick={() => void run((b) => b.revokeDevice(d.id))}>Revoke</button>
         </div>
       ))}
-      {h.devices.length > 1 && <button onClick={() => void run((b) => b.revokeAll())}>Revoke all</button>}
+      {h.devices.length > 1 && <button className="danger" title="Remove access for every paired computer at once" onClick={() => void run((b) => b.revokeAll())}>Revoke all</button>}
       <p className="hint">Diagnostics: {h.counters.clients} connected · {h.counters.pairRequests} pairing requests · {h.counters.upgrades} connections accepted · {h.counters.rejected} refused.</p>
+      </section>}
     </div>
   );
 }
 
-function RemotePanel({ st, run }: { st: DistStatusDto; run: Run }) {
+/** The Desktop-remote parts of Settings → Remote & network, according to the current mode. `part` picks hosting/pairing or the device list (Master only). */
+export function DesktopRemotePanels({ part, goMode }: { part: "hosting" | "devices"; goMode: () => void }) {
+  const { bridge, st } = useDist();
+  const [, setBusy] = useState(false);
+  if (!bridge || !st) return <p className="hint">Desktop remote is part of the desktop app.</p>;
+  const run: Run = async (f) => { setBusy(true); try { await f(bridge); } finally { setBusy(false); } };
+  if (st.settings.mode === "master") return <div className="dx"><MasterPanel st={st} run={run} part={part} /></div>;
+  if (part === "devices") return null;
+  if (st.settings.mode === "remote") return <div className="dx"><RemotePanel st={st} run={run} /></div>;
+  return (
+    <div className="dx"><section className="dx-card">
+      <h4>Desktop remote is off</h4>
+      <p className="hint">This computer is in Standalone mode, so it neither hosts a session nor controls another computer. Choose <b>Master / Host</b> to let other computers connect to this one, or <b>Desktop Remote</b> to control another computer from this one.</p>
+      <button className="dx-primary" title="Open Operating mode to choose how this computer is used" onClick={goMode}>Choose operating mode</button>
+    </section></div>
+  );
+}
+
+/** The master list + pairing, usable on its own (the start-up dialog shows it under "Desktop Remote"). `onConnected` runs after a Connect is accepted. */
+export function RemoteConnectSection({ onConnected, continueButton }: { onConnected?: () => void; continueButton?: boolean }) {
+  const { bridge, st } = useDist();
+  const [, setBusy] = useState(false);
+  if (!bridge || !st) return null;
+  const run: Run = async (f) => { setBusy(true); try { await f(bridge); } finally { setBusy(false); } };
+  return <RemotePanel st={st} run={run} onConnected={onConnected} continueButton={continueButton} />;
+}
+
+function RemotePanel({ st, run, onConnected, continueButton }: { st: DistStatusDto; run: Run; onConnected?: () => void; continueButton?: boolean }) {
   const { platform } = useApp();
   const bridge = platform.kind === "desktop" ? window.dbdjDesktop!.distributed! : null;
   const [address, setAddress] = useState("");
@@ -152,70 +208,95 @@ function RemotePanel({ st, run }: { st: DistStatusDto; run: Run }) {
   const r = st.remote;
   const doProbe = async (a: string) => { setAddress(a); setProbe(null); try { setProbe(await bridge!.probe(a)); } catch (e) { setProbe({ error: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Could not reach that address" }); } };
   const phaseText: Record<string, string> = { idle: "Not connected", connecting: "Connecting…", live: "Connected", resyncing: "Connected — synchronising with the master", retrying: "Connection lost — retrying", revoked: "This computer is no longer trusted by the master — pair again", incompatible: "Incompatible versions", stopped: "Disconnected" };
+  const connect = (id: string) => void run(async (b) => { await b.connectTrusted(id); onConnected?.(); });
+  const foundIds = new Set(st.discovered.map((d) => d.id));
+  const offline = st.trusted.filter((h) => !foundIds.has(h.hostId));
+  const rows = st.discovered.length + offline.length;
+  // The big "continue" button connects to the master that is most likely meant: one seen on the network and already paired, else the first paired one.
+  const target = st.discovered.find((d) => d.trusted && d.compat === "compatible") ?? null;
+  const targetId = target?.id ?? st.trusted[0]?.hostId ?? null;
+  const targetName = target?.session ?? st.trusted.find((h) => h.hostId === targetId)?.name ?? null;
+  const [addrOpen, setAddrOpen] = useState(false);
+  const CHECK_TIP = "Check this master: contacts it, confirms it is a DonkeyBillabongDJ master and shows its security code. Nothing is changed and you are not connected.";
   return (
-    <div className="remote-block">
-      <h4>This computer is a Desktop Remote</h4>
+    <div className="dx-sections">
       {r.host && (
-        <div className="remote-row" aria-live="polite">
-          <span className={`remote-pill ${r.phase === "live" ? "ok" : r.phase === "resyncing" || r.phase === "connecting" ? "idle" : "warn"}`}>{phaseText[r.phase] ?? r.phase}</span>
-          <b>{r.host.name}</b> <span className="hint">{r.host.device} ({r.host.os}) · {r.host.endpoint.host}:{r.host.endpoint.port}</span>
-          {r.phase === "retrying" && <span className="hint"> attempt {r.attempt}, next in {Math.round((r.nextRetryMs ?? 0) / 1000)}s</span>}
-          <button onClick={() => void run((b) => b.disconnectRemote())}>Disconnect</button>
-        </div>
-      )}
-      {r.lastError && r.phase !== "live" && <p className="remote-warn" role="alert">{r.lastError}</p>}
-      {r.negotiated && (
-        <p className="hint">Master: {r.negotiated.hostName} · {r.negotiated.hostPlatform} · app v{r.negotiated.hostVersion || "?"} · protocol {r.negotiated.protocol} · your role: <b>{ROLE_LABEL[r.negotiated.role]}</b> · {r.negotiated.ops} operations, {r.negotiated.topics.length} live topics ·
-          round trip {r.connection.rttMs == null ? "—" : `${Math.round(r.connection.rttMs)} ms`} · clock offset {r.connection.clockOffsetMs == null ? "—" : `${Math.round(r.connection.clockOffsetMs)} ms`}</p>
-      )}
-
-      <h4>Masters found on this network</h4>
-      <div className="remote-row"><button onClick={() => void run((b) => b.rescan())}>Search again</button><span className="hint">Discovery can be blocked by guest Wi-Fi, firewalls or VPNs: enter the address below instead.</span></div>
-      {st.discovered.length === 0 && <p className="hint">None found yet.</p>}
-      {st.discovered.map((d) => (
-        <div key={d.id} className="remote-row">
-          <b>{d.session}</b> <span className="hint">{d.device} · {d.os} · v{d.appVersion} · protocol {d.protoMin}–{d.protoMax} · {d.address}:{d.port}</span>
-          <span className={`remote-pill ${d.compat === "compatible" ? "ok" : "warn"}`} title={d.compatNote}>{d.compat === "compatible" ? "Compatible" : d.compat === "host-newer" ? "Master is newer" : d.compat === "host-older" ? "Master is older" : "Unknown"}</span>
-          {d.trusted && <span className="remote-pill idle">Trusted</span>}
-          <button disabled={d.compat !== "compatible"} onClick={() => { void doProbe(`${d.address}:${d.port}`); }}>{d.trusted ? "Check" : "Pair…"}</button>
-          {d.trusted && <button disabled={d.compat !== "compatible"} onClick={() => void run((b) => b.connectTrusted(d.id))}>Connect</button>}
-        </div>
-      ))}
-
-      <h4>Connect by address</h4>
-      <div className="remote-row">
-        <input aria-label="Master address" placeholder="192.168.1.20:8766" value={address} onChange={(e) => setAddress(e.target.value)} />
-        <button disabled={!address} onClick={() => void doProbe(address)}>Check</button>
-      </div>
-      {probe && "error" in probe && <p className="remote-warn" role="alert">{probe.error}</p>}
-      {probe && !("error" in probe) && (
-        <div className="remote-block">
-          <p><b>{probe.session}</b> <span className="hint">{probe.device} · {probe.os} · v{probe.appVersion} · protocol {probe.protoMin}–{probe.protoMax}</span> <span className={`remote-pill ${probe.compat === "compatible" ? "ok" : "warn"}`}>{probe.compat === "compatible" ? "Compatible" : probe.compatNote}</span></p>
-          <p className="hint">Certificate fingerprint: <b>{probe.fingerprintShort}</b>. The master will show the same code when you pair.{!probe.pairing && " The master is not currently showing a pairing PIN."}</p>
-          <div className="remote-row">
-            <label>PIN <input value={pin} inputMode="numeric" maxLength={6} style={{ width: 80 }} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} /></label>
-            <label>This computer's name <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
-            <button disabled={probe.compat !== "compatible" || pin.length !== 6} onClick={() => void run((b) => b.pairWith(`${probe.address.host}:${probe.address.port}`, pin, name))}>Pair</button>
+        <section className="dx-card dx-wide" aria-live="polite">
+          <h4>Connection</h4>
+          <div className="dx-item">
+            <div className="dx-main"><b>{r.host.name}</b><span className="hint">{r.host.device} ({r.host.os}) · {r.host.endpoint.host}:{r.host.endpoint.port}{r.phase === "retrying" ? ` · attempt ${r.attempt}, next in ${Math.round((r.nextRetryMs ?? 0) / 1000)}s` : ""}</span></div>
+            <span className={`remote-pill ${r.phase === "live" ? "ok" : r.phase === "resyncing" || r.phase === "connecting" ? "idle" : "warn"}`}>{phaseText[r.phase] ?? r.phase}</span>
+            <button title="Disconnect from the master. It keeps playing and this computer stays paired, so you can reconnect any time." onClick={() => void run((b) => b.disconnectRemote())}>Disconnect</button>
           </div>
+          {r.lastError && r.phase !== "live" && <p className="dx-alert" role="alert">{r.lastError}</p>}
+          {r.negotiated && (
+            <p className="hint">Master: {r.negotiated.hostName} · {r.negotiated.hostPlatform} · app v{r.negotiated.hostVersion || "?"} · protocol {r.negotiated.protocol} · your role: <b>{ROLE_LABEL[r.negotiated.role]}</b> · {r.negotiated.ops} operations, {r.negotiated.topics.length} live topics ·
+              round trip {r.connection.rttMs == null ? "—" : `${Math.round(r.connection.rttMs)} ms`} · clock offset {r.connection.clockOffsetMs == null ? "—" : `${Math.round(r.connection.clockOffsetMs)} ms`}</p>
+          )}
+        </section>
+      )}
+
+      <section className="dx-card">
+        <div className="dx-head"><h4>Connect to a master</h4><button title="Look for masters on this network again. Works only when this computer and the master are on the same Wi-Fi or network." onClick={() => void run((b) => b.rescan())}>Search again</button></div>
+        {rows === 0 && <p className="hint">No master found yet. On the other computer choose <b>Master / Host</b>, then press Search again. If none appears, your network may block discovery (guest Wi-Fi, firewall or VPN): use “Connect by address” below.</p>}
+        {st.discovered.map((d) => {
+          const t = st.trusted.find((x) => x.hostId === d.id);
+          return (
+            <div key={d.id} className="dx-item">
+              <div className="dx-main"><b>{d.session}</b><span className="hint">{d.device} · {d.os} · v{d.appVersion} · {d.address}:{d.port}</span></div>
+              <span className={`remote-pill ${d.compat === "compatible" ? "ok" : "warn"}`} title={d.compatNote}>{d.compat === "compatible" ? "Found" : d.compat === "host-newer" ? "Master is newer" : d.compat === "host-older" ? "Master is older" : "Unknown"}</span>
+              {d.trusted && <span className="remote-pill idle" title="This computer has already been paired with this master">Paired</span>}
+              {d.trusted
+                ? <button className="dx-primary" disabled={d.compat !== "compatible"} title="Connect to this master using the saved pairing and take control of its decks." onClick={() => connect(d.id)}>Connect</button>
+                : <button className="dx-primary" disabled={d.compat !== "compatible"} title="Pair with this master. You need the 6-digit PIN shown on the master (its Settings → Remote & network → Desktop remote → Show a pairing PIN), and the master then asks its operator to approve." onClick={() => { void doProbe(`${d.address}:${d.port}`); }}>Pair…</button>}
+              {t && <button className="danger" title="Remove this master from this computer. You will need a new PIN to pair with it again." onClick={() => void run((b) => b.forgetHost(t.hostId))}>Forget</button>}
+            </div>
+          );
+        })}
+        {offline.map((h) => (
+          <div key={h.hostId} className="dx-item">
+            <div className="dx-main"><b>{h.name}</b><span className="hint">{h.device} · {h.endpoint.host}:{h.endpoint.port} · {ROLE_LABEL[h.role]} · code {h.fingerprintShort} · paired {ago(h.pairedAt)}</span></div>
+            <span className="remote-pill idle" title="Not seen by discovery just now. You can still try to connect to its saved address.">Paired</span>
+            {!h.remembered && <span className="remote-pill warn" title="Secure storage was unavailable, so this pairing will be forgotten when the app closes">Not remembered</span>}
+            <button className="dx-primary" title="Connect to this master at its saved address using the saved pairing, and take control of its decks." onClick={() => connect(h.hostId)}>Connect</button>
+            <button className="danger" title="Remove this master from this computer. You will need a new PIN to pair with it again." onClick={() => void run((b) => b.forgetHost(h.hostId))}>Forget</button>
+          </div>
+        ))}
+      </section>
+
+      <details className="dx-card dx-details" open={addrOpen || rows === 0} onToggle={(e) => setAddrOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary title="Type the master's address yourself. Use this if the master does not appear in the list.">Connect by address</summary>
+        <p className="hint">The address is shown on the master in Settings → Remote & network → Desktop remote (for example 192.168.1.20:8766).</p>
+        <div className="dx-item">
+          <input className="dx-input" aria-label="Master address" placeholder="192.168.1.20:8766" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <button disabled={!address} title={CHECK_TIP} onClick={() => void doProbe(address)}>Check</button>
         </div>
+      </details>
+      {probe && "error" in probe && <p className="dx-alert" role="alert">{probe.error}</p>}
+      {probe && !("error" in probe) && (
+        <section className="dx-card">
+          <h4>Pair with {probe.session}</h4>
+          <p><span className="hint">{probe.device} · {probe.os} · v{probe.appVersion} · protocol {probe.protoMin}–{probe.protoMax}</span> <span className={`remote-pill ${probe.compat === "compatible" ? "ok" : "warn"}`}>{probe.compat === "compatible" ? "Compatible" : probe.compatNote}</span></p>
+          <p className="hint">Security code: <b>{probe.fingerprintShort}</b>. The master shows the same code when you pair; if the codes differ, do not continue.{!probe.pairing && " The master is not currently showing a pairing PIN: press “Show a pairing PIN” on it first."}</p>
+          <div className="dx-item">
+            <label className="dx-field" title="The 6-digit PIN shown on the master">PIN <input className="dx-input" value={pin} inputMode="numeric" maxLength={6} style={{ width: 96 }} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} /></label>
+            <label className="dx-field" title="How this computer appears on the master (for example “Studio PC”)">This computer's name <input className="dx-input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
+            <button className="dx-primary" disabled={probe.compat !== "compatible" || pin.length !== 6} title="Send the PIN to the master. Its operator then has to approve this computer before you are connected." onClick={() => void run((b) => b.pairWith(`${probe.address.host}:${probe.address.port}`, pin, name))}>Pair</button>
+          </div>
+        </section>
       )}
       {r.pairing && (
-        <p className={r.pairing.stage === "failed" ? "remote-warn" : "hint"} role="status">
+        <p className={r.pairing.stage === "failed" ? "dx-alert" : "hint"} role="status">
           {r.pairing.stage === "failed" ? r.pairing.message : r.pairing.stage === "done" ? "Paired." : r.pairing.message}
-          {r.pairing.stage === "awaiting-approval" && <> <button onClick={() => void run((b) => b.cancelPairing())}>Cancel</button></>}
+          {r.pairing.stage === "awaiting-approval" && <> <button title="Stop waiting for the master's approval" onClick={() => void run((b) => b.cancelPairing())}>Cancel</button></>}
         </p>
       )}
-
-      <h4>Trusted masters</h4>
-      {st.trusted.length === 0 && <p className="hint">No masters are trusted yet.</p>}
-      {st.trusted.map((h) => (
-        <div key={h.hostId} className="remote-row">
-          <b>{h.name}</b> <span className="hint">{h.device} · {h.endpoint.host}:{h.endpoint.port} · {ROLE_LABEL[h.role]} · fingerprint {h.fingerprintShort} · paired {ago(h.pairedAt)}</span>
-          {!h.remembered && <span className="remote-pill warn" title="Secure storage was unavailable">Not remembered</span>}
-          <button onClick={() => void run((b) => b.connectTrusted(h.hostId))}>Connect</button>
-          <button onClick={() => void run((b) => b.forgetHost(h.hostId))}>Forget</button>
-        </div>
-      ))}
+      {continueButton && (
+        <button className="dx-startup-go dx-primary" disabled={!targetId} onClick={() => targetId && connect(targetId)}
+          title={targetId ? `Connect to ${targetName} and open the remote console.` : "No paired master yet. Choose “Pair…” on a master above (or use Connect by address) first."}>
+          {targetName ? `Connect to ${targetName}` : "Connect to a master"} <span aria-hidden="true">→</span>
+        </button>
+      )}
     </div>
   );
 }

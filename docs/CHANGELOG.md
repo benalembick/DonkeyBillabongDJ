@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.76 — 2026-12-26
+
+- **Fix (mode switching in the installed app):** switching to or from Desktop Remote never reloaded the window, so a computer set to Desktop Remote kept showing and playing the local app. The app blocked all page navigation (to stop dropped files replacing the window) and that included reloading itself; a reload of the same page is now allowed.
+- **One "Choose your DJ mode" screen.** The start-up dialog and the Desktop Remote connect screen share one design: full mode cards, "Remember my choice and skip this screen next time", and a big continue button (Start, Start hosting, Connect to <master>). Choosing Desktop Remote shows the master list in the same dialog and only reloads when you press Connect. After you switch mode yourself the question is not asked again.
+- **Masters list:** paired masters always appear with a Connect button, even when automatic discovery finds nothing; "Connect by address" opens when the list is empty.
+- **Tooltips** on every button in the distributed settings and connect screens.
+- **Settings → Remote & network redesigned:** an Overview of cards and separate pages for Operating mode, Mobile remote, Desktop remote, Devices, Remote audio and Network & diagnostics, with a breadcrumb and a side sub-menu. Nothing was removed; "Enable Remote Access" is now "Enable Mobile remote".
+
 ## 0.1.73 — 2026-12-25
 
 - **Desktop Remote: lighting and Virtual Stage.** Read-only lighting status, patch and live DMX mirror; the Virtual Stage is rendered locally on the remote and venues sync both ways with conflict copies. No arming, blackout, DMX or patch control exists remotely.

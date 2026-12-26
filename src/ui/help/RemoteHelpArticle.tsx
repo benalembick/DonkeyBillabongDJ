@@ -5,7 +5,7 @@ export function RemoteHelpArticle() {
     <h2>Getting started</h2>
     <ol>
       <li>Connect the DJ computer and the phone to the <b>same Wi-Fi</b> (or the computer by Ethernet to the same router). No internet is needed.</li>
-      <li>Open <b>Tools → Settings → Remote Access</b> and tick <b>Enable Remote Access</b>. It is off by default.</li>
+      <li>Open <b>Settings → Remote & network → Mobile remote</b> and tick <b>Enable Mobile remote (Remote Access)</b>. It is off by default.</li>
       <li>Press <b>Pair a new device…</b>. A QR code and a 6-digit PIN appear.</li>
       <li>Scan the QR code with the phone camera and open the link (Safari on iPhone / iPad, Chrome on Android). Type the PIN. The PIN works once and expires in two minutes.</li>
       <li>Done. Use the bottom bar: <b>Decks</b>, <b>Library</b>, <b>Mixer</b>, <b>Auto DJ</b>, <b>More</b>.</li>
@@ -24,11 +24,11 @@ export function RemoteHelpArticle() {
     <p>Decks on the phone show waveforms from this computer's own analysis: an overview (tap or drag to jump) and a scrolling view with beat lines, cues and loops. A playing deck is protected by <b>Seek lock</b>, and decks Auto DJ is using cannot be seeked remotely. <b>View: Listening</b> is an estimate of what the phone's own audio is playing.</p>
     <p>On the phone, <b>Library → Collections</b> shows your playlists, folders, crates, smart crates, saved searches and blends as they are on this computer. Smart crates and saved searches are worked out from their rules when opened and nothing is copied. You can search, filter, sort the view (the collection itself never changes), load a track onto a deck that is not playing, and add one or many tracks to the Auto DJ queue after a preview. Blends, journeys, prepared sets and events are view only, and phones cannot create, edit or delete collections. Read Only devices cannot browse. “Recently played” is not available because play history is not recorded yet.</p>
     <h2>Diagnostics and troubleshooting</h2>
-    <p>Open <b>Settings → Remote Access → Diagnostics</b> on the computer, or <b>More → Diagnostics</b> on the phone, to see control and audio health separately and to export a report (no tokens, PINs, file paths or audio). If the phone says “No reply from the DJ computer”, the music keeps playing and the phone reconnects by itself. If audio stops, tap <b>Resume audio</b>. <b>Keep Screen Awake</b> needs HTTPS and does not work on the plain HTTP connection; use the phone's auto-lock setting instead.</p>
+    <p>Open <b>Settings → Remote & network → Network & diagnostics</b> on the computer, or <b>More → Diagnostics</b> on the phone, to see control and audio health separately and to export a report (no tokens, PINs, file paths or audio). If the phone says “No reply from the DJ computer”, the music keeps playing and the phone reconnects by itself. If audio stops, tap <b>Resume audio</b>. <b>Keep Screen Awake</b> needs HTTPS and does not work on the plain HTTP connection; use the phone's auto-lock setting instead.</p>
     <h2>Listening on the phone (Remote audio)</h2>
     <p>The phone can also <b>play the music</b>: the app sends the live mix to the phone as a compressed stream (Opus over WebRTC). It is the engine's own output, so every fader, EQ, effect and stem change is heard. Nothing is sent until you turn it on, and no music files leave the computer.</p>
     <ol>
-      <li><b>Settings → Remote Access → Remote Audio Output</b>: tick <b>Enable remote audio streaming</b>.</li>
+      <li><b>Settings → Remote & network → Remote audio</b>: tick <b>Enable remote audio streaming</b>.</li>
       <li>Under <b>Trusted devices</b>, set each phone's <b>Audio</b> to <i>master only</i> or <i>all sources</i>. This is separate from its control permission: a Read Only phone can be allowed to listen, and a Full DJ phone cannot listen until you allow it.</li>
       <li>On the phone open the <b>Audio</b> tab and tap <b>Start listening</b> (Safari needs that tap before it will play sound). Pick the source: <b>Master mix</b>, <b>Headphone / CUE mix</b>, or a single deck. “Master only” devices see just the master mix.</li>
     </ol>

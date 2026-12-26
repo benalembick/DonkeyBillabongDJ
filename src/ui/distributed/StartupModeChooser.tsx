@@ -1,8 +1,12 @@
-/** Optional "choose a mode" dialog at startup (Settings → Distributed DJ → "Show the mode choice every time the app starts"). Off by default. */
+/** Optional "choose your DJ mode" dialog at startup (Settings → Remote & network → "Remember my choice and skip this screen next time"). Shown by default until ticked.
+ *  Choosing Desktop Remote shows the master list in this same dialog; only pressing Connect reloads the window into the remote console. */
 import { useEffect, useState } from "react";
 import { useApp } from "../context";
 import type { DistStatusDto } from "../../distributed/bridge";
 import type { OperatingMode } from "../../distributed/mode";
+import { MODES, ModeCards, RemoteConnectSection } from "./DistributedSettings";
+import "./dist-ui.css";
+import { consumeSkipChooser, reloadForMode } from "./modeReload";
 
 let answered = false; // once per app launch
 
@@ -10,16 +14,43 @@ export function StartupModeChooser() {
   const { platform } = useApp();
   const bridge = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
   const [st, setSt] = useState<DistStatusDto | null>(null);
-  useEffect(() => { if (bridge && !answered) void bridge.status().then(setSt).catch(() => undefined); }, [bridge]);
+  const [sel, setSel] = useState<OperatingMode>("standalone");
+  const [applied, setApplied] = useState<OperatingMode>("standalone"); // the mode the main process is in right now
+  const [home, setHome] = useState<OperatingMode>("standalone");       // the mode to fall back to if Desktop Remote is un-picked
+  const [remember, setRemember] = useState(false);
+  useEffect(() => {
+    if (consumeSkipChooser()) answered = true; // the person just chose a mode in-app: do not ask again
+    if (bridge && !answered) void bridge.status().then((s) => { setSt(s); setSel(s.settings.mode); setApplied(s.settings.mode); setHome(s.settings.mode === "remote" ? "standalone" : s.settings.mode); }).catch(() => undefined);
+  }, [bridge]);
   if (!bridge || !st || answered || !st.settings.askAtStartup) return null;
-  const choose = (mode: OperatingMode) => { answered = true; setSt(null); if (mode !== st.settings.mode) void bridge.setMode(mode).then(() => { /* the window is built for one mode at boot: entering or leaving Desktop Remote needs a reload */ if (mode === "remote" || st.settings.mode === "remote") window.location.reload(); }); };
+
+  // Only Desktop Remote is applied while the dialog is open (it needs network discovery to list masters). Master/Standalone wait for the button.
+  const pick = async (m: OperatingMode) => {
+    setSel(m);
+    if (m === "remote" && applied !== "remote") { await bridge.setMode("remote"); setApplied("remote"); }
+    else if (m !== "remote" && applied === "remote") { await bridge.setMode(home); setApplied(home); }
+  };
+  const finish = async (reload: boolean) => {
+    answered = true;
+    setSt(null);
+    if (remember) await bridge.configure({ askAtStartup: false });
+    if (reload) reloadForMode();
+  };
+  const go = async () => {
+    if (sel !== applied) await bridge.setMode(sel);
+    await finish(false);
+  };
+  const start = MODES.find((m) => m.id === sel)?.start ?? "Start";
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Choose how to start" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "grid", placeItems: "center", zIndex: 9999 }}>
-      <div className="remote-block" style={{ background: "var(--panel, #1b1d22)", padding: 20, borderRadius: 10, maxWidth: 460 }}>
-        <h3>How do you want to use this computer?</h3>
-        <p className="hint">Currently: <b>{st.settings.mode}</b>. You can change this any time in Settings → Distributed DJ. Nothing is playing yet, so switching is safe.</p>
-        <div className="remote-row"><button onClick={() => choose("standalone")}>Standalone</button><button onClick={() => choose("master")}>Master (host a session)</button><button onClick={() => choose("remote")}>Desktop Remote</button></div>
-        <p className="hint"><button onClick={() => choose(st.settings.mode)}>Keep “{st.settings.mode}”</button></p>
+    <div className="dx dx-startup" role="dialog" aria-modal="true" aria-label="Choose your DJ mode">
+      <div className="dx-startup-panel">
+        <h2>Choose your DJ mode</h2>
+        <p className="sub">How would you like to use DonkeyBillabongDJ today? You can change this any time in Settings → Remote &amp; network.</p>
+        <ModeCards value={sel} onPick={(m) => void pick(m)} />
+        <label className="dx-check" title="Next time the app starts it opens straight into the mode you choose now. You can turn the question back on in Settings → Remote & network."><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember my choice and skip this screen next time</label>
+        {sel === "remote"
+          ? <RemoteConnectSection continueButton onConnected={() => void finish(true)} />
+          : <button className="dx-startup-go dx-primary" onClick={() => void go()} title={`Continue in ${MODES.find((m) => m.id === sel)?.label} mode`}>{start} <span aria-hidden="true">→</span></button>}
       </div>
     </div>
   );
