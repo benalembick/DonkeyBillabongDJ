@@ -231,3 +231,60 @@
 .vml-grid.list { grid-template-columns: 1fr; } .vml-grid.list li { flex-direction: row; align-items: center; gap: 8px; } .vml-grid.list li img, .vml-grid.list li .ph { width: 48px; height: 28px; object-fit: cover; }
 .vml-grid li .pick { position: absolute; top: 2px; left: 2px; z-index: 1; } .vml-grid.list li .pick { position: static; }
 .vml-viewbar button.on { background: #3b82f6; color: #fff; } .vml-bulk { background: #1c2a44; padding: 4px; border-radius: 4px; }
+
+/* ── Creative Studio canvas editor ── */
+.cs-editor { position: absolute; inset: 0; display: flex; flex-direction: column; background: #14141b; z-index: 3; }
+.cs-tools { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding: 3px 6px; background: #1d1d28; border-bottom: 1px solid #2c2c3c; font-size: 11px; }
+.cs-tools button { background: #2a2a3a; color: #e8e8f4; border: 1px solid #3a3a52; border-radius: 4px; padding: 1px 6px; font-size: 11px; cursor: pointer; min-width: 22px; }
+.cs-tools button.on { background: #33507a; border-color: #4cc9ff; }
+.cs-tools button:disabled { opacity: .4; cursor: default; }
+.cs-tools i { width: 1px; height: 14px; background: #3a3a52; margin: 0 3px; }
+.cs-tools input[type=number] { width: 52px; background: #14141b; color: #e8e8f4; border: 1px solid #3a3a52; border-radius: 3px; font-size: 11px; }
+.cs-zoom { min-width: 34px; text-align: center; color: #aab; }
+.cs-sel { margin-left: auto; color: #99a; }
+.cs-wrap { position: relative; flex: 1 1 0; min-height: 0; outline: none; overflow: hidden; }
+.cs-cv, .cs-svg { position: absolute; inset: 0; }
+.cs-svg { touch-action: none; user-select: none; }
+.cs-menu { position: absolute; z-index: 5; margin: 0; padding: 4px; list-style: none; background: #23233a; border: 1px solid #44445e; border-radius: 6px; min-width: 170px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.cs-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #eef; padding: 3px 8px; font-size: 12px; cursor: pointer; border-radius: 3px; }
+.cs-menu button:hover:not(:disabled) { background: #3a4a78; }
+.cs-menu button:disabled { color: #777; cursor: default; }
+.cs-menu .sep { height: 1px; background: #3a3a52; margin: 3px 0; }
+
+/* ── Creative Studio animation dock ── */
+.cs-dock { background: #181822; border: 1px solid #2c2c3c; border-radius: 6px; font-size: 12px; color: #dde; }
+.cs-dock.empty, .cs-dock-start { padding: 10px; color: #99a; }
+.cs-dock-tabs { display: flex; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid #2c2c3c; align-items: center; }
+.cs-dock-tabs button { background: none; border: 0; color: #aab; padding: 4px 10px; cursor: pointer; border-bottom: 2px solid transparent; }
+.cs-dock-tabs button.on { color: #fff; border-bottom-color: #4cc9ff; }
+.cs-dock-name { margin-left: auto; color: #889; font-size: 11px; }
+.cs-keys, .cs-presets { padding: 6px; display: flex; flex-direction: column; gap: 6px; outline: none; }
+.cs-krow { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.cs-krow button, .cs-keyed button, .cs-presets li button, .cs-dock-start button { background: #2a2a3a; color: #e8e8f4; border: 1px solid #3a3a52; border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer; }
+.cs-krow button:disabled, .cs-keyed button:disabled, .cs-presets button:disabled { opacity: .4; cursor: default; }
+.cs-krow button.rec.on { background: #7a1f33; border-color: #ff4f6a; color: #fff; }
+.cs-f { display: inline-flex; flex-direction: column; font-size: 10px; color: #99a; gap: 1px; }
+.cs-f input, .cs-f select, .cs-krow > input[type=text], .cs-krow > input:not([type]) { background: #14141b; color: #e8e8f4; border: 1px solid #3a3a52; border-radius: 3px; font-size: 11px; padding: 1px 3px; max-width: 108px; }
+.cs-presets .cs-krow > input { max-width: 190px; }
+.cs-time { font-variant-numeric: tabular-nums; color: #cfe; }
+.cs-tl { display: flex; overflow-x: hidden; border: 1px solid #2c2c3c; border-radius: 4px; background: #14141b; }
+.cs-labels { flex: none; background: #1d1d28; border-right: 1px solid #2c2c3c; }
+.cs-lab { display: flex; align-items: center; gap: 3px; padding: 0 4px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.cs-lab button { background: none; border: 0; color: #aab; cursor: pointer; padding: 0; }
+.cs-labels select { width: 100%; font-size: 10px; background: #14141b; color: #cde; border: 0; }
+.cs-keyed { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; padding: 4px; border: 1px solid #2c2c3c; border-radius: 4px; background: #1b1b27; }
+.cs-hint { color: #889; font-size: 11px; margin: 0; }
+.cs-presets ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.cs-presets li { display: flex; gap: 5px; align-items: center; padding: 2px 4px; border-radius: 3px; }
+.cs-presets li:hover { background: #22222f; }
+.cs-presets li .nm { min-width: 150px; font-weight: 600; } .cs-presets li small { color: #889; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-presets h4 { margin: 6px 0 2px; font-size: 11px; color: #9ac; text-transform: uppercase; letter-spacing: .06em; }
+.cs-presets .star { background: none !important; border: 0 !important; color: #ffd04a !important; padding: 0 2px; }
+
+.cs-vscrub { display: flex; flex-direction: column; gap: 4px; }
+.cs-vbar { position: relative; height: 18px; background: #14141b; border: 1px solid #3a3a52; border-radius: 4px; cursor: pointer; touch-action: none; }
+.cs-vbar i { position: absolute; top: 0; bottom: 0; }
+.cs-vbar .reg { background: rgba(76,201,255,.18); } .cs-vbar .mk { width: 2px; background: #ffd04a; } .cs-vbar .mk.out { background: #ff7ad9; } .cs-vbar .ph { width: 2px; background: #ff4f6a; }
+.cs-insp { display: flex; flex-direction: column; gap: 4px; }
+.cs-insp textarea { background: #14141b; color: #eef; border: 1px solid #3a3a52; border-radius: 4px; font: inherit; resize: vertical; }
+.cs-svgimp small { margin-left: 4px; color: #9ac; }

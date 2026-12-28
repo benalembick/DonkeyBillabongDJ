@@ -132,6 +132,7 @@ export interface AnimValues { num: Partial<Record<AnimProp, number>>; col: Parti
 
 /** Animation time in the animation's own units, or null when the animation is not running (waiting for its trigger, or finished with hold:"reset"). */
 export function animTime(a: LayerAnim, view: ClockView, anchor: LayerAnchor | undefined): number | null {
+  if (anchor && anchor.idx === 1) return anchor.tIn;         // held (scrubbing / recording): the playhead is pinned to a time
   if (!anchor && a.trigger !== "scene") return 0;           // not triggered yet: sit at the first values
   const at = anchor?.at ?? view.on;
   let t: number;
@@ -173,6 +174,9 @@ export function evalTrack(tr: AnimTrack, t: number): number | string {
   const v = a.v + (b.v - a.v) * e;
   const sp = ANIM_PROPS[tr.prop as AnimProp]; return clamp(v, sp.lo, sp.hi);
 }
+/** Where the playhead is, in the animation's own units (0..dur). */
+export function playhead(a: LayerAnim, view: ClockView, anchor: LayerAnchor | undefined): number { const raw = animTime(a, view, anchor); if (raw === null) return a.dur; return cycleTime(a, raw) ?? a.dur; }
+export const unitsToMs = (a: Pick<LayerAnim, "units">, t: number, bpm: number): number => (a.units === "ms" ? t : (t * 60000) / (bpm > 0 ? bpm : 120));
 export function evalAnim(a: LayerAnim, view: ClockView, anchor: LayerAnchor | undefined): AnimValues | null {
   if (!a.tracks.length) return null;
   const raw = animTime(a, view, anchor); if (raw === null) return null;

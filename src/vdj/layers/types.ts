@@ -19,7 +19,7 @@ export const MAX_VISUALISER_LAYERS = 4;       // copies of the one rendered visu
 export const MAX_VIDEO_LAYERS = 4;           // live video decoders; more are kept but drawn as their poster frame (see compositor)
 export const MAX_COMPOSITION_BYTES = 60 * 1024;
 export const MAX_NAME_LEN = 60;
-export const MAX_TEXT_LEN = 120;
+export const MAX_TEXT_LEN = 240;
 
 export const LAYER_KINDS = ["visualiser", "solid", "gradient", "image", "video", "slideshow", "text", "shape", "effect", "group"] as const;
 export type LayerKind = (typeof LAYER_KINDS)[number];
@@ -235,7 +235,7 @@ function readLayer(x: unknown, depth: number, budget: { n: number }): Layer | nu
     fx: sanitiseFx(x.fx),
     reactive: Array.isArray(x.reactive) ? x.reactive.slice(0, 6).map(readMapping).filter((m): m is ReactiveMapping => !!m) : [],
   };
-  const anim = sanitiseAnim(x.anim); if (anim && anim.tracks.length) base.anim = anim;
+  const anim = sanitiseAnim(x.anim); if (anim) base.anim = anim;
   if (kind === "image" || kind === "video" || kind === "slideshow") { const ch = sanitiseChroma(x.chroma); if (ch && ch.on) base.chroma = ch; }
   const crop = (c: unknown) => { const o = isObj(c) ? c : {}; const l = num(o.l, 0, 0, 0.9), r = num(o.r, 0, 0, 0.9), tp = num(o.t, 0, 0, 0.9), b = num(o.b, 0, 0, 0.9); return { l, r: Math.min(r, 0.95 - l), t: tp, b: Math.min(b, 0.95 - tp) }; };
   const asset = (a: unknown) => (typeof a === "string" && ID_RE.test(a) ? a : null);

@@ -26,6 +26,11 @@ import { VisualClock, type ClockView } from "./visualClock";
 import { slideAtTime } from "./slideshow";
 import { quantisePos, type LayerAnim } from "./animation";
 import type { Meta } from "./textTemplate";
+import { TITLE_TEMPLATES } from "./textTemplate";
+import { svgToPoints } from "./shapes";
+import { PresetLibrary, applyFxPreset } from "./presets";
+import { readProp, writeProp, changedProps } from "./animBind";
+import { playhead, propsFor, upsertKey, unitsToMs, emptyAnim, type TrackProp } from "./animation";
 import { walk, effectivelyLocked } from "./types";
 import { aspectOf, layerBox, alignDeltas, distributeDeltas, moveBy, type AlignMode } from "./geometry";
 
@@ -134,6 +139,7 @@ export class LayerStudio {
   // ── editing (program) ──────────────────────────────────────────────────────────────────────────────────────────────
   /** Apply a new program document. `record` pushes undo; the audience gets it on the next publish. */
   private commit(next: Composition, record = true, tMs = 0, kind: TransitionKind = "fade"): void {
+    if (this.recordId && !this.gesture) next = this.autoKey(this.comp, next);
     if (next === this.comp) return;
     if (record) { this.undo.push(JSON.stringify(this.comp)); if (this.undo.length > MAX_UNDO) this.undo.shift(); this.redo = []; }
     this.syncAnchors(this.comp, next);
@@ -226,7 +232,8 @@ export class LayerStudio {
   beginGesture(): void { if (this.gesture) return; this.gesture = { before: JSON.stringify(this.comp) }; }
   /** Apply an in-gesture change: the local preview updates at once; save and audience publish are throttled (~30 Hz). */
   liveEdit(fn: (c: Composition) => Composition): void {
-    const next = fn(this.comp); if (next === this.comp) return;
+    let next = fn(this.comp); if (next === this.comp) return;
+    if (this.recordId) next = this.autoKey(this.comp, next);
     this.comp = next; this.docRev++; this.preview?.set(next, 0); this.liveDirty = true; this.emit(false);
     if (!this.liveTimer) this.liveTimer = setTimeout(() => { this.liveTimer = null; if (this.liveDirty) { this.liveDirty = false; this.publish(0); } }, 33);
   }
@@ -516,6 +523,64 @@ export class LayerStudio {
     const b = this.beatSource?.(); if (!b || !(b.bpm > 0)) { if (this.clock.tempo.bpm !== 0) this.clock.setTempo(0); return; }
     const cur = this.clock.tempo; if (Math.abs(cur.bpm - b.bpm) < 0.05 && cur.bpm > 0) return;
     this.clock.setTempo(b.bpm, this.clock.pos() - b.beatMs);
+  }
+  // ── animation editing (Creative Studio WP5/6) ──────────────────────────────────────────────────────────────────────────
+  readonly presets = new PresetLibrary();
+  /** Layer being recorded (auto-keyframe): property edits become keyframes at the held playhead instead of changing the static value. */
+  recordId: string | null = null;
+  setAnim(id: string, anim: LayerAnim | null, record = true): void { this.update(id, (l) => { const n = { ...l } as Layer; if (anim) n.anim = anim; else delete n.anim; return n; }, record); if (anim) this.clock.anchor(`${id}#a`, { at: this.clock.pos() }); }
+  /** A layer may carry an animation with no tracks yet (so the editor has something to add keys to); it renders as static. */
+  startAnim(id: string): void { const l = findLayer(this.comp, id); if (l && !l.anim) this.setAnim(id, emptyAnim()); }
+  animPlayhead(id: string): number { const l = findLayer(this.comp, id); if (!l?.anim) return 0; return playhead(l.anim, this.clock.view(), this.clock.anchorOf(`${id}#a`)); }
+  /** Pin the playhead of a layer's animation at time t (animation units). The pin is part of the shared transport, so the audience shows the same frame. */
+  scrubAnim(id: string, t: number): void { const l = findLayer(this.comp, id); if (!l?.anim) return; this.clock.anchor(`${id}#a`, { at: this.clock.pos(), idx: 1, tIn: Math.max(0, Math.min(l.anim.dur, t)) }); this.publishClock(); this.emit(false); }
+  /** Release a pinned playhead and let the animation run on from that time. */
+  playAnimFrom(id: string, t?: number): void { const l = findLayer(this.comp, id); if (!l?.anim) return; const cur = t ?? this.animPlayhead(id); const ms = unitsToMs(l.anim, cur, this.clock.tempo.bpm || l.anim.fallbackBpm); this.clock.anchor(`${id}#a`, { at: this.clock.pos() - ms / Math.max(0.1, l.anim.speed), idx: 0, tIn: 0 }); this.publishClock(); this.emit(false); }
+  setRecording(on: boolean): void {
+    const id = this.selected; const l = id ? findLayer(this.comp, id) : null;
+    if (!on || !l) { if (this.recordId) { const rid = this.recordId; this.recordId = null; this.playAnimFrom(rid); } this.emit(); return; }
+    if (!l.anim) this.startAnim(l.id);
+    this.recordId = l.id; this.scrubAnim(l.id, this.animPlayhead(l.id)); this.say("Recording: changes to this layer become keyframes at the playhead. Switch Record off to edit static values again.");
+  }
+  /** Turn property changes on the recorded layer into keyframes (and keep the static values as they were). */
+  private autoKey(prev: Composition, next: Composition): Composition {
+    const id = this.recordId; if (!id) return next; const a = findLayer(prev, id), b = findLayer(next, id); if (!a || !b || !b.anim) return next;
+    const props = propsFor(b.kind).filter((p) => p !== "hue" && p !== "reveal"); const ch = changedProps(a, b, props); if (!ch.length) return next;
+    let anim = b.anim; const t = this.animPlayhead(id); let layer: Layer = b;
+    for (const c of ch) { anim = upsertKey(anim, c.prop as TrackProp, c.value === undefined ? { t, v: 0, ease: "linear" } : typeof c.value === "string" ? { t, v: 0, c: c.value, ease: "linear" } : { t, v: c.value, ease: "linear" }); const old = readProp(a, c.prop); if (old !== undefined) layer = writeProp(layer, c.prop, old); }
+    return updateLayer(next, id, { ...layer, anim } as Layer);
+  }
+  applyAnimPreset(layerIds: string[], presetId: string): string {
+    let n = 0, dropped = 0; let c = this.comp;
+    for (const id of layerIds) { const l = findLayer(c, id); if (!l || effectivelyLocked(c, id)) continue; const r = this.presets.resolveAnim(presetId, l); if (!r || !r.anim.tracks.length) { dropped++; continue; } c = updateLayer(c, id, { ...l, anim: r.anim } as Layer); n++; }
+    if (n) { this.commit(c); for (const id of layerIds) this.triggerAnim(id); }
+    const m = n ? `Animation applied to ${n} layer(s)${dropped ? ` (${dropped} not compatible)` : ""}.` : "That animation doesn’t fit the selected layer."; this.say(m); return m;
+  }
+  applyFxPresetTo(layerIds: string[], presetId: string): string {
+    const p = this.presets.allFx().find((x) => x.id === presetId); if (!p) return "Preset not found."; let c = this.comp, n = 0, why = "";
+    for (const id of layerIds) { const l = findLayer(c, id); if (!l || effectivelyLocked(c, id)) continue; const r = applyFxPreset(l, p); if (!r.ok) { why = r.reason ?? ""; continue; } c = updateLayer(c, id, r.layer); n++; }
+    if (n) this.commit(c); const m = n ? `Effect “${p.name}” applied to ${n} layer(s).` : why || "Nothing to apply the effect to."; this.say(m); return m;
+  }
+  // ── video scrubbing, titles, SVG ───────────────────────────────────────────────────────────────────────────────────────
+  videoState(id: string): { currentSec: number | null; durationSec: number | null } {
+    const l = findLayer(this.comp, id); const m = this.preview?.media;
+    if (!l || l.kind !== "video") return { currentSec: null, durationSec: null };
+    const t = m?.videoTimeMs(id); const d = m?.videoDurationMs(id);
+    return { currentSec: t === null || t === undefined ? null : t / 1000, durationSec: d === null || d === undefined ? null : d / 1000 };
+  }
+  /** Seek a video layer to an absolute time (seconds) on the shared transport: preview and audience show the same frame. */
+  videoSeek(id: string, absSec: number): void {
+    const l = findLayer(this.comp, id); if (!l || l.kind !== "video") return;
+    this.clock.anchor(id, { at: this.clock.pos(), idx: 0, tIn: Math.max(0, (absSec - l.inPoint) * 1000 / Math.max(0.25, l.speed) * l.speed) });
+    this.publishClock(); this.emit(false);
+  }
+  addTitle(templateId: string): string | null {
+    const t = TITLE_TEMPLATES.find((x) => x.id === templateId); if (!t) return null;
+    return this.addLayer("text", { name: t.name, text: t.text, ...(t.layer as Record<string, unknown>) });
+  }
+  importSvgShape(svg: string, name: string): string {
+    const r = svgToPoints(svg); if (!r.ok) { this.say(r.error); return r.error; }
+    this.addLayer("shape", { name: (name || "SVG shape").slice(0, 40), shape: "path", pts: r.pts, fill: "#ffffff", w: 0.3, h: 0.3 }); return `Imported ${r.pts.length} points as an editable shape.`;
   }
   /** The clock view the preview is drawing with (tests and the Show timeline read this). */
   clockView(): ClockView { return this.clock.view(); }

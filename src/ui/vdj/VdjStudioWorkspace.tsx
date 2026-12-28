@@ -6,6 +6,8 @@
 import type { ReactNode } from "react";
 import { LayerComposer } from "./LayerComposer";
 import { PerformancePanel } from "./PerformancePanel";
+import { StageEditor } from "./StageEditor";
+import { AnimationDock } from "./AnimationDock";
 import { AudienceOutputTab, AudienceQuickBar } from "./AudienceOutputPanel";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../context";
@@ -283,6 +285,7 @@ export function VdjStudioWorkspace() {
           <div className={`vdj-stage${fullscreen ? " is-fs" : ""}`} ref={stageRef}>
             <canvas ref={canvasRef} width={960} height={540} className="vdj-canvas" aria-label={st.camera ? "Live visual preview. Drag to orbit the camera, Shift-drag to pan, scroll to zoom; arrow keys, plus and minus when focused; 0 returns to the automatic camera." : "Live visual preview"} tabIndex={st.camera ? 0 : undefined} style={st.camera ? { touchAction: "none", cursor: "grab" } : undefined} />
             <canvas ref={compRef} className="vdj-composite" style={{ display: "none" }} aria-label="Layered composition preview" data-testid="vml-preview" />
+            {tab === "layers" && !fullscreen && !enlarged && <StageEditor studio={app.layerStudio} />}
             {st.camera && <div className="vdj-camstatus" role="status">Camera: {st.camera.label}{st.camera.override && <button onClick={() => studio.cameraResume()} title="Return to the automatic camera path (smooth). Keyboard: 0 with the preview focused.">Return to automatic</button>}</div>}
             {(st.blackout || st.lifecycle !== "running") && (
               <div className="vdj-overlay" role="status">
@@ -300,6 +303,7 @@ export function VdjStudioWorkspace() {
             )}
           </div>
           <AudienceQuickBar out={studio.output} />
+          {tab === "layers" && <AnimationDock studio={app.layerStudio} />}
           <div className="vdj-status" aria-live="polite">
             <span><b>{st.presetName ?? "—"}</b> · {st.variationName ?? "—"} · {st.paletteName}</span>
             <span>{SOURCE_LABELS[st.audio.source]}{st.audio.status === "simulated" ? " (SIMULATED)" : ""}</span>
