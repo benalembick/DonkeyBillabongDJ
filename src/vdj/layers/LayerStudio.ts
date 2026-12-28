@@ -22,7 +22,7 @@ import {
   MAX_PINS, type AspectId, type Composition, type Layer, type LayerKind, type PinControl, type Placement,
 } from "./types";
 import type { GuardStatus } from "./guard";
-import { VisualClock, type ClockView } from "./visualClock";
+import { VisualClock, type ClockView, type LayerAnchor as LayerAnchorT } from "./visualClock";
 import { slideAtTime } from "./slideshow";
 import { quantisePos, type LayerAnim } from "./animation";
 import type { Meta } from "./textTemplate";
@@ -446,11 +446,11 @@ export class LayerStudio {
     try { out.sendComposition(this.docRev, JSON.stringify(this.comp), tMs, tr); this.publishClock(); } catch { /* the audience keeps its previous picture */ }
   }
   /** Send the program transport state (cheap; repeated every 100 ms so late or reconnecting windows resynchronise within a tick). */
-  publishClock(): void { const out = this.studio.output; if (!out) return; try { this.updateTempo(); out.sendClock(this.clock.state()); } catch { /* next tick */ } }
+  publishClock(): void { try { this.updateTempo(); } catch { /* next tick */ } const out = this.studio.output; if (!out) return; try { out.sendClock(this.clock.state()); } catch { /* next tick */ } }
   private ensureTimers(): void {
     if (this.resend) return;
     this.resend = setInterval(() => { if (this.studio.output?.hasPeerPort()) this.publish(0); }, 3000);
-    this.clockTimer = setInterval(() => { if (this.studio.output?.hasPeerPort()) this.publishClock(); }, 100);
+    this.clockTimer = setInterval(() => { if (this.studio.output?.hasPeerPort()) this.publishClock(); else try { this.updateTempo(); } catch { /* next tick */ } }, 100);
   }
 
   // ── frame hook ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -519,10 +519,34 @@ export class LayerStudio {
     restart: () => { this.clock.restart(); this.clock.play(); this.clock.activate(); this.publishClock(); this.emit(); },
   };
   /** Beat clock: tempo and a beat boundary from the DJ engine's existing beat information (never a second detector). Changes are applied only at beat boundaries so animation timing never jumps. */
+  /** Tempo source for beat-unit animations: the master deck's grid (default), a manual BPM, or free-running (each animation's own fallback BPM). Never touches the DJ audio. */
+  tempoMode: "master" | "manual" | "free" = "master"; manualBpm = 120;
+  setTempoSource(mode: "master" | "manual" | "free", bpm?: number): void {
+    this.tempoMode = mode; if (bpm !== undefined && Number.isFinite(bpm)) this.manualBpm = Math.max(30, Math.min(300, bpm));
+    this.retempo(0); this.publishClock(); this.emit(false);
+  }
+  /** What the beat clock is actually following right now (for the UI): falls back honestly when the master deck has no usable grid. */
+  tempoStatus(): { source: "master" | "manual" | "free" | "fallback"; bpm: number } {
+    if (this.tempoMode === "manual") return { source: "manual", bpm: this.manualBpm };
+    if (this.tempoMode === "master" && this.clock.tempo.bpm > 0) return { source: "master", bpm: this.clock.tempo.bpm };
+    return { source: this.tempoMode === "master" ? "fallback" : "free", bpm: 0 };
+  }
   private updateTempo(): void {
-    const b = this.beatSource?.(); if (!b || !(b.bpm > 0)) { if (this.clock.tempo.bpm !== 0) this.clock.setTempo(0); return; }
+    if (this.tempoMode === "free") { if (this.clock.tempo.bpm !== 0) this.retempo(0); return; }
+    if (this.tempoMode === "manual") { if (Math.abs(this.clock.tempo.bpm - this.manualBpm) > 0.01) this.retempo(this.manualBpm, this.clock.pos()); return; }
+    const b = this.beatSource?.(); if (!b || !(b.bpm > 0)) { if (this.clock.tempo.bpm !== 0) this.retempo(0); return; }
     const cur = this.clock.tempo; if (Math.abs(cur.bpm - b.bpm) < 0.05 && cur.bpm > 0) return;
-    this.clock.setTempo(b.bpm, this.clock.pos() - b.beatMs);
+    this.retempo(b.bpm, this.clock.pos() - b.beatMs);
+  }
+  /** Change tempo WITHOUT making beat-unit animations jump: each running animation's anchor is moved so its beat-time is unchanged. */
+  private retempo(bpm: number, beatZero?: number): void {
+    const v = this.clock.view(); const oldBpm = v.bpm; const moves: [string, LayerAnchorT, number][] = [];
+    for (const [key, a] of Object.entries(v.anchors)) {
+      if (!key.endsWith("#a") || a.idx === 1) continue; const l = findLayer(this.comp, key.slice(0, -2)); const an = l?.anim; if (!an || an.units !== "beats") continue;
+      const o = oldBpm > 0 ? oldBpm : an.fallbackBpm, n = bpm > 0 ? bpm : an.fallbackBpm; if (o === n) continue;
+      moves.push([key, a, v.pos - ((v.pos - a.at) * o) / n]);
+    }
+    this.clock.setTempo(bpm, beatZero); for (const [key, a, at] of moves) this.clock.anchor(key, { ...a, at });
   }
   // ── animation editing (Creative Studio WP5/6) ──────────────────────────────────────────────────────────────────────────
   readonly presets = new PresetLibrary();

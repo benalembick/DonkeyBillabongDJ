@@ -11,6 +11,19 @@ let easeClip: { ease: EaseId; bez?: number[] } | null = null;
 let keyClip: { prop: TrackProp; dt: number; key: Keyframe }[] = [];
 const RULE_H = 18, ROW_H = 22, LABEL_W = 108;
 
+function TempoSource({ studio }: { studio: LayerStudio }) {
+  const ts = studio.tempoStatus();
+  return (
+    <span className="cs-tempo" title="Where beat-unit animations take their tempo from. This only reads the DJ deck's existing beat grid — it never changes the audio.">
+      Tempo <select aria-label="Tempo source" data-testid="cs-tempo-mode" value={studio.tempoMode} onChange={(e) => studio.setTempoSource(e.target.value as "master" | "manual" | "free")}>
+        <option value="master">Master deck</option><option value="manual">Manual BPM</option><option value="free">Free-running</option>
+      </select>
+      {studio.tempoMode === "manual" && <input aria-label="Manual BPM" type="number" min={30} max={300} step={1} value={studio.manualBpm} onChange={(e) => studio.setTempoSource("manual", +e.target.value)} style={{ width: 56 }} />}
+      <em data-testid="cs-tempo-status">{ts.source === "master" ? `following master ${ts.bpm.toFixed(1)} BPM` : ts.source === "manual" ? `manual ${ts.bpm} BPM` : ts.source === "fallback" ? "no usable beat grid — using each animation's fallback BPM" : "free-running"}</em>
+    </span>
+  );
+}
+
 export function AnimationDock({ studio }: { studio: LayerStudio }) {
   const st = useSyncExternalStore(studio.subscribe, studio.getState);
   const lib = useSyncExternalStore(studio.presets.subscribe, studio.presets.getVersion);
@@ -27,6 +40,7 @@ export function AnimationDock({ studio }: { studio: LayerStudio }) {
       <nav className="cs-dock-tabs" role="tablist">
         {(["keys", "presets", "effects"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)} data-testid={`cs-dock-${t}`}>{t === "keys" ? "Animation" : t === "presets" ? "Animation presets" : "Effect presets"}</button>)}
         <span className="cs-dock-name">{layer.name}</span>
+        <TempoSource studio={studio} />
       </nav>
       {tab === "keys" && (a ? <Keys studio={studio} layer={layer} anim={a} /> : <div className="cs-dock-start"><p>This layer is static. Animation is optional and never changes existing scenes.</p><button onClick={() => studio.startAnim(layer.id)} data-testid="cs-anim-start">Add animation</button></div>)}
       {tab === "presets" && <AnimPresets studio={studio} layer={layer} />}

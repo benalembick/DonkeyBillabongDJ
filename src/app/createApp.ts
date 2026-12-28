@@ -538,6 +538,8 @@ export function createApp(): App {
     });
   }
   const layerStudio = new LayerStudio(vdjStudio);
+  // WP8: beat-unit animations follow the master deck's existing beat grid (read-only; never a second detector, never touches audio).
+  layerStudio.beatSource = () => { let tm = scheduler.masterTiming(); if (!tm) { for (let d = 0; d < 4 && !tm; d++) { const t = scheduler.deckTiming(d); if (t?.playing && t.reliable) tm = t; } } /* no master chosen: the first playing deck with a trustworthy grid */ return tm && tm.playing && tm.reliable && tm.bpm > 0 ? { bpm: tm.bpm, beatMs: (tm.phase * 60000) / tm.bpm } : null; };
   const eventVisuals = new EventVisuals({ prepareScene: (id) => layerStudio.prepare(id), preparePlaylist: (id) => layerStudio.preparePlaylist(id), takePrepared: () => layerStudio.take(), sceneExists: (id) => layerStudio.hasScene(id), playlistExists: (id) => layerStudio.hasPlaylist(id) }, () => eventPlans.all().map((p) => ({ id: p.id, eventName: p.eventName, version: p.version, status: p.status, stages: p.stages.map((s) => ({ stageId: s.stageId, name: s.name, order: s.order })) })));
   const intelligentLighting = new IntelligentLighting({
     lx: lightingPerformance,
