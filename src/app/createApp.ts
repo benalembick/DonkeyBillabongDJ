@@ -65,6 +65,8 @@ import { deckTiming as gridTiming } from "../core/engine/timing";
 import { sanitiseTrackLighting } from "../lighting/intelligence/config";
 import type { TrackLightingMeta } from "../lighting/intelligence/types";
 import { readSpectrum } from "../lighting/audioInputs";
+import { SharedAnalysis } from "../audio/analysis/SharedAnalysis";
+import { VisualAudioAdapter } from "../vdj/audio/VisualAudioAdapter";
 import { faderToGain } from "../core/engine/mixerMath";
 import { TransitionService } from "../transitions/TransitionService";
 import { TrainingService } from "../training/TrainingService";
@@ -100,6 +102,10 @@ import { LiveLooper } from "../production/looper/LiveLooper";
 import { TeachLoopService } from "../teachloop/TeachLoopService";
 import { HeadphonePreview } from "../audio/HeadphonePreview";
 import { browserSpotifySessionStore, RecordingSourceAdapter, SpotifyPlaybackAdapter, SpotifySessionCoordinator } from "../acquire/SpotifySessionCoordinator";
+import { VdjStudio } from "../vdj/studio/VdjStudio";
+import type { OutputBridge } from "../vdj/output/outputController";
+import type { PortLike } from "../vdj/engine/transport";
+import { VDJ_SETTINGS_KEY } from "../vdj/settings/settings";
 import { SetStore } from "../setstudio/SetStore";
 import { LibraryIntelligence } from "../setstudio/LibraryIntelligence";
 import { SetStudioService } from "../setstudio/SetStudioService";
@@ -137,6 +143,12 @@ import { findPrepared, migratePreset, migrateTransition, type PreparedTransition
 declare const __APP_VERSION__: string;
 
 export interface App {
+  /** Shared on-demand audio analysis registry (VDJ Studio V1.1). */
+  sharedAnalysis: SharedAnalysis;
+  /** VDJ Studio audio input adapter; inert until start(). */
+  vdjAudio: VisualAudioAdapter;
+  /** VDJ Studio operator controller. Inert until the Live Visuals workspace is opened (no renderer, engine, frame loop or analysis lease before then). */
+  vdjStudio: VdjStudio;
   bus: CommandBus;
   log: EventLog;
   audio: WebAudioEngine;
@@ -470,6 +482,52 @@ export function createApp(): App {
     const ref = engine.getState().decks[deck]?.track?.ref;
     return ref ? preparation.forRef(ref) : undefined;
   };
+  // Shared, on-demand analysis (VDJ Studio V1.1): one consumer registry and one read per tap, so Lighting and VDJ never duplicate FFT reads.
+  // Inert until a consumer exists. Reads only (AnalyserNode copies on this thread); nothing is added to the audio thread.
+  const sharedAnalysis = new SharedAnalysis({
+    read: (tap) => {
+      const an = audio.getAnalysisTap(tap);
+      return an ? readSpectrum(an) : null;
+    },
+    now: () => performance.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  });
+  const gridKeyOf = (d: { beatGrid: { bpm: number; firstBeat: number; phraseAnchor?: number | null } | null }) => (d.beatGrid ? `${d.beatGrid.bpm}:${d.beatGrid.firstBeat}:${d.beatGrid.phraseAnchor ?? ""}` : null);
+  const vdjAudio = new VisualAudioAdapter(sharedAnalysis, {
+    now: () => performance.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+    masterTiming: () => scheduler.masterTiming(),
+    deckTiming: (deck) => scheduler.deckTiming(deck),
+    decks: () => engine.getState().decks.map((d) => ({ status: d.status, playing: d.playing, gridKey: gridKeyOf(d), trackRef: d.track?.ref ?? null })),
+    masterDeck: () => engine.getState().masterDeck,
+    trackEnergy: (deck) => analysis.get(deck)?.energy ?? null,
+  });
+  const vdjStudio = new VdjStudio({
+    audio: vdjAudio,
+    audioHealth: () => {
+      try {
+        const p = audio.getPerformance();
+        return { underrunEvents: p.playbackStats?.underrunEvents ?? null, underrunDurationMs: p.playbackStats?.underrunDurationMs ?? null, clockStalls: p.clockStalls, clockStallMs: p.clockStallMs, renderLoad: p.renderCapacity };
+      } catch { return null; }
+    },
+    store: { get: () => { try { return localStorage.getItem(VDJ_SETTINGS_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(VDJ_SETTINGS_KEY, v); return true; } catch { return false; } } },
+    createRenderer: async (canvas) => new (await import("../vdj/engine/ThreeRenderer")).ThreeRenderer(canvas),
+    now: () => performance.now(),
+    raf: (cb) => requestAnimationFrame(cb),
+    caf: (h) => cancelAnimationFrame(h),
+    log: (level, message) => log[level]("vdj", message),
+    outputBridge: (platform.kind === "desktop" ? window.dbdjDesktop?.audience : undefined) as OutputBridge | undefined,
+  });
+  // S01: the main process hands the audience renderer's MessagePort to this page; accept it only for the session this page opened.
+  if (platform.kind === "desktop" && vdjStudio.output) {
+    window.addEventListener("message", (ev: MessageEvent) => {
+      const d = ev.data as { kind?: string; session?: string } | null;
+      if (ev.source !== window || !d || d.kind !== "dbdj-audience-port" || typeof d.session !== "string" || !ev.ports[0]) return;
+      vdjStudio.output?.attachPort(ev.ports[0] as unknown as PortLike, d.session);
+    });
+  }
   const intelligentLighting = new IntelligentLighting({
     lx: lightingPerformance,
     host: lighting,
@@ -499,6 +557,8 @@ export function createApp(): App {
           micAskedAt = performance.now();
           lighting.claimMic(MIC_CLAIM, true);
         }
+        // Master and deck taps go through the shared analysis so a second consumer (VDJ Studio) shares the read.
+        if (tap === "master" || typeof tap === "number") return sharedAnalysis.read("lighting", tap);
         const an = tap === "mic" ? lighting.mic.analyser : audio.getAnalysisTap(tap);
         return an ? readSpectrum(an) : null;
       },
@@ -1260,6 +1320,9 @@ export function createApp(): App {
     lighting,
     lightingPerformance,
     intelligentLighting,
+    sharedAnalysis,
+    vdjAudio,
+    vdjStudio,
     showStudio,
     djLighting,
     resetLighting,

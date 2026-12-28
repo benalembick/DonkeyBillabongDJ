@@ -30,6 +30,7 @@ import { LiveBrowserHelpArticle } from "./LiveBrowserHelpArticle";
 import { AdvancedSearchHelpArticle } from "./AdvancedSearchHelpArticle";
 import { AiSetStudioHelpArticle } from "./AiSetStudioHelpArticle";
 import { AutoDjHelpArticle } from "./AutoDjHelpArticle";
+import { VdjGettingStartedHelpArticle, VdjMusicalResponseHelpArticle, VdjAudienceOutputHelpArticle } from "./VdjStudioGuides";
 import "./help.css";
 
 export { openHelp };
@@ -44,6 +45,7 @@ export const HELP_CATEGORIES = [
   { id: "learn", title: "Learn", icon: "◉" },
   { id: "sources", title: "Audio Sources", icon: "↓" },
   { id: "lighting", title: "Lighting", icon: "☀" },
+  { id: "vdj", title: "VDJ Studio", icon: "◈" },
 ] as const;
 export type HelpCategoryId = (typeof HELP_CATEGORIES)[number]["id"];
 
@@ -253,6 +255,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     icon: "✺",
     Component: LaunchpadLightingHelpArticle,
   },
+  { id: "vdj-start", category: "vdj", title: "Getting started with VDJ Studio", summary: "Open it, restore visuals, pick a look, quality and safety, and read the status line.", icon: "◈", badge: "New", Component: VdjGettingStartedHelpArticle },
+  { id: "vdj-response", category: "vdj", title: "Musical response and sensitivity", summary: "Automatic sensitivity, response styles, quiet music versus silence, and older saved presets.", icon: "♫", Component: VdjMusicalResponseHelpArticle },
+  { id: "vdj-audience", category: "vdj", title: "Audience output: TV or projector", summary: "Connect, choose and identify a display, fit and quality, blackout and Restore, and what to do if it disconnects.", icon: "▭", badge: "New", Component: VdjAudienceOutputHelpArticle },
 ];
 
 const OPEN_KEY = "dbdj.ui.helpOpenCategories";

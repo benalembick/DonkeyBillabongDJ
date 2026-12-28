@@ -1,7 +1,25 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 /** The only privileged surface exposed to the renderer. Mirrors `DesktopBridge` in src/platform. */
+// S01 audience output: the MessagePort for the audience renderer arrives here and is handed to the page (contextBridge cannot pass ports).
+ipcRenderer.on("dbdj-audience-port", (e, info: { session?: unknown }) => {
+  window.postMessage({ kind: "dbdj-audience-port", session: typeof info?.session === "string" ? info.session : "" }, "*", e.ports);
+});
+
 contextBridge.exposeInMainWorld("dbdjDesktop", {
+  audience: {
+    displays: () => ipcRenderer.invoke("dbdj:audience:displays"),
+    open: (req: unknown) => ipcRenderer.invoke("dbdj:audience:open", req),
+    close: () => ipcRenderer.invoke("dbdj:audience:close"),
+    setMode: (mode: string) => ipcRenderer.invoke("dbdj:audience:setMode", mode),
+    identify: () => ipcRenderer.invoke("dbdj:audience:identify"),
+    sim: process.env.DBDJ_AUDIENCE_SIM === "1" ? (cmd: unknown) => ipcRenderer.invoke("dbdj:audience:sim", cmd) : undefined,
+    onEvent: (cb: (e: unknown) => void) => {
+      const h = (_e: unknown, p: unknown) => cb(p);
+      ipcRenderer.on("dbdj:audience:event", h);
+      return () => ipcRenderer.removeListener("dbdj:audience:event", h);
+    },
+  },
   platform: process.platform,
   openAudioFiles: (): Promise<string[]> => ipcRenderer.invoke("dbdj:openAudioFiles"),
   openFolder: (): Promise<string | null> => ipcRenderer.invoke("dbdj:openFolder"),

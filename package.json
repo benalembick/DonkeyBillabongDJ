@@ -1,7 +1,7 @@
 {
   "name": "donkey-billabong-dj",
   "productName": "Donkey Billabong DJ",
-  "version": "0.1.78",
+  "version": "0.1.79",
   "private": true,
   "description": "Cross-platform two- and four-deck DJ application with first-class hardware controller support.",
   "author": "Ben Alembick",
@@ -26,6 +26,7 @@
     "test:remote-browsers": "node scripts/remote-e2e/browser-matrix.mjs",
     "test:remote-resilience": "node scripts/remote-e2e/resilience.mjs",
     "test:remote-audio": "node scripts/remote-e2e/audio-regression.mjs",
+    "test:vdj-chromium": "node scripts/vdj-chromium/run.mjs",
     "smoke": "npm run build && cross-env DBDJ_SMOKE_TEST=1 node scripts/run-electron.mjs",
     "test:remote-layouts": "node scripts/remote-e2e/layout-matrix.mjs",
     "test:remote-collections": "node scripts/remote-e2e/collections.mjs",

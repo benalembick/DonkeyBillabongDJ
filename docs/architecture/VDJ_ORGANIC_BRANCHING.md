@@ -1,0 +1,19 @@
+# VDJ organic branching (Electric Organism, CV2B.2)
+
+**What it is.** Electric Organism is a Classic Visualizer whose picture is a recursive branching structure drawn inside the shared feedback chain (`engine/feedbackChain.ts`). It adds a second *source* to the feedback step shader (`ORG_STEP_FRAG` in `presets/feedbackShaders.ts`); everything after the source is shared with Infinite Feedback: over-composite, per-pixel slew limit, presentation low-pass, protection grid, glow, composite, blackout, lifecycle and resource disposal. Selecting the source is one uniform (`uSrc`).
+
+**Branch hierarchy (fold-based tree distance field).** `orgArm` evaluates one tree per pixel in at most 8 iterations. Iteration *k* draws one filament segment (gaussian falloff by distance, thickness tapering by 0.74 per level) and then moves the pixel into the child frame: fold the two children onto one (`abs(y)`), translate to the segment tip, rotate by the branch angle, divide by the length ratio. The parent–child relationship is the nesting of those frames; length, angle, thickness, curvature and growth are parameters per level. Cost is bounded (levels ≤ 8; arms are evaluated for the nearest two axes; one optional second depth layer; up to four ring links). Nothing is rebuilt per frame and there is no geometry to dispose beyond the shared targets. Output is deterministic for a given seed and time.
+
+**Curvature.** Each segment is bent into an arc by a domain warp (`z.y -= bend·z.x²`) before it is measured; children follow the warped frame, so branches curve smoothly instead of zig-zagging. The bend is clamped (≤ 1.1) so extreme settings cannot throw the structure out of frame.
+
+**Growth.** A growth progress (growth amount × slow oscillation at growth speed, plus a small governed beat contribution) sets how many levels are visible (`vd`), with the last level growing in length. It never fabricates audio: with no music it keeps breathing and growing slowly.
+
+**Musical mapping (independent; brightness is separate).** Bass: overall size and trunk length (expansion). Mid-range: curvature amplitude (mildly) and the *writhing phase rate* — a continuous phase accumulated in `PresetRuntime` (`uAud2.y`) so the structure never jumps. Treble: filament thickness (thinner, sharper). Beat: growth pulse. Onset: branch-angle accent (direction change). Brightness response only scales the governed beat × alpha, as in Infinite Feedback. The shared feedback transform reacts 82 % less to audio for this visual (`xf`), because music must move the branches, not smear the picture.
+
+**Energy pulses.** A slow travelling pulse along each branch (< 1 Hz × (0.5 + treble)) gives the "current flowing through the organism" look; it modulates alpha by ≤ 30 % and is not a flash.
+
+**Formations.** The evolution clock (CV2A) modulates branch angle, length ratio, curvature and link amount around 1 (±50 % × evolution amount) and offsets curvature phases, so a seed gives a slowly changing formation. Cross-preset formation management is CV2B.5.
+
+**Variations.** Electric Life (5 arms, flowing, bass breathing), Neural Network (7 arms, thin filaments, ring links, treble detail), Living Plasma (3 arms, thick, strong distortion and colour evolution), Deep Sea Organism (4 long arms, second depth layer, slow, soft), Cosmic Roots (6 arms, 8 levels, fast growth, bass expansion). They differ in structure, not only palette (a unit test checks that the structural parameters are all distinct).
+
+**Limits.** Every arm is a copy of the same tree (no per-branch randomness yet); neighbouring arms are not mirrored, but tendrils beyond the two nearest axes are clipped; ring links are not a graph; camera movement is the shared drift/zoom only (the cinematic camera is CV2B.3). In the source-only measurement mid-range at maximum thins the visible structure (light roughly halves) because strongly bent branches leave the visible region.

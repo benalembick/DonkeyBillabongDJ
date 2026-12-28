@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.79 — 2026-12-28
+
+- **VDJ Studio (live visuals) is included in this release:** 12 visualisers / 54 looks with safety profiles, automatic musical sensitivity, shared cinematic camera, Controls tab tidy-up and a VDJ Studio section in the Help centre.
+- **External audience output:** send the visuals to a television or projector on a second display. It opens only when you press Start, never on your main screen, has its own audience blackout that stays on until you restore it, and shows a measured picture-delay readout.
+- **Manual camera moves** (drag, scroll, keys on the preview) are mirrored on the audience screen.
+- **Defaults:** VDJ Studio opens in the Performance profile with Unassessed range ticked.
+- **Fix:** visuals no longer repeatedly drop to black ("held black to protect audio") when a second screen is connected; the hold now needs five consecutive bad audio checks.
+- **Heads-up:** the stricter safety re-assessment locks eight looks (all of Magnetic Universe among them) until they are reworked.
+
 ## 0.1.78 — 2026-12-26
 
 - **Settings shortcut:** Ctrl+, (Windows/Linux) or Cmd+, (macOS) opens Settings from anywhere.

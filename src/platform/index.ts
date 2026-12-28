@@ -72,6 +72,17 @@ export interface PackageBridge {
 /** Shape exposed by electron/preload.ts as window.dbdjDesktop. */
 export interface DesktopBridge {
   platform: string;
+  /** S01 audience output (display list, one audience window, hot-plug events). The picture itself travels over a MessagePort, not this bridge. */
+  audience?: {
+    displays(): Promise<{ displays: Array<{ id: number; label?: string; bounds: { x: number; y: number; width: number; height: number }; scaleFactor: number; rotation?: number; internal?: boolean; displayFrequency?: number }>; primaryId: number | null }>;
+    open(req: { displayId: number; mode: "fullscreen" | "windowed"; session: string }): Promise<{ ok: true } | { ok: false; error: string }>;
+    close(): Promise<void>;
+    setMode(mode: "fullscreen" | "windowed"): Promise<boolean>;
+    identify(): Promise<void>;
+    /** Present only when the app was started with DBDJ_AUDIENCE_SIM=1 (production verification). */
+    sim?(cmd: unknown): Promise<unknown>;
+    onEvent(cb: (e: unknown) => void): () => void;
+  };
   openAudioFiles(): Promise<string[]>;
   openFolder(): Promise<string | null>;
   scanFolder(dir: string): Promise<ScannedFile[]>;
