@@ -281,7 +281,9 @@ export class OutputController {
   }
   /** Offer the operator engine's latest render state (latest-wins; nothing is queued). */
   /** VML: forward the layer composition to the audience window (no-op while no window is connected). */
-  sendComposition(rev: number, json: string, transitionMs = 0): void { if (this.sender && (this.status === "active" || this.status === "blackout")) this.sender.sendComposition(rev, json, transitionMs); }
+  sendComposition(rev: number, json: string, transitionMs = 0, tr?: { kind: string; ms: number; at: number }): void { if (this.sender && (this.status === "active" || this.status === "blackout")) this.sender.sendComposition(rev, json, transitionMs, tr); }
+  /** Creative Studio: shared visual transport state for the audience window (no-op while no window is connected). */
+  sendClock(state: unknown): void { if (this.sender && (this.status === "active" || this.status === "blackout")) this.sender.sendClock(state); }
   /** True once the audience window's port is attached (the layer system uses it to (re)send the current composition). */
   hasPeerPort(): boolean { return !!this.sender; }
   offer(state: RenderState): void {

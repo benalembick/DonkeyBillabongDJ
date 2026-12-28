@@ -39,7 +39,9 @@ export interface AudienceOptions {
   /** ms timestamp at which the page started (for the first-frame measurement). */
   startedAt?: number;
   /** VML: a composition document arrived over the link. */
-  onComposition?(rev: number, json: string, transitionMs: number): void;
+  onComposition?(rev: number, json: string, transitionMs: number, tr?: { kind: string; ms: number; at: number }): void;
+  /** Creative Studio: shared visual transport update. */
+  onClock?(state: unknown): void;
 }
 
 const BLACK: Draw = { background: [0, 0, 0], fill: 0, items: [], shaderLoops: 0, particleCount: 0 };
@@ -78,7 +80,8 @@ export class AudienceRenderer {
     this.receiver = new StateReceiver(o.port, o.session, {
       onState: (s) => { this.cur = s; },
       onCommand: (env) => this.command(env),
-      onComposition: (rev, json, t) => this.o.onComposition?.(rev, json, t),
+      onComposition: (rev, json, t, tr) => this.o.onComposition?.(rev, json, t, tr),
+      onClock: (s) => this.o.onClock?.(s),
       onFailsafe: () => { this.blackout.failsafe("failsafe"); },
       onReject: (r) => { this.rejected++; this.lastReject = r; },
     }, this.timers, o.failsafeMs ?? AUDIENCE_FAILSAFE_MS);

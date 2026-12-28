@@ -8,6 +8,7 @@ import { AudienceRenderer } from "../vdj/output/audienceRenderer";
 import type { PortLike } from "../vdj/engine/transport";
 import { drawTestPattern } from "../vdj/output/testPatterns";
 import { CompositorHost } from "../vdj/layers/compositorHost";
+import { ClockFollower } from "../vdj/layers/visualClock";
 
 const started = performance.now();
 const pic = document.getElementById("pic") as HTMLCanvasElement;
@@ -15,6 +16,9 @@ const pat = document.getElementById("pat") as HTMLCanvasElement;
 const compCanvas = document.getElementById("comp") as HTMLCanvasElement;
 /** VML: the audience window composes the SAME document the operator preview does (received over the link, validated here). */
 let comp: CompositorHost | null = null;
+/** Creative Studio: follows the operator's shared visual transport (slideshow, video and animation positions are derived from it). */
+const follower = new ClockFollower();
+(window as unknown as { __audienceClock: ClockFollower }).__audienceClock = follower;
 try { comp = new CompositorHost({ canvas: compCanvas }); } catch { comp = null; }
 let audience: AudienceRenderer | null = null;
 let renderer: ThreeRenderer | null = null;
@@ -28,7 +32,8 @@ window.addEventListener("message", async (ev: MessageEvent) => {
     renderer = new ThreeRenderer(pic);
     renderer.init();
     audience = new AudienceRenderer({
-      onComposition: (rev, json, t) => { comp?.setJson(rev, json, t); },
+      onComposition: (rev, json, t, tr) => { comp?.setJson(rev, json, t, tr); },
+      onClock: (s) => { follower.apply(s); },
       renderer, port: port as unknown as PortLike, session: d.session, now: () => performance.now(), startedAt: started,
       viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
       host: {
@@ -36,7 +41,7 @@ window.addEventListener("message", async (ev: MessageEvent) => {
           if (!comp) return;
           if (!comp.active) { compCanvas.style.display = "none"; comp.media.pauseAll(); return; }
           compCanvas.style.display = "block";
-          comp.frame({ visualiser: pic, audio: st.audio, safety: st.safety, blackout: black || st.blackout });
+          comp.frame({ visualiser: pic, audio: st.audio, safety: st.safety, blackout: black || st.blackout, clock: follower.view() });
         },
         layout: (p, t) => {
           const key = `${t.width}x${t.height}`;

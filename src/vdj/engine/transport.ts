@@ -77,10 +77,13 @@ export class StateSender {
   }
 
   /** VML: the layer composition document (idempotent; the sender repeats it periodically so a window that opens late still receives it). */
-  sendComposition(rev: number, json: string, transitionMs = 0): void {
+  sendComposition(rev: number, json: string, transitionMs = 0, tr?: { kind: string; ms: number; at: number }): void {
     if (this.closed) return;
-    this.port.postMessage({ kind: "comp", session: this.session, rev, json, t: transitionMs });
+    // `t` keeps the legacy encoded value (older receivers); `tr` is the explicit typed form (v1) with the owner's free-running start time.
+    this.port.postMessage({ kind: "comp", session: this.session, rev, json, t: transitionMs, ...(tr ? { tr } : {}) });
   }
+  /** Creative Studio: the shared visual transport state (typed, versioned; the receiver validates it). Latest wins; repeated ~10×/s. */
+  sendClock(state: unknown): void { if (this.closed) return; this.port.postMessage({ kind: "vt", v: 1, session: this.session, state }); }
 
   /** Reliable command. Resolves with the ack, or null if the retry budget is exhausted (the caller must treat that as failure). */
   command(cmd: ControlCommand): Promise<AckEnvelope | null> {
@@ -179,7 +182,9 @@ export interface ReceiverHandlers {
   /** Called once per distinct command id, in id order of arrival (duplicates re-ack but are not re-applied). */
   onCommand(env: ControlEnvelope): { ok: boolean; error?: string };
   /** VML: a composition document arrived (already session-checked; the handler validates the content). */
-  onComposition?(rev: number, json: string, transitionMs: number): void;
+  onComposition?(rev: number, json: string, transitionMs: number, tr?: { kind: string; ms: number; at: number }): void;
+  /** Creative Studio: visual transport update (untrusted; validated by the follower). */
+  onClock?(state: unknown): void;
   /** Watchdog expired: black out. */
   onFailsafe(): void;
   onReject?(reason: string): void;
@@ -247,7 +252,15 @@ export class StateReceiver {
       if (typeof c.rev !== "number" || !Number.isInteger(c.rev) || typeof c.json !== "string" || c.json.length > 64 * 1024) return this.reject("bad composition message");
       this.lastSeen = this.timers.now();
       const tm = (c as { t?: unknown }).t;
-      this.h.onComposition?.(c.rev, c.json, typeof tm === "number" && Number.isFinite(tm) ? Math.max(0, Math.min(49999, tm)) : 0);
+      const tr = (c as { tr?: { kind?: unknown; ms?: unknown; at?: unknown } }).tr;
+      const typed = tr && typeof tr.kind === "string" && typeof tr.ms === "number" && Number.isFinite(tr.ms) && typeof tr.at === "number" && Number.isFinite(tr.at) ? { kind: tr.kind.slice(0, 12), ms: Math.max(0, Math.min(5000, tr.ms)), at: tr.at } : undefined;
+      this.h.onComposition?.(c.rev, c.json, typeof tm === "number" && Number.isFinite(tm) ? Math.max(0, Math.min(49999, tm)) : 0, typed);
+    } else if (m.kind === "vt") {
+      const c = d as { session?: unknown; v?: unknown; state?: unknown };
+      if (c.session !== this.session) return this.reject("wrong session");
+      if (c.v !== 1) return this.reject("unsupported clock version");
+      this.lastSeen = this.timers.now();
+      this.h.onClock?.(c.state);
     } else if (m.kind === "hb") {
       const h = d as Heartbeat;
       if (h.session !== this.session) return this.reject("wrong session");

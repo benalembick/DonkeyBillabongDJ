@@ -22,6 +22,11 @@ import {
   MAX_PINS, type AspectId, type Composition, type Layer, type LayerKind, type PinControl, type Placement,
 } from "./types";
 import type { GuardStatus } from "./guard";
+import { VisualClock, type ClockView } from "./visualClock";
+import { slideAtTime } from "./slideshow";
+import { quantisePos, type LayerAnim } from "./animation";
+import type { Meta } from "./textTemplate";
+import { walk } from "./types";
 
 export const WORKING_KEY = "dbdj.vml.working.v1";
 export type { TransitionKind } from "./transitions";
@@ -53,6 +58,13 @@ export interface LayerState {
 const MAX_UNDO = 40;
 export class LayerStudio {
   readonly media = new MediaLibrary();
+  /** Authoritative PROGRAM transport (preview, audience and detached previews all follow it). */
+  readonly clock = new VisualClock();
+  /** The Next preview's own transport: starting, scrubbing or pausing it can never move Program. */
+  readonly nextClock = new VisualClock();
+  /** Provided by the application: current tempo (bpm 0 = none) for beat-based animation; and text-token values. */
+  beatSource: (() => { bpm: number; beatMs: number } | null) | null = null;
+  metaSource: (() => Meta) | null = null;
   readonly preview: CompositorHost | null;
   private nextHost: CompositorHost | null = null;
   private comp: Composition;
@@ -75,6 +87,7 @@ export class LayerStudio {
     this.preview = host;
     this.media.onAssetChanged = (id) => { this.preview?.media.invalidate(id); this.nextHost?.media.invalidate(id); };
     studio.frameHook = (st) => this.onFrame(st);
+    this.clock.play(); this.clock.activate();
   }
 
   // ── state ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -122,8 +135,10 @@ export class LayerStudio {
   private commit(next: Composition, record = true, tMs = 0, kind: TransitionKind = "fade"): void {
     if (next === this.comp) return;
     if (record) { this.undo.push(JSON.stringify(this.comp)); if (this.undo.length > MAX_UNDO) this.undo.shift(); this.redo = []; }
+    this.syncAnchors(this.comp, next);
     this.comp = next; this.docRev++; if (!this.launching) this.progScene = this.nextProgScene; this.nextProgScene = null;
-    this.preview?.set(next, tMs, kind); this.saveWorking(); this.publish(tMs > 0 ? encodeTransition(kind, tMs) : 0); this.message = null; this.emit();
+    const startMono = this.clock.mono();
+    this.preview?.set(next, tMs, kind, startMono); this.saveWorking(); this.publish(tMs > 0 ? encodeTransition(kind, tMs) : 0, tMs > 0 ? { kind, ms: tMs, at: startMono } : undefined); this.message = null; this.emit();
   }
   undoEdit(): void { const j = this.undo.pop(); if (!j) return; this.redo.push(JSON.stringify(this.comp)); const v = validateComposition(JSON.parse(j)); if (v.ok) { this.commit(v.comp, false); } }
   redoEdit(): void { const j = this.redo.pop(); if (!j) return; this.undo.push(JSON.stringify(this.comp)); const v = validateComposition(JSON.parse(j)); if (v.ok) this.commit(v.comp, false); }
@@ -164,7 +179,7 @@ export class LayerStudio {
   setCompName(n: string): void { this.commit({ ...this.comp, name: n.trim().slice(0, 60) || "Composition" }, false); }
   setTransition(p: Partial<{ kind: TransitionKind; ms: number }>): void { this.tr = { kind: p.kind ?? this.tr.kind, ms: Math.max(200, Math.min(3000, p.ms ?? this.tr.ms)) }; this.emit(); }
   /** Replace the program with a fresh composition (templates, "new"). Uses the configured transition when the audience is live. */
-  loadComposition(c: Composition, viaTransition = true): void { this.selected = c.layers[c.layers.length - 1]?.id ?? null; this.commit(c, true, viaTransition && this.tr.kind !== "cut" ? this.tr.ms : 0, this.tr.kind); }
+  loadComposition(c: Composition, viaTransition = true): void { this.clock.activate(); this.selected = c.layers[c.layers.length - 1]?.id ?? null; this.commit(c, true, viaTransition && this.tr.kind !== "cut" ? this.tr.ms : 0, this.tr.kind); }
   newFromTemplate(id: string): void { const t = templateById(id); if (!t) return; const c = t.build(); this.loadComposition(c); this.say(`Template “${t.name}” loaded. Edit anything; save it as a scene to keep it.`); }
   resetToVisualiserOnly(): void { this.loadComposition(emptyComposition("Working composition")); }
 
@@ -338,6 +353,7 @@ export class LayerStudio {
   private nextProgScene: string | null = null;
   private setNext(n: NextScene | null): void {
     this.next = n; if (!n) this.preparedSlot = null;
+    if (n) { this.nextClock.restart(); this.nextClock.play(); }
     if (n) { try { this.nextHost ??= new CompositorHost(); this.nextHost.resize(320, 180); this.nextHost.set(n.comp); } catch { this.nextHost = null; } } else { this.nextHost?.dispose(); this.nextHost = null; }
     this.emit();
   }
@@ -353,13 +369,16 @@ export class LayerStudio {
   templates = TEMPLATES;
 
   // ── audience publishing ────────────────────────────────────────────────────────────────────────────────────────────
-  private publish(tMs = 0): void {
+  private publish(tMs = 0, tr?: { kind: string; ms: number; at: number }): void {
     const out = this.studio.output; if (!out) return;
-    try { out.sendComposition(this.docRev, JSON.stringify(this.comp), tMs); } catch { /* the audience keeps its previous picture */ }
+    try { out.sendComposition(this.docRev, JSON.stringify(this.comp), tMs, tr); this.publishClock(); } catch { /* the audience keeps its previous picture */ }
   }
+  /** Send the program transport state (cheap; repeated every 100 ms so late or reconnecting windows resynchronise within a tick). */
+  publishClock(): void { const out = this.studio.output; if (!out) return; try { this.updateTempo(); out.sendClock(this.clock.state()); } catch { /* next tick */ } }
   private ensureTimers(): void {
     if (this.resend) return;
     this.resend = setInterval(() => { if (this.studio.output?.hasPeerPort()) this.publish(0); }, 3000);
+    this.clockTimer = setInterval(() => { if (this.studio.output?.hasPeerPort()) this.publishClock(); }, 100);
   }
 
   // ── frame hook ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -371,7 +390,7 @@ export class LayerStudio {
     if (host.active && (this.overlay || this.taps.size)) {
       const [aw, ah] = ASPECTS[this.comp.aspect];
       host.resize(960, Math.round((960 * ah) / aw));
-      host.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout });
+      host.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout, clock: this.clock.view(), meta: this.metaSource?.() });
       const c = host.canvas;
       if (this.overlay) {
         const o = this.overlay;
@@ -385,17 +404,61 @@ export class LayerStudio {
     if (this.taps.size) { const final = host.active ? host.canvas : vis; for (const t of [...this.taps]) { try { t(st, final); } catch { /* a tap never affects output */ } } }
     if (this.next && this.nextHost && this.nextCanvas && st.quality && performance.now() - this.lastNextDraw > 66) {
       this.lastNextDraw = performance.now();
-      this.nextHost.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout });
+      this.nextHost.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout, clock: this.nextClock.view(), meta: this.metaSource?.() });
       const c = this.nextHost.canvas, o = this.nextCanvas;
       if (o.width !== c.width) { o.width = c.width; o.height = c.height; }
       o.getContext("2d")?.drawImage(c, 0, 0);
     }
   }
 
+  private clockTimer: ReturnType<typeof setInterval> | null = null;
+  // ── shared visual transport (Creative Studio WP1) ──────────────────────────────────────────────────────────────────
+  /** Keep per-layer timelines (slideshow position, video position, animation start) in step with edits made through ANY path (composer, Perform, Launchpad, show). */
+  private syncAnchors(prev: Composition, next: Composition): void {
+    const pos = this.clock.pos(); const view = this.clock.view(); const before = new Map<string, Layer>(); walk(prev.layers, (l) => before.set(l.id, l));
+    const live = new Set<string>();
+    const animAnchor = (l: Layer) => { if (l.anim) this.clock.anchor(`${l.id}#a`, { at: l.anim.quant !== "off" ? quantisePos(this.clock.tempo, pos, l.anim.quant) : pos }); };
+    walk(next.layers, (l) => {
+      live.add(l.id); if (l.anim) live.add(`${l.id}#a`);
+      const p = before.get(l.id);
+      if (!p) { if (l.kind === "video" || l.kind === "slideshow") this.clock.anchor(l.id, { at: pos }); if (l.anim) animAnchor(l); return; }
+      if (l.kind === "video" && p.kind === "video") {
+        const a = this.clock.anchorOf(l.id); const cur = p.playing ? (a?.tIn ?? 0) + Math.max(0, pos - (a?.at ?? view.on)) * p.speed : (a?.tIn ?? 0);
+        if (l.restart !== p.restart) this.clock.anchor(l.id, { at: pos, idx: 0, tIn: 0 });
+        else if (l.playing !== p.playing || l.speed !== p.speed) this.clock.anchor(l.id, { at: pos, idx: 0, tIn: cur });
+      } else if (l.kind === "slideshow" && p.kind === "slideshow") {
+        const a = this.clock.anchorOf(l.id); const st = slideAtTime(p, a?.idx ?? 0, a?.tIn ?? 0, pos - (a?.at ?? view.on)); const n = l.items.length;
+        if (l.restart !== p.restart) this.clock.anchor(l.id, { at: pos, idx: 0, tIn: 0 });
+        else if (l.skip !== p.skip && n > 0) { const d = l.skip - p.skip; const idx = l.repeat ? (((st.idx + d) % n) + n) % n : Math.max(0, Math.min(n - 1, st.idx + d)); this.clock.anchor(l.id, { at: pos, idx, tIn: 0 }); }
+        else if (l.playing !== p.playing) this.clock.anchor(l.id, { at: pos, idx: st.idx, tIn: st.tIn });
+      }
+      if (l.anim && !p.anim) animAnchor(l);
+    });
+    this.clock.keepOnly(live);
+  }
+  /** Start (or restart) a layer's animation now (or on the next beat/bar when the animation is quantised). */
+  triggerAnim(layerId: string): void { const l = findLayer(this.comp, layerId); if (!l?.anim) return; const pos = this.clock.pos(); this.clock.anchor(`${layerId}#a`, { at: l.anim.quant !== "off" ? quantisePos(this.clock.tempo, pos, l.anim.quant) : pos }); this.publishClock(); }
+  /** Fire every animation whose trigger matches (clip launch, show cue, event stage change…). */
+  triggerAnims(trigger: LayerAnim["trigger"]): number { let n = 0; walk(this.comp.layers, (l) => { if (l.anim && l.anim.trigger === trigger) { this.triggerAnim(l.id); n++; } }); return n; }
+  transport = {
+    play: () => { this.clock.play(); this.publishClock(); this.emit(); }, pause: () => { this.clock.pause(); this.publishClock(); this.emit(); },
+    stop: () => { this.clock.stop(); this.clock.play(); this.clock.activate(); this.publishClock(); this.emit(); },
+    seek: (ms: number) => { this.clock.seek(ms); this.publishClock(); }, setRate: (r: number) => { this.clock.setRate(r); this.publishClock(); this.emit(); },
+    restart: () => { this.clock.restart(); this.clock.play(); this.clock.activate(); this.publishClock(); this.emit(); },
+  };
+  /** Beat clock: tempo and a beat boundary from the DJ engine's existing beat information (never a second detector). Changes are applied only at beat boundaries so animation timing never jumps. */
+  private updateTempo(): void {
+    const b = this.beatSource?.(); if (!b || !(b.bpm > 0)) { if (this.clock.tempo.bpm !== 0) this.clock.setTempo(0); return; }
+    const cur = this.clock.tempo; if (Math.abs(cur.bpm - b.bpm) < 0.05 && cur.bpm > 0) return;
+    this.clock.setTempo(b.bpm, this.clock.pos() - b.beatMs);
+  }
+  /** The clock view the preview is drawing with (tests and the Show timeline read this). */
+  clockView(): ClockView { return this.clock.view(); }
+
   private taps = new Set<(st: RenderState, final: HTMLCanvasElement | null) => void>();
   /** Register a consumer of the final composited picture (called once per rendered frame while registered). Returns the unregister function. */
   addTap(fn: (st: RenderState, final: HTMLCanvasElement | null) => void): () => void { this.taps.add(fn); return () => { this.taps.delete(fn); }; }
 
-  dispose(): void { for (const t of this.oneShots.values()) clearTimeout(t); this.oneShots.clear(); if (this.mTimer) clearTimeout(this.mTimer); this.studio.frameHook = null; if (this.resend) clearInterval(this.resend); this.resend = null; if (this.trail) clearTimeout(this.trail); this.trail = null; this.preview?.dispose(); this.nextHost?.dispose(); }
+  dispose(): void { for (const t of this.oneShots.values()) clearTimeout(t); this.oneShots.clear(); if (this.mTimer) clearTimeout(this.mTimer); this.studio.frameHook = null; if (this.resend) clearInterval(this.resend); this.resend = null; if (this.clockTimer) clearInterval(this.clockTimer); this.clockTimer = null; if (this.trail) clearTimeout(this.trail); this.trail = null; this.preview?.dispose(); this.nextHost?.dispose(); }
 }
 void isLegacyOnly;

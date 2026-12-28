@@ -49,23 +49,28 @@ export class CompositorHost {
   private now: () => number;
 
   /** Replace the document (validated again here: the audience receives it as untrusted JSON). Returns false if it was rejected. */
-  setJson(rev: number, json: string, transitionMs = 0): boolean {
+  setJson(rev: number, json: string, transitionMs = 0, typed?: { kind: string; ms: number; at: number }): boolean {
     let x: unknown; try { x = JSON.parse(json); } catch { return false; }
     const v = validateComposition(x); if (!v.ok) return false;
     if (rev === this.rev) return true;
-    this.rev = rev; const t = decodeTransition(transitionMs); this.set(v.comp, t.ms, t.kind); return true;
+    this.rev = rev;
+    // The explicit typed transition (kind, ms, owner start time) wins over the legacy numeric encoding.
+    const legacy = decodeTransition(transitionMs);
+    const known: readonly string[] = ["cut", "fade", "dissolve", "wipe", "slide", "zoom"];
+    if (typed && known.includes(typed.kind)) this.set(v.comp, typed.ms, typed.kind as TransitionKind, typed.at); else this.set(v.comp, legacy.ms, legacy.kind);
+    return true;
   }
   /** transitionMs > 0: "fade" — dip the current picture to black, swap at the bottom, fade the new one up (never a hard flash between two pictures). */
-  set(c: Composition | null, transitionMs = 0, kind: TransitionKind = "fade"): void {
+  set(c: Composition | null, transitionMs = 0, kind: TransitionKind = "fade", startMono?: number): void {
     if (transitionMs > 0 && kind !== "fade" && kind !== "cut" && this.comp && c && this.active && this.snapshot()) {
       // Dissolve / wipe / slide / zoom: the outgoing picture is a single frozen copy of the output (already safety-dimmed); the new composition runs live under it.
-      this.comp = c; this.pending = null; this.fadeStart = null; this.tr = { kind, start: this.now(), ms: Math.max(200, Math.min(5000, transitionMs)) }; return;
+      this.comp = c; this.pending = null; this.fadeStart = null; this.tr = { kind, start: startMono ?? null, ms: Math.max(200, Math.min(5000, transitionMs)) }; return;
     }
     this.tr = null;
-    if (transitionMs > 0 && this.comp && c && this.active) { this.pending = c; this.fadeMs = Math.max(100, Math.min(5000, transitionMs)); this.fadeStart = this.now(); return; }
+    if (transitionMs > 0 && this.comp && c && this.active) { this.pending = c; this.fadeMs = Math.max(100, Math.min(5000, transitionMs)); this.fadeStart = startMono ?? null; this.fadePending = startMono === undefined; return; }
     this.comp = c; this.pending = null; this.fadeStart = null; this.guard.reset(); this.regional.reset(); if (!c) this.media.pauseAll();
   }
-  private tr: { kind: TransitionKind; start: number; ms: number } | null = null; private snap: HTMLCanvasElement | null = null; private fallbacks = 0;
+  private tr: { kind: TransitionKind; start: number | null; ms: number } | null = null; private fadePending = false; private snap: HTMLCanvasElement | null = null; private fallbacks = 0;
   /** Copy the current output into the single snapshot surface (bounded: one canvas, same size as the output). */
   private snapshot(): boolean {
     try {
@@ -78,6 +83,7 @@ export class CompositorHost {
   /** Lay the frozen outgoing frame over the new picture according to the transition kind. */
   private drawTransition(t: number, w: number, h: number): void {
     const tr = this.tr; if (!tr || !this.snap) return;
+    if (tr.start === null) tr.start = t;          // started locally: begins at this frame
     const e = t - tr.start; if (e >= tr.ms) { this.dropTransition(); return; }
     const p = easedProgress(e, tr.ms), ctx = this.ctx;
     ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.globalAlpha = 1;
@@ -95,6 +101,8 @@ export class CompositorHost {
   private pending: Composition | null = null; private fadeStart: number | null = null; private fadeMs = 0;
   /** 1 = full picture, 0 = black, for the current transition phase. */
   private fadeGain(t: number): number {
+    if (this.fadeStart === null && !this.fadePending) return 1;
+    if (this.fadePending) { this.fadeStart = t; this.fadePending = false; }
     if (this.fadeStart === null) return 1;
     const half = this.fadeMs / 2, e = t - this.fadeStart;
     if (e < half) return 1 - e / half;
@@ -102,7 +110,7 @@ export class CompositorHost {
     if (e < this.fadeMs) return (e - half) / half;
     this.fadeStart = null; return 1;
   }
-  get transitioning(): boolean { return this.fadeStart !== null; }
+  get transitioning(): boolean { return this.fadeStart !== null || this.fadePending; }
   composition(): Composition | null { return this.comp; }
   /** True when the composition needs the compositor (anything beyond the plain single visualiser). */
   get active(): boolean { return !!this.comp && !isLegacyOnly(this.comp); }
@@ -122,6 +130,7 @@ export class CompositorHost {
         ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore();
         this.media.pauseAll(); this.guard.reset(); this.regional.reset(); this.error = null; this.dropTransition(); this.pending = null; this.fadeStart = null; return;
       }
+      const T = a.clock ? a.clock.mono : t0;           // transitions run on the shared free-running clock when there is one
       this.media.begin();
       const vis = a.visualiser as HTMLCanvasElement | null;
       this.lastStats = this.compositor.draw(ctx, w, h, this.comp, {
@@ -131,7 +140,7 @@ export class CompositorHost {
         media: (l, s) => (l.kind === "image" ? this.media.image(l) : this.media.video(l, s)),
       });
       this.media.end();
-      if (this.tr) this.drawTransition(t0, w, h);
+      if (this.tr) this.drawTransition(T, w, h);
       // Final-composite safety evaluation (sampled), then the veil.
       if (t0 - this.lastSample >= SAMPLE_EVERY_MS) {
         this.lastSample = t0;
@@ -141,8 +150,8 @@ export class CompositorHost {
         this.guard.step(px ? meanLuminance(px) : 1, t0, lim);
         this.regional.step(px ?? new Uint8ClampedArray(0), t0, lim);
       }
-      if (this.tr && (Math.min(this.guard.status.gain, this.regional.status.gain) < FALLBACK_GAIN || this.ms > FALLBACK_FRAME_MS)) this.fallBack(t0);
-      const g = Math.min(this.guard.status.gain, this.regional.status.gain) * this.fadeGain(t0) * Math.max(0, Math.min(1, this.comp.master));
+      if (this.tr && (Math.min(this.guard.status.gain, this.regional.status.gain) < FALLBACK_GAIN || this.ms > FALLBACK_FRAME_MS)) this.fallBack(T);
+      const g = Math.min(this.guard.status.gain, this.regional.status.gain) * this.fadeGain(T) * Math.max(0, Math.min(1, this.comp.master));
       if (g < 1) { ctx.save(); ctx.globalAlpha = 1 - g; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore(); }
       this.error = null; this.frames++;
     } catch (e) {
