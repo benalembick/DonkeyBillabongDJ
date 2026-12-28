@@ -1,0 +1,51 @@
+
+//"workbench.colorTheme": "Abyss"
+
+
+{
+  "window.title": "[DJ STUDIO] ${activeEditorShort}${separator}${rootName}",
+  "workbench.colorCustomizations": {
+    "editor.background": "#151118",
+    "editorGutter.background": "#151118",
+    "sideBar.background": "#1B141E",
+    "sideBarSectionHeader.background": "#261A2B",
+    "sideBar.border": "#36223D",
+    "activityBar.background": "#110D14",
+    "activityBar.foreground": "#F59E0B",
+    "activityBar.inactiveForeground": "#7E6885",
+    "activityBarBadge.background": "#EC4899",
+    "activityBarBadge.foreground": "#FFFFFF",
+    "titleBar.activeBackground": "#9A4E08",
+    "titleBar.inactiveBackground": "#4A2504",
+    "titleBar.activeForeground": "#FEF3C7",
+    "titleBar.inactiveForeground": "#D97706",
+    "titleBar.border": "#B45309",
+    "editorGroupHeader.tabsBackground": "#1B141E",
+    "tab.activeBackground": "#261A2B",
+    "tab.inactiveBackground": "#151118",
+    "tab.activeBorderTop": "#F59E0B",
+    "tab.activeForeground": "#FFFFFF",
+    "panel.background": "#130F16",
+    "panel.border": "#36223D",
+    "panelTitle.activeBorder": "#EC4899",
+    "statusBar.background": "#6B1437",
+    "statusBar.foreground": "#FCE7F3",
+    "statusBar.debuggingBackground": "#DC2626",
+    "statusBar.debuggingForeground": "#FFFFFF",
+    "focusBorder": "#F59E0B",
+    "button.background": "#3B1E3D",
+    "button.hoverBackground": "#4F2752",
+    "button.foreground": "#FDE68A",
+    "terminal.background": "#110D14",
+    "terminal.foreground": "#F3E8FF",
+    "terminalCursor.foreground": "#F59E0B",
+    "terminal.ansiBlack": "#1E1624",
+    "terminal.ansiRed": "#F43F5E",
+    "terminal.ansiGreen": "#34D399",
+    "terminal.ansiYellow": "#FBBF24",
+    "terminal.ansiBlue": "#38BDF8",
+    "terminal.ansiMagenta": "#E879F9",
+    "terminal.ansiCyan": "#22D3EE",
+    "terminal.ansiWhite": "#F8FAFC"
+  }
+}
