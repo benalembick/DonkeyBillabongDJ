@@ -1,0 +1,241 @@
+{
+ "results": [
+  {
+   "suite": "bench",
+   "label": null,
+   "width": 1920,
+   "height": 1080,
+   "preset": "factory.magnetic-universe",
+   "visibility": "visible",
+   "focused": true,
+   "cells": [
+    {
+     "frames": 600,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 17,
+     "max": 18.6,
+     "cpuP95": 0.7,
+     "missed": 0,
+     "t0": 1798372035495,
+     "t1": 1798372045512,
+     "host": {
+      "samples": 20,
+      "gpuCpuPct": 0.8,
+      "rendererCpuPct": 0.6,
+      "systemCpuPct": 21.8
+     }
+    }
+   ],
+   "checks": []
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798372032108,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 58.4,
+   "mainMB": 154
+  },
+  {
+   "t": 1798372032621,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 41.5,
+   "mainMB": 154
+  },
+  {
+   "t": 1798372033136,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 46.1,
+   "mainMB": 442
+  },
+  {
+   "t": 1798372033648,
+   "gpuCpu": 1,
+   "rendererCpu": 0,
+   "systemCpu": 31.7,
+   "mainMB": 469
+  },
+  {
+   "t": 1798372034162,
+   "gpuCpu": 1.8,
+   "rendererCpu": 0,
+   "systemCpu": 44.3,
+   "mainMB": 661
+  },
+  {
+   "t": 1798372034674,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.8,
+   "systemCpu": 34.3,
+   "mainMB": 662
+  },
+  {
+   "t": 1798372034769,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798372035188,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.7,
+   "systemCpu": 22,
+   "mainMB": 663
+  },
+  {
+   "t": 1798372035696,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.8,
+   "systemCpu": 25.2,
+   "mainMB": 663
+  },
+  {
+   "t": 1798372036210,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 32.1,
+   "mainMB": 663
+  },
+  {
+   "t": 1798372036723,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 36.5,
+   "mainMB": 663
+  },
+  {
+   "t": 1798372037234,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.6,
+   "mainMB": 664
+  },
+  {
+   "t": 1798372037750,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.7,
+   "systemCpu": 15.9,
+   "mainMB": 663
+  },
+  {
+   "t": 1798372038264,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 19.1,
+   "mainMB": 664
+  },
+  {
+   "t": 1798372038777,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 19.7,
+   "mainMB": 664
+  },
+  {
+   "t": 1798372039289,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 19.4,
+   "mainMB": 664
+  },
+  {
+   "t": 1798372039802,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 21.8,
+   "mainMB": 664
+  },
+  {
+   "t": 1798372040317,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 18.7,
+   "mainMB": 635
+  },
+  {
+   "t": 1798372040832,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 21.3,
+   "mainMB": 635
+  },
+  {
+   "t": 1798372041340,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 19.3,
+   "mainMB": 635
+  },
+  {
+   "t": 1798372041851,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 17.1,
+   "mainMB": 635
+  },
+  {
+   "t": 1798372042359,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 20,
+   "mainMB": 635
+  },
+  {
+   "t": 1798372042874,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.8,
+   "systemCpu": 19.1,
+   "mainMB": 637
+  },
+  {
+   "t": 1798372043383,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.5,
+   "systemCpu": 18.9,
+   "mainMB": 637
+  },
+  {
+   "t": 1798372043895,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.6,
+   "systemCpu": 30.9,
+   "mainMB": 637
+  },
+  {
+   "t": 1798372044407,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.5,
+   "systemCpu": 16.4,
+   "mainMB": 637
+  },
+  {
+   "t": 1798372044915,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.6,
+   "systemCpu": 18.5,
+   "mainMB": 636
+  },
+  {
+   "t": 1798372045429,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.5,
+   "systemCpu": 24.3,
+   "mainMB": 637
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

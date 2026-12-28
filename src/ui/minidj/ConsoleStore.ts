@@ -21,6 +21,8 @@ export interface ConsoleStoreDeps {
   engine: ConsoleEngine;
   deckMode: () => 2 | 4;
   masterGain: (e: EngineState) => number;
+  /** Optional existing post-fader channel peak (audio.getLevels().channels[i]); enables fading-tail detection on stopped decks. */
+  levelOf?: (deck: number) => number | null;
   /** Optional: called when the deck mode (2/4) changes, so the view re-reads it. Returns an unsubscribe. */
   watchDeckMode?: (cb: () => void) => () => void;
   now?: () => number;
@@ -28,6 +30,8 @@ export interface ConsoleStoreDeps {
   clearTimer?: (h: unknown) => void;
 }
 export const MIN_INTERVAL_MS = 100;
+/** While visible and some loaded deck is not playing, re-read at this interval: a seek of a stopped deck, or a fading effect tail, changes no engine state. */
+export const RECHECK_MS = 500;
 
 export class ConsoleStore {
   private view: ConsoleView;
@@ -81,7 +85,7 @@ export class ConsoleStore {
   private schedule(): void {
     if (!this.visible || this.timer !== null) return;
     const wait = Math.max(0, MIN_INTERVAL_MS - (this.now() - this.lastBuild));
-    this.timer = (this.d.setTimer ?? ((f, ms) => setTimeout(f, ms)))(() => { this.timer = null; this.refresh(false); }, wait);
+    this.timer = (this.d.setTimer ?? ((f, ms) => setTimeout(f, ms)))(() => { this.timer = null; if (this.visible) this.refresh(false); }, wait);
   }
 
   private build(): ConsoleView {
@@ -89,7 +93,7 @@ export class ConsoleStore {
     this.builds++;
     return buildConsoleView({
       engine: s, deckMode: this.d.deckMode(), masterGain: this.d.masterGain(s),
-      routingGain: (i) => e.channelRouting(i).outputGain, bpmOf: (i) => e.getBpm(i), posOf: (i) => e.getPosition(i),
+      routingGain: (i) => e.channelRouting(i).outputGain, bpmOf: (i) => e.getBpm(i), posOf: (i) => e.getPosition(i), levelOf: this.d.levelOf,
       rev: this.rev, at: this.now(),
     });
   }
@@ -98,10 +102,22 @@ export class ConsoleStore {
     this.lastBuild = this.now();
     const next = this.build();
     const sig = viewSignature(next);
-    if (!force && sig === this.sig) return;
+    if (!force && sig === this.sig) { this.afterRefresh(); return; }
     if (sig !== this.sig) this.rev++;
     this.sig = sig;
     this.view = { ...next, rev: this.rev };
+    this.afterRefresh();
     for (const l of [...this.listeners]) { try { l(); } catch { /* a UI listener must never break the store */ } }
+  }
+
+  /**
+   * Seeking a stopped deck and a fading effect tail change no engine state, so the view could go stale ("paused" after a seek back to the
+   * start, "tail" after the tail died). While visible and any loaded deck is not playing, re-read twice a second. Playing decks need no
+   * polling: starting, stopping and the end of a track all emit engine events.
+   */
+  private afterRefresh(): void {
+    if (!this.visible || this.timer !== null) return;
+    if (!this.view.decks.some((d) => d.phase === "ready" || d.phase === "paused" || d.phase === "ended" || d.air === "tail")) return;
+    this.timer = (this.d.setTimer ?? ((f, ms) => setTimeout(f, ms)))(() => { this.timer = null; if (this.visible) this.refresh(false); }, RECHECK_MS);
   }
 }

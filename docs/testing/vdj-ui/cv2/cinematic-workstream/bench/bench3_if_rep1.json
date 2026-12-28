@@ -1,0 +1,234 @@
+{
+ "results": [
+  {
+   "suite": "bench",
+   "label": null,
+   "width": 1920,
+   "height": 1080,
+   "preset": "factory.infinite-feedback",
+   "visibility": "visible",
+   "focused": true,
+   "cells": [
+    {
+     "frames": 600,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.9,
+     "p99": 17.1,
+     "max": 17.7,
+     "cpuP95": 1,
+     "missed": 0,
+     "t0": 1798371960379,
+     "t1": 1798371970396,
+     "host": {
+      "samples": 19,
+      "gpuCpuPct": 1,
+      "rendererCpuPct": 0.7,
+      "systemCpuPct": 25.7
+     }
+    }
+   ],
+   "checks": []
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798371957076,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 42.4,
+   "mainMB": 154
+  },
+  {
+   "t": 1798371957583,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 37.8,
+   "mainMB": 154
+  },
+  {
+   "t": 1798371958100,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 64.8,
+   "mainMB": 469
+  },
+  {
+   "t": 1798371958615,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0,
+   "systemCpu": 37.9,
+   "mainMB": 470
+  },
+  {
+   "t": 1798371959126,
+   "gpuCpu": 3.7,
+   "rendererCpu": 0,
+   "systemCpu": 42.7,
+   "mainMB": 744
+  },
+  {
+   "t": 1798371959639,
+   "gpuCpu": 1.4,
+   "rendererCpu": 1.3,
+   "systemCpu": 36.5,
+   "mainMB": 776
+  },
+  {
+   "t": 1798371959700,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798371960154,
+   "gpuCpu": 1.2,
+   "rendererCpu": 1,
+   "systemCpu": 33.4,
+   "mainMB": 776
+  },
+  {
+   "t": 1798371960665,
+   "gpuCpu": 1.1,
+   "rendererCpu": 1.2,
+   "systemCpu": 30.6,
+   "mainMB": 778
+  },
+  {
+   "t": 1798371961178,
+   "gpuCpu": 1.1,
+   "rendererCpu": 0.8,
+   "systemCpu": 29.4,
+   "mainMB": 778
+  },
+  {
+   "t": 1798371961693,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 32,
+   "mainMB": 778
+  },
+  {
+   "t": 1798371962207,
+   "gpuCpu": 1.1,
+   "rendererCpu": 0.8,
+   "systemCpu": 33.7,
+   "mainMB": 778
+  },
+  {
+   "t": 1798371962724,
+   "gpuCpu": 1.1,
+   "rendererCpu": 0.8,
+   "systemCpu": 33.4,
+   "mainMB": 778
+  },
+  {
+   "t": 1798371963239,
+   "gpuCpu": 1.1,
+   "rendererCpu": 0.7,
+   "systemCpu": 35.2,
+   "mainMB": 779
+  },
+  {
+   "t": 1798371963753,
+   "gpuCpu": 1.1,
+   "rendererCpu": 0.8,
+   "systemCpu": 31.9,
+   "mainMB": 779
+  },
+  {
+   "t": 1798371964265,
+   "gpuCpu": 1.1,
+   "rendererCpu": 0.7,
+   "systemCpu": 45,
+   "mainMB": 779
+  },
+  {
+   "t": 1798371964776,
+   "gpuCpu": 1.1,
+   "rendererCpu": 0.7,
+   "systemCpu": 20.6,
+   "mainMB": 779
+  },
+  {
+   "t": 1798371965291,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 21,
+   "mainMB": 779
+  },
+  {
+   "t": 1798371965802,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.6,
+   "mainMB": 779
+  },
+  {
+   "t": 1798371966315,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 27.2,
+   "mainMB": 780
+  },
+  {
+   "t": 1798371966830,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 26.2,
+   "mainMB": 780
+  },
+  {
+   "t": 1798371967342,
+   "gpuCpu": 1,
+   "rendererCpu": 0.6,
+   "systemCpu": 17.5,
+   "mainMB": 780
+  },
+  {
+   "t": 1798371967856,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 15.3,
+   "mainMB": 779
+  },
+  {
+   "t": 1798371968366,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 16.2,
+   "mainMB": 780
+  },
+  {
+   "t": 1798371968876,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.6,
+   "systemCpu": 20,
+   "mainMB": 780
+  },
+  {
+   "t": 1798371969385,
+   "gpuCpu": 1,
+   "rendererCpu": 0.6,
+   "systemCpu": 14.7,
+   "mainMB": 780
+  },
+  {
+   "t": 1798371969897,
+   "gpuCpu": 1,
+   "rendererCpu": 0.6,
+   "systemCpu": 16.4,
+   "mainMB": 780
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

@@ -1,0 +1,9 @@
+﻿
+ RUN  v5.0.2 C:/Users/balembic/Documents/DonkeyBillabongDJ
+
+
+ Test Files  237 passed (237)
+      Tests  3307 passed | 4 skipped (3311)
+   Start at  13:42:32
+   Duration  130.89s (tests 61%, import 26%, transform 12%, worker 1%)
+

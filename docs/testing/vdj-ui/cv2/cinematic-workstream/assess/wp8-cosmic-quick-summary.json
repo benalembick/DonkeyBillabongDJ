@@ -1,0 +1,50 @@
+{
+ "current": {
+  "total": 499,
+  "byStatus": {
+   "passed-implemented-checks": 380,
+   "requires-review": 119
+  },
+  "failed": 0,
+  "reviewBreakdown": {
+   "sustained-flashing|performance|boost-sweep": 100,
+   "sustained-flashing|standard|boost-sweep": 19
+  }
+ },
+ "repeat": {
+  "total": 499,
+  "byStatus": {
+   "passed-implemented-checks": 380,
+   "requires-review": 119
+  },
+  "failed": 0,
+  "reviewBreakdown": {
+   "sustained-flashing|performance|boost-sweep": 100,
+   "sustained-flashing|standard|boost-sweep": 19
+  }
+ },
+ "legacy_treble_orbit_accents_off": {
+  "total": 499,
+  "byStatus": {
+   "passed-implemented-checks": 377,
+   "requires-review": 122
+  },
+  "failed": 0,
+  "reviewBreakdown": {
+   "sustained-flashing|performance|boost-sweep": 103,
+   "sustained-flashing|standard|boost-sweep": 19
+  }
+ },
+ "frame0_flag_NOT_APPLIED_runner_dropped_it": {
+  "total": 499,
+  "byStatus": {
+   "passed-implemented-checks": 380,
+   "requires-review": 119
+  },
+  "failed": 0,
+  "reviewBreakdown": {
+   "sustained-flashing|performance|boost-sweep": 100,
+   "sustained-flashing|standard|boost-sweep": 19
+  }
+ }
+}

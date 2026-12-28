@@ -1,0 +1,251 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "field-line density changes the number of visible field lines (sparse < moderate < dense coverage)",
+     "pass": true,
+     "detail": "{\"sparse\":6803,\"moderate\":10354,\"dense\":18453}"
+    },
+    {
+     "name": "orbital ring count adds recognisable rings (cross-section ring counts rise with the setting)",
+     "pass": true,
+     "detail": "{\"three\":5,\"seven\":8,\"fourteen\":12}"
+    },
+    {
+     "name": "independent ring rotation changes the orbital picture",
+     "pass": true,
+     "detail": "0.143"
+    },
+    {
+     "name": "automatic complexity rises with the music and moves smoothly (no sudden jumps)",
+     "pass": true,
+     "detail": "{\"quiet\":0.323,\"energetic\":0.608,\"maxStep\":0.0992}"
+    },
+    {
+     "name": "travelling energy changes the picture and moves between two moments",
+     "pass": true,
+     "detail": "{\"vsOff\":\"0.097\",\"ab\":\"0.132\"}"
+    },
+    {
+     "name": "more interacting centres change the structure",
+     "pass": true,
+     "detail": "0.225"
+    },
+    {
+     "name": "interaction strength deforms the fields",
+     "pass": true,
+     "detail": "0.097"
+    },
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":1}"
+    }
+   ],
+   "data": {
+    "fieldDensity": {
+     "sparse": 6803,
+     "moderate": 10354,
+     "dense": 18453
+    },
+    "rings": {
+     "three": 5,
+     "seven": 8,
+     "fourteen": 12
+    },
+    "complexity": {
+     "series": [
+      0.995,
+      0.895,
+      0.809,
+      0.733,
+      0.666,
+      0.608,
+      0.557,
+      0.513,
+      0.473,
+      0.439,
+      0.409,
+      0.383,
+      0.36,
+      0.34,
+      0.323,
+      0.308,
+      0.3,
+      0.305,
+      0.321,
+      0.343,
+      0.368,
+      0.396,
+      0.425,
+      0.455,
+      0.487,
+      0.516,
+      0.543,
+      0.567,
+      0.588,
+      0.608
+     ],
+     "maxStepPer20Frames": 0.0992
+    },
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 1
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798400302933,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 75,
+   "mainMB": 156
+  },
+  {
+   "t": 1798400303444,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 35.3,
+   "mainMB": 156
+  },
+  {
+   "t": 1798400303961,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 41.4,
+   "mainMB": 274
+  },
+  {
+   "t": 1798400304464,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 27.5,
+   "mainMB": 484
+  },
+  {
+   "t": 1798400304977,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0,
+   "systemCpu": 32.2,
+   "mainMB": 610
+  },
+  {
+   "t": 1798400305489,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 20,
+   "mainMB": 610
+  },
+  {
+   "t": 1798400305598,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798400306004,
+   "gpuCpu": 3.2,
+   "rendererCpu": 0.8,
+   "systemCpu": 32.7,
+   "mainMB": 768
+  },
+  {
+   "t": 1798400306516,
+   "gpuCpu": 6.7,
+   "rendererCpu": 0.6,
+   "systemCpu": 30.3,
+   "mainMB": 771
+  },
+  {
+   "t": 1798400307024,
+   "gpuCpu": 0.6,
+   "rendererCpu": 1.9,
+   "systemCpu": 19.2,
+   "mainMB": 831
+  },
+  {
+   "t": 1798400307535,
+   "gpuCpu": 0.4,
+   "rendererCpu": 1.4,
+   "systemCpu": 18.9,
+   "mainMB": 838
+  },
+  {
+   "t": 1798400308046,
+   "gpuCpu": 0.3,
+   "rendererCpu": 1.4,
+   "systemCpu": 24,
+   "mainMB": 871
+  },
+  {
+   "t": 1798400308556,
+   "gpuCpu": 0.4,
+   "rendererCpu": 1.8,
+   "systemCpu": 22,
+   "mainMB": 891
+  },
+  {
+   "t": 1798400309067,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.5,
+   "systemCpu": 13,
+   "mainMB": 895
+  },
+  {
+   "t": 1798400309576,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.4,
+   "systemCpu": 17.1,
+   "mainMB": 903
+  },
+  {
+   "t": 1798400310085,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.5,
+   "systemCpu": 13.6,
+   "mainMB": 911
+  },
+  {
+   "t": 1798400310596,
+   "gpuCpu": 0.3,
+   "rendererCpu": 1,
+   "systemCpu": 18.8,
+   "mainMB": 932
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ },
+ "meta": {
+  "appVersion": "0.1.78",
+  "gitHead": "0639b9f",
+  "workingTreeFingerprint": "e03486b1603b",
+  "harnessFingerprint": "120dffb80f37",
+  "args": [
+   "framing",
+   "--part=cr3",
+   "--shots=docs/testing/vdj-ui/cv2/cinematic-workstream/cr",
+   "--thumbs=C:\\Users\\balembic\\AppData\\Local\\Temp/crt",
+   "--out=docs/testing/vdj-ui/cv2/cinematic-workstream/cr/cr3.json"
+  ],
+  "suite": "framing",
+  "nodeVersion": "v24.15.0",
+  "platform": "win32 10.0.26200",
+  "cpus": "Intel(R) Core(TM) Ultra 7 165U",
+  "cpuCount": 14,
+  "totalMemGB": 31.1,
+  "date": "2026-12-27T19:38:31.709Z",
+  "concurrentWorkloadNote": "A run is not isolated from other programs on the machine; see hostSamples (system CPU) in this file and the register for contention."
+ }
+}

@@ -16,13 +16,13 @@ const stores = new WeakMap<object, ConsoleStore>();
 export function consoleStoreFor(app: ReturnType<typeof useApp>): ConsoleStore {
   let s = stores.get(app);
   if (!s) {
-    s = new ConsoleStore({ engine: app.engine, deckMode: () => app.workspace.get().deckMode, watchDeckMode: (cb) => app.workspace.on("change", cb), masterGain: (e) => faderToGain(e.mixer.masterLevel) });
+    s = new ConsoleStore({ engine: app.engine, deckMode: () => app.workspace.get().deckMode, watchDeckMode: (cb) => app.workspace.on("change", cb), masterGain: (e) => faderToGain(e.mixer.masterLevel), levelOf: (i) => app.audio.getLevels().channels[i] ?? null });
     stores.set(app, s);
   }
   return s;
 }
 
-export const PHASE_LABEL: Record<DeckPhase, string> = { empty: "EMPTY", loading: "LOADING", ready: "READY", paused: "PAUSED", playing: "PLAYING", unavailable: "UNAVAILABLE", error: "ERROR" };
+export const PHASE_LABEL: Record<DeckPhase, string> = { empty: "EMPTY", loading: "LOADING", ready: "READY", paused: "PAUSED", cueing: "CUEING", playing: "PLAYING", ended: "ENDED", unavailable: "UNAVAILABLE", error: "ERROR" };
 const PAIR_LABEL: Record<DeckPair, string> = { auto: "Auto", ab: "Deck A/B", cd: "Deck C/D", all: "All decks" };
 
 export function fmtClock(s: number): string {
@@ -50,12 +50,13 @@ function TimeCell({ store, index, durationS }: { store: ConsoleStore; index: num
 export function DeckCard({ deck, store, live, showClock = true }: { deck: ConsoleDeck; store: ConsoleStore | null; live: boolean; showClock?: boolean }) {
   const onAir = deck.onAir === "yes";
   return (
-    <article className={`mdj-deck mdj-${deck.phase}${onAir ? " mdj-onair" : ""}`} style={{ "--mdj-c": `var(--deck-${deck.letter.toLowerCase()}-primary, #4aa3ff)` } as React.CSSProperties} data-testid={`mdj-deck-${deck.letter}`} data-phase={deck.phase} aria-label={`Deck ${deck.letter}: ${PHASE_LABEL[deck.phase]}${onAir ? ", on air" : ""}`}>
+    <article className={`mdj-deck mdj-${deck.phase}${onAir ? " mdj-onair" : ""}`} style={{ "--mdj-c": `var(--deck-${deck.letter.toLowerCase()}-primary, #4aa3ff)` } as React.CSSProperties} data-testid={`mdj-deck-${deck.letter}`} data-phase={deck.phase} aria-label={`Deck ${deck.letter}: ${PHASE_LABEL[deck.phase]}${deck.air === "tail" ? ", effect tail audible" : onAir ? ", on air" : ""}`}>
       <header className="mdj-dhead">
         <strong className="mdj-letter">DECK {deck.letter}</strong>
         <span className="mdj-badges">
           <span className="mdj-badge mdj-state" data-testid={`mdj-state-${deck.letter}`}>{PHASE_LABEL[deck.phase]}</span>
-          {deck.onAir === "yes" && <span className="mdj-badge mdj-air" data-testid={`mdj-air-${deck.letter}`}>ON AIR</span>}
+          {deck.air === "on-air" && <span className="mdj-badge mdj-air" data-testid={`mdj-air-${deck.letter}`}>ON AIR</span>}
+          {deck.air === "tail" && <span className="mdj-badge mdj-air mdj-tail" data-testid={`mdj-air-${deck.letter}`} title="Stopped, but an effect tail is still audible on the master">TAIL</span>}
           {deck.onAir === "unknown" && <span className="mdj-badge mdj-unk" title="The app could not read this deck's routing">ON AIR ?</span>}
           {deck.sync === "yes" && <span className="mdj-badge mdj-sync">SYNC</span>}
           {!live && <span className="mdj-badge mdj-stale">STALE</span>}

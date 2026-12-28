@@ -1,0 +1,395 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "context loss recovery (cosmic-drift)",
+     "pass": true,
+     "detail": "blackAt 1 ms, lost recovering/true, recovered running/true, stillBlack 0.0000, before 0.057 after 0.061"
+    },
+    {
+     "name": "context loss recovery (magnetic-universe)",
+     "pass": true,
+     "detail": "blackAt 2 ms, lost recovering/true, recovered running/true, stillBlack 0.0000, before 0.050 after 0.042"
+    },
+    {
+     "name": "context loss recovery (electric-organism)",
+     "pass": true,
+     "detail": "blackAt 2 ms, lost recovering/true, recovered running/true, stillBlack 0.0000, before 0.090 after 0.123"
+    },
+    {
+     "name": "context loss recovery (infinite-feedback)",
+     "pass": true,
+     "detail": "blackAt 2 ms, lost recovering/true, recovered running/true, stillBlack 0.0000, before 0.221 after 0.241"
+    },
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":1}"
+    }
+   ],
+   "data": {
+    "contextLossCamera": [
+     {
+      "pid": "factory.cosmic-drift",
+      "blackAt": 1.3,
+      "lostState": "recovering",
+      "lostBlack": true,
+      "recState": "running",
+      "recBlack": true,
+      "stillBlack": 0,
+      "before": 0.0569,
+      "after": 0.0611,
+      "stats": {
+       "frames": 106,
+       "dropped": 0,
+       "discontinuities": 1,
+       "contextLosses": 1,
+       "recoveries": 1,
+       "lastDtS": 0.016899999976158143,
+       "renderErrors": 0
+      },
+      "resources": {
+       "geometries": 1,
+       "textures": 9,
+       "programs": 7,
+       "renderTargets": 9
+      }
+     },
+     {
+      "pid": "factory.magnetic-universe",
+      "blackAt": 1.7,
+      "lostState": "recovering",
+      "lostBlack": true,
+      "recState": "running",
+      "recBlack": true,
+      "stillBlack": 0,
+      "before": 0.0499,
+      "after": 0.042,
+      "stats": {
+       "frames": 140,
+       "dropped": 0,
+       "discontinuities": 0,
+       "contextLosses": 1,
+       "recoveries": 1,
+       "lastDtS": 0.016599999904632567,
+       "renderErrors": 0
+      },
+      "resources": {
+       "geometries": 1,
+       "textures": 0,
+       "programs": 1,
+       "renderTargets": 0
+      }
+     },
+     {
+      "pid": "factory.electric-organism",
+      "blackAt": 1.8,
+      "lostState": "recovering",
+      "lostBlack": true,
+      "recState": "running",
+      "recBlack": true,
+      "stillBlack": 0,
+      "before": 0.0897,
+      "after": 0.123,
+      "stats": {
+       "frames": 123,
+       "dropped": 0,
+       "discontinuities": 0,
+       "contextLosses": 1,
+       "recoveries": 1,
+       "lastDtS": 0.016700000047683714,
+       "renderErrors": 0
+      },
+      "resources": {
+       "geometries": 1,
+       "textures": 9,
+       "programs": 7,
+       "renderTargets": 9
+      }
+     },
+     {
+      "pid": "factory.infinite-feedback",
+      "blackAt": 1.5,
+      "lostState": "recovering",
+      "lostBlack": true,
+      "recState": "running",
+      "recBlack": true,
+      "stillBlack": 0,
+      "before": 0.221,
+      "after": 0.241,
+      "stats": {
+       "frames": 136,
+       "dropped": 0,
+       "discontinuities": 0,
+       "contextLosses": 1,
+       "recoveries": 1,
+       "lastDtS": 0.01660000002384186,
+       "renderErrors": 0
+      },
+      "resources": {
+       "geometries": 1,
+       "textures": 9,
+       "programs": 7,
+       "renderTargets": 9
+      }
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 1
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798356986129,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 50.8,
+   "mainMB": 154
+  },
+  {
+   "t": 1798356986644,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 50.5,
+   "mainMB": 154
+  },
+  {
+   "t": 1798356987145,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 55.2,
+   "mainMB": 469
+  },
+  {
+   "t": 1798356987659,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 29.2,
+   "mainMB": 469
+  },
+  {
+   "t": 1798356988161,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0,
+   "systemCpu": 32.3,
+   "mainMB": 595
+  },
+  {
+   "t": 1798356988664,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 23.5,
+   "mainMB": 595
+  },
+  {
+   "t": 1798356988740,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798356989176,
+   "gpuCpu": 4.4,
+   "rendererCpu": 0.6,
+   "systemCpu": 40,
+   "mainMB": 770
+  },
+  {
+   "t": 1798356989677,
+   "gpuCpu": 5,
+   "rendererCpu": 1,
+   "systemCpu": 31.2,
+   "mainMB": 780
+  },
+  {
+   "t": 1798356990188,
+   "gpuCpu": 1,
+   "rendererCpu": 0.4,
+   "systemCpu": 20.8,
+   "mainMB": 795
+  },
+  {
+   "t": 1798356990699,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 15.7,
+   "mainMB": 795
+  },
+  {
+   "t": 1798356991208,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.4,
+   "systemCpu": 21,
+   "mainMB": 795
+  },
+  {
+   "t": 1798356991718,
+   "gpuCpu": 1.3,
+   "rendererCpu": 1,
+   "systemCpu": 15.8,
+   "mainMB": 797
+  },
+  {
+   "t": 1798356992231,
+   "gpuCpu": 1,
+   "rendererCpu": 1,
+   "systemCpu": 15.5,
+   "mainMB": 798
+  },
+  {
+   "t": 1798356992734,
+   "gpuCpu": 1.9,
+   "rendererCpu": 1.2,
+   "systemCpu": 17.5,
+   "mainMB": 812
+  },
+  {
+   "t": 1798356993243,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.7,
+   "systemCpu": 21.3,
+   "mainMB": 812
+  },
+  {
+   "t": 1798356993758,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.9,
+   "mainMB": 813
+  },
+  {
+   "t": 1798356994272,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 20.3,
+   "mainMB": 813
+  },
+  {
+   "t": 1798356994786,
+   "gpuCpu": 0.7,
+   "rendererCpu": 0.5,
+   "systemCpu": 17.3,
+   "mainMB": 813
+  },
+  {
+   "t": 1798356995300,
+   "gpuCpu": 1,
+   "rendererCpu": 1,
+   "systemCpu": 22.1,
+   "mainMB": 823
+  },
+  {
+   "t": 1798356995811,
+   "gpuCpu": 1.5,
+   "rendererCpu": 0.9,
+   "systemCpu": 16.8,
+   "mainMB": 864
+  },
+  {
+   "t": 1798356996324,
+   "gpuCpu": 4.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 20.3,
+   "mainMB": 849
+  },
+  {
+   "t": 1798356996834,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.8,
+   "systemCpu": 20,
+   "mainMB": 852
+  },
+  {
+   "t": 1798356997344,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 18.2,
+   "mainMB": 851
+  },
+  {
+   "t": 1798356997860,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.2,
+   "systemCpu": 17.4,
+   "mainMB": 851
+  },
+  {
+   "t": 1798356998372,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 16.8,
+   "mainMB": 850
+  },
+  {
+   "t": 1798356998881,
+   "gpuCpu": 1,
+   "rendererCpu": 1.1,
+   "systemCpu": 19.6,
+   "mainMB": 851
+  },
+  {
+   "t": 1798356999393,
+   "gpuCpu": 2.8,
+   "rendererCpu": 0.9,
+   "systemCpu": 23.6,
+   "mainMB": 858
+  },
+  {
+   "t": 1798356999906,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 20.2,
+   "mainMB": 858
+  },
+  {
+   "t": 1798357000418,
+   "gpuCpu": 0.7,
+   "rendererCpu": 0.7,
+   "systemCpu": 17.2,
+   "mainMB": 857
+  },
+  {
+   "t": 1798357000930,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17,
+   "mainMB": 857
+  },
+  {
+   "t": 1798357001441,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 17.9,
+   "mainMB": 857
+  },
+  {
+   "t": 1798357001953,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 15.9,
+   "mainMB": 854
+  },
+  {
+   "t": 1798357002464,
+   "gpuCpu": 0.9,
+   "rendererCpu": 0.7,
+   "systemCpu": 14.4,
+   "mainMB": 854
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

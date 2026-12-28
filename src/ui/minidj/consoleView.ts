@@ -3,8 +3,8 @@
  * Rules: use the engine's own values, never invent one. A value the engine cannot provide is "unknown" / null, not a guess.
  */
 import type { DeckState, EngineState } from "../../core/engine/DJEngine";
-import { audibility, isOnAir } from "../../core/engine/audibility";
-import { trackKeyOf, type ConsoleDeck, type ConsoleView, type DeckPhase, type Tri } from "./consoleContract";
+import { audibility, ON_AIR_GAIN } from "../../core/engine/audibility";
+import { trackKeyOf, type AirState, type ConsoleDeck, type ConsoleView, type DeckPhase, type Tri } from "./consoleContract";
 
 export interface ConsoleViewInput {
   engine: EngineState;
@@ -17,6 +17,8 @@ export interface ConsoleViewInput {
   bpmOf: (deck: number) => number | null;
   /** DJEngine.getPosition(deck) in seconds; used only to tell "ready" (at the start/cue) from "paused". */
   posOf: (deck: number) => number | null;
+  /** Existing post-fader channel peak (0..1) from the audio engine's levels; only read for a stopped, routed deck (tail detection). null = unavailable. */
+  levelOf?: (deck: number) => number | null;
   rev: number;
   at: number;
   connection?: ConsoleView["connection"];
@@ -29,15 +31,17 @@ export function scrubPaths(s: string, max = 160): string {
   return t.length > max ? t.slice(0, max - 1) + "…" : t;
 }
 const PAUSED_AFTER_S = 0.25;
+const ENDED_WITHIN_S = 0.1;
 
 function phaseOf(d: DeckState, pos: number | null): DeckPhase {
   if (d.status === "error") return "error";
   if (d.status === "loading") return "loading";
   if (d.status === "empty" || !d.track) return "empty";
   if (d.track.unavailableReason) return "unavailable";
-  if (d.playing) return "playing";
-  // Not playing: "ready" while still at the start or the cue point, "paused" once it has moved away from it.
+  if (d.playing) return d.previewing ? "cueing" : "playing";
+  // Not playing. Ended = parked at the end of the track; ready = at the start or cue point; paused = anywhere else (inferred: the engine has no pause flag).
   if (pos === null) return "ready";
+  if (d.duration > 0 && pos >= d.duration - ENDED_WITHIN_S) return "ended";
   return pos > PAUSED_AFTER_S && Math.abs(pos - (d.cuePoint ?? 0)) > 0.05 ? "paused" : "ready";
 }
 
@@ -47,8 +51,17 @@ export function buildConsoleDeck(d: DeckState, i: number, inp: ConsoleViewInput)
   let pos: number | null = null; try { pos = inp.posOf(i); } catch { pos = null; }
   let gain: number | null = null; try { gain = inp.routingGain(i); } catch { gain = null; }
   let bpm: number | null = null; try { bpm = inp.bpmOf(i); } catch { bpm = null; }
-  let onAir: Tri = "na";
-  if (loaded) onAir = gain === null ? "unknown" : isOnAir(audibility({ playing: d.playing, outputGain: gain, masterGain: inp.masterGain, level: 0 })) ? "yes" : "no";
+  let air: AirState = "na";
+  if (loaded) {
+    if (gain === null) air = "unknown";
+    else {
+      // The channel level only matters for a stopped deck that is routed to the master (is an FX tail still sounding?): read it only then.
+      let level = 0;
+      if (!d.playing && gain * inp.masterGain > ON_AIR_GAIN && inp.levelOf) { try { level = inp.levelOf(i) ?? 0; } catch { level = 0; } if (!Number.isFinite(level)) level = 0; }
+      air = audibility({ playing: d.playing, outputGain: gain, masterGain: inp.masterGain, level });
+    }
+  }
+  const onAir: Tri = !loaded ? "na" : air === "unknown" ? "unknown" : air === "on-air" || air === "tail" ? "yes" : "no";
   const bpmOut = typeof bpm === "number" && Number.isFinite(bpm) && bpm > 0 ? Math.round(bpm * 100) / 100 : null;
   return {
     index: i, letter: LETTERS[i] ?? String(i + 1), phase: phaseOf(d, pos),
@@ -57,7 +70,7 @@ export function buildConsoleDeck(d: DeckState, i: number, inp: ConsoleViewInput)
     bpm: loaded ? bpmOut : null,
     key: t ? t.camelot || t.key || null : null,
     durationS: loaded && Number.isFinite(d.duration) && d.duration > 0 ? Math.round(d.duration * 10) / 10 : null,
-    onAir, sync: loaded ? (d.sync ? "yes" : "no") : "na",
+    onAir, air, sync: loaded ? (d.sync ? "yes" : "no") : "na",
     analysis: !loaded ? "na" : d.beatGrid ? "analysed" : "none",
     loadProgress: d.status === "loading" && typeof d.loadProgress === "number" ? Math.max(0, Math.min(1, d.loadProgress)) : null,
     error: d.status === "error" ? (d.error ? scrubPaths(String(d.error)) : "Load failed") : null,

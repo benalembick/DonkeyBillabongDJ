@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="v" width="480" height="270" style="width:100%"></canvas><script>
+const g = document.getElementById("v").getContext("2d"); let port = null, shown = 0, closed = 0;
+window.addEventListener("message", (e) => { if (e.data === "port") { port = e.ports[0]; port.onmessage = (m) => { const d = m.data; if (d.bmp) { g.drawImage(d.bmp, 0, 0, 480, 270); d.bmp.close(); shown++; port.postMessage({ ack: d.seq, sentAt: d.sentAt }); closed++; } }; port.postMessage({ visible: document.visibilityState === "visible" }); } });
+document.addEventListener("visibilitychange", () => port && port.postMessage({ visible: document.visibilityState === "visible" }));
+</script>

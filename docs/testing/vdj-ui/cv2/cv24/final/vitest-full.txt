@@ -1,0 +1,8 @@
+﻿⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  3 failed | 233 passed (236)
+      Tests  5 failed | 3277 passed | 4 skipped (3286)
+   Start at  05:43:29
+   Duration  222.58s (tests 65%, import 24%, transform 10%, worker 2%)
+

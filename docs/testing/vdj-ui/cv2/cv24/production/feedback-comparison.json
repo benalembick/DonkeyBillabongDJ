@@ -1,0 +1,113 @@
+{
+ "runs": [
+  {
+   "visual": "Liquid Light",
+   "feedback": true,
+   "samples": [
+    "38 fps · p95 142 ms Quality: standard",
+    "27 fps · p95 97 ms Quality: standard",
+    "23 fps · p95 88 ms Quality: standard",
+    "8 fps · p95 182 ms Quality: standard",
+    "12 fps · p95 153 ms Quality: standard",
+    "9 fps · p95 167 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Liquid Light",
+   "feedback": false,
+   "samples": [
+    "19 fps · p95 130 ms Quality: standard",
+    "15 fps · p95 181 ms Quality: standard",
+    "60 fps · p95 19 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Liquid Light",
+   "feedback": true,
+   "samples": [
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "feedback": true,
+   "samples": [
+    "5 fps · p95 283 ms Quality: standard",
+    "5 fps · p95 301 ms Quality: standard",
+    "7 fps · p95 278 ms Quality: standard",
+    "16 fps · p95 127 ms Quality: standard",
+    "16 fps · p95 178 ms Quality: standard",
+    "42 fps · p95 54 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "feedback": false,
+   "samples": [
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "feedback": true,
+   "samples": [
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard",
+    "60 fps · p95 17 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Magnetic Universe",
+   "feedback": false,
+   "samples": [
+    "3 fps · p95 504 ms Quality: standard",
+    "3 fps · p95 340 ms Quality: standard",
+    "2 fps · p95 828 ms Quality: standard",
+    "4 fps · p95 300 ms Quality: standard",
+    "4 fps · p95 262 ms Quality: standard",
+    "3 fps · p95 313 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Magnetic Universe",
+   "feedback": true,
+   "samples": [
+    "47 fps · p95 58 ms Quality: standard",
+    "60 fps · p95 25 ms Quality: standard",
+    "60 fps · p95 25 ms Quality: standard",
+    "60 fps · p95 27 ms Quality: standard",
+    "61 fps · p95 25 ms Quality: standard",
+    "60 fps · p95 26 ms Quality: standard"
+   ]
+  },
+  {
+   "visual": "Magnetic Universe",
+   "feedback": false,
+   "samples": [
+    "60 fps · p95 26 ms Quality: standard",
+    "60 fps · p95 25 ms Quality: standard",
+    "58 fps · p95 30 ms Quality: standard",
+    "60 fps · p95 27 ms Quality: standard",
+    "60 fps · p95 27 ms Quality: standard",
+    "60 fps · p95 27 ms Quality: standard"
+   ]
+  }
+ ],
+ "errors": []
+}

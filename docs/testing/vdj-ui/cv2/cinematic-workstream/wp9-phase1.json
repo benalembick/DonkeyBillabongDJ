@@ -1,0 +1,187 @@
+{
+ "presets": {
+  "Magnetic Universe": {
+   "cameraGroup": true,
+   "note": "Genuine perspective viewpoint on a bounded 3D particle formation: yaw and pitch orbit the attractors (up to about +-90 degrees yaw), pan and dolly move the view, field of view zooms. Fly Through dollies in towards the formation so near particles cross the foreground. The formation itself is analytic and unchanged by the camera.",
+   "modeSelect": true,
+   "framing": true,
+   "formation": false,
+   "indep": false,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "5:5"
+  },
+  "Liquid Light": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "5:5"
+  },
+  "Harmonic Ribbons": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "5:5"
+  },
+  "Infinite Feedback": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Infinite Feedback · Infinite Spiral · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "variationThumbs": "5:5"
+  },
+  "Electric Organism": {
+   "cameraGroup": true,
+   "note": "Layered pseudo-3D viewpoint (NOT a volumetric camera): the organism is a flat branching structure, so the camera pans, rolls, zooms and tilts the plane with perspective foreshortening, and the optional second depth layer moves with parallax. Orbit swings and tilts the plane; Fly Through dives in; there is no true rotation around the structure.",
+   "modeSelect": true,
+   "framing": true,
+   "formation": false,
+   "indep": true,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 59 fps · p95 31 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "variationThumbs": "5:5"
+  },
+  "Cosmic Drift": {
+   "cameraGroup": true,
+   "note": "Genuine perspective camera over world-fixed depth planes: position, yaw, pitch, roll and field of view change the viewpoint (near layers shift more than far layers). Orbit sweeps an arc of up to about +-60 degrees (the world is built from planes facing the travel axis, so a full 360 degree orbit is not supported).",
+   "modeSelect": true,
+   "framing": true,
+   "formation": true,
+   "indep": false,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "variationThumbs": "5:5"
+  },
+  "Spectrum Bars": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Spectrum Bars · Classic · Neon | Master mix | 60 fps · p95 18 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "4:4"
+  },
+  "Circular Spectrum": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Circular Spectrum · Halo · DonkeyBillabong | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "4:4"
+  },
+  "Neon Tunnel": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Neon Tunnel · Hexagonal · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "4:4"
+  },
+  "Particle Galaxy": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Particle Galaxy · Spiral · Sunset | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "4:4"
+  },
+  "Reactive Plasma": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Reactive Plasma · Liquid · Ocean | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "4:4"
+  },
+  "Geometric Pulse": {
+   "cameraGroup": false,
+   "note": null,
+   "modeSelect": false,
+   "framing": false,
+   "formation": false,
+   "indep": false,
+   "status": "Geometric Pulse · Mandala · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "variationThumbs": "4:4"
+  }
+ },
+ "windows": {
+  "1280x720": {
+   "innerW": 1280,
+   "scrollW": 1280,
+   "scrollH": 720,
+   "innerH": 720,
+   "canvas": [
+    808,
+    280
+   ]
+  },
+  "1366x768": {
+   "innerW": 1366,
+   "scrollW": 1366,
+   "scrollH": 768,
+   "innerH": 768,
+   "canvas": [
+    894,
+    364
+   ]
+  },
+  "1920x1080": {
+   "innerW": 1920,
+   "scrollW": 1920,
+   "scrollH": 1080,
+   "innerH": 1080,
+   "canvas": [
+    1448,
+    670
+   ]
+  }
+ },
+ "cosmic": {
+  "options": "[\"Seeded\",\"Ring\",\"Line\",\"Triangle\",\"Twin clusters\",\"Spiral arm\",\"Cross\"]",
+  "morphTime": "5",
+  "afterNext": "6",
+  "nextDisabled": true,
+  "errors": []
+ },
+ "organism": {
+  "note": "Layered pseudo-3D viewpoint (NOT a volumetric camera): the organism is a flat branching structure, so the camera pans, rolls, zooms and tilts the plane with perspective foreshortening, and the optional second depth layer moves with parallax. Orbit swings and tilts the plane; Fly Through dives in; there is no true rotation around the structure."
+ },
+ "load": "ready",
+ "presetNames": [
+  "Magnetic Universe",
+  "Liquid Light",
+  "Harmonic Ribbons",
+  "Infinite Feedback",
+  "Electric Organism",
+  "Cosmic Drift",
+  "Spectrum Bars",
+  "Circular Spectrum",
+  "Neon Tunnel",
+  "Particle Galaxy",
+  "Reactive Plasma",
+  "Geometric Pulse"
+ ],
+ "presetThumbs": "[[\"factory.magnetic-universe-yIiNKnIi.png\",true],[\"factory.liquid-light-CRKI-gA_.png\",true],[\"factory.harmonic-ribbons-DObuN8f5.png\",true],[\"factory.infinite-feedback-C6_mBG6H.png\",true],[\"factory.electric-organism-BjPShWmw.png\",true],[\"factory.cosmic-drift-DQqCiS1t.png\",true],[\"factory.spectrum-bars-D_G3CHtp.png\",true],[\"factory.circular-spectrum-BIQB1C7T.png\",true],[\"factory.neon-tunnel-DWajQFgr.png\",true],[\"factory.particle-galaxy-DBKgBPPd.png\",true],[\"factory.reactive-plasma-D7h59wf1.png\",true],[\"factory.geometric-pulse-ByZD-Frs.png\",true]]",
+ "variationThumbs": {
+  "total": 54,
+  "loaded": 54
+ },
+ "errors": []
+}

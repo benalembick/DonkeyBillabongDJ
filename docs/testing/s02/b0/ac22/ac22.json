@@ -1,0 +1,229 @@
+{
+ "cases": [
+  {
+   "name": "midi: deck A play",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "midi: channel 1 fader to 0 -> not on air",
+   "want": {
+    "phase": "playing",
+    "air": null
+   },
+   "got": {
+    "phase": "playing",
+    "air": null,
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "midi: channel 1 fader back -> on air (if crossfader allows)",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "midi: deck A pause",
+   "want": {
+    "phase": "paused"
+   },
+   "got": {
+    "phase": "paused",
+    "air": null,
+    "label": "PAUSED"
+   },
+   "ok": true
+  },
+  {
+   "name": "remote: deck B play",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "remote: channel 2 fader to 0 -> not on air",
+   "want": {
+    "phase": "playing",
+    "air": null
+   },
+   "got": {
+    "phase": "playing",
+    "air": null,
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "remote: channel 2 fader back -> on air (if crossfader allows)",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "remote: deck B pause",
+   "want": {
+    "phase": "paused"
+   },
+   "got": {
+    "phase": "paused",
+    "air": null,
+    "label": "PAUSED"
+   },
+   "ok": true
+  },
+  {
+   "name": "keyboard: deck C play",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "keyboard: channel 3 fader to 0 -> not on air",
+   "want": {
+    "phase": "playing",
+    "air": null
+   },
+   "got": {
+    "phase": "playing",
+    "air": null,
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "keyboard: channel 3 fader back -> on air (if crossfader allows)",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "keyboard: deck C pause",
+   "want": {
+    "phase": "paused"
+   },
+   "got": {
+    "phase": "paused",
+    "air": null,
+    "label": "PAUSED"
+   },
+   "ok": true
+  },
+  {
+   "name": "ui: deck D play",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "ui: channel 4 fader to 0 -> not on air",
+   "want": {
+    "phase": "playing",
+    "air": null
+   },
+   "got": {
+    "phase": "playing",
+    "air": null,
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "ui: channel 4 fader back -> on air (if crossfader allows)",
+   "want": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "ui: deck D pause",
+   "want": {
+    "phase": "paused"
+   },
+   "got": {
+    "phase": "paused",
+    "air": null,
+    "label": "PAUSED"
+   },
+   "ok": true
+  },
+  {
+   "name": "midi: crossfader to B -> deck A (assigned A) leaves air",
+   "want": {
+    "phase": "playing",
+    "air": null
+   },
+   "got": {
+    "phase": "playing",
+    "air": null,
+    "label": "PLAYING"
+   },
+   "ok": true
+  },
+  {
+   "name": "remote: crossfader centre -> deck A on air",
+   "want": {
+    "phase": "playing",
+    "air": "ON AIR"
+   },
+   "got": {
+    "phase": "playing",
+    "air": "ON AIR",
+    "label": "PLAYING"
+   },
+   "ok": true
+  }
+ ],
+ "failed": 0,
+ "note": "simulated sources at the CommandBus; no physical DDJ-SB/Launchpad/phone",
+ "errors": []
+}

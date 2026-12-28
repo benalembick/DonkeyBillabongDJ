@@ -1,0 +1,248 @@
+{
+ "checks": [
+  {
+   "id": "AC03 toggle present, console initially hidden",
+   "pass": true
+  },
+  {
+   "id": "AC03 shown",
+   "pass": true
+  },
+  {
+   "id": "AC17 engine listener attached only while visible",
+   "pass": true,
+   "detail": {
+    "hidden": 34,
+    "visible": 35
+   }
+  },
+  {
+   "id": "AC05 title/artist match engine",
+   "pass": true,
+   "detail": {
+    "truth": [
+     {
+      "title": "Mr. Brightside",
+      "artist": "The Killers",
+      "bpm": 124,
+      "playing": true,
+      "status": "ready"
+     },
+     {
+      "title": "Don't Look Back in Anger",
+      "artist": "Oasis",
+      "bpm": 124,
+      "playing": false,
+      "status": "ready"
+     }
+    ],
+    "dom": [
+     "playing",
+     "ready"
+    ]
+   }
+  },
+  {
+   "id": "AC06 BPM and key equal the engine's values (the engine re-analyses the file; its key/BPM replace the tag values passed in)",
+   "pass": true,
+   "detail": {
+    "dom": [
+     [
+      "124.0",
+      "10B"
+     ],
+     [
+      "124.0",
+      "10B"
+     ]
+    ],
+    "engineBpm": [
+     124,
+     124
+    ],
+    "engineKey": [
+     "10B",
+     "10B"
+    ]
+   }
+  },
+  {
+   "id": "AC08 playing / ready states",
+   "pass": true,
+   "detail": [
+    "playing",
+    "ready"
+   ]
+  },
+  {
+   "id": "AC10 on air: A on air (fader up, playing), B not",
+   "pass": true,
+   "detail": [
+    true,
+    false
+   ]
+  },
+  {
+   "id": "AC07 elapsed time follows playback (within 1.5 s of engine)",
+   "pass": true,
+   "detail": {
+    "pos": 13.589257416666667,
+    "dur": 90,
+    "text": "00:13 / −01:16"
+   }
+  },
+  {
+   "id": "AC07 time advances",
+   "pass": true,
+   "detail": {
+    "before": "00:13 / −01:16",
+    "after": "00:16 / −01:13"
+   }
+  },
+  {
+   "id": "AC18 no listener leak after 60 hide/show cycles",
+   "pass": true,
+   "detail": {
+    "before": 35,
+    "after": 35
+   }
+  },
+  {
+   "id": "AC15 playback continued during cycles",
+   "pass": true,
+   "detail": {
+    "pos0": 12.189496416666667,
+    "pos1": 17.968670416666672
+   }
+  },
+  {
+   "id": "AC15/AC25 no new underruns during cycles",
+   "pass": true,
+   "detail": {
+    "u0": 0,
+    "u1": 0
+   }
+  },
+  {
+   "id": "AC17 hidden: engine listener removed",
+   "pass": true,
+   "detail": {
+    "hidden": 34,
+    "base": 34
+   }
+  },
+  {
+   "id": "AC02 single engine: window.dbdj.engine unchanged, 4 deck slots at most",
+   "pass": true
+  },
+  {
+   "id": "AC13 all four decks displayed",
+   "pass": true,
+   "detail": [
+    "playing",
+    "ready",
+    "ready",
+    "error"
+   ]
+  },
+  {
+   "id": "AC09 deck with no artist tag shows 'Unknown artist'; an unanalysable/failed deck shows 'not analysed' (BPM) and '—' (key)",
+   "pass": true,
+   "detail": {
+    "c": "DECK C | READY |  | No Metadata Track |  | Unknown artist |  | BPM | 124.0 | KEY | 10B | TIME | 00:00 / −01:30"
+   }
+  },
+  {
+   "id": "AC08 error/unavailable state for missing file (deck D)",
+   "pass": true,
+   "detail": "error DECK D | ERROR |  | Broken file |  | Nobody |  | Error invoking remote method 'dbdj:readAudioFile': Error: ENOENT: no such file or directory, open 'C:\\definitely\\missing\\file.mp3' |  | BPM | not analysed | KEY | — | TIME | 00:00 / —"
+  },
+  {
+   "id": "AC11 A/B pair",
+   "pass": true,
+   "detail": [
+    "mdj-deck-A",
+    "mdj-deck-B"
+   ]
+  },
+  {
+   "id": "AC12 C/D pair",
+   "pass": true,
+   "detail": [
+    "mdj-deck-C",
+    "mdj-deck-D"
+   ]
+  },
+  {
+   "id": "AC14 switching pairs changes no playback/routing/crossfader/ownership",
+   "pass": true,
+   "detail": {
+    "eng0": "{\"play\":[true,false,false,false],\"xf\":0.5,\"assign\":[\"left\",\"right\",\"left\",\"right\"],\"vol\":[0.8,1,1,1],\"master\":null,\"res\":[\"automation\",\"automation\",\"manual\",\"manual\"]}",
+    "eng1": "{\"play\":[true,false,false,false],\"xf\":0.5,\"assign\":[\"left\",\"right\",\"left\",\"right\"],\"vol\":[0.8,1,1,1],\"master\":null,\"res\":[\"automation\",\"automation\",\"manual\",\"manual\"]}"
+   }
+  },
+  {
+   "id": "AC04/AC17 collapsed: no deck content and engine listener removed",
+   "pass": true,
+   "detail": {
+    "listeners": 51,
+    "expected": 51
+   }
+  },
+  {
+   "id": "AC04 expands again",
+   "pass": true
+  },
+  {
+   "id": "keyboard: pair button activates with Enter",
+   "pass": true
+  },
+  {
+   "id": "accessibility: region and controls labelled",
+   "pass": true
+  },
+  {
+   "id": "AC19 existing VDJ blackout, transport and output controls remain",
+   "pass": true
+  },
+  {
+   "id": "AC16 preferences restored after restart (open, C/D)",
+   "pass": true,
+   "detail": {
+    "open": true,
+    "pairs": [
+     "mdj-deck-C",
+     "mdj-deck-D"
+    ],
+    "playing": false,
+    "prefs": "{\"v\":1,\"open\":true,\"collapsed\":false,\"pair\":\"cd\"}"
+   }
+  },
+  {
+   "id": "AC16 restoring preferences starts no playback",
+   "pass": true,
+   "detail": false
+  }
+ ],
+ "responsive_1600": {
+  "w": 1150,
+  "cols": 4,
+  "pageOverflow": false
+ },
+ "responsive_1100": {
+  "w": 650,
+  "cols": 2,
+  "pageOverflow": false
+ },
+ "responsive_800": {
+  "w": 335,
+  "cols": 2,
+  "pageOverflow": false
+ },
+ "prefs": "{\"v\":1,\"open\":true,\"collapsed\":false,\"pair\":\"cd\"}",
+ "errors": 1,
+ "errorSample": [
+  "console.error: [engine] Failed to load \"Broken file\" into deck D: Error invoking remote method 'dbdj:readAudioFile': Error: ENOENT: no such file or directory, open 'C:\\definitely\\missing\\file.mp3'"
+ ],
+ "errorsAfterRestart": 0
+}

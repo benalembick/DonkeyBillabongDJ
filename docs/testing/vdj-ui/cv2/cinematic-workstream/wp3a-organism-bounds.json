@@ -1,0 +1,1160 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":0}"
+    }
+   ],
+   "data": {
+    "organismBounds": [
+     {
+      "label": "variation defaults",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 7484,
+      "r90": 0.829,
+      "r99": 0.99,
+      "rmax": 1.1,
+      "centroid": [
+       -0.00124,
+       0.00128
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "variation defaults",
+      "variation": "factory.electric-organism.neural-network",
+      "lit": 3158,
+      "r90": 0.597,
+      "r99": 0.709,
+      "rmax": 0.862,
+      "centroid": [
+       -0.00167,
+       -0.00332
+      ],
+      "estimate": 0.857,
+      "upper": 0.982
+     },
+     {
+      "label": "variation defaults",
+      "variation": "factory.electric-organism.living-plasma",
+      "lit": 3064,
+      "r90": 0.626,
+      "r99": 0.799,
+      "rmax": 0.945,
+      "centroid": [
+       -0.0232,
+       0.0197
+      ],
+      "estimate": 1.19,
+      "upper": 1.32
+     },
+     {
+      "label": "variation defaults",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 266,
+      "r90": 0.373,
+      "r99": 0.55,
+      "rmax": 0.73,
+      "centroid": [
+       -0.00128,
+       -0.00235
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "variation defaults",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 1624,
+      "r90": 0.346,
+      "r99": 0.515,
+      "rmax": 0.826,
+      "centroid": [
+       -0.00522,
+       -0.00025
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "arms 3",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 2648,
+      "r90": 0.778,
+      "r99": 0.984,
+      "rmax": 1.04,
+      "centroid": [
+       -0.00932,
+       -0.00944
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "arms 8",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 6792,
+      "r90": 0.62,
+      "r99": 0.864,
+      "rmax": 0.982,
+      "centroid": [
+       -0.00461,
+       -0.002
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "branchLen 0.55",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 3358,
+      "r90": 0.57,
+      "r99": 0.669,
+      "rmax": 0.748,
+      "centroid": [
+       -0.0103,
+       -0.00815
+      ],
+      "estimate": 0.777,
+      "upper": 0.845
+     },
+     {
+      "label": "branchLen 0.85",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 2780,
+      "r90": 0.833,
+      "r99": 0.925,
+      "rmax": 0.954,
+      "centroid": [
+       -0.0357,
+       -0.0501
+      ],
+      "estimate": 1.42,
+      "upper": 1.54
+     },
+     {
+      "label": "curvature 0.1",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 2967,
+      "r90": 0.779,
+      "r99": 0.861,
+      "rmax": 0.921,
+      "centroid": [
+       -0.00132,
+       -0.0451
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "curvature 1.8",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 1982,
+      "r90": 0.797,
+      "r99": 0.869,
+      "rmax": 0.889,
+      "centroid": [
+       -0.00228,
+       -0.0215
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "twist 0.1",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 3610,
+      "r90": 0.819,
+      "r99": 0.94,
+      "rmax": 1.03,
+      "centroid": [
+       0.00044,
+       -0.00181
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "twist 1.8",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 4703,
+      "r90": 0.857,
+      "r99": 0.987,
+      "rmax": 1.15,
+      "centroid": [
+       -0.00297,
+       -0.016
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "grow 0.4",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 2039,
+      "r90": 0.725,
+      "r99": 0.817,
+      "rmax": 0.839,
+      "centroid": [
+       0.00761,
+       -0.103
+      ],
+      "estimate": 0.709,
+      "upper": 0.771
+     },
+     {
+      "label": "complexity 4",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 4613,
+      "r90": 0.805,
+      "r99": 0.893,
+      "rmax": 0.992,
+      "centroid": [
+       -0.0105,
+       -0.0288
+      ],
+      "estimate": 0.901,
+      "upper": 0.981
+     },
+     {
+      "label": "complexity 8",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 11213,
+      "r90": 1.07,
+      "r99": 1.17,
+      "rmax": 1.26,
+      "centroid": [
+       -0.00955,
+       -0.0371
+      ],
+      "estimate": 1.18,
+      "upper": 1.28
+     },
+     {
+      "label": "brAngle 1.3",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 6120,
+      "r90": 0.749,
+      "r99": 0.838,
+      "rmax": 0.897,
+      "centroid": [
+       0.0277,
+       -0.00513
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "scale 1.6",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 9703,
+      "r90": 1.34,
+      "r99": 1.51,
+      "rmax": 1.59,
+      "centroid": [
+       0.0272,
+       0.00859
+      ],
+      "estimate": 1.73,
+      "upper": 1.88
+     },
+     {
+      "label": "scale 0.6",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 1547,
+      "r90": 0.386,
+      "r99": 0.524,
+      "rmax": 0.581,
+      "centroid": [
+       0.00544,
+       -0.0103
+      ],
+      "estimate": 0.647,
+      "upper": 0.705
+     },
+     {
+      "label": "asym 1",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 3957,
+      "r90": 0.685,
+      "r99": 0.871,
+      "rmax": 0.958,
+      "centroid": [
+       -0.00422,
+       0.00042
+      ],
+      "estimate": 1.37,
+      "upper": 1.49
+     },
+     {
+      "label": "asym 1 + stagger 1",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 3306,
+      "r90": 0.808,
+      "r99": 0.97,
+      "rmax": 1,
+      "centroid": [
+       0.0316,
+       -0.0601
+      ],
+      "estimate": 1.37,
+      "upper": 1.49
+     },
+     {
+      "label": "arms 3",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 1206,
+      "r90": 1.56,
+      "r99": 1.69,
+      "rmax": 1.71,
+      "centroid": [
+       0.376,
+       0.292
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "arms 8",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 7361,
+      "r90": 1.38,
+      "r99": 1.75,
+      "rmax": 1.81,
+      "centroid": [
+       -0.0000275,
+       -0.0362
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "branchLen 0.55",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 4578,
+      "r90": 1.19,
+      "r99": 1.25,
+      "rmax": 1.38,
+      "centroid": [
+       -0.00867,
+       -0.00234
+      ],
+      "estimate": 1.29,
+      "upper": 0.85
+     },
+     {
+      "label": "branchLen 0.85",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 6528,
+      "r90": 1.41,
+      "r99": 1.66,
+      "rmax": 1.78,
+      "centroid": [
+       0.0113,
+       0.0404
+      ],
+      "estimate": 2.16,
+      "upper": 1.42
+     },
+     {
+      "label": "curvature 0.1",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 6393,
+      "r90": 1.43,
+      "r99": 1.6,
+      "rmax": 1.78,
+      "centroid": [
+       0.122,
+       -0.0236
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "curvature 1.8",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 317,
+      "r90": 0.63,
+      "r99": 1.13,
+      "rmax": 1.14,
+      "centroid": [
+       0.0182,
+       0.000966
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "twist 0.1",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 2196,
+      "r90": 1.12,
+      "r99": 1.45,
+      "rmax": 1.52,
+      "centroid": [
+       -0.0202,
+       -0.0574
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "twist 1.8",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 2219,
+      "r90": 0.955,
+      "r99": 1.06,
+      "rmax": 1.38,
+      "centroid": [
+       0.116,
+       -0.0053
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "grow 0.4",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 1708,
+      "r90": 0.577,
+      "r99": 0.77,
+      "rmax": 0.791,
+      "centroid": [
+       -0.019,
+       -0.0329
+      ],
+      "estimate": 1.13,
+      "upper": 0.747
+     },
+     {
+      "label": "complexity 4",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 6112,
+      "r90": 0.962,
+      "r99": 1.2,
+      "rmax": 1.31,
+      "centroid": [
+       0.0361,
+       -0.0525
+      ],
+      "estimate": 1.77,
+      "upper": 1.16
+     },
+     {
+      "label": "complexity 8",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 6933,
+      "r90": 1.13,
+      "r99": 1.39,
+      "rmax": 1.56,
+      "centroid": [
+       0.0334,
+       -0.0114
+      ],
+      "estimate": 2.63,
+      "upper": 1.73
+     },
+     {
+      "label": "brAngle 1.3",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 4493,
+      "r90": 0.812,
+      "r99": 1.03,
+      "rmax": 1.34,
+      "centroid": [
+       0.0553,
+       -0.0448
+      ],
+      "estimate": 2.05,
+      "upper": 1.35
+     },
+     {
+      "label": "scale 1.6",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 4689,
+      "r90": 1.67,
+      "r99": 1.92,
+      "rmax": 1.96,
+      "centroid": [
+       -0.0413,
+       0.0839
+      ],
+      "estimate": 3.27,
+      "upper": 2.15
+     },
+     {
+      "label": "scale 0.6",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 1619,
+      "r90": 0.601,
+      "r99": 0.663,
+      "rmax": 0.704,
+      "centroid": [
+       -0.0208,
+       -0.0272
+      ],
+      "estimate": 1.23,
+      "upper": 0.808
+     },
+     {
+      "label": "asym 1",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 6458,
+      "r90": 0.846,
+      "r99": 1.09,
+      "rmax": 1.25,
+      "centroid": [
+       -0.0251,
+       -0.0336
+      ],
+      "estimate": 2.51,
+      "upper": 1.65
+     },
+     {
+      "label": "asym 1 + stagger 1",
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lit": 8897,
+      "r90": 0.84,
+      "r99": 1.09,
+      "rmax": 1.33,
+      "centroid": [
+       -0.0033,
+       -0.0329
+      ],
+      "estimate": 2.51,
+      "upper": 1.65
+     },
+     {
+      "label": "arms 3",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 4297,
+      "r90": 0.719,
+      "r99": 0.806,
+      "rmax": 0.857,
+      "centroid": [
+       -0.0194,
+       0.00291
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "arms 8",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 8159,
+      "r90": 0.693,
+      "r99": 0.767,
+      "rmax": 0.861,
+      "centroid": [
+       -0.00238,
+       -0.00435
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "branchLen 0.55",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 4142,
+      "r90": 0.597,
+      "r99": 0.643,
+      "rmax": 0.693,
+      "centroid": [
+       0.000641,
+       -0.00856
+      ],
+      "estimate": 0.723,
+      "upper": 0.8
+     },
+     {
+      "label": "branchLen 0.85",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 10339,
+      "r90": 0.939,
+      "r99": 1.03,
+      "rmax": 1.31,
+      "centroid": [
+       -0.0169,
+       -0.0231
+      ],
+      "estimate": 1.59,
+      "upper": 1.76
+     },
+     {
+      "label": "curvature 0.1",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 6599,
+      "r90": 0.731,
+      "r99": 0.784,
+      "rmax": 0.845,
+      "centroid": [
+       -0.0189,
+       -0.0118
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "curvature 1.8",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 5395,
+      "r90": 0.741,
+      "r99": 0.945,
+      "rmax": 1.06,
+      "centroid": [
+       -0.0165,
+       0.000605
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "twist 0.1",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 7172,
+      "r90": 0.724,
+      "r99": 0.82,
+      "rmax": 0.927,
+      "centroid": [
+       -0.0112,
+       -0.00474
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "twist 1.8",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 6458,
+      "r90": 0.702,
+      "r99": 0.763,
+      "rmax": 0.896,
+      "centroid": [
+       0.0131,
+       -0.0015
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "grow 0.4",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 3677,
+      "r90": 0.64,
+      "r99": 0.701,
+      "rmax": 0.738,
+      "centroid": [
+       -0.0311,
+       0.0339
+      ],
+      "estimate": 0.726,
+      "upper": 0.804
+     },
+     {
+      "label": "complexity 4",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 6342,
+      "r90": 0.712,
+      "r99": 0.791,
+      "rmax": 0.818,
+      "centroid": [
+       -0.0161,
+       -0.00504
+      ],
+      "estimate": 0.806,
+      "upper": 0.892
+     },
+     {
+      "label": "complexity 8",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 6630,
+      "r90": 0.684,
+      "r99": 0.802,
+      "rmax": 0.879,
+      "centroid": [
+       -0.00982,
+       -0.00846
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "brAngle 1.3",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 6207,
+      "r90": 0.542,
+      "r99": 0.656,
+      "rmax": 0.806,
+      "centroid": [
+       -0.00197,
+       -0.00508
+      ],
+      "estimate": 0.978,
+      "upper": 1.08
+     },
+     {
+      "label": "scale 1.6",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 18122,
+      "r90": 1.07,
+      "r99": 1.27,
+      "rmax": 1.47,
+      "centroid": [
+       0.000153,
+       -0.00517
+      ],
+      "estimate": 1.74,
+      "upper": 1.92
+     },
+     {
+      "label": "scale 0.6",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 2904,
+      "r90": 0.438,
+      "r99": 0.497,
+      "rmax": 0.559,
+      "centroid": [
+       -0.00195,
+       -0.00597
+      ],
+      "estimate": 0.652,
+      "upper": 0.721
+     },
+     {
+      "label": "asym 1",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 6350,
+      "r90": 0.7,
+      "r99": 0.825,
+      "rmax": 0.944,
+      "centroid": [
+       0.0264,
+       -0.0123
+      ],
+      "estimate": 1.22,
+      "upper": 1.35
+     },
+     {
+      "label": "asym 1 + stagger 1",
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lit": 6034,
+      "r90": 0.677,
+      "r99": 0.833,
+      "rmax": 1.06,
+      "centroid": [
+       0.0193,
+       -0.00556
+      ],
+      "estimate": 1.22,
+      "upper": 1.35
+     },
+     {
+      "label": "bass fixture, bassMove 0",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 7228,
+      "r90": 0.652,
+      "r99": 0.822,
+      "rmax": 1.02,
+      "centroid": [
+       0.00403,
+       0.000128
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "bass fixture, bassMove 3",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 13067,
+      "r90": 1,
+      "r99": 1.2,
+      "rmax": 1.38,
+      "centroid": [
+       -0.0141,
+       0.00974
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "camera zoom out (camDist 1.5)",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 3275,
+      "r90": 0.439,
+      "r99": 0.5,
+      "rmax": 0.591,
+      "centroid": [
+       -0.00492,
+       -0.00314
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "camera zoom in (camDist 0.7)",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 9243,
+      "r90": 0.802,
+      "r99": 0.908,
+      "rmax": 0.987,
+      "centroid": [
+       -0.0307,
+       0.00318
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "camera pan x +0.5",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 7210,
+      "r90": 0.823,
+      "r99": 0.983,
+      "rmax": 1.17,
+      "centroid": [
+       0.185,
+       0.00499
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "camera pan y +0.5",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 6685,
+      "r90": 0.752,
+      "r99": 1.03,
+      "rmax": 1.17,
+      "centroid": [
+       0.0264,
+       -0.121
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     },
+     {
+      "label": "camera tilt (elev 0.5, az 0.5)",
+      "variation": "factory.electric-organism.electric-life",
+      "lit": 7454,
+      "r90": 0.88,
+      "r99": 1.34,
+      "rmax": 1.69,
+      "centroid": [
+       0.0521,
+       -0.273
+      ],
+      "estimate": 1.08,
+      "upper": 1.17
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 0
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798365445116,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 49.9,
+   "mainMB": 154
+  },
+  {
+   "t": 1798365445632,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 31,
+   "mainMB": 154
+  },
+  {
+   "t": 1798365446143,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 49.8,
+   "mainMB": 270
+  },
+  {
+   "t": 1798365446656,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 40.2,
+   "mainMB": 469
+  },
+  {
+   "t": 1798365447174,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 49.3,
+   "mainMB": 469
+  },
+  {
+   "t": 1798365447690,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 75.7,
+   "mainMB": 469
+  },
+  {
+   "t": 1798365447750,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798365448203,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 57.2,
+   "mainMB": 469
+  },
+  {
+   "t": 1798365448715,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 55.2,
+   "mainMB": 469
+  },
+  {
+   "t": 1798365449228,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0,
+   "systemCpu": 52.2,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365449742,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 60.8,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365450255,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 60.3,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365450771,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 54.8,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365451289,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 44.7,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365451794,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 41.5,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365452311,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 39.2,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365452845,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0,
+   "systemCpu": 41.8,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365453377,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365453906,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 44.5,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365454467,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 38.7,
+   "mainMB": 703
+  },
+  {
+   "t": 1798365455002,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45.8,
+   "mainMB": 707
+  },
+  {
+   "t": 1798365455514,
+   "gpuCpu": 0.8,
+   "rendererCpu": 1.8,
+   "systemCpu": 41.9,
+   "mainMB": 777
+  },
+  {
+   "t": 1798365456031,
+   "gpuCpu": 6.7,
+   "rendererCpu": 0,
+   "systemCpu": 45.1,
+   "mainMB": 788
+  },
+  {
+   "t": 1798365456541,
+   "gpuCpu": 6.6,
+   "rendererCpu": 0.1,
+   "systemCpu": 42.6,
+   "mainMB": 789
+  },
+  {
+   "t": 1798365457058,
+   "gpuCpu": 6.8,
+   "rendererCpu": 0.1,
+   "systemCpu": 34.7,
+   "mainMB": 790
+  },
+  {
+   "t": 1798365457571,
+   "gpuCpu": 4.3,
+   "rendererCpu": 3.5,
+   "systemCpu": 36.9,
+   "mainMB": 836
+  },
+  {
+   "t": 1798365458085,
+   "gpuCpu": 0.8,
+   "rendererCpu": 2.6,
+   "systemCpu": 31.8,
+   "mainMB": 860
+  },
+  {
+   "t": 1798365458599,
+   "gpuCpu": 1,
+   "rendererCpu": 1.8,
+   "systemCpu": 37.1,
+   "mainMB": 866
+  },
+  {
+   "t": 1798365459113,
+   "gpuCpu": 0.9,
+   "rendererCpu": 1.9,
+   "systemCpu": 26.3,
+   "mainMB": 872
+  },
+  {
+   "t": 1798365459625,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.9,
+   "systemCpu": 27.1,
+   "mainMB": 879
+  },
+  {
+   "t": 1798365460140,
+   "gpuCpu": 0.6,
+   "rendererCpu": 1,
+   "systemCpu": 26.4,
+   "mainMB": 884
+  },
+  {
+   "t": 1798365460653,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.7,
+   "systemCpu": 25.4,
+   "mainMB": 888
+  },
+  {
+   "t": 1798365461165,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.6,
+   "systemCpu": 23.3,
+   "mainMB": 892
+  },
+  {
+   "t": 1798365461677,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.8,
+   "systemCpu": 38,
+   "mainMB": 895
+  },
+  {
+   "t": 1798365462192,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.7,
+   "systemCpu": 24.8,
+   "mainMB": 899
+  },
+  {
+   "t": 1798365462705,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.7,
+   "systemCpu": 29.5,
+   "mainMB": 902
+  },
+  {
+   "t": 1798365463215,
+   "gpuCpu": 0.5,
+   "rendererCpu": 1.1,
+   "systemCpu": 26.6,
+   "mainMB": 904
+  },
+  {
+   "t": 1798365463728,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.8,
+   "systemCpu": 26.1,
+   "mainMB": 886
+  },
+  {
+   "t": 1798365464231,
+   "gpuCpu": 0.6,
+   "rendererCpu": 1.5,
+   "systemCpu": 27.2,
+   "mainMB": 892
+  },
+  {
+   "t": 1798365464746,
+   "gpuCpu": 0.5,
+   "rendererCpu": 1.5,
+   "systemCpu": 28.6,
+   "mainMB": 849
+  },
+  {
+   "t": 1798365465262,
+   "gpuCpu": 0.7,
+   "rendererCpu": 2.3,
+   "systemCpu": 27.9,
+   "mainMB": 855
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

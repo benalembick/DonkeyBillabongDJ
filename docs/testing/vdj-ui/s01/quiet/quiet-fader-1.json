@@ -1,0 +1,1209 @@
+{
+ "panel": {},
+ "calibration": {},
+ "errors": [],
+ "loadStatus": [
+  [
+   "quiet-acoustic",
+   "[\"quiet-acoustic\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "dynamic",
+   "[\"dynamic\",true]"
+  ],
+  [
+   "breakdown",
+   "[\"breakdown\",true]"
+  ]
+ ],
+ "fader": 1,
+ "perfStart": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 0,
+   "underrunDurationMs": 0,
+   "totalDurationS": 30.051152
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 31,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ },
+ "mat": {
+  "quiet-acoustic": {
+   "summary": {
+    "statusCounts": {
+     "Calibrated": 30
+    },
+    "lastStatus": "Calibrated",
+    "calBass": 0.59,
+    "calMid": 0.8,
+    "calTreble": 0,
+    "rawBass": 0.2,
+    "rawMid": 0.29
+   }
+  },
+  "rock-pop": {
+   "summary": {
+    "statusCounts": {
+     "Calibrated": 28,
+     "Adapting": 1
+    },
+    "lastStatus": "Calibrated",
+    "calBass": 0.72,
+    "calMid": 0.82,
+    "calTreble": 0.73,
+    "rawBass": 0.53,
+    "rawMid": 0.28
+   }
+  },
+  "dynamic": {
+   "summary": {
+    "statusCounts": {
+     "Calibrated": 29,
+     "Quiet Passage": 12,
+     "Silence": 1
+    },
+    "lastStatus": "Silence",
+    "calBass": 0.6,
+    "calMid": 0.65,
+    "calTreble": 0.52,
+    "rawBass": 0.31,
+    "rawMid": 0.22
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Calibrated",
+     "raw": [
+      0.33,
+      0.28,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.61,
+      0.79,
+      0.7,
+      0.55
+     ]
+    },
+    {
+     "t": 2,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.57,
+      0.78,
+      0.64,
+      0.59
+     ]
+    },
+    {
+     "t": 3,
+     "status": "Calibrated",
+     "raw": [
+      0.31,
+      0.27,
+      0.15,
+      0.98
+     ],
+     "cal": [
+      0.62,
+      0.79,
+      0.71,
+      0.61
+     ]
+    },
+    {
+     "t": 4,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.56,
+      0.77,
+      0.65,
+      0.62
+     ]
+    },
+    {
+     "t": 5,
+     "status": "Calibrated",
+     "raw": [
+      0.33,
+      0.28,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.61,
+      0.79,
+      0.7,
+      0.63
+     ]
+    },
+    {
+     "t": 6,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.56,
+      0.78,
+      0.65,
+      0.63
+     ]
+    },
+    {
+     "t": 7,
+     "status": "Calibrated",
+     "raw": [
+      0.33,
+      0.28,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.6,
+      0.78,
+      0.68,
+      0.64
+     ]
+    },
+    {
+     "t": 8,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.26,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.57,
+      0.78,
+      0.66,
+      0.64
+     ]
+    },
+    {
+     "t": 9,
+     "status": "Calibrated",
+     "raw": [
+      0.32,
+      0.27,
+      0,
+      0.94
+     ],
+     "cal": [
+      0.52,
+      0.77,
+      0.58,
+      0.64
+     ]
+    },
+    {
+     "t": 10,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.26,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.56,
+      0.78,
+      0.65,
+      0.65
+     ]
+    },
+    {
+     "t": 11,
+     "status": "Calibrated",
+     "raw": [
+      0.32,
+      0.27,
+      0,
+      0.94
+     ],
+     "cal": [
+      0.52,
+      0.77,
+      0.61,
+      0.64
+     ]
+    },
+    {
+     "t": 12,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.54,
+      0.77,
+      0.63,
+      0.65
+     ]
+    },
+    {
+     "t": 13,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0,
+      0.95
+     ],
+     "cal": [
+      0.53,
+      0.78,
+      0.62,
+      0.65
+     ]
+    },
+    {
+     "t": 14,
+     "status": "Calibrated",
+     "raw": [
+      0.24,
+      0.27,
+      0,
+      0.82
+     ],
+     "cal": [
+      0.35,
+      0.78,
+      0.01,
+      0.54
+     ]
+    },
+    {
+     "t": 15,
+     "status": "Quiet Passage",
+     "raw": [
+      0.08,
+      0.34,
+      0,
+      0.86
+     ],
+     "cal": [
+      0.22,
+      0.83,
+      0,
+      0.47
+     ]
+    },
+    {
+     "t": 16,
+     "status": "Quiet Passage",
+     "raw": [
+      0.07,
+      0.35,
+      0,
+      0.87
+     ],
+     "cal": [
+      0.22,
+      0.84,
+      0,
+      0.43
+     ]
+    },
+    {
+     "t": 17,
+     "status": "Quiet Passage",
+     "raw": [
+      0.26,
+      0.29,
+      0,
+      0.84
+     ],
+     "cal": [
+      0.38,
+      0.78,
+      0,
+      0.41
+     ]
+    },
+    {
+     "t": 18,
+     "status": "Quiet Passage",
+     "raw": [
+      0.17,
+      0.32,
+      0,
+      0.84
+     ],
+     "cal": [
+      0.34,
+      0.83,
+      0,
+      0.39
+     ]
+    },
+    {
+     "t": 19,
+     "status": "Quiet Passage",
+     "raw": [
+      0,
+      0.33,
+      0,
+      0.85
+     ],
+     "cal": [
+      0.1,
+      0.82,
+      0,
+      0.37
+     ]
+    },
+    {
+     "t": 20,
+     "status": "Quiet Passage",
+     "raw": [
+      0.16,
+      0.34,
+      0,
+      0.84
+     ],
+     "cal": [
+      0.35,
+      0.81,
+      0,
+      0.37
+     ]
+    },
+    {
+     "t": 21,
+     "status": "Quiet Passage",
+     "raw": [
+      0.21,
+      0.32,
+      0,
+      0.8
+     ],
+     "cal": [
+      0.4,
+      0.8,
+      0,
+      0.37
+     ]
+    },
+    {
+     "t": 22,
+     "status": "Quiet Passage",
+     "raw": [
+      0.16,
+      0.35,
+      0,
+      0.85
+     ],
+     "cal": [
+      0.34,
+      0.85,
+      0,
+      0.37
+     ]
+    },
+    {
+     "t": 23,
+     "status": "Quiet Passage",
+     "raw": [
+      0.12,
+      0.31,
+      0,
+      0.84
+     ],
+     "cal": [
+      0.31,
+      0.79,
+      0,
+      0.37
+     ]
+    },
+    {
+     "t": 24,
+     "status": "Quiet Passage",
+     "raw": [
+      0.23,
+      0.27,
+      0,
+      0.87
+     ],
+     "cal": [
+      0.42,
+      0.77,
+      0,
+      0.38
+     ]
+    },
+    {
+     "t": 25,
+     "status": "Quiet Passage",
+     "raw": [
+      0.22,
+      0.31,
+      0,
+      0.8
+     ],
+     "cal": [
+      0.42,
+      0.8,
+      0,
+      0.37
+     ]
+    },
+    {
+     "t": 26,
+     "status": "Quiet Passage",
+     "raw": [
+      0,
+      0.3,
+      0,
+      0.84
+     ],
+     "cal": [
+      0.19,
+      0.82,
+      0,
+      0.37
+     ]
+    },
+    {
+     "t": 27,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.26,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.74,
+      0.79,
+      0.57,
+      0.39
+     ]
+    },
+    {
+     "t": 28,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.27,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.73,
+      0.76,
+      0.63,
+      0.5
+     ]
+    },
+    {
+     "t": 29,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.26,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.77,
+      0.79,
+      0.66,
+      0.55
+     ]
+    },
+    {
+     "t": 30,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.27,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.73,
+      0.76,
+      0.62,
+      0.6
+     ]
+    },
+    {
+     "t": 31,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.26,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.77,
+      0.78,
+      0.68,
+      0.61
+     ]
+    },
+    {
+     "t": 32,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.27,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.73,
+      0.77,
+      0.61,
+      0.63
+     ]
+    },
+    {
+     "t": 33,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.26,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.78,
+      0.77,
+      0.72,
+      0.63
+     ]
+    },
+    {
+     "t": 34,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.27,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.72,
+      0.77,
+      0.6,
+      0.64
+     ]
+    },
+    {
+     "t": 35,
+     "status": "Calibrated",
+     "raw": [
+      0.31,
+      0.27,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.7,
+      0.75,
+      0.61,
+      0.65
+     ]
+    },
+    {
+     "t": 36,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.27,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.73,
+      0.76,
+      0.62,
+      0.65
+     ]
+    },
+    {
+     "t": 37,
+     "status": "Calibrated",
+     "raw": [
+      0.31,
+      0.27,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.69,
+      0.76,
+      0.58,
+      0.65
+     ]
+    },
+    {
+     "t": 38,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.27,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.73,
+      0.76,
+      0.62,
+      0.65
+     ]
+    },
+    {
+     "t": 39,
+     "status": "Calibrated",
+     "raw": [
+      0.33,
+      0.28,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.68,
+      0.77,
+      0.58,
+      0.65
+     ]
+    },
+    {
+     "t": 40,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.27,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.72,
+      0.78,
+      0.62,
+      0.65
+     ]
+    },
+    {
+     "t": 41,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.42
+     ],
+     "cal": [
+      0.24,
+      0.35,
+      0.26,
+      0.61
+     ]
+    },
+    {
+     "t": 42,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "cal": [
+      0,
+      0.01,
+      0,
+      0.37
+     ]
+    }
+   ]
+  },
+  "breakdown": {
+   "summary": {
+    "statusCounts": {
+     "Calibrated": 6,
+     "Silence": 10,
+     "Calibrating": 4,
+     "Adapting": 4
+    },
+    "lastStatus": "Silence",
+    "calBass": 0.52,
+    "calMid": 0.68,
+    "calTreble": 0.52,
+    "rawBass": 0.47,
+    "rawMid": 0.23
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Calibrated",
+     "raw": [
+      0.31,
+      0.28,
+      0.33,
+      0.99
+     ],
+     "cal": [
+      0.62,
+      0.81,
+      0.77,
+      0.51
+     ]
+    },
+    {
+     "t": 2,
+     "status": "Calibrated",
+     "raw": [
+      0.31,
+      0.27,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.57,
+      0.77,
+      0.67,
+      0.56
+     ]
+    },
+    {
+     "t": 3,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0.04,
+      0.96
+     ],
+     "cal": [
+      0.6,
+      0.8,
+      0.64,
+      0.6
+     ]
+    },
+    {
+     "t": 4,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0,
+      0.97
+     ],
+     "cal": [
+      0.59,
+      0.77,
+      0.67,
+      0.62
+     ]
+    },
+    {
+     "t": 5,
+     "status": "Calibrated",
+     "raw": [
+      0.33,
+      0.28,
+      0,
+      0.95
+     ],
+     "cal": [
+      0.55,
+      0.77,
+      0.64,
+      0.63
+     ]
+    },
+    {
+     "t": 6,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.04
+     ],
+     "cal": [
+      0.02,
+      0.03,
+      0.02,
+      0.46
+     ]
+    },
+    {
+     "t": 7,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.27
+     ]
+    },
+    {
+     "t": 8,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.16
+     ]
+    },
+    {
+     "t": 9,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.1
+     ]
+    },
+    {
+     "t": 10,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.06
+     ]
+    },
+    {
+     "t": 11,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.04
+     ]
+    },
+    {
+     "t": 12,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.02
+     ]
+    },
+    {
+     "t": 13,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ]
+    },
+    {
+     "t": 14,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ]
+    },
+    {
+     "t": 15,
+     "status": "Calibrating",
+     "raw": [
+      0.33,
+      0.28,
+      0,
+      0.95
+     ],
+     "cal": [
+      0.55,
+      0.76,
+      0.61,
+      0.23
+     ]
+    },
+    {
+     "t": 16,
+     "status": "Calibrating",
+     "raw": [
+      0.76,
+      0.31,
+      0.49,
+      0.99
+     ],
+     "cal": [
+      0.65,
+      0.78,
+      0.67,
+      0.41
+     ]
+    },
+    {
+     "t": 17,
+     "status": "Calibrating",
+     "raw": [
+      0.33,
+      0.28,
+      0,
+      0.95
+     ],
+     "cal": [
+      0.52,
+      0.77,
+      0.59,
+      0.48
+     ]
+    },
+    {
+     "t": 18,
+     "status": "Calibrating",
+     "raw": [
+      0.76,
+      0.31,
+      0.51,
+      0.99
+     ],
+     "cal": [
+      0.65,
+      0.78,
+      0.67,
+      0.54
+     ]
+    },
+    {
+     "t": 19,
+     "status": "Adapting",
+     "raw": [
+      0.74,
+      0.27,
+      0.31,
+      0.98
+     ],
+     "cal": [
+      0.69,
+      0.76,
+      0.62,
+      0.57
+     ]
+    },
+    {
+     "t": 20,
+     "status": "Adapting",
+     "raw": [
+      0.76,
+      0.31,
+      0.5,
+      0.99
+     ],
+     "cal": [
+      0.64,
+      0.78,
+      0.65,
+      0.58
+     ]
+    },
+    {
+     "t": 21,
+     "status": "Adapting",
+     "raw": [
+      0.74,
+      0.27,
+      0.33,
+      0.98
+     ],
+     "cal": [
+      0.69,
+      0.77,
+      0.62,
+      0.6
+     ]
+    },
+    {
+     "t": 22,
+     "status": "Adapting",
+     "raw": [
+      0.31,
+      0.28,
+      0,
+      0.93
+     ],
+     "cal": [
+      0.47,
+      0.77,
+      0.46,
+      0.6
+     ]
+    },
+    {
+     "t": 23,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.66
+     ],
+     "cal": [
+      0.33,
+      0.57,
+      0.35,
+      0.59
+     ]
+    },
+    {
+     "t": 24,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "cal": [
+      0.01,
+      0.01,
+      0.01,
+      0.38
+     ]
+    }
+   ]
+  }
+ },
+ "breakdownSplit": {
+  "music1": {
+   "statusCounts": {
+    "Calibrated": 5,
+    "Silence": 1
+   },
+   "lastStatus": "Silence",
+   "calBass": 0.49,
+   "calMid": 0.66,
+   "calTreble": 0.57,
+   "rawBass": 0.26,
+   "rawMid": 0.23
+  },
+  "silence": {
+   "statusCounts": {
+    "Silence": 5,
+    "Calibrating": 1
+   },
+   "lastStatus": "Calibrating",
+   "calBass": 0.09,
+   "calMid": 0.13,
+   "calTreble": 0.1,
+   "rawBass": 0.06,
+   "rawMid": 0.05
+  },
+  "music2": {
+   "statusCounts": {
+    "Adapting": 3,
+    "Calibrated": 1,
+    "Silence": 1
+   },
+   "lastStatus": "Silence",
+   "calBass": 0.43,
+   "calMid": 0.58,
+   "calTreble": 0.42,
+   "rawBass": 0.36,
+   "rawMid": 0.17
+  }
+ },
+ "perfEnd": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 0,
+   "underrunDurationMs": 0,
+   "totalDurationS": 167.248844
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 168,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ }
+}

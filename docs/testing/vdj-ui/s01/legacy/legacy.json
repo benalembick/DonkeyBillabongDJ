@@ -1,0 +1,452 @@
+{
+ "01_library_rows": [
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Spectrum Bars — Classic",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Spectrum Bars — Mirrored",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Spectrum Bars — Neon",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Spectrum Bars — Minimal",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Circular Spectrum — Halo",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Circular Spectrum — Orbit",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Circular Spectrum — Solar",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Circular Spectrum — Minimal Ring",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Neon Tunnel — Hexagonal 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Neon Tunnel — Circular",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Neon Tunnel — Retro Grid",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Neon Tunnel — Deep Space",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Particle Galaxy — Spiral",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Particle Galaxy — Nebula",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Particle Galaxy — Starfield",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Particle Galaxy — Orbital",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Reactive Plasma — Liquid",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Reactive Plasma — Aurora 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Reactive Plasma — Cosmic",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Reactive Plasma — Lava 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Geometric Pulse — Mandala",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Geometric Pulse — Polygon",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Geometric Pulse — Kaleidoscope",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Geometric Pulse — Minimal Geometry",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Magnetic Universe — Magnetic Ribbons 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Magnetic Universe — Orbital Universe 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Magnetic Universe — Solar Storm 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Magnetic Universe — Electric Fields 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Magnetic Universe — Cosmic Web 🔒",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Liquid Light — Liquid Rainbow",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Liquid Light — Electric Ink",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Liquid Light — Molten Light",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Liquid Light — Ocean Currents",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Liquid Light — Aurora Fluid",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Harmonic Ribbons — Harmonic Flow",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Harmonic Ribbons — Electric Silk",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Harmonic Ribbons — Frequency Weave",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Harmonic Ribbons — Cosmic Ribbons",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Harmonic Ribbons — Aurora Threads",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Infinite Feedback — Infinite Spiral",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Infinite Feedback — Liquid Echo",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Infinite Feedback — Dream Tunnel",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Infinite Feedback — Colour Memory",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Infinite Feedback — Recursive Flow",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Electric Organism — Electric Life",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Electric Organism — Neural Network",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Electric Organism — Living Plasma",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Electric Organism — Deep Sea Organism",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Electric Organism — Cosmic Roots",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Cosmic Drift — Nebula",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Cosmic Drift — Deep Space",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Cosmic Drift — Cosmic Dust",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Cosmic Drift — Stellar Nursery",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Cosmic Drift — Interstellar Drift",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Legacy liquid (no fbOn) (Liquid Rainbow) | Rename | Replace | Delete | Frame feedback was not recorded when this was saved, so it opens with feedback off (its original look). Turn on feedback",
+   "ambiguous": true
+  },
+  {
+   "text": "☆ | CV2B.4 feedback ON (recorded) (Liquid Rainbow) | Rename | Replace | Delete",
+   "ambiguous": false
+  },
+  {
+   "text": "☆ | Feedback OFF (recorded) (Liquid Rainbow) | Rename | Replace | Delete",
+   "ambiguous": false
+  }
+ ],
+ "02_load_each": {
+  "Legacy liquid (no fbOn)": {
+   "clicked": true,
+   "state": {
+    "preset": "factory.liquid-light",
+    "variation": "Liquid Rainbow",
+    "params": {
+     "flow": 0.45,
+     "fbOn": 0,
+     "sensAuto": 0,
+     "resp": 1,
+     "rsStyle": 1,
+     "bassW": 1
+    },
+    "palette": "neon"
+   }
+  },
+  "CV2B.4 feedback ON": {
+   "clicked": true,
+   "state": {
+    "preset": "factory.liquid-light",
+    "variation": "Liquid Rainbow",
+    "params": {
+     "flow": 0.45,
+     "fbOn": 1,
+     "sensAuto": 0,
+     "resp": 1,
+     "rsStyle": 1,
+     "bassW": 1
+    },
+    "palette": "neon"
+   }
+  },
+  "Feedback OFF": {
+   "clicked": true,
+   "state": {
+    "preset": "factory.liquid-light",
+    "variation": "Liquid Rainbow",
+    "params": {
+     "flow": 0.45,
+     "fbOn": 0,
+     "sensAuto": 0,
+     "resp": 1,
+     "rsStyle": 1,
+     "bassW": 1
+    },
+    "palette": "neon"
+   }
+  }
+ },
+ "03_after_turn_on_feedback": {
+  "preset": "factory.liquid-light",
+  "variation": "Liquid Rainbow",
+  "params": {
+   "flow": 0.45,
+   "fbOn": 1,
+   "sensAuto": 0,
+   "resp": 1,
+   "rsStyle": 1,
+   "bassW": 1
+  },
+  "palette": "neon"
+ },
+ "04_stored_after_new_save": {
+  "variants": [
+   {
+    "name": "Legacy liquid (no fbOn)",
+    "visual": {
+     "flow": 0.45
+    },
+    "sections": [
+     "visual"
+    ],
+    "reactivityId": "balanced",
+    "sensAuto": false
+   },
+   {
+    "name": "CV2B.4 feedback ON (recorded)",
+    "visual": {
+     "flow": 0.45,
+     "fbOn": 1
+    },
+    "sections": [
+     "visual"
+    ],
+    "reactivityId": "balanced",
+    "sensAuto": false
+   },
+   {
+    "name": "Feedback OFF (recorded)",
+    "visual": {
+     "flow": 0.45,
+     "fbOn": 0
+    },
+    "sections": [
+     "visual"
+    ],
+    "reactivityId": "balanced",
+    "sensAuto": false
+   },
+   {
+    "name": "New S01 save",
+    "visual": {
+     "flow": 0.45,
+     "fbOn": 1
+    },
+    "sections": [
+     "visual",
+     "response"
+    ],
+    "all": "{\"schema\":2,\"sparse\":true,\"sections\":{\"visual\":{\"flow\":0.45,\"fbOn\":1},\"response\":{\"rsStyle\":3,\"sensAuto\":1,\"rsMid\":0.6,\"rsTreble\":0.4,\"rsBeat\":0.85,\"rsOnset\":0.6,\"rsEnergy\":0.9,\"rsBright\":0.6,\"rsCurve\":0.9}}}",
+    "reactivityId": "balanced",
+    "sensAuto": true
+   }
+  ],
+  "noCalibrationHistory": true
+ },
+ "05_audience_prefs_saved": {
+  "displayId": 9001,
+  "displayLabel": "Simulated audience TV",
+  "displayWidth": 960,
+  "displayHeight": 600,
+  "mode": "windowed",
+  "fit": "fill",
+  "aspect": "4:3",
+  "profile": "enhanced",
+  "previewQuality": "minimal"
+ },
+ "06_after_restart": {
+  "outputStatus": "stopped",
+  "prefs": {
+   "displayId": 9001,
+   "displayLabel": "Simulated audience TV",
+   "displayWidth": 960,
+   "displayHeight": 600,
+   "mode": "windowed",
+   "fit": "fill",
+   "aspect": "4:3",
+   "profile": "enhanced",
+   "previewQuality": "minimal"
+  },
+  "openPages": 1,
+  "restoredNewSave": {
+   "preset": "factory.liquid-light",
+   "variation": "Liquid Rainbow",
+   "params": {
+    "flow": 0.45,
+    "fbOn": 1,
+    "sensAuto": 1,
+    "resp": 1,
+    "rsStyle": 3,
+    "bassW": 1
+   },
+   "palette": "neon"
+  }
+ }
+}

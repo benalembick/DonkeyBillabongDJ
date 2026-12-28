@@ -1,0 +1,259 @@
+{
+ "phases": [
+  {
+   "name": "no capture",
+   "secs": 42,
+   "appCpuPctOfOneCore": 97,
+   "workingSetMB": 1382,
+   "processes": 6,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 40.263,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": false,
+   "cfg": null,
+   "capture": {
+    "sent": 0,
+    "dropped": 0,
+    "acked": 0,
+    "capMsP50": null,
+    "capMsP95": null,
+    "capMsMax": null,
+    "lum": null,
+    "err": null
+   }
+  },
+  {
+   "name": "capture 160x90@5",
+   "secs": 44,
+   "appCpuPctOfOneCore": 97,
+   "workingSetMB": 1402,
+   "processes": 6,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 49.725,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": false,
+   "cfg": {
+    "w": 160,
+    "h": 90,
+    "fps": 5
+   },
+   "capture": {
+    "sent": 205,
+    "dropped": 0,
+    "acked": 205,
+    "capMsP50": 0.3,
+    "capMsP95": 1.2,
+    "capMsMax": 3.4,
+    "lum": null,
+    "err": null
+   }
+  },
+  {
+   "name": "capture 320x180@10",
+   "secs": 55,
+   "appCpuPctOfOneCore": 94.6,
+   "workingSetMB": 1412,
+   "processes": 6,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 54.5,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": false,
+   "cfg": {
+    "w": 320,
+    "h": 180,
+    "fps": 10
+   },
+   "capture": {
+    "sent": 497,
+    "dropped": 2,
+    "acked": 497,
+    "capMsP50": 0.3,
+    "capMsP95": 0.9,
+    "capMsMax": 9.7,
+    "lum": null,
+    "err": null
+   }
+  },
+  {
+   "name": "capture 480x270@15",
+   "secs": 41,
+   "appCpuPctOfOneCore": 78.6,
+   "workingSetMB": 1407,
+   "processes": 6,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 60.038,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": false,
+   "cfg": {
+    "w": 480,
+    "h": 270,
+    "fps": 15
+   },
+   "capture": {
+    "sent": 569,
+    "dropped": 0,
+    "acked": 569,
+    "capMsP50": 0.2,
+    "capMsP95": 0.3,
+    "capMsMax": 0.7,
+    "lum": null,
+    "err": null
+   }
+  },
+  {
+   "name": "no capture",
+   "secs": 42,
+   "appCpuPctOfOneCore": 97.3,
+   "workingSetMB": 1407,
+   "processes": 6,
+   "underrunEvents": 1,
+   "underrunMs": 10,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 38.912,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": false,
+   "cfg": null,
+   "capture": {
+    "sent": 0,
+    "dropped": 0,
+    "acked": 0,
+    "capMsP50": null,
+    "capMsP95": null,
+    "capMsMax": null,
+    "lum": null,
+    "err": null
+   }
+  },
+  {
+   "name": "capture 480x270@15",
+   "secs": 48,
+   "appCpuPctOfOneCore": 90.1,
+   "workingSetMB": 1414,
+   "processes": 6,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 49.663,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": false,
+   "cfg": {
+    "w": 480,
+    "h": 270,
+    "fps": 15
+   },
+   "capture": {
+    "sent": 581,
+    "dropped": 2,
+    "acked": 581,
+    "capMsP50": 0.3,
+    "capMsP95": 0.8,
+    "capMsMax": 6.4,
+    "lum": null,
+    "err": null
+   }
+  },
+  {
+   "name": "no capture",
+   "secs": 58,
+   "appCpuPctOfOneCore": 81.9,
+   "workingSetMB": 1417,
+   "processes": 6,
+   "underrunEvents": 8,
+   "underrunMs": 78,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 60,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": false,
+   "cfg": null,
+   "capture": {
+    "sent": 0,
+    "dropped": 0,
+    "acked": 0,
+    "capMsP50": null,
+    "capMsP95": null,
+    "capMsMax": null,
+    "lum": null,
+    "err": null
+   }
+  }
+ ],
+ "blackout": {
+  "lumBefore": 7.442708333333333,
+  "lumAfterBlackout": 0,
+  "note": "mean RGB of an 8x8 reduction of the captured frame (0 = black)"
+ },
+ "cleanup": {
+  "inflight": 0,
+  "acked": 0
+ },
+ "apiProbe": {
+  "electron": "Electron/44.4.5",
+  "chrome": "Chrome/152.0.7977.130",
+  "hasPlaybackStats": true,
+  "statsKeys": [
+   "underrunDuration",
+   "underrunEvents",
+   "totalDuration",
+   "averageLatency",
+   "minimumLatency",
+   "maximumLatency",
+   "resetLatency",
+   "toJSON",
+   "constructor"
+  ],
+  "statsJson": {
+   "underrunDuration": 0,
+   "underrunEvents": 0,
+   "totalDuration": 0,
+   "averageLatency": 0,
+   "minimumLatency": 0,
+   "maximumLatency": 0
+  },
+  "hasRenderCapacity": false,
+  "baseLatency": 0.01,
+  "sampleRate": 48000
+ }
+}

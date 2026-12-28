@@ -18,8 +18,16 @@ export const MAX_CONSOLE_DECKS = 4;
 export type Tri = "yes" | "no" | "unknown" | "na";
 export const TRI_VALUES: readonly Tri[] = ["yes", "no", "unknown", "na"];
 
-export type DeckPhase = "empty" | "loading" | "ready" | "paused" | "playing" | "unavailable" | "error";
-export const DECK_PHASES: readonly DeckPhase[] = ["empty", "loading", "ready", "paused", "playing", "unavailable", "error"];
+/**
+ * playing/cueing come straight from the engine (`playing`, `previewing`). "ended" = stopped at the end of the track. "paused" vs "ready" is
+ * still an inference (the engine has no pause flag): stopped away from the start/cue point = paused. The engine has no seeking state, so none is reported.
+ */
+export type DeckPhase = "empty" | "loading" | "ready" | "paused" | "cueing" | "playing" | "ended" | "unavailable" | "error";
+export const DECK_PHASES: readonly DeckPhase[] = ["empty", "loading", "ready", "paused", "cueing", "playing", "ended", "unavailable", "error"];
+
+/** Audibility on the master: on-air (playing + routed), tail (stopped but an FX tail still sounds), off-air (playing but routed away), stopped, unknown, na (no track). */
+export type AirState = "on-air" | "tail" | "off-air" | "stopped" | "unknown" | "na";
+export const AIR_STATES: readonly AirState[] = ["on-air", "tail", "off-air", "stopped", "unknown", "na"];
 
 /** "none" = the track is loaded but has no analysis (BPM/beat grid) yet; "na" = nothing loaded. */
 export type AnalysisState = "analysed" | "none" | "na";
@@ -41,6 +49,8 @@ export interface ConsoleDeck {
   durationS: number | null;
   /** Reaching the master output right now (playing and routed). A fading effect tail on a stopped deck is not represented. */
   onAir: Tri;
+  /** The detail behind onAir (yes = on-air or tail). */
+  air: AirState;
   sync: Tri;
   analysis: AnalysisState;
   loadProgress: number | null;
@@ -88,13 +98,14 @@ export function validateConsoleView(x: unknown): ConsoleView | null {
     const d = o.decks[i] as Record<string, unknown> | null;
     if (typeof d !== "object" || d === null || d.index !== i) return null;
     if (!DECK_PHASES.includes(d.phase as DeckPhase)) return null;
+    if (!AIR_STATES.includes(d.air as AirState)) return null;
     for (const k of ["onAir", "sync"] as const) if (!TRI_VALUES.includes(d[k] as Tri)) return null;
     if (d.analysis !== "analysed" && d.analysis !== "none" && d.analysis !== "na") return null;
     decks.push({
       index: i, letter: LETTERS[i] ?? String(i + 1), phase: d.phase as DeckPhase,
       trackKey: typeof d.trackKey === "string" && /^[0-9a-f]{8}$/.test(d.trackKey) ? d.trackKey : null,
       title: text(d.title, 160), artist: text(d.artist, 160), bpm: num(d.bpm), key: text(d.key, 16), durationS: num(d.durationS),
-      onAir: d.onAir as Tri, sync: d.sync as Tri, analysis: d.analysis as AnalysisState, loadProgress: num(d.loadProgress),
+      onAir: d.onAir as Tri, air: d.air as AirState, sync: d.sync as Tri, analysis: d.analysis as AnalysisState, loadProgress: num(d.loadProgress),
       error: text(d.error, 160), unavailableReason: text(d.unavailableReason, 160),
     });
   }

@@ -1,0 +1,384 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "magnetic formations are visually distinct from each other (pixel overlap between sparse particle images is naturally low; the images were also inspected)",
+     "pass": true,
+     "detail": "min pairwise relative difference 0.276"
+    },
+    {
+     "name": "morph Magnetic arcs → Orbital rings progresses smoothly",
+     "pass": true,
+     "detail": "[0.000465,0.171,0.519,0.858,1]"
+    },
+    {
+     "name": "morph Orbital rings → Magnetic vortex progresses smoothly",
+     "pass": true,
+     "detail": "[0.000465,0.171,0.519,0.858,1]"
+    },
+    {
+     "name": "morph Magnetic vortex → Cosmic web progresses smoothly",
+     "pass": true,
+     "detail": "[0.000465,0.171,0.519,0.858,1]"
+    },
+    {
+     "name": "morph Cosmic web → Interacting fields progresses smoothly",
+     "pass": true,
+     "detail": "[0.000465,0.171,0.519,0.858,1]"
+    },
+    {
+     "name": "morph Interacting fields → Magnetic ribbons progresses smoothly",
+     "pass": true,
+     "detail": "[0.000465,0.171,0.519,0.858,1]"
+    },
+    {
+     "name": "morph Magnetic ribbons → Seeded field progresses smoothly",
+     "pass": true,
+     "detail": "[0.000465,0.171,0.519,0.858,1]"
+    },
+    {
+     "name": "accent type radial moves the picture, and more strongly at higher strength",
+     "pass": true,
+     "detail": "{\"base\":0,\"lo\":0.172,\"hi\":0.221}"
+    },
+    {
+     "name": "accent type travelling moves the picture, and more strongly at higher strength",
+     "pass": true,
+     "detail": "{\"base\":0.0292,\"lo\":0.203,\"hi\":0.292}"
+    },
+    {
+     "name": "accent type orbital-expansion moves the picture, and more strongly at higher strength",
+     "pass": true,
+     "detail": "{\"base\":0,\"lo\":0.411,\"hi\":0.417}"
+    },
+    {
+     "name": "accent type repulsion moves the picture, and more strongly at higher strength",
+     "pass": true,
+     "detail": "{\"base\":0,\"lo\":0.148,\"hi\":0.277}"
+    },
+    {
+     "name": "accent type ribbon-displacement moves the picture, and more strongly at higher strength",
+     "pass": true,
+     "detail": "{\"base\":0,\"lo\":0.337,\"hi\":0.413}"
+    },
+    {
+     "name": "accent type directional moves the picture, and more strongly at higher strength",
+     "pass": true,
+     "detail": "{\"base\":0,\"lo\":0.229,\"hi\":0.323}"
+    },
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":1}"
+    }
+   ],
+   "data": {
+    "magneticDistinct": {
+     "minPairwiseRelativeDifference": 0.276
+    },
+    "magneticMorph": {
+     "Magnetic arcs -> Orbital rings": [
+      0.000465,
+      0.171,
+      0.519,
+      0.858,
+      1
+     ],
+     "Orbital rings -> Magnetic vortex": [
+      0.000465,
+      0.171,
+      0.519,
+      0.858,
+      1
+     ],
+     "Magnetic vortex -> Cosmic web": [
+      0.000465,
+      0.171,
+      0.519,
+      0.858,
+      1
+     ],
+     "Cosmic web -> Interacting fields": [
+      0.000465,
+      0.171,
+      0.519,
+      0.858,
+      1
+     ],
+     "Interacting fields -> Magnetic ribbons": [
+      0.000465,
+      0.171,
+      0.519,
+      0.858,
+      1
+     ],
+     "Magnetic ribbons -> Seeded field": [
+      0.000465,
+      0.171,
+      0.519,
+      0.858,
+      1
+     ]
+    },
+    "magneticAccents": [
+     {
+      "type": "radial",
+      "baseline": 0,
+      "difference_amt0_4": 0.172,
+      "difference_amt2": 0.221
+     },
+     {
+      "type": "travelling",
+      "baseline": 0.0292,
+      "difference_amt0_4": 0.203,
+      "difference_amt2": 0.292
+     },
+     {
+      "type": "orbital-expansion",
+      "baseline": 0,
+      "difference_amt0_4": 0.411,
+      "difference_amt2": 0.417
+     },
+     {
+      "type": "repulsion",
+      "baseline": 0,
+      "difference_amt0_4": 0.148,
+      "difference_amt2": 0.277
+     },
+     {
+      "type": "ribbon-displacement",
+      "baseline": 0,
+      "difference_amt0_4": 0.337,
+      "difference_amt2": 0.413
+     },
+     {
+      "type": "directional",
+      "baseline": 0,
+      "difference_amt0_4": 0.229,
+      "difference_amt2": 0.323
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 1
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798385755010,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 48.8,
+   "mainMB": 156
+  },
+  {
+   "t": 1798385755525,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45.2,
+   "mainMB": 274
+  },
+  {
+   "t": 1798385756032,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 28.7,
+   "mainMB": 478
+  },
+  {
+   "t": 1798385756545,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0,
+   "systemCpu": 26.6,
+   "mainMB": 604
+  },
+  {
+   "t": 1798385757061,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 25.8,
+   "mainMB": 604
+  },
+  {
+   "t": 1798385757575,
+   "gpuCpu": 4.1,
+   "rendererCpu": 0.7,
+   "systemCpu": 28.6,
+   "mainMB": 758
+  },
+  {
+   "t": 1798385757621,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798385758076,
+   "gpuCpu": 12.7,
+   "rendererCpu": 0.9,
+   "systemCpu": 35.3,
+   "mainMB": 827
+  },
+  {
+   "t": 1798385758590,
+   "gpuCpu": 5.2,
+   "rendererCpu": 0.7,
+   "systemCpu": 23.7,
+   "mainMB": 808
+  },
+  {
+   "t": 1798385759100,
+   "gpuCpu": 0.4,
+   "rendererCpu": 1.6,
+   "systemCpu": 26.5,
+   "mainMB": 826
+  },
+  {
+   "t": 1798385759613,
+   "gpuCpu": 0.5,
+   "rendererCpu": 2.4,
+   "systemCpu": 28.6,
+   "mainMB": 865
+  },
+  {
+   "t": 1798385760126,
+   "gpuCpu": 0.3,
+   "rendererCpu": 1,
+   "systemCpu": 20.2,
+   "mainMB": 873
+  },
+  {
+   "t": 1798385760638,
+   "gpuCpu": 0.3,
+   "rendererCpu": 1.6,
+   "systemCpu": 17.8,
+   "mainMB": 883
+  },
+  {
+   "t": 1798385761149,
+   "gpuCpu": 0.3,
+   "rendererCpu": 1.1,
+   "systemCpu": 18.7,
+   "mainMB": 891
+  },
+  {
+   "t": 1798385761663,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.6,
+   "systemCpu": 28.3,
+   "mainMB": 892
+  },
+  {
+   "t": 1798385762175,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.4,
+   "systemCpu": 24.6,
+   "mainMB": 892
+  },
+  {
+   "t": 1798385762688,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.5,
+   "systemCpu": 18.3,
+   "mainMB": 921
+  },
+  {
+   "t": 1798385763199,
+   "gpuCpu": 0.4,
+   "rendererCpu": 1.3,
+   "systemCpu": 20.1,
+   "mainMB": 929
+  },
+  {
+   "t": 1798385763712,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.7,
+   "systemCpu": 17.4,
+   "mainMB": 930
+  },
+  {
+   "t": 1798385764224,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.5,
+   "systemCpu": 23.9,
+   "mainMB": 930
+  },
+  {
+   "t": 1798385764734,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.4,
+   "systemCpu": 20,
+   "mainMB": 931
+  },
+  {
+   "t": 1798385765244,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.5,
+   "systemCpu": 15.3,
+   "mainMB": 927
+  },
+  {
+   "t": 1798385765757,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.4,
+   "systemCpu": 22,
+   "mainMB": 928
+  },
+  {
+   "t": 1798385766272,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.5,
+   "systemCpu": 25.2,
+   "mainMB": 929
+  },
+  {
+   "t": 1798385766783,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.6,
+   "systemCpu": 17.5,
+   "mainMB": 924
+  },
+  {
+   "t": 1798385767293,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.3,
+   "systemCpu": 16.3,
+   "mainMB": 924
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ },
+ "meta": {
+  "appVersion": "0.1.78",
+  "gitHead": "0639b9f",
+  "workingTreeFingerprint": "1f0fbb6f7d37",
+  "harnessFingerprint": "3adff437aa83",
+  "args": [
+   "framing",
+   "--part=mf",
+   "--shots=docs/testing/vdj-ui/cv2/cinematic-workstream/magnetic",
+   "--thumbs=docs/testing/vdj-ui/cv2/cinematic-workstream/magnetic",
+   "--out=docs/testing/vdj-ui/cv2/cinematic-workstream/magnetic/mf-final.json"
+  ],
+  "suite": "framing",
+  "nodeVersion": "v24.15.0",
+  "platform": "win32 10.0.26200",
+  "cpus": "Intel(R) Core(TM) Ultra 7 165U",
+  "cpuCount": 14,
+  "totalMemGB": 31.1,
+  "date": "2026-12-27T15:36:08.528Z",
+  "concurrentWorkloadNote": "A run is not isolated from other programs on the machine; see hostSamples (system CPU) in this file and the register for contention."
+ }
+}

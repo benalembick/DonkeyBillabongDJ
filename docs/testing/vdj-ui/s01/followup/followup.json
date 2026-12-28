@@ -1,0 +1,306 @@
+{
+ "defaults": {
+  "profile": "performance",
+  "extendedRange": true,
+  "notice": null
+ },
+ "samples": [
+  {
+   "t": 0,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 21,
+    "p95Ms": 22,
+    "samples": 2
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 7,
+   "view": "live",
+   "fps": 29.5,
+   "delay": {
+    "lastMs": 20,
+    "p95Ms": 2520,
+    "samples": 8
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 12,
+   "view": "live",
+   "fps": 29.5,
+   "delay": {
+    "lastMs": 22,
+    "p95Ms": 2520,
+    "samples": 13
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 17,
+   "view": "live",
+   "fps": 29.5,
+   "delay": {
+    "lastMs": 16,
+    "p95Ms": 2520,
+    "samples": 18
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 22,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 21,
+    "p95Ms": 1646,
+    "samples": 23
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 27,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 19,
+    "p95Ms": 1646,
+    "samples": 28
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 32,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 17,
+    "p95Ms": 1646,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 37,
+   "view": "live",
+   "fps": 29.5,
+   "delay": {
+    "lastMs": 20,
+    "p95Ms": 41,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 42,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 22,
+    "p95Ms": 37,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 47,
+   "view": "live",
+   "fps": 30.5,
+   "delay": {
+    "lastMs": 23,
+    "p95Ms": 431,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 52,
+   "view": "live",
+   "fps": 30.5,
+   "delay": {
+    "lastMs": 22,
+    "p95Ms": 431,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 57,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 26,
+    "p95Ms": 431,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 62,
+   "view": "live",
+   "fps": 29.5,
+   "delay": {
+    "lastMs": 21,
+    "p95Ms": 431,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 67,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 23,
+    "p95Ms": 431,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 72,
+   "view": "live",
+   "fps": 29.5,
+   "delay": {
+    "lastMs": 22,
+    "p95Ms": 431,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 77,
+   "view": "live",
+   "fps": 30.5,
+   "delay": {
+    "lastMs": 19,
+    "p95Ms": 30,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 82,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 26,
+    "p95Ms": 30,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 87,
+   "view": "live",
+   "fps": 30.5,
+   "delay": {
+    "lastMs": 21,
+    "p95Ms": 30,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 92,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 20,
+    "p95Ms": 30,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 97,
+   "view": "live",
+   "fps": 30.5,
+   "delay": {
+    "lastMs": 22,
+    "p95Ms": 29,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 102,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 20,
+    "p95Ms": 29,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 107,
+   "view": "live",
+   "fps": 30.5,
+   "delay": {
+    "lastMs": 18,
+    "p95Ms": 29,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 112,
+   "view": "live",
+   "fps": 30,
+   "delay": {
+    "lastMs": 23,
+    "p95Ms": 29,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  },
+  {
+   "t": 117,
+   "view": "live",
+   "fps": 30.5,
+   "delay": {
+    "lastMs": 22,
+    "p95Ms": 28,
+    "samples": 30
+   },
+   "blackout": false,
+   "notice": null
+  }
+ ],
+ "bl": [],
+ "summary": {
+  "reports": 24,
+  "maxP95": 2520,
+  "blackoutSeen": false,
+  "views": [
+   "live"
+  ]
+ }
+}

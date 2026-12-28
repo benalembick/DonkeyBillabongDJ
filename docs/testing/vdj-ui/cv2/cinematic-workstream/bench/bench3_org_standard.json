@@ -1,0 +1,234 @@
+{
+ "results": [
+  {
+   "suite": "bench",
+   "label": null,
+   "width": 1920,
+   "height": 1080,
+   "preset": "factory.electric-organism",
+   "visibility": "visible",
+   "focused": true,
+   "cells": [
+    {
+     "frames": 600,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 17,
+     "max": 17.5,
+     "cpuP95": 1,
+     "missed": 0,
+     "t0": 1798372019879,
+     "t1": 1798372029895,
+     "host": {
+      "samples": 19,
+      "gpuCpuPct": 1,
+      "rendererCpuPct": 0.7,
+      "systemCpuPct": 22.6
+     }
+    }
+   ],
+   "checks": []
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798372016639,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 52.3,
+   "mainMB": 154
+  },
+  {
+   "t": 1798372017153,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 36.1,
+   "mainMB": 154
+  },
+  {
+   "t": 1798372017668,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 52.3,
+   "mainMB": 469
+  },
+  {
+   "t": 1798372018182,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 34.2,
+   "mainMB": 469
+  },
+  {
+   "t": 1798372018697,
+   "gpuCpu": 4.4,
+   "rendererCpu": 0,
+   "systemCpu": 29,
+   "mainMB": 704
+  },
+  {
+   "t": 1798372019213,
+   "gpuCpu": 4.6,
+   "rendererCpu": 0.9,
+   "systemCpu": 31.9,
+   "mainMB": 715
+  },
+  {
+   "t": 1798372019259,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798372019724,
+   "gpuCpu": 1.1,
+   "rendererCpu": 1.1,
+   "systemCpu": 32.7,
+   "mainMB": 716
+  },
+  {
+   "t": 1798372020239,
+   "gpuCpu": 1.1,
+   "rendererCpu": 1.1,
+   "systemCpu": 23.4,
+   "mainMB": 717
+  },
+  {
+   "t": 1798372020753,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 17.5,
+   "mainMB": 718
+  },
+  {
+   "t": 1798372021266,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 19.5,
+   "mainMB": 719
+  },
+  {
+   "t": 1798372021777,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 21.5,
+   "mainMB": 719
+  },
+  {
+   "t": 1798372022288,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 19.8,
+   "mainMB": 719
+  },
+  {
+   "t": 1798372022799,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.8,
+   "mainMB": 719
+  },
+  {
+   "t": 1798372023314,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 20,
+   "mainMB": 719
+  },
+  {
+   "t": 1798372023824,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 19.8,
+   "mainMB": 720
+  },
+  {
+   "t": 1798372024335,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 25,
+   "mainMB": 720
+  },
+  {
+   "t": 1798372024847,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 24.9,
+   "mainMB": 722
+  },
+  {
+   "t": 1798372025359,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 18.4,
+   "mainMB": 685
+  },
+  {
+   "t": 1798372025872,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 17.9,
+   "mainMB": 685
+  },
+  {
+   "t": 1798372026383,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 23.9,
+   "mainMB": 685
+  },
+  {
+   "t": 1798372026896,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 35.8,
+   "mainMB": 685
+  },
+  {
+   "t": 1798372027408,
+   "gpuCpu": 1,
+   "rendererCpu": 0.6,
+   "systemCpu": 20.6,
+   "mainMB": 685
+  },
+  {
+   "t": 1798372027921,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 22.3,
+   "mainMB": 686
+  },
+  {
+   "t": 1798372028432,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 23.8,
+   "mainMB": 685
+  },
+  {
+   "t": 1798372028943,
+   "gpuCpu": 1,
+   "rendererCpu": 0.6,
+   "systemCpu": 28.4,
+   "mainMB": 686
+  },
+  {
+   "t": 1798372029455,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 23.6,
+   "mainMB": 686
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

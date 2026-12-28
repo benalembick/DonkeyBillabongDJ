@@ -1,0 +1,525 @@
+{
+ "env": {
+  "reps": 2,
+  "settleS": 15,
+  "measureS": 45,
+  "note": "user's own app instance was running concurrently; simulated audience display; single machine"
+ },
+ "phases": [
+  {
+   "name": "BL-04 4 decks + stems (no key lock, no VDJ) [rep 1]",
+   "secs": 49,
+   "appCpuPctOfOneCore": 174.1,
+   "workingSetMB": 6459,
+   "processes": 7,
+   "underrunEvents": 9,
+   "underrunMs": 82.9,
+   "clockStalls30ms": 1,
+   "clockStallMs": 37,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 0,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": true,
+   "id": "BL-04 4 decks + stems (no key lock, no VDJ)",
+   "rep": 1,
+   "decksState": [
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "KL-09/10 4 decks + stems + key lock (staggered starts, no VDJ) [rep 1]",
+   "secs": 46,
+   "appCpuPctOfOneCore": 190.4,
+   "workingSetMB": 6478,
+   "processes": 7,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 0,
+   "audienceFps": null,
+   "audienceView": "",
+   "vdjBlackoutSeen": true,
+   "id": "KL-09/10 4 decks + stems + key lock (staggered starts, no VDJ)",
+   "rep": 1,
+   "decksState": [
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "BL-10 4 decks + stems + VDJ preview + live audience [rep 1]",
+   "secs": 55,
+   "appCpuPctOfOneCore": 126.1,
+   "workingSetMB": 6624,
+   "processes": 8,
+   "underrunEvents": 20,
+   "underrunMs": 194.4,
+   "clockStalls30ms": 1,
+   "clockStallMs": 63,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 44.4,
+   "audienceFps": 26.544,
+   "audienceView": "live",
+   "vdjBlackoutSeen": false,
+   "id": "BL-10 4 decks + stems + VDJ preview + live audience",
+   "rep": 1,
+   "decksState": [
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "BL-12 combined: 4 decks + stems + key lock + VDJ preview + audience + Mini DJ console open [rep 1]",
+   "secs": 52,
+   "appCpuPctOfOneCore": 175.5,
+   "workingSetMB": 6664,
+   "processes": 8,
+   "underrunEvents": 1968,
+   "underrunMs": 20678.8,
+   "clockStalls30ms": 9,
+   "clockStallMs": 5631,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 41.089,
+   "audienceFps": 23.556,
+   "audienceView": "live",
+   "vdjBlackoutSeen": false,
+   "id": "BL-12 combined: 4 decks + stems + key lock + VDJ preview + audience + Mini DJ console open",
+   "rep": 1,
+   "decksState": [
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "BL-07b audience live, operator NOT on the VDJ tab (closest to 'no main preview'; 4 decks, no stems) [rep 1]",
+   "secs": 57,
+   "appCpuPctOfOneCore": 120.1,
+   "workingSetMB": 6650,
+   "processes": 8,
+   "underrunEvents": 8,
+   "underrunMs": 78.4,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 39.644,
+   "audienceFps": 24.744,
+   "audienceView": "live",
+   "vdjBlackoutSeen": false,
+   "id": "BL-07b audience live, operator NOT on the VDJ tab (closest to 'no main preview'; 4 decks, no stems)",
+   "rep": 1,
+   "decksState": [
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    }
+   ]
+  },
+  {
+   "name": "BL-11 Auto DJ + VDJ preview + audience (2 decks via Auto DJ, no stems) [rep 1]",
+   "secs": 46,
+   "appCpuPctOfOneCore": 104.7,
+   "workingSetMB": 6561,
+   "processes": 8,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 60.011,
+   "audienceFps": 30,
+   "audienceView": "live",
+   "vdjBlackoutSeen": false,
+   "id": "BL-11 Auto DJ + VDJ preview + audience (2 decks via Auto DJ, no stems)",
+   "rep": 1,
+   "decksState": [
+    {
+     "p": false,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": false,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": false,
+     "k": false,
+     "st": false
+    }
+   ]
+  },
+  {
+   "name": "BL-04 4 decks + stems (no key lock, no VDJ) [rep 2]",
+   "secs": 47,
+   "appCpuPctOfOneCore": 91.4,
+   "workingSetMB": 6596,
+   "processes": 8,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 59.989,
+   "audienceFps": 0,
+   "audienceView": "failsafe",
+   "vdjBlackoutSeen": false,
+   "id": "BL-04 4 decks + stems (no key lock, no VDJ)",
+   "rep": 2,
+   "decksState": [
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "KL-09/10 4 decks + stems + key lock (staggered starts, no VDJ) [rep 2]",
+   "secs": 46,
+   "appCpuPctOfOneCore": 120.9,
+   "workingSetMB": 6590,
+   "processes": 8,
+   "underrunEvents": 5,
+   "underrunMs": 49.5,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 59.989,
+   "audienceFps": 0,
+   "audienceView": "failsafe",
+   "vdjBlackoutSeen": false,
+   "id": "KL-09/10 4 decks + stems + key lock (staggered starts, no VDJ)",
+   "rep": 2,
+   "decksState": [
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "BL-10 4 decks + stems + VDJ preview + live audience [rep 2]",
+   "secs": 47,
+   "appCpuPctOfOneCore": 114.4,
+   "workingSetMB": 6605,
+   "processes": 8,
+   "underrunEvents": 18,
+   "underrunMs": 171.4,
+   "clockStalls30ms": 1,
+   "clockStallMs": 49,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 47.8,
+   "audienceFps": 0,
+   "audienceView": "failsafe",
+   "vdjBlackoutSeen": false,
+   "id": "BL-10 4 decks + stems + VDJ preview + live audience",
+   "rep": 2,
+   "decksState": [
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "BL-12 combined: 4 decks + stems + key lock + VDJ preview + audience + Mini DJ console open [rep 2]",
+   "secs": 48,
+   "appCpuPctOfOneCore": 162.2,
+   "workingSetMB": 6608,
+   "processes": 8,
+   "underrunEvents": 1555,
+   "underrunMs": 16142.3,
+   "clockStalls30ms": 8,
+   "clockStallMs": 4037,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 42.622,
+   "audienceFps": 0,
+   "audienceView": "failsafe",
+   "vdjBlackoutSeen": false,
+   "id": "BL-12 combined: 4 decks + stems + key lock + VDJ preview + audience + Mini DJ console open",
+   "rep": 2,
+   "decksState": [
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    },
+    {
+     "p": true,
+     "k": true,
+     "st": "ready"
+    }
+   ]
+  },
+  {
+   "name": "BL-07b audience live, operator NOT on the VDJ tab (closest to 'no main preview'; 4 decks, no stems) [rep 2]",
+   "secs": 46,
+   "appCpuPctOfOneCore": 97.8,
+   "workingSetMB": 6604,
+   "processes": 8,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 59.956,
+   "audienceFps": 0,
+   "audienceView": "failsafe",
+   "vdjBlackoutSeen": false,
+   "id": "BL-07b audience live, operator NOT on the VDJ tab (closest to 'no main preview'; 4 decks, no stems)",
+   "rep": 2,
+   "decksState": [
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    }
+   ]
+  },
+  {
+   "name": "BL-11 Auto DJ + VDJ preview + audience (2 decks via Auto DJ, no stems) [rep 2]",
+   "secs": 48,
+   "appCpuPctOfOneCore": 97,
+   "workingSetMB": 6543,
+   "processes": 8,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 60,
+   "audienceFps": 0,
+   "audienceView": "failsafe",
+   "vdjBlackoutSeen": false,
+   "id": "BL-11 Auto DJ + VDJ preview + audience (2 decks via Auto DJ, no stems)",
+   "rep": 2,
+   "decksState": [
+    {
+     "p": false,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": true,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": false,
+     "k": false,
+     "st": false
+    },
+    {
+     "p": false,
+     "k": false,
+     "st": false
+    }
+   ]
+  }
+ ],
+ "stems": {
+  "status": "ready",
+  "secondsToReady": 164,
+  "allReady": [
+   "ready",
+   "ready",
+   "ready",
+   "ready"
+  ]
+ },
+ "rendererErrors": []
+}

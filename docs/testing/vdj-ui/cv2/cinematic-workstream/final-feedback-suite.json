@@ -1,0 +1,1146 @@
+{
+ "results": [
+  {
+   "suite": "feedback",
+   "checks": [
+    {
+     "name": "screenshots and thumbnails rendered for the selected variations",
+     "pass": true,
+     "detail": "10"
+    },
+    {
+     "name": "trails persist: 0.5 s after the source stops, more than half of the light is still on screen",
+     "pass": true,
+     "detail": "30fps 0.687, 60fps 0.693 of the initial light"
+    },
+    {
+     "name": "trails then decay (not a held image)",
+     "pass": true,
+     "detail": "1.5 s: 30fps 0.256, 60fps 0.258"
+    },
+    {
+     "name": "decay is frame-rate independent (30 vs 60 FPS within 8 % at 1.0 s)",
+     "pass": true,
+     "detail": "30fps 0.426 vs 60fps 0.429 (0.8 %)"
+    },
+    {
+     "name": "a 400 ms frame stall does not jump the picture (change within 25 %)",
+     "pass": true,
+     "detail": "light after the stall / before = 0.949"
+    },
+    {
+     "name": "frames evolve (mean frame-to-frame luminance change is non-zero)",
+     "pass": true,
+     "detail": "mean |Δ| 0.00098"
+    },
+    {
+     "name": "feedback targets are allocated once (2 ping-pong + 2 glow + 2 presentation + 3 protection-grid) and reported",
+     "pass": true,
+     "detail": "{\"active\":true,\"width\":320,\"height\":180,\"renderTargets\":9,\"bloomWidth\":160,\"bloomHeight\":90,\"float\":true,\"passesPerFrame\":7}"
+    },
+    {
+     "name": "no per-frame texture allocation (texture count constant)",
+     "pass": true,
+     "detail": "9 -> 9"
+    },
+    {
+     "name": "glow off releases the glow buffers immediately (7 targets)",
+     "pass": true,
+     "detail": "7"
+    },
+    {
+     "name": "blackout: output is black and the feedback history is released",
+     "pass": true,
+     "detail": "lum 0.00e+0, targets 0"
+    },
+    {
+     "name": "changing visual while blacked out keeps it black",
+     "pass": true,
+     "detail": "lum 0.00e+0"
+    },
+    {
+     "name": "deliberate restore starts from an empty frame: stale feedback does not reappear",
+     "pass": true,
+     "detail": "first frame 0.0008 vs 0.0546 before blackout"
+    },
+    {
+     "name": "switching to another visual frees the feedback targets",
+     "pass": true,
+     "detail": "targets 0"
+    },
+    {
+     "name": "feedback resolution drops with quality",
+     "pass": true,
+     "detail": "{\"high\":{\"w\":320,\"h\":180,\"targets\":9,\"bloom\":\"160x90\",\"passes\":7},\"standard\":{\"w\":320,\"h\":180,\"targets\":9,\"bloom\":\"160x90\",\"passes\":7},\"low\":{\"w\":240,\"h\":135,\"targets\":9,\"bloom\":\"80x45\",\"passes\":7},\"minimal\":{\"w\":160,\"h\":90,\"targets\":9,\"bloom\":\"80x45\",\"passes\":7}}"
+    },
+    {
+     "name": "area flash-rate limiter (standard_recursive-flow): no 1/144-frame cell's mean luminance completes more cycles per second than the profile's flash limit (moves > 1 %)",
+     "pass": true,
+     "detail": "worst cell 0.00 cycles/s over 7.3 s vs limit 2/s (reversals 0); worst single pixel 0.00 cycles/s (informational: pixel structure is not limited)"
+    },
+    {
+     "name": "final-output limiter (standard_recursive-flow): no pixel changes faster than the profile luminance slew",
+     "pass": true,
+     "detail": "max per-pixel step 0.0345 <= bound 0.1824 (slew 4/s, brightness 0.80)"
+    },
+    {
+     "name": "area flash-rate limiter (performance_recursive-flow): no 1/144-frame cell's mean luminance completes more cycles per second than the profile's flash limit (moves > 1 %)",
+     "pass": true,
+     "detail": "worst cell 0.00 cycles/s over 7.3 s vs limit 2.5/s (reversals 0); worst single pixel 0.07 cycles/s (informational: pixel structure is not limited)"
+    },
+    {
+     "name": "final-output limiter (performance_recursive-flow): no pixel changes faster than the profile luminance slew",
+     "pass": true,
+     "detail": "max per-pixel step 0.0530 <= bound 0.2678 (slew 6/s, brightness 0.80)"
+    },
+    {
+     "name": "area flash-rate limiter (standard_infinite-spiral_monochrome): no 1/144-frame cell's mean luminance completes more cycles per second than the profile's flash limit (moves > 1 %)",
+     "pass": true,
+     "detail": "worst cell 0.00 cycles/s over 7.3 s vs limit 2/s (reversals 0); worst single pixel 0.07 cycles/s (informational: pixel structure is not limited)"
+    },
+    {
+     "name": "final-output limiter (standard_infinite-spiral_monochrome): no pixel changes faster than the profile luminance slew",
+     "pass": true,
+     "detail": "max per-pixel step 0.0491 <= bound 0.1824 (slew 4/s, brightness 0.80)"
+    },
+    {
+     "name": "area flash-rate limiter (family_infinite-spiral_neon): no 1/144-frame cell's mean luminance completes more cycles per second than the profile's flash limit (moves > 1 %)",
+     "pass": true,
+     "detail": "worst cell 0.00 cycles/s over 7.3 s vs limit 1/s (reversals 0); worst single pixel 0.00 cycles/s (informational: pixel structure is not limited)"
+    },
+    {
+     "name": "final-output limiter (family_infinite-spiral_neon): no pixel changes faster than the profile luminance slew",
+     "pass": true,
+     "detail": "max per-pixel step 0.0121 <= bound 0.0640 (slew 2/s, brightness 0.49)"
+    },
+    {
+     "name": "Electric Organism shares the feedback chain (9 targets with glow) and reports it",
+     "pass": true,
+     "detail": "{\"active\":true,\"width\":320,\"height\":180,\"renderTargets\":9,\"bloomWidth\":160,\"bloomHeight\":90,\"float\":true,\"passesPerFrame\":7}"
+    },
+    {
+     "name": "Electric Organism blackout: black output and every target released",
+     "pass": true,
+     "detail": "lum 0.00e+0, targets 0"
+    },
+    {
+     "name": "switching from Electric Organism to another visual frees the targets",
+     "pass": true,
+     "detail": "0"
+    },
+    {
+     "name": "returning to Electric Organism allocates a fresh chain",
+     "pass": true,
+     "detail": "9"
+    },
+    {
+     "name": "bass movement expands the organism (light-weighted radius larger at 3 than 0)",
+     "pass": true,
+     "detail": "radius 0.3160 -> 0.3357"
+    },
+    {
+     "name": "mid-range movement increases structural motion (change over 200 ms relative to the light on screen is larger at 3 than 0)",
+     "pass": true,
+     "detail": "motion 7.88e-4 -> 4.79e-4; light 0.0022 -> 0.0010; radius 0.398 -> 0.422"
+    },
+    {
+     "name": "treble detail thins the filaments (total light lower at 3 than 0)",
+     "pass": true,
+     "detail": "light 0.0021 -> 0.0014"
+    },
+    {
+     "name": "brightness stays independent of bass movement (mean light changes < 40 % between 0 and 3)",
+     "pass": true,
+     "detail": "light 0.0036 -> 0.0025"
+    },
+    {
+     "name": "Cosmic Drift shares the feedback chain (9 targets with glow) and reports it",
+     "pass": true,
+     "detail": "{\"active\":true,\"width\":224,\"height\":126,\"renderTargets\":9,\"bloomWidth\":160,\"bloomHeight\":90,\"float\":true,\"passesPerFrame\":7}"
+    },
+    {
+     "name": "Cosmic Drift allocates no particle geometry beyond the shared quad",
+     "pass": true,
+     "detail": "{\"geometries\":1,\"textures\":9,\"programs\":7,\"renderTargets\":9}"
+    },
+    {
+     "name": "Cosmic Drift blackout: black output and every target released",
+     "pass": true,
+     "detail": "lum 0.00e+0, targets 0"
+    },
+    {
+     "name": "switching from Cosmic Drift to another visual frees the targets",
+     "pass": true,
+     "detail": "0"
+    },
+    {
+     "name": "returning to Cosmic Drift allocates a fresh chain",
+     "pass": true,
+     "detail": "9"
+    },
+    {
+     "name": "bass movement expands space (mean nearest-neighbour particle spacing larger at 3 than 0)",
+     "pass": true,
+     "detail": "spacing 0.0533 -> 0.0755 (41.8 %); visible particles 174 -> 77"
+    },
+    {
+     "name": "mid-range movement increases motion (change over 200 ms relative to the light on screen larger at 3 than 0)",
+     "pass": true,
+     "detail": "motion 3.25e-4 -> 4.46e-4; light 0.0011 -> 0.0010"
+    },
+    {
+     "name": "treble movement increases fine motion (change over 200 ms relative to the light larger at 3 than 0)",
+     "pass": true,
+     "detail": "motion 5.00e-5 -> 5.44e-4; light 0.0014 -> 0.0013"
+    },
+    {
+     "name": "brightness stays independent of bass movement (mean light changes < 40 % between 0 and 3)",
+     "pass": true,
+     "detail": "light 0.0013 -> 0.0010"
+    },
+    {
+     "name": "no direct audio underruns during the feedback suite",
+     "pass": true,
+     "detail": "underruns 0, clock stalls 1"
+    }
+   ],
+   "data": {
+    "zTiming": {
+     "factory.infinite-feedback.infinite-spiral": 4.79,
+     "factory.infinite-feedback.liquid-echo": 3.89,
+     "factory.infinite-feedback.dream-tunnel": 4.01,
+     "factory.infinite-feedback.colour-memory": 3.98,
+     "factory.infinite-feedback.recursive-flow": 4.05,
+     "factory.electric-organism.electric-life": 8.36,
+     "factory.electric-organism.neural-network": 8.68,
+     "factory.electric-organism.living-plasma": 48.72,
+     "factory.electric-organism.deep-sea-organism": 22.12,
+     "factory.electric-organism.cosmic-roots": 6.91
+    },
+    "decay": {
+     "d30": {
+      "l0": 0.04807508668708231,
+      "samples": {
+       "1": 0.42588342788828504,
+       "0.5": 0.6873699065238205,
+       "1.5": 0.2564596748243714
+      },
+      "stallDelta": 0
+     },
+     "d60": {
+      "l0": 0.05727635130182594,
+      "samples": {
+       "1": 0.42918718506652825,
+       "0.5": 0.6930175608658239,
+       "1.5": 0.258266770148433
+      },
+      "stallDelta": 0
+     },
+     "stalled60": {
+      "l0": 0.05727635130182594,
+      "samples": {
+       "1": 0.600982197674558,
+       "0.5": 0.6930175608658239,
+       "1.5": 0.3701238759512954
+      },
+      "stallDelta": 0.9493683579345573
+     }
+    },
+    "motion": {
+     "meanFrameDiff": 0.0009772097709164977
+    },
+    "info": {
+     "active": true,
+     "width": 320,
+     "height": 180,
+     "renderTargets": 9,
+     "bloomWidth": 160,
+     "bloomHeight": 90,
+     "float": true,
+     "passesPerFrame": 7
+    },
+    "resources": {
+     "geometries": 1,
+     "textures": 9,
+     "programs": 7,
+     "renderTargets": 9
+    },
+    "quality": {
+     "high": {
+      "w": 320,
+      "h": 180,
+      "targets": 9,
+      "bloom": "160x90",
+      "passes": 7
+     },
+     "standard": {
+      "w": 320,
+      "h": 180,
+      "targets": 9,
+      "bloom": "160x90",
+      "passes": 7
+     },
+     "low": {
+      "w": 240,
+      "h": 135,
+      "targets": 9,
+      "bloom": "80x45",
+      "passes": 7
+     },
+     "minimal": {
+      "w": 160,
+      "h": 90,
+      "targets": 9,
+      "bloom": "80x45",
+      "passes": 7
+     }
+    },
+    "limiter_standard_recursive-flow": {
+     "maxPixelStep": 0.0344843864440918,
+     "bound": 0.18243137254901964,
+     "slew": 4,
+     "bright": 0.8,
+     "maxMeanLuminance": 0.029662114635963615,
+     "maxPixelReversals": 0,
+     "maxPixelCyclesPerSecond": 0,
+     "maxAreaCellCyclesPerSecond": 0,
+     "profileFlashLimit": 2
+    },
+    "limiter_performance_recursive-flow": {
+     "maxPixelStep": 0.05300198495388031,
+     "bound": 0.267764705882353,
+     "slew": 6,
+     "bright": 0.8,
+     "maxMeanLuminance": 0.03997510366051251,
+     "maxPixelReversals": 1,
+     "maxPixelCyclesPerSecond": 0.06880733944954129,
+     "maxAreaCellCyclesPerSecond": 0,
+     "profileFlashLimit": 2.5
+    },
+    "limiter_standard_infinite-spiral_monochrome": {
+     "maxPixelStep": 0.04907335340976715,
+     "bound": 0.18243137254901964,
+     "slew": 4,
+     "bright": 0.8,
+     "maxMeanLuminance": 0.05219467695239776,
+     "maxPixelReversals": 1,
+     "maxPixelCyclesPerSecond": 0.06880733944954129,
+     "maxAreaCellCyclesPerSecond": 0,
+     "profileFlashLimit": 2
+    },
+    "limiter_family_infinite-spiral_neon": {
+     "maxPixelStep": 0.012101318687200546,
+     "bound": 0.06403137254901961,
+     "slew": 2,
+     "bright": 0.48999999999999994,
+     "maxMeanLuminance": 0.06772000268269848,
+     "maxPixelReversals": 0,
+     "maxPixelCyclesPerSecond": 0,
+     "maxAreaCellCyclesPerSecond": 0,
+     "profileFlashLimit": 1
+    },
+    "organismResponse": {
+     "bass0": {
+      "light": 0.003616556837270932,
+      "radius": 0.3160232779968532,
+      "motion": 0.0015929612319007778
+     },
+     "bass3": {
+      "light": 0.0024541280604937717,
+      "radius": 0.33568948573874324,
+      "motion": 0.0013112044569691516
+     },
+     "mid0": {
+      "light": 0.002246923698720003,
+      "radius": 0.39817606998125094,
+      "motion": 0.0007884558476575475
+     },
+     "mid3": {
+      "light": 0.0010019644051469346,
+      "radius": 0.42200816803094277,
+      "motion": 0.0004788997248957531
+     },
+     "tre0": {
+      "light": 0.0020513852870272125,
+      "radius": 0.35768634938202626,
+      "motion": 0.0013021991329429641
+     },
+     "tre3": {
+      "light": 0.0013821424331713177,
+      "radius": 0.36797037450599307,
+      "motion": 0.0005418593488388046
+     }
+    },
+    "cosmicResponse": {
+     "bass0": {
+      "light": 0.0012938008984691698,
+      "radius": 0.5648709837973765,
+      "motion": 0.0004809578028406529,
+      "spacing": 0.053288967789729975,
+      "count": 173.91666666666666
+     },
+     "bass3": {
+      "light": 0.0010065710877491813,
+      "radius": 0.5184670396006603,
+      "motion": 0.0003398954471565809,
+      "spacing": 0.07554171881947658,
+      "count": 76.91666666666667
+     },
+     "mid0": {
+      "light": 0.001120539555672521,
+      "radius": 0.5336249007351171,
+      "motion": 0.00032488280786071146,
+      "spacing": 0.06331451925327887,
+      "count": 106
+     },
+     "mid3": {
+      "light": 0.0010316235589235832,
+      "radius": 0.5581659971607315,
+      "motion": 0.0004461918193026694,
+      "spacing": 0.05620538780191223,
+      "count": 103.75
+     },
+     "tre0": {
+      "light": 0.0013515671682432472,
+      "radius": 0.5520194769021226,
+      "motion": 0.000049962451004660444,
+      "spacing": 0.05563157478025701,
+      "count": 166.75
+     },
+     "tre3": {
+      "light": 0.0012698152285292876,
+      "radius": 0.5598108153082557,
+      "motion": 0.0005436300262008125,
+      "spacing": 0.03845070703136987,
+      "count": 268.0833333333333
+     },
+     "lr0": {
+      "light": 0.0013757859543996828,
+      "radius": 0.5561646394866104,
+      "motion": 0.000025500632099949293,
+      "spacing": 0.05489168689447917,
+      "count": 183.16666666666666
+     },
+     "lr1": {
+      "light": 0.0013768424909367328,
+      "radius": 0.5560909849125013,
+      "motion": 0.00002598465235758085,
+      "spacing": 0.05386561280697111,
+      "count": 184.83333333333334
+     }
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798374396132,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 56.3,
+   "mainMB": 154
+  },
+  {
+   "t": 1798374396646,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 35.3,
+   "mainMB": 154
+  },
+  {
+   "t": 1798374397159,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45.4,
+   "mainMB": 457
+  },
+  {
+   "t": 1798374397675,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0,
+   "systemCpu": 36.2,
+   "mainMB": 469
+  },
+  {
+   "t": 1798374398178,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0,
+   "systemCpu": 47.4,
+   "mainMB": 596
+  },
+  {
+   "t": 1798374398694,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 25.9,
+   "mainMB": 596
+  },
+  {
+   "t": 1798374398786,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798374399205,
+   "gpuCpu": 2.7,
+   "rendererCpu": 0.6,
+   "systemCpu": 30.7,
+   "mainMB": 834
+  },
+  {
+   "t": 1798374399708,
+   "gpuCpu": 1.9,
+   "rendererCpu": 1.7,
+   "systemCpu": 20.7,
+   "mainMB": 893
+  },
+  {
+   "t": 1798374400219,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 24.8,
+   "mainMB": 893
+  },
+  {
+   "t": 1798374400732,
+   "gpuCpu": 0.9,
+   "rendererCpu": 1.2,
+   "systemCpu": 18.4,
+   "mainMB": 916
+  },
+  {
+   "t": 1798374401242,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17.7,
+   "mainMB": 916
+  },
+  {
+   "t": 1798374401745,
+   "gpuCpu": 0.6,
+   "rendererCpu": 1.2,
+   "systemCpu": 25.2,
+   "mainMB": 922
+  },
+  {
+   "t": 1798374402257,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 25.4,
+   "mainMB": 922
+  },
+  {
+   "t": 1798374402771,
+   "gpuCpu": 1,
+   "rendererCpu": 1.1,
+   "systemCpu": 30.6,
+   "mainMB": 952
+  },
+  {
+   "t": 1798374403284,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 22.2,
+   "mainMB": 952
+  },
+  {
+   "t": 1798374403794,
+   "gpuCpu": 0.6,
+   "rendererCpu": 1.1,
+   "systemCpu": 28,
+   "mainMB": 959
+  },
+  {
+   "t": 1798374404306,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17,
+   "mainMB": 959
+  },
+  {
+   "t": 1798374404818,
+   "gpuCpu": 2.4,
+   "rendererCpu": 0.7,
+   "systemCpu": 21.8,
+   "mainMB": 975
+  },
+  {
+   "t": 1798374405335,
+   "gpuCpu": 5,
+   "rendererCpu": 1,
+   "systemCpu": 25.2,
+   "mainMB": 971
+  },
+  {
+   "t": 1798374405846,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 26,
+   "mainMB": 939
+  },
+  {
+   "t": 1798374406357,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 21.8,
+   "mainMB": 936
+  },
+  {
+   "t": 1798374406872,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 16.8,
+   "mainMB": 936
+  },
+  {
+   "t": 1798374407386,
+   "gpuCpu": 0.6,
+   "rendererCpu": 1.2,
+   "systemCpu": 19.6,
+   "mainMB": 943
+  },
+  {
+   "t": 1798374407893,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 23.1,
+   "mainMB": 929
+  },
+  {
+   "t": 1798374408406,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17,
+   "mainMB": 923
+  },
+  {
+   "t": 1798374408917,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 19,
+   "mainMB": 923
+  },
+  {
+   "t": 1798374409432,
+   "gpuCpu": 0.7,
+   "rendererCpu": 1.5,
+   "systemCpu": 22.5,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374409952,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 62.6,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374410463,
+   "gpuCpu": 0,
+   "rendererCpu": 0.3,
+   "systemCpu": 54.4,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374410975,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 59.3,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374411486,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 52.5,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374411990,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 41.6,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374412504,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 48.3,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374413020,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 44.8,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374413536,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 42,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374414054,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 51.8,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374414572,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 49.4,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374415091,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 47.7,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374415608,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 44.3,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374416126,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 41.2,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374416642,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374417161,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.3,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374417686,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.4,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374418205,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 35.1,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374418726,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.5,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374419236,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.1,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374419753,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 35.5,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374420272,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.9,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374420787,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.5,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374421304,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 35.9,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374421819,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.6,
+   "mainMB": 955
+  },
+  {
+   "t": 1798374422334,
+   "gpuCpu": 0,
+   "rendererCpu": 0.9,
+   "systemCpu": 35.5,
+   "mainMB": 960
+  },
+  {
+   "t": 1798374422853,
+   "gpuCpu": 3.8,
+   "rendererCpu": 6.8,
+   "systemCpu": 37.4,
+   "mainMB": 957
+  },
+  {
+   "t": 1798374423370,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.6,
+   "mainMB": 957
+  },
+  {
+   "t": 1798374423887,
+   "gpuCpu": 0,
+   "rendererCpu": 0.2,
+   "systemCpu": 36.5,
+   "mainMB": 957
+  },
+  {
+   "t": 1798374424404,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 42.9,
+   "mainMB": 957
+  },
+  {
+   "t": 1798374424919,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 33.8,
+   "mainMB": 957
+  },
+  {
+   "t": 1798374425430,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 26.3,
+   "mainMB": 957
+  },
+  {
+   "t": 1798374425943,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 39.2,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374426453,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 32.1,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374426954,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 20.1,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374427467,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 18.9,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374427981,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 18.6,
+   "mainMB": 954
+  },
+  {
+   "t": 1798374428493,
+   "gpuCpu": 0.5,
+   "rendererCpu": 1.3,
+   "systemCpu": 15.7,
+   "mainMB": 958
+  },
+  {
+   "t": 1798374429006,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 15.8,
+   "mainMB": 944
+  },
+  {
+   "t": 1798374429508,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17.3,
+   "mainMB": 944
+  },
+  {
+   "t": 1798374430020,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 19.4,
+   "mainMB": 944
+  },
+  {
+   "t": 1798374430532,
+   "gpuCpu": 2,
+   "rendererCpu": 2.4,
+   "systemCpu": 24.6,
+   "mainMB": 977
+  },
+  {
+   "t": 1798374431048,
+   "gpuCpu": 2.7,
+   "rendererCpu": 5.6,
+   "systemCpu": 30.9,
+   "mainMB": 985
+  },
+  {
+   "t": 1798374431561,
+   "gpuCpu": 2.7,
+   "rendererCpu": 4.2,
+   "systemCpu": 24,
+   "mainMB": 981
+  },
+  {
+   "t": 1798374432076,
+   "gpuCpu": 3.1,
+   "rendererCpu": 5.7,
+   "systemCpu": 35.4,
+   "mainMB": 986
+  },
+  {
+   "t": 1798374432591,
+   "gpuCpu": 1.8,
+   "rendererCpu": 5,
+   "systemCpu": 26,
+   "mainMB": 1000
+  },
+  {
+   "t": 1798374433103,
+   "gpuCpu": 2,
+   "rendererCpu": 5.1,
+   "systemCpu": 25.5,
+   "mainMB": 1001
+  },
+  {
+   "t": 1798374433616,
+   "gpuCpu": 1.6,
+   "rendererCpu": 6.1,
+   "systemCpu": 25.5,
+   "mainMB": 987
+  },
+  {
+   "t": 1798374434128,
+   "gpuCpu": 1.7,
+   "rendererCpu": 5.7,
+   "systemCpu": 29.4,
+   "mainMB": 993
+  },
+  {
+   "t": 1798374434640,
+   "gpuCpu": 1.8,
+   "rendererCpu": 5.1,
+   "systemCpu": 33.6,
+   "mainMB": 1001
+  },
+  {
+   "t": 1798374435153,
+   "gpuCpu": 1.7,
+   "rendererCpu": 6.4,
+   "systemCpu": 34.3,
+   "mainMB": 1009
+  },
+  {
+   "t": 1798374435660,
+   "gpuCpu": 1.7,
+   "rendererCpu": 6.1,
+   "systemCpu": 30.4,
+   "mainMB": 1025
+  },
+  {
+   "t": 1798374436173,
+   "gpuCpu": 1.8,
+   "rendererCpu": 5,
+   "systemCpu": 33.4,
+   "mainMB": 1035
+  },
+  {
+   "t": 1798374436684,
+   "gpuCpu": 1.6,
+   "rendererCpu": 5.8,
+   "systemCpu": 21,
+   "mainMB": 1010
+  },
+  {
+   "t": 1798374437197,
+   "gpuCpu": 1.7,
+   "rendererCpu": 5.8,
+   "systemCpu": 22.6,
+   "mainMB": 1017
+  },
+  {
+   "t": 1798374437709,
+   "gpuCpu": 1.7,
+   "rendererCpu": 5,
+   "systemCpu": 23.1,
+   "mainMB": 1017
+  },
+  {
+   "t": 1798374438220,
+   "gpuCpu": 2.9,
+   "rendererCpu": 5.1,
+   "systemCpu": 30.4,
+   "mainMB": 1021
+  },
+  {
+   "t": 1798374438724,
+   "gpuCpu": 2.2,
+   "rendererCpu": 4.3,
+   "systemCpu": 30.2,
+   "mainMB": 999
+  },
+  {
+   "t": 1798374439233,
+   "gpuCpu": 2.1,
+   "rendererCpu": 4.3,
+   "systemCpu": 29.9,
+   "mainMB": 997
+  },
+  {
+   "t": 1798374439746,
+   "gpuCpu": 2.3,
+   "rendererCpu": 4.8,
+   "systemCpu": 30.6,
+   "mainMB": 966
+  },
+  {
+   "t": 1798374440258,
+   "gpuCpu": 2.2,
+   "rendererCpu": 4.3,
+   "systemCpu": 25.5,
+   "mainMB": 973
+  },
+  {
+   "t": 1798374440773,
+   "gpuCpu": 2.1,
+   "rendererCpu": 4.4,
+   "systemCpu": 23.8,
+   "mainMB": 967
+  },
+  {
+   "t": 1798374441287,
+   "gpuCpu": 2.2,
+   "rendererCpu": 4,
+   "systemCpu": 26.3,
+   "mainMB": 973
+  },
+  {
+   "t": 1798374441801,
+   "gpuCpu": 6.3,
+   "rendererCpu": 0.9,
+   "systemCpu": 32,
+   "mainMB": 978
+  },
+  {
+   "t": 1798374442317,
+   "gpuCpu": 3,
+   "rendererCpu": 4.2,
+   "systemCpu": 30.5,
+   "mainMB": 963
+  },
+  {
+   "t": 1798374442829,
+   "gpuCpu": 2.2,
+   "rendererCpu": 4.3,
+   "systemCpu": 31.6,
+   "mainMB": 969
+  },
+  {
+   "t": 1798374443341,
+   "gpuCpu": 2.1,
+   "rendererCpu": 4.2,
+   "systemCpu": 23.9,
+   "mainMB": 974
+  },
+  {
+   "t": 1798374443853,
+   "gpuCpu": 2,
+   "rendererCpu": 3.9,
+   "systemCpu": 28.8,
+   "mainMB": 984
+  },
+  {
+   "t": 1798374444365,
+   "gpuCpu": 2.2,
+   "rendererCpu": 4,
+   "systemCpu": 33.6,
+   "mainMB": 978
+  },
+  {
+   "t": 1798374444881,
+   "gpuCpu": 2.3,
+   "rendererCpu": 4.2,
+   "systemCpu": 43.3,
+   "mainMB": 972
+  },
+  {
+   "t": 1798374445396,
+   "gpuCpu": 2.3,
+   "rendererCpu": 4.5,
+   "systemCpu": 34.9,
+   "mainMB": 969
+  },
+  {
+   "t": 1798374445907,
+   "gpuCpu": 2.2,
+   "rendererCpu": 4.5,
+   "systemCpu": 30,
+   "mainMB": 983
+  },
+  {
+   "t": 1798374446423,
+   "gpuCpu": 2.2,
+   "rendererCpu": 4.1,
+   "systemCpu": 29.4,
+   "mainMB": 981
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

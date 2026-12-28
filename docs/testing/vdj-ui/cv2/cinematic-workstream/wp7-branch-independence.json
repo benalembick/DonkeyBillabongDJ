@@ -1,0 +1,260 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "asym 0 does not depend on the seed (electric-life)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0.8 changes the structure and depends on the seed (electric-life)",
+     "pass": true,
+     "detail": "vs symmetric 0.78 of mean light, seed to seed 0.74"
+    },
+    {
+     "name": "asym is deterministic for a seed (electric-life)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0 does not depend on the seed (neural-network)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0.8 changes the structure and depends on the seed (neural-network)",
+     "pass": true,
+     "detail": "vs symmetric 0.51 of mean light, seed to seed 0.47"
+    },
+    {
+     "name": "asym is deterministic for a seed (neural-network)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0 does not depend on the seed (living-plasma)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0.8 changes the structure and depends on the seed (living-plasma)",
+     "pass": true,
+     "detail": "vs symmetric 0.75 of mean light, seed to seed 0.66"
+    },
+    {
+     "name": "asym is deterministic for a seed (living-plasma)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0 does not depend on the seed (deep-sea-organism)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0.8 changes the structure and depends on the seed (deep-sea-organism)",
+     "pass": true,
+     "detail": "vs symmetric 0.35 of mean light, seed to seed 0.32"
+    },
+    {
+     "name": "asym is deterministic for a seed (deep-sea-organism)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0 does not depend on the seed (cosmic-roots)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "asym 0.8 changes the structure and depends on the seed (cosmic-roots)",
+     "pass": true,
+     "detail": "vs symmetric 0.65 of mean light, seed to seed 0.60"
+    },
+    {
+     "name": "asym is deterministic for a seed (cosmic-roots)",
+     "pass": true,
+     "detail": "diff 0.00e+0"
+    },
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":0}"
+    }
+   ],
+   "data": {
+    "branchIndependence": [
+     {
+      "variation": "factory.electric-organism.electric-life",
+      "symR99": 0.931,
+      "asymR99": 0.985,
+      "mirrorSym": 0.841,
+      "mirrorAsym": 0.842,
+      "staggerChangesPartialGrowth": 0.000908
+     },
+     {
+      "variation": "factory.electric-organism.neural-network",
+      "symR99": 0.628,
+      "asymR99": 0.701,
+      "mirrorSym": 0.681,
+      "mirrorAsym": 0.69,
+      "staggerChangesPartialGrowth": 0.000371
+     },
+     {
+      "variation": "factory.electric-organism.living-plasma",
+      "symR99": 0.627,
+      "asymR99": 0.684,
+      "mirrorSym": 0.727,
+      "mirrorAsym": 0.774,
+      "staggerChangesPartialGrowth": 0.000452
+     },
+     {
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "symR99": 0.631,
+      "asymR99": 0.681,
+      "mirrorSym": 0.265,
+      "mirrorAsym": 0.3,
+      "staggerChangesPartialGrowth": 0.000168
+     },
+     {
+      "variation": "factory.electric-organism.cosmic-roots",
+      "symR99": 0.617,
+      "asymR99": 0.607,
+      "mirrorSym": 0.483,
+      "mirrorAsym": 0.532,
+      "staggerChangesPartialGrowth": 0.000526
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 0
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798365430568,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 58.1,
+   "mainMB": 154
+  },
+  {
+   "t": 1798365431083,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 41.1,
+   "mainMB": 154
+  },
+  {
+   "t": 1798365431597,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45.2,
+   "mainMB": 470
+  },
+  {
+   "t": 1798365432110,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 38.2,
+   "mainMB": 470
+  },
+  {
+   "t": 1798365432623,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0,
+   "systemCpu": 32.9,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365433127,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 34.8,
+   "mainMB": 596
+  },
+  {
+   "t": 1798365433204,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798365433638,
+   "gpuCpu": 4.1,
+   "rendererCpu": 0.6,
+   "systemCpu": 41,
+   "mainMB": 812
+  },
+  {
+   "t": 1798365434139,
+   "gpuCpu": 5.2,
+   "rendererCpu": 1.2,
+   "systemCpu": 27.2,
+   "mainMB": 847
+  },
+  {
+   "t": 1798365434648,
+   "gpuCpu": 2.8,
+   "rendererCpu": 2.1,
+   "systemCpu": 26.9,
+   "mainMB": 892
+  },
+  {
+   "t": 1798365435164,
+   "gpuCpu": 2.2,
+   "rendererCpu": 1.5,
+   "systemCpu": 24.8,
+   "mainMB": 908
+  },
+  {
+   "t": 1798365435678,
+   "gpuCpu": 2.4,
+   "rendererCpu": 1.6,
+   "systemCpu": 17.3,
+   "mainMB": 922
+  },
+  {
+   "t": 1798365436191,
+   "gpuCpu": 3,
+   "rendererCpu": 2,
+   "systemCpu": 25.5,
+   "mainMB": 926
+  },
+  {
+   "t": 1798365436701,
+   "gpuCpu": 2,
+   "rendererCpu": 1,
+   "systemCpu": 21.3,
+   "mainMB": 939
+  },
+  {
+   "t": 1798365437213,
+   "gpuCpu": 2.1,
+   "rendererCpu": 1.4,
+   "systemCpu": 21.7,
+   "mainMB": 951
+  },
+  {
+   "t": 1798365437728,
+   "gpuCpu": 2.4,
+   "rendererCpu": 1.2,
+   "systemCpu": 18.4,
+   "mainMB": 965
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

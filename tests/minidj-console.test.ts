@@ -66,6 +66,73 @@ describe("S02-A console state contract", () => {
   });
 });
 
+describe("S02-B0 authoritative deck state", () => {
+  const one = (d: D, over: Record<string, unknown> = {}) => buildConsoleView(base([deck(0, { track: track(), status: "ready", duration: 200, ...d }), deck(1)], { deckMode: 2, ...over })).decks[0];
+  it("reports cueing from the engine's previewing flag (playing + previewing), not from the playhead", () => {
+    expect(one({ playing: true, previewing: true }).phase).toBe("cueing");
+    expect(one({ playing: true, previewing: false }).phase).toBe("playing");
+  });
+  it("reports ended when parked at the end of the track, paused when stopped mid-track, ready at the cue point", () => {
+    expect(one({}, { posOf: () => 200 }).phase).toBe("ended");
+    expect(one({}, { posOf: () => 199.95 }).phase).toBe("ended");
+    expect(one({}, { posOf: () => 120 }).phase).toBe("paused");
+    expect(one({ cuePoint: 31.5 }, { posOf: () => 31.5 }).phase).toBe("ready");
+    expect(one({ duration: 0 }, { posOf: () => 5 }).phase).toBe("paused");
+  });
+  it("air: on-air, off-air, stopped, tail and unknown are distinct; unknown is never shown as no", () => {
+    expect(one({ playing: true }).air).toBe("on-air");
+    expect(one({ playing: true }, { routingGain: () => 0 }).air).toBe("off-air");
+    expect(one({}, { levelOf: () => 0 }).air).toBe("stopped");
+    const tail = one({}, { levelOf: () => 0.2 });
+    expect(tail.air).toBe("tail"); expect(tail.onAir).toBe("yes");
+    expect(one({}, { levelOf: () => 0.2, routingGain: () => 0 }).air).toBe("stopped");
+    expect(one({ playing: true }, { routingGain: () => { throw new Error("x"); } }).onAir).toBe("unknown");
+    expect(buildConsoleView(base([deck(0), deck(1)], { deckMode: 2 })).decks[0].air).toBe("na");
+  });
+  it("only reads the channel level for a stopped, routed deck", () => {
+    const lv = vi.fn(() => 0.5);
+    one({ playing: true }, { levelOf: lv }); one({}, { levelOf: lv, routingGain: () => 0 });
+    expect(lv).not.toHaveBeenCalled();
+    one({}, { levelOf: lv }); expect(lv).toHaveBeenCalledTimes(1);
+  });
+  it("a failing or non-finite level reading means no tail, not an error", () => {
+    expect(one({}, { levelOf: () => { throw new Error("no analyser"); } }).air).toBe("stopped");
+    expect(one({}, { levelOf: () => NaN }).air).toBe("stopped");
+    expect(one({}, { levelOf: () => null }).air).toBe("stopped");
+  });
+  it("the adapter re-checks stopped decks every 500 ms (tail, seek) with no engine event, and stops when nothing needs it", () => {
+    let t = 0; let level = 0.3; const timers: { at: number; fn: () => void }[] = [];
+    const st = deck(0, { track: track(), status: "ready", duration: 200 });
+    const state = eng([st, deck(1), deck(2), deck(3)]);
+    const engine: ConsoleEngine = { getState: () => state, on: () => () => {}, getPosition: () => 20, getBpm: () => 148, channelRouting: () => ({ outputGain: 1 }) };
+    const store = new ConsoleStore({ engine, deckMode: () => 4, masterGain: () => 1, levelOf: () => level, now: () => t, setTimer: (fn, ms) => { const h = { at: t + ms, fn }; timers.push(h); return h; }, clearTimer: () => {} });
+    const run = (ms: number) => { t += ms; for (const h of [...timers]) if (h.at <= t) { timers.splice(timers.indexOf(h), 1); h.fn(); } };
+    store.setVisible(true); expect(store.getView().decks[0].air).toBe("tail");
+    run(501); expect(store.getView().decks[0].air).toBe("tail");
+    level = 0; run(501); expect(store.getView().decks[0].air).toBe("stopped");
+    // deck A is still loaded and stopped (ready/paused): it keeps being re-read at 2 Hz, never faster
+    const b = store.builds; for (let i = 0; i < 4; i++) run(500); expect(store.builds - b).toBe(4); // exactly 2 Hz over 2 s
+    store.setVisible(false); const b2 = store.builds; run(5000); expect(store.builds).toBe(b2); // hidden: nothing runs
+  });
+  it("a seek of a stopped deck (no engine event) is picked up by the re-check: paused -> ready", () => {
+    let t = 0; let pos = 40; const timers: { at: number; fn: () => void }[] = [];
+    const state = eng([deck(0, { track: track(), status: "ready", duration: 200 }), deck(1)]);
+    const engine: ConsoleEngine = { getState: () => state, on: () => () => {}, getPosition: () => pos, getBpm: () => 148, channelRouting: () => ({ outputGain: 1 }) };
+    const store = new ConsoleStore({ engine, deckMode: () => 2, masterGain: () => 1, now: () => t, setTimer: (fn, ms) => { const h = { at: t + ms, fn }; timers.push(h); return h; }, clearTimer: () => {} });
+    const run = (ms: number) => { t += ms; for (const h of [...timers]) if (h.at <= t) { timers.splice(timers.indexOf(h), 1); h.fn(); } };
+    store.setVisible(true); expect(store.getView().decks[0].phase).toBe("paused");
+    pos = 0.05; run(501); expect(store.getView().decks[0].phase).toBe("ready");
+    pos = 200; run(501); expect(store.getView().decks[0].phase).toBe("ended");
+  });
+  it("the validator accepts the new phases and rejects an unknown air state", () => {
+    const v = JSON.parse(JSON.stringify(one({ playing: true, previewing: true })));
+    const view = buildConsoleView(base(four()));
+    expect(validateConsoleView(JSON.parse(JSON.stringify(view)))).not.toBeNull();
+    const bad = JSON.parse(JSON.stringify(view)); bad.decks[0].air = "loud";
+    expect(validateConsoleView(bad)).toBeNull(); expect(v.phase).toBe("cueing");
+  });
+});
+
 describe("S02-A embedded adapter (ConsoleStore)", () => {
   function fake() {
     let state = eng(four()); const cbs = new Set<(s: EngineState) => void>(); let t = 0; const timers: { at: number; fn: () => void }[] = [];
