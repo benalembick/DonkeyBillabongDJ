@@ -366,4 +366,16 @@ export const PROFILE_GUIDES: Record<string, ProfileGuide> = {
     ],
     see: lighting,
   },
+  [PROFILE_IDS.vdjPerformance]: {
+    summary: "Run the VDJ visuals from the Launchpad: the clip / scene launcher on rows 1–4, then layer show/hide, looks, master intensity, TAKE, transitions and blackout.",
+    use: [
+      "Set up your clips and scenes on the VDJ Studio → Perform tab (drag media or scenes onto a slot). Each profile bank (Visuals 1–4) mirrors the launcher bank of the same number.",
+      "Press a launcher pad. What happens depends on that slot\u2019s trigger mode: Prepare puts it in NEXT (the audience sees nothing yet), Take puts it on air, Toggle / Loop switch it on and off, One-shot plays a video once, Hold shows it only while held.",
+      "Pad colours: dim = available, flashing amber = prepared, bright = on air, pulsing red = unavailable (missing media), black = empty slot.",
+      "Row 5 shows / hides layers 1–8 of the program. Row 6 applies a colour look (press the lit one again to remove it). Row 7 sets master intensity (it only dims).",
+      "Row 8 and the side buttons: TAKE, clear prepared, Fade / Cut, fade time, and BLACKOUT. Press blackout again to restore; restore is refused while the visual configuration is restricted.",
+    ],
+    tips: ["The on-screen launcher and the pads are the same state: press on one and the other updates.", "Visual only — audio, lasers and lighting are never touched, and the safety guard still checks everything you launch."],
+    needs: "VDJ Studio visuals running. For the audience screen, open the Output tab.",
+  },
 };

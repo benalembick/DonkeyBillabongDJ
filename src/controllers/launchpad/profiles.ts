@@ -64,6 +64,7 @@ export const PROFILE_IDS = {
   avPerformance: "audio-visual-performance",
   // LS6
   laserPerformance: "laser-performance",
+  vdjPerformance: "vdj-performance",
 } as const;
 
 /**
@@ -122,6 +123,7 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.virtualStage]: 1,
   [PROFILE_IDS.avPerformance]: 1,
   [PROFILE_IDS.laserPerformance]: 1,
+  [PROFILE_IDS.vdjPerformance]: 1,
 };
 
 /** Loop lengths on DJ Performance rows 3–4 (⅛ … 16 beats) — also the roll row lengths. */
@@ -1707,6 +1709,24 @@ export function laserPerformanceProfile(): LaunchpadProfile {
   return lpProfile(PROFILE_IDS.laserPerformance, "Laser Performance", "#40ff70", "Trigger Laser Studio effects live: slots 1–16 as hold pads (rows 1–2) and latch pads (rows 3–4). Side: blackout hold / latch, stop all, record, quantise. Pads only request: the real lasers are driven only while 'Perform live to lasers' is on in Laser Studio and Lighting output is armed. A blackout pad is not a safety function.", [{ name: "Laser", pads, side, rows: ["Slots 1–8 · hold", "Slots 9–16 · hold", "Slots 1–8 · latch", "Slots 9–16 · latch", null, null, null, null] }]);
 }
 
+/** WP4: four banks mirroring the launcher banks (rows 1–4 = 32 slots); rows 5–8 are shared controls. Pads only call the same visual services as the Perform tab. */
+export function vdjPerformanceProfile(): LaunchpadProfile {
+  const banks: ProfileBank[] = [1, 2, 3, 4].map((bank) => {
+    const pads = emptyPads();
+    for (let i = 0; i < 32; i++) pads[i] = { action: "visual.slot", params: { bank, slot: i + 1 } };
+    for (let i = 0; i < 8; i++) pads[32 + i] = { action: "visual.layer", params: { layer: i + 1 }, colour: "#40e0a0" };
+    ["pop", "comic", "neon", "noir", "vintage", "warm", "cool", "none"].forEach((look, i) => { pads[40 + i] = { action: "visual.look", params: { look }, colour: ["#ff40c0", "#ffd010", "#20ffd0", "#c0c0c0", "#c09050", "#ff9020", "#40a0ff", "#808080"][i] }; });
+    [0, 15, 30, 45, 60, 75, 90, 100].forEach((level, i) => { pads[48 + i] = { action: "visual.master", params: { level } }; });
+    pads[56] = { action: "visual.take" }; pads[57] = { action: "visual.clear" };
+    pads[58] = { action: "visual.transition", params: { kind: "fade" } }; pads[59] = { action: "visual.transition", params: { kind: "cut" } };
+    [400, 800, 1500].forEach((ms, i) => { pads[60 + i] = { action: "visual.transition.time", params: { ms } }; });
+    pads[63] = { action: "visual.blackout" };
+    const side: (PadAssignment | null)[] = [{ action: "visual.take" }, { action: "visual.clear" }, { action: "visual.transition", params: { kind: "fade" } }, { action: "visual.transition", params: { kind: "cut" } }, null, null, null, { action: "visual.blackout" }];
+    return { name: `Visuals ${bank}`, pads, side, rows: ["Launcher slots 1–8", "Launcher slots 9–16", "Launcher slots 17–24", "Launcher slots 25–32", "Layer show / hide 1–8", "Looks", "Master intensity", "TAKE · clear · transition · blackout"] };
+  });
+  return lpHybrid(PROFILE_IDS.vdjPerformance, "VDJ Performance", "#3b82f6", "Drive the VDJ clip / scene launcher: rows 1–4 are the launcher slots (one profile bank per launcher bank), row 5 layer show/hide, row 6 looks, row 7 master intensity, row 8 TAKE / clear / fade / cut / fade times / blackout. Pads call the same services as the Perform tab, so the safety guard, blackout and audience-output authorisation always apply. Visual only: audio, lasers and lighting are untouched.", banks);
+}
+
 const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });
 
 /** Profile categories (selector pages and the profile list): page 1 = DJ, Sampler and Stems; page 2 = Mixer, Hardware and Lighting Diagnostics; page 3 = Lighting. */
@@ -1764,6 +1784,7 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.virtualStage]: "lighting",
   [PROFILE_IDS.avPerformance]: "hybrid",
   [PROFILE_IDS.laserPerformance]: "lighting",
+  [PROFILE_IDS.vdjPerformance]: "hybrid",
 };
 
 /** Phase L4: lighting profiles split further for filtering (the selector pages and categories don't change). */
@@ -1870,6 +1891,8 @@ export function factoryProfiles(): LaunchpadProfile[] {
     avPerformanceProfile(),
     // LS6: live laser performance.
     laserPerformanceProfile(),
+    // WP4: VDJ visual performance (launcher, TAKE, looks, master, layers, blackout).
+    vdjPerformanceProfile(),
   ];
 }
 

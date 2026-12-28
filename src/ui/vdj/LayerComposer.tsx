@@ -289,7 +289,7 @@ function ScenesPanel({ studio }: { studio: LayerStudio }) {
       <div className="row"><input placeholder="Search scenes" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search scenes" /><label className="vml-chk"><input type="checkbox" checked={favOnly} onChange={(e) => setFav(e.target.checked)} /> ★</label></div>
       <ul className="vml-scenelist">
         {shown.map((s) => (
-          <li key={s.id} data-testid="vml-scene">
+          <li key={s.id} data-testid="vml-scene" draggable onDragStart={(e) => e.dataTransfer.setData("text/x-vml-scene", s.id)}>
             {s.hasThumb ? <img src={`dbdj-media://s/${s.id}`} alt="" /> : <span className="ph">▤</span>}
             <span className="nm">{s.name}{s.missingAssets.length > 0 && <em className="warn" title="Some media is missing"> ⚠ {s.missingAssets.length} missing</em>}</span>
             <button onClick={() => studio.recall(s.id)} data-testid="vml-scene-recall">Load</button>

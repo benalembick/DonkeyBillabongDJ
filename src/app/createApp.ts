@@ -6,6 +6,7 @@
  *   Controllers┘      ↑                 └─ AnalysisService (worker)
  *        └──── LED feedback ←── engine state
  */
+import { createVisualControl } from "../controllers/launchpad/visualAdapter";
 import { AnalysisService } from "../analysis/AnalysisService";
 import { LaserOutputPolicy } from "../laser/policy";
 import { WebAudioEngine } from "../audio/WebAudioEngine";
@@ -1018,7 +1019,7 @@ export function createApp(): App {
   mixer.register(vocalProvider({ getState: () => vocal.getState(), setSettings: (p) => vocal.setSettings(p), subscribe: (l) => vocal.subscribe(l) }));
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
-  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, laser: laserPerformance, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
+  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, laser: laserPerformance, visuals: createVisualControl(layerStudio, vdjStudio), fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
   virtualStage.intel = intelligentLighting;
   const pixelStudio = new PixelStudio((frame, owner) => launchpad.setPixelDisplay(frame, owner === "editor" ? "hybrid" : "dedicated"));
   lighting.on("tick", () => {

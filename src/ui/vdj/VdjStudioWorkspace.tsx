@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { LayerComposer } from "./LayerComposer";
+import { PerformancePanel } from "./PerformancePanel";
 import { AudienceOutputTab, AudienceQuickBar } from "./AudienceOutputPanel";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../context";
@@ -47,7 +48,7 @@ const formThumb = (prefix: string, k: number) => FORM_THUMBS[`../../vdj/presets/
 const THUMBS = import.meta.glob("../../vdj/presets/thumbnails/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const thumbFor = (id: string): string | undefined => Object.entries(THUMBS).find(([k]) => k.endsWith(`/${id}.png`))?.[1];
 
-type Tab = "visuals" | "controls" | "library" | "layers" | "output";
+type Tab = "visuals" | "controls" | "library" | "layers" | "perform" | "output";
 const QUALITY_CHOICES: { id: QualityChoice; label: string }[] = [
   { id: "auto", label: "Auto (adapts to protect audio)" }, { id: "minimal", label: "Minimal" }, { id: "low", label: "Low" }, { id: "standard", label: "Standard" }, { id: "high", label: "High" },
 ];
@@ -361,7 +362,7 @@ export function VdjStudioWorkspace() {
 
         <aside className="vdj-right">
           <nav className="vdj-tabs" role="tablist">
-            {(["visuals", "controls", "library", "layers", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Layers" : "Output"}</button>)}
+            {(["visuals", "controls", "library", "layers", "perform", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Layers" : t === "perform" ? "Perform" : "Output"}</button>)}
           </nav>
 
           {tab === "visuals" && (
@@ -572,6 +573,7 @@ export function VdjStudioWorkspace() {
           )}
 
           {tab === "layers" && <LayerComposer studio={app.layerStudio} />}
+          {tab === "perform" && <PerformancePanel studio={app.layerStudio} blackout={st.blackout} live={live} onBlackout={() => studio.blackout()} onRestore={() => run(studio.restore())} out={studio.output} />}
           {tab === "output" && <AudienceOutputTab out={studio.output} />}
           {tab === "library" && (
             <div className="vdj-pane">

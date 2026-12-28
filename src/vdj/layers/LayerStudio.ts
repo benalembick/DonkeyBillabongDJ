@@ -13,9 +13,11 @@ import type { RenderState } from "../contracts/render";
 import { CompositorHost } from "./compositorHost";
 import { MediaLibrary, bridge, thumbOf, type SceneRecord } from "./mediaLibrary";
 import { TEMPLATES, templateById } from "./templates";
+import { FILTERS, NO_FILTER, type FilterId } from "./filters";
+import { LAUNCHER_KEY, emptyLauncher, findSlot, sanitiseLauncher, slotLayerId, type LauncherDoc, type Slot, type SlotState } from "./launcher";
 import {
   ASPECTS, addLayer, assetIds, duplicateLayer, emptyComposition, findLayer, groupLayers, isLegacyOnly, makeLayer, moveLayer, newId, placementPatch, removeLayer, ungroup, updateLayer, validateComposition,
-  type AspectId, type Composition, type Layer, type LayerKind, type Placement,
+  MAX_PINS, type AspectId, type Composition, type Layer, type LayerKind, type PinControl, type Placement,
 } from "./types";
 import type { GuardStatus } from "./guard";
 
@@ -39,6 +41,8 @@ export interface LayerState {
   /** Why the audience must not receive this composition ("" = allowed). */
   audienceBlocked: string;
   compositorActive: boolean;
+  launcher: LauncherDoc;
+  slotStates: Record<string, SlotState>;
   stats: { layersDrawn: number; mediaMissing: number; frameMs: number; videos: number; videosPlaying: number; overLimit: number; error: string | null } | null;
 }
 
@@ -61,7 +65,7 @@ export class LayerStudio {
   private cache: LayerState | null = null;
 
   constructor(private studio: VdjStudio, private storage: Pick<Storage, "getItem" | "setItem"> | null = (() => { try { return localStorage; } catch { return null; } })()) {
-    this.comp = this.loadWorking();
+    this.comp = this.loadWorking(); this.launcher = this.loadLauncher();
     this.selected = this.comp.layers[this.comp.layers.length - 1]?.id ?? null;
     let host: CompositorHost | null = null; try { host = new CompositorHost(); } catch { host = null; }
     this.preview = host;
@@ -88,6 +92,7 @@ export class LayerStudio {
     this.cache = {
       rev: this.rev, comp: this.comp, selectedId: this.selected, next: this.next, scenes: this.scenes, message: this.message, transition: this.tr,
       canUndo: this.undo.length > 0, canRedo: this.redo.length > 0, guard: ms ? (ms.regional.gain < ms.guard.gain ? { ...ms.regional } : ms.guard) : null, safetyDetail: ms ? (ms.regional.gain < ms.guard.gain && ms.regional.signal !== "none" ? (ms.regional.signal === "red" ? "saturated red flash" : "regional flash") : ms.guard.limited === "none" ? "" : ms.guard.limited) : "", missing, audienceBlocked: this.blockedReason(), compositorActive: !!this.preview && this.preview.active,
+      launcher: this.launcher, slotStates: this.slotStates(),
       stats: ms ? { layersDrawn: ms.layersDrawn, mediaMissing: ms.mediaMissing, frameMs: ms.frameMs, videos: ms.media.videos, videosPlaying: ms.media.playing, overLimit: ms.media.overLimit, error: ms.error } : null,
     };
     return this.cache;
@@ -113,7 +118,7 @@ export class LayerStudio {
   private commit(next: Composition, record = true, tMs = 0): void {
     if (next === this.comp) return;
     if (record) { this.undo.push(JSON.stringify(this.comp)); if (this.undo.length > MAX_UNDO) this.undo.shift(); this.redo = []; }
-    this.comp = next; this.docRev++;
+    this.comp = next; this.docRev++; if (!this.launching) this.progScene = this.nextProgScene; this.nextProgScene = null;
     this.preview?.set(next, tMs); this.saveWorking(); this.publish(tMs); this.message = null; this.emit();
   }
   undoEdit(): void { const j = this.undo.pop(); if (!j) return; this.redo.push(JSON.stringify(this.comp)); const v = validateComposition(JSON.parse(j)); if (v.ok) { this.commit(v.comp, false); } }
@@ -159,9 +164,95 @@ export class LayerStudio {
   newFromTemplate(id: string): void { const t = templateById(id); if (!t) return; const c = t.build(); this.loadComposition(c); this.say(`Template “${t.name}” loaded. Edit anything; save it as a scene to keep it.`); }
   resetToVisualiserOnly(): void { this.loadComposition(emptyComposition("Working composition")); }
 
+
+  // ── performance: master, grade, pins ──────────────────────────────────────────────────────────────────────────────
+  private mTimer: ReturnType<typeof setTimeout> | null = null; private mLast = 0; private mPending: number | null = null;
+  /** Master visual intensity (0..1). Only ever dims the final picture; rate-limited so a slider drag is cheap. */
+  setMaster(v: number): void {
+    const x = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 1)); this.mPending = x;
+    const apply = () => { this.mTimer = null; this.mLast = performance.now(); const p = this.mPending; this.mPending = null; if (p !== null && p !== this.comp.master) this.commit({ ...this.comp, master: p }, false); };
+    if (performance.now() - this.mLast >= 80) apply(); else if (!this.mTimer) this.mTimer = setTimeout(apply, 80);
+  }
+  setGrade(id: FilterId, amount = 1): void { this.commit({ ...this.comp, grade: { id, amount: Math.max(0, Math.min(1, amount)) } }, false); }
+  isPinned(layerId: string, control: PinControl): boolean { return this.comp.pins.some((p) => p.layerId === layerId && p.control === control); }
+  togglePin(layerId: string, control: PinControl): void {
+    if (!findLayer(this.comp, layerId)) return;
+    if (this.isPinned(layerId, control)) { this.commit({ ...this.comp, pins: this.comp.pins.filter((p) => !(p.layerId === layerId && p.control === control)) }, false); return; }
+    if (this.comp.pins.length >= MAX_PINS) { this.say(`Up to ${MAX_PINS} controls can be pinned.`); return; }
+    this.commit({ ...this.comp, pins: [...this.comp.pins, { layerId, control }] }, false);
+  }
+
+  // ── launcher (clip / scene grid) ──────────────────────────────────────────────────────────────────────────────────
+  private launcher: LauncherDoc; private preparedSlot: string | null = null; private progScene: string | null = null; private launching = false;
+  private oneShots = new Map<string, ReturnType<typeof setTimeout>>();
+  private loadLauncher(): LauncherDoc { try { const raw = this.storage?.getItem(LAUNCHER_KEY); if (raw) return sanitiseLauncher(JSON.parse(raw)); } catch { /* default */ } return emptyLauncher(); }
+  editLauncher(fn: (d: LauncherDoc) => LauncherDoc): void { this.launcher = sanitiseLauncher(fn(this.launcher)); try { this.storage?.setItem(LAUNCHER_KEY, JSON.stringify(this.launcher)); } catch { /* still live */ } this.emit(); }
+  /** Why a slot cannot be launched right now ("" = fine). */
+  slotUnavailable(s: Slot): string {
+    if (s.kind === "scene") return this.scenes.some((x) => x.id === s.ref) ? "" : "That scene no longer exists.";
+    if (s.kind === "effect") return (FILTERS as readonly string[]).includes(s.ref) ? "" : "Unknown look.";
+    if (s.kind === "playlist") return this.playlistUnavailable(s.ref);
+    const a = this.media.byId(s.ref);
+    if (!a) return "That media item is not in the library."; if (a.missing) return "That media file is missing — relink it in the Media Library.";
+    if (s.kind === "video" && a.kind !== "video") return "That item is not a video."; if (s.kind !== "video" && a.kind !== "image") return "That item is not an image.";
+    return "";
+  }
+  /** Playlists are provided by the slideshow module (WP5); until a playlist exists the slot reports unavailable. */
+  protected playlistUnavailable(_ref: string): string { return "Playlists are not available yet."; }
+  private slotActive(s: Slot): boolean {
+    if (s.kind === "scene") return this.progScene === s.ref;
+    if (s.kind === "effect") return this.comp.grade.id === s.ref && this.comp.grade.id !== "none";
+    return !!findLayer(this.comp, slotLayerId(s));
+  }
+  slotStates(): Record<string, SlotState> {
+    const out: Record<string, SlotState> = {};
+    for (const b of this.launcher.banks) for (const s of b.slots) {
+      if (!s) continue;
+      out[s.id] = this.slotUnavailable(s) ? "unavailable" : this.slotActive(s) ? "active" : (this.preparedSlot === s.id || (s.kind === "scene" && this.next?.sceneId === s.ref)) ? "prepared" : "available";
+    }
+    return out;
+  }
+  /** Put a slot's content into (or take it out of) a composition. Pure with respect to the studio state. */
+  private applySlot(c: Composition, s: Slot, on: boolean): Composition {
+    if (s.kind === "effect") return { ...c, grade: on ? { id: s.ref as FilterId, amount: 1 } : { ...NO_FILTER } };
+    const lid = slotLayerId(s); const ex = findLayer(c, lid);
+    if (!on) return ex ? removeLayer(c, lid) : c;
+    if (ex) return ex.kind === "video" ? updateLayer(c, lid, (l) => (l.kind === "video" ? { ...l, restart: l.restart + 1, playing: true, loop: s.mode !== "oneshot" } : l)) : c;
+    const a = this.media.byId(s.ref); if (!a) return c;
+    const p = placementPatch(s.kind === "video" || s.kind === "image" ? "full" : "centre");
+    const layer = a.kind === "video"
+      ? makeLayer("video", { id: lid, name: s.name, assetId: s.ref, fit: p.fit, transform: p.transform, loop: s.mode !== "oneshot", restart: 1, playing: true })
+      : makeLayer("image", { id: lid, name: s.name, assetId: s.ref, fit: p.fit, transform: p.transform });
+    return addLayer(c, layer);
+  }
+  private setSlot(s: Slot, on: boolean): void {
+    const n = this.applySlot(this.comp, s, on);
+    if (n === this.comp) { if (on && s.kind !== "effect" && !findLayer(this.comp, slotLayerId(s))) this.say("No more layers can be added (limit reached)."); return; }
+    this.launching = true; try { this.commit(n); } finally { this.launching = false; }
+    const t = this.oneShots.get(s.id); if (t) { clearTimeout(t); this.oneShots.delete(s.id); }
+    if (on && s.mode === "oneshot" && s.kind === "video") {
+      const d = this.media.byId(s.ref)?.duration; const ms = Math.max(1000, Math.min(600000, (d && d > 0 ? d : 5) * 1000 + 300));
+      this.oneShots.set(s.id, setTimeout(() => { this.oneShots.delete(s.id); this.setSlot(s, false); }, ms));
+    }
+  }
+  /** Trigger a slot. "down" is the press (or click), "up" the release (only Hold mode reacts to it). Never bypasses the guard or blackout. */
+  launch(slotId: string, phase: "down" | "up" = "down"): void {
+    const s = findSlot(this.launcher, slotId); if (!s) return;
+    if (phase === "up") { if (s.mode === "hold" && s.kind !== "scene") this.setSlot(s, false); return; }
+    const why = this.slotUnavailable(s); if (why) { this.say(why); return; }
+    if (s.kind === "scene") { this.prepare(s.ref); if (s.mode === "take") this.take(); return; }
+    if (s.mode === "prepare") {
+      const c = this.applySlot(this.comp, s, true);
+      this.preparedSlot = s.id; this.setNext({ name: s.name, comp: { ...c, id: newId("c") }, sceneId: null }); return;
+    }
+    if (s.mode === "toggle" || s.mode === "loop") { this.setSlot(s, !this.slotActive(s)); return; }
+    this.setSlot(s, true);
+  }
+
   // ── scenes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
   async refreshScenes(): Promise<void> { const b = bridge(); if (!b) return; try { this.scenes = await b.scenes.list(); } catch { this.scenes = []; } this.emit(); }
-  async init(): Promise<void> { await this.media.refresh(); await this.refreshScenes(); this.media.subscribe(() => this.emit(false)); }
+  private inited = false;
+  async init(): Promise<void> { await this.media.refresh(); await this.refreshScenes(); if (!this.inited) { this.inited = true; this.media.subscribe(() => this.emit(false)); } }
   async saveScene(name: string, id?: string): Promise<string | null> {
     const b = bridge(); if (!b) { this.say("Saving scenes needs the desktop app."); return null; }
     const prev = id ? this.scenes.find((s) => s.id === id) : undefined;
@@ -181,18 +272,19 @@ export class LayerStudio {
   }
   private sceneComp(s: SceneRecord): Composition | null { const v = validateComposition(s.composition); return v.ok ? v.comp : null; }
   /** Recall onto the PROGRAM (audience sees it, with the chosen transition). */
-  recall(id: string): void { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) { this.say("That scene could not be loaded."); return; } this.loadComposition({ ...c, id: newId("c") }); this.say(s.missingAssets.length ? `Scene “${s.name}” loaded. ${s.missingAssets.length} media file(s) are missing — relink them in the Media Library.` : `Scene “${s.name}” loaded.`); }
+  recall(id: string): void { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) { this.say("That scene could not be loaded."); return; } this.nextProgScene = s.id; this.loadComposition({ ...c, id: newId("c") }); this.say(s.missingAssets.length ? `Scene “${s.name}” loaded. ${s.missingAssets.length} media file(s) are missing — relink them in the Media Library.` : `Scene “${s.name}” loaded.`); }
   /** Prepare: load into the NEXT slot only. The audience output does not change. */
   prepare(id: string): void { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) { this.say("That scene could not be loaded."); return; } this.setNext({ name: s.name, comp: { ...c, id: newId("c") }, sceneId: s.id }); }
   prepareTemplate(id: string): void { const t = templateById(id); if (t) this.setNext({ name: t.name, comp: t.build(), sceneId: null }); }
+  private nextProgScene: string | null = null;
   private setNext(n: NextScene | null): void {
-    this.next = n;
+    this.next = n; if (!n) this.preparedSlot = null;
     if (n) { try { this.nextHost ??= new CompositorHost(); this.nextHost.resize(320, 180); this.nextHost.set(n.comp); } catch { this.nextHost = null; } } else { this.nextHost?.dispose(); this.nextHost = null; }
     this.emit();
   }
   clearNext(): void { this.setNext(null); }
   /** TAKE: the prepared scene becomes the program, using the selected transition. */
-  take(): void { const n = this.next; if (!n) return; this.loadComposition(n.comp, true); this.setNext(null); this.say(`On air: “${n.name}”.`); }
+  take(): void { const n = this.next; if (!n) return; this.nextProgScene = n.sceneId; this.preparedSlot = null; this.loadComposition(n.comp, true); this.setNext(null); this.say(`On air: “${n.name}”.`); }
   async renameScene(id: string, name: string): Promise<void> { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) return; await bridge()?.scenes.save({ ...s, name, composition: c }); await this.refreshScenes(); }
   async patchScene(id: string, p: Partial<Pick<SceneRecord, "tags" | "favourite" | "collection">>): Promise<void> { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) return; await bridge()?.scenes.save({ ...s, ...p, composition: c }); await this.refreshScenes(); }
   async duplicateScene(id: string): Promise<void> { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) return; const sid = newId("s"); await bridge()?.scenes.save({ ...s, id: sid, name: `${s.name} copy`.slice(0, 60), composition: { ...c, id: sid } }); await this.refreshScenes(); }
@@ -245,6 +337,6 @@ export class LayerStudio {
   /** Register a consumer of the final composited picture (called once per rendered frame while registered). Returns the unregister function. */
   addTap(fn: (st: RenderState, final: HTMLCanvasElement | null) => void): () => void { this.taps.add(fn); return () => { this.taps.delete(fn); }; }
 
-  dispose(): void { this.studio.frameHook = null; if (this.resend) clearInterval(this.resend); this.resend = null; if (this.trail) clearTimeout(this.trail); this.trail = null; this.preview?.dispose(); this.nextHost?.dispose(); }
+  dispose(): void { for (const t of this.oneShots.values()) clearTimeout(t); this.oneShots.clear(); if (this.mTimer) clearTimeout(this.mTimer); this.studio.frameHook = null; if (this.resend) clearInterval(this.resend); this.resend = null; if (this.trail) clearTimeout(this.trail); this.trail = null; this.preview?.dispose(); this.nextHost?.dispose(); }
 }
 void isLegacyOnly;
