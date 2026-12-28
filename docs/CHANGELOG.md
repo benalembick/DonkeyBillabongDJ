@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.80 — 2026-12-29
+
+- **Interactive Mini DJ Console:** a compact deck console that can be docked in VDJ Studio or detached into its own always-on-top window (size and position remembered), with named console profiles and a small visual preview of the output.
+- **Visual Layer Composer:** build compositions from up to four visualiser layers, image and logo layers and up to four muted video layers, with Preview/Next and Program operation, scenes, templates, undo/redo and a prepared-next TAKE.
+- **Media Library:** import, tag, collect and favourite images and videos; grid or list view, thumbnail size, multi-select with bulk tag / collection / favourite / make-playlist.
+- **Perform tab and clip launcher:** 32 slots in four banks (scenes, videos, images, overlays, looks, playlists), prepare/take/toggle/one-shot/loop/hold triggers, pinned quick controls, master intensity and looks.
+- **Launchpad "VDJ Performance" profile** for the Launchpad MK2 using the existing Launchpad connection (simulated-surface tested only).
+- **Playlists and photo slideshows:** slideshow layers with per-item durations, shuffle, repeat, crossfade and gentle zoom; "Slideshow from folder".
+- **Scene transitions:** cut, fade, dissolve, wipe, slide and zoom, with automatic fall-back to fade-through-black if the picture is being dimmed or frames are slow.
+- **Layer effects and masks:** brightness, contrast, saturation, blur, tint, vignette, rectangle and ellipse masks with radius and feather; copy/paste, align, snap, nudge and keyboard shortcuts.
+- **Filters** ("looks"): pop, comic, neon, noir, vintage, warm, cool.
+- **Event Sets (initial):** assign a scene or playlist to an event stage and prepare or take it when you step stages. Operator-approved; no stage clock yet.
+- **Safety:** a regional flash guard checks about 35 overlapping areas of the final picture for luminance and saturated-red flashing. A defect that stopped the whole-picture flash detector from ever firing is fixed. Blackout overrides layers, videos, transitions and previews.
+- **Known limitations:** this is not a photosensitivity compliance certification; flashing regions smaller than about 1/36 of the picture height can be averaged away. Nothing in this release was tested on physical hardware (Launchpad, DDJ-SB, projector/LED wall) or on macOS. Slideshow timers in preview and audience windows can drift slightly.
 ## 0.1.79 — 2026-12-28
 
 - **VDJ Studio (live visuals) is included in this release:** 12 visualisers / 54 looks with safety profiles, automatic musical sensitivity, shared cinematic camera, Controls tab tidy-up and a VDJ Studio section in the Help centre.
