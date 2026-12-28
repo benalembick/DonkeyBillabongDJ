@@ -121,7 +121,7 @@ export class LayerStudio {
     const l = makeLayer(kind, over);
     const sel = this.selectedLayer();
     const n = addLayer(this.comp, l, sel && sel.kind === "group" && kind !== "group" ? sel.id : undefined);
-    if (n === this.comp) { this.say(kind === "visualiser" ? "A composition can contain one visualiser layer." : "No more layers can be added (limit reached)."); return null; }
+    if (n === this.comp) { this.say(kind === "visualiser" ? "Up to 4 visualiser layers are allowed. They all show the same live visual (there is one renderer), each with its own position, blend and opacity." : "No more layers can be added (limit reached)."); return null; }
     this.commit(n); this.selected = l.id; this.emit(); return l.id;
   }
   /** Add an image or video layer for a library asset, full-screen for backgrounds or centred for logos/photos. */

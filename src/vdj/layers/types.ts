@@ -10,6 +10,7 @@
 export const COMPOSITION_VERSION = 1;
 export const MAX_LAYERS = 24;               // total, including group children
 export const MAX_GROUP_CHILDREN = 12;
+export const MAX_VISUALISER_LAYERS = 4;       // copies of the one rendered visual
 export const MAX_VIDEO_LAYERS = 4;           // live video decoders; more are kept but drawn as their poster frame (see compositor)
 export const MAX_COMPOSITION_BYTES = 40 * 1024;
 export const MAX_NAME_LEN = 60;
@@ -202,9 +203,9 @@ export function validateComposition(x: unknown): CompositionValidation {
   const budget = { n: MAX_LAYERS };
   const layers: Layer[] = [];
   for (const l of x.layers) { const r = readLayer(l, 0, budget); if (r) layers.push(r); }
-  // At most ONE visualiser layer (there is one shared WebGL renderer); later ones are dropped (see docs/architecture/VML_ARCHITECTURE.md).
-  let seen = false;
-  const dedupe = (ls: Layer[]): Layer[] => ls.filter((l) => { if (l.kind === "visualiser") { if (seen) return false; seen = true; } return true; }).map((l) => (l.kind === "group" ? { ...l, children: dedupe(l.children) } : l));
+  // There is one shared WebGL renderer, so every visualiser layer shows the same picture (different transform/blend/opacity). Capped: extra draws are cheap but not free.
+  let seen = 0;
+  const dedupe = (ls: Layer[]): Layer[] => ls.filter((l) => { if (l.kind === "visualiser") { if (seen >= MAX_VISUALISER_LAYERS) return false; seen++; } return true; }).map((l) => (l.kind === "group" ? { ...l, children: dedupe(l.children) } : l));
   return {
     ok: true,
     comp: {
@@ -226,6 +227,7 @@ export function walk(layers: Layer[], f: (l: Layer, parent: GroupLayer | null) =
 export function countLayers(c: Composition): number { let n = 0; walk(c.layers, () => n++); return n; }
 export function findLayer(c: Composition, id: string): Layer | null { let r: Layer | null = null; walk(c.layers, (l) => { if (l.id === id) r = l; }); return r; }
 export function assetIds(c: Composition): string[] { const s = new Set<string>(); walk(c.layers, (l) => { if ((l.kind === "image" || l.kind === "video") && l.assetId) s.add(l.assetId); }); return [...s]; }
+export function countVisualisers(c: Composition): number { let n = 0; walk(c.layers, (l) => { if (l.kind === "visualiser") n++; }); return n; }
 export function hasVisualiser(c: Composition): boolean { let r = false; walk(c.layers, (l) => { if (l.kind === "visualiser") r = true; }); return r; }
 export function videoLayerCount(c: Composition): number { let n = 0; walk(c.layers, (l) => { if (l.kind === "video" && l.visible) n++; }); return n; }
 /** A composition that is only the single visualiser (plus nothing else) draws exactly like the pre-VML pipeline and bypasses the compositor. */
@@ -243,7 +245,7 @@ function mapLayers(c: Composition, f: (ls: Layer[]) => Layer[]): Composition {
 }
 export function addLayer(c: Composition, layer: Layer, groupId?: string): Composition {
   if (countLayers(c) >= MAX_LAYERS) return c;
-  if (layer.kind === "visualiser" && hasVisualiser(c)) return c;
+  if (layer.kind === "visualiser" && countVisualisers(c) >= MAX_VISUALISER_LAYERS) return c;
   if (groupId) {
     const g = findLayer(c, groupId);
     if (!g || g.kind !== "group" || g.children.length >= MAX_GROUP_CHILDREN || layer.kind === "group") return c;
@@ -263,7 +265,7 @@ export function updateLayer(c: Composition, id: string, patch: Partial<Layer> | 
   return mapLayers(c, (ls) => ls.map((l) => (l.id === id ? (l.kind === "group" && v.kind === "group" ? { ...v, children: l.children } : v) : l)));
 }
 export function duplicateLayer(c: Composition, id: string): Composition {
-  const t = findLayer(c, id); if (!t || t.kind === "visualiser" || countLayers(c) >= MAX_LAYERS) return c;
+  const t = findLayer(c, id); if (!t || (t.kind === "visualiser" && countVisualisers(c) >= MAX_VISUALISER_LAYERS) || countLayers(c) >= MAX_LAYERS) return c;
   const copy = clone(t); copy.id = newId(); copy.name = `${t.name} copy`.slice(0, MAX_NAME_LEN);
   if (copy.kind === "group") copy.children = copy.children.map((k) => ({ ...k, id: newId() }));
   return mapLayers(c, (ls) => { const i = ls.findIndex((l) => l.id === id); if (i < 0) return ls; const o = ls.slice(); o.splice(i + 1, 0, copy); return o; });

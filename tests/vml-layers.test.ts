@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  COMPOSITION_VERSION, MAX_LAYERS, addLayer, assetIds, countLayers, duplicateLayer, emptyComposition, findLayer, groupLayers, isLegacyOnly, makeLayer, moveLayer, placementPatch, removeLayer, ungroup, updateLayer, validateComposition,
+  COMPOSITION_VERSION, MAX_LAYERS, countVisualisers, addLayer, assetIds, countLayers, duplicateLayer, emptyComposition, findLayer, groupLayers, isLegacyOnly, makeLayer, moveLayer, placementPatch, removeLayer, ungroup, updateLayer, validateComposition,
 } from "../src/vdj/layers/types";
 import { ReactiveEvaluator, NO_AUDIO } from "../src/vdj/layers/reactive";
 import { CompositeGuard, FALLBACK_LIMITS } from "../src/vdj/layers/guard";
@@ -31,10 +31,10 @@ describe("VML composition model", () => {
     c = ungroup(c, g.id); expect(c.layers.some((l) => l.kind === "group")).toBe(false);
     c = removeLayer(c, a.id); expect(findLayer(c, a.id)).toBeNull();
   });
-  it("allows only one visualiser layer and caps layer count", () => {
+  it("allows up to 4 visualiser layers and caps layer count", () => {
     let c = emptyComposition("x");
-    c = addLayer(c, makeLayer("visualiser")); const n = countLayers(c);
-    expect(countLayers(addLayer(c, makeLayer("visualiser")))).toBe(n);
+    for (let i = 0; i < 6; i++) c = addLayer(c, makeLayer("visualiser"));
+    expect(countVisualisers(c)).toBe(4);
     for (let i = 0; i < 40; i++) c = addLayer(c, makeLayer("solid"));
     expect(countLayers(c)).toBeLessThanOrEqual(MAX_LAYERS);
   });
