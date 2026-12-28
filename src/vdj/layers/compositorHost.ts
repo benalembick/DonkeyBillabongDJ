@@ -123,7 +123,7 @@ export class CompositorHost {
       this.media.begin();
       const vis = a.visualiser as HTMLCanvasElement | null;
       this.lastStats = this.compositor.draw(ctx, w, h, this.comp, {
-        dt, audio: featuresOf(a.audio), slew: a.safety.maxLuminanceSlewPerSec, mediaBrightness: Math.max(0.05, Math.min(1, a.safety.brightness)),
+        dt, now: t0, audio: featuresOf(a.audio), slew: a.safety.maxLuminanceSlewPerSec, mediaBrightness: Math.max(0.05, Math.min(1, a.safety.brightness)),
         visualiser: vis && vis.width > 0 ? { el: vis, w: vis.width, h: vis.height } : null, blackout: false,
         media: (l) => (l.kind === "image" ? this.media.image(l) : this.media.video(l)),
       });

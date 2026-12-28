@@ -14,6 +14,8 @@ import { advanceSlides, slideView, type SlideClock } from "./slideshow";
 export interface DrawableSource { el: CanvasImageSource; w: number; h: number }
 export interface FrameInput {
   dt: number;
+  /** Optional wall-clock milliseconds; slideshows use it so a slow frame rate doesn't slow the show down. */
+  now?: number;
   audio: AudioFeatures;
   /** Max opacity/intensity change per second for reactive mappings (from the active safety profile). */
   slew: number;
@@ -52,9 +54,9 @@ export class Compositor {
   private scratch: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
   constructor(private makeSurface?: SurfaceFactory) {}
 
-  private slides = new Map<string, SlideClock>();
+  private slides = new Map<string, SlideClock>(); private slideAt = new Map<string, number>();
   private gradeSurf: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
-  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; this.fxSurf = null; this.slides.clear(); }
+  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; this.fxSurf = null; this.slides.clear(); this.slideAt.clear(); }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, comp: Composition, input: FrameInput): DrawStats {
     const stats: DrawStats = { layersDrawn: 0, mediaMissing: 0 };
@@ -74,7 +76,7 @@ export class Compositor {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = look; ctx.drawImage(s.canvas, 0, 0); ctx.filter = "none";
     } else for (const l of comp.layers) this.drawLayer(ctx, l, w, h, input, stats, live);
     this.rx.prune(live);
-    for (const id of [...this.slides.keys()]) if (!live.has(id)) this.slides.delete(id);
+    for (const id of [...this.slides.keys()]) if (!live.has(id)) { this.slides.delete(id); this.slideAt.delete(id); }
     ctx.restore();
     return stats;
   }
@@ -134,7 +136,8 @@ export class Compositor {
 
   /** Draws the current slide (+ a crossfade into the next image). The virtual layers reuse the image/video paths, so media limits, brightness cap and missing-file handling are identical. */
   private drawSlideshow(ctx: CanvasRenderingContext2D, l: SlideshowLayer, bw: number, bh: number, input: FrameInput, stats: DrawStats): void {
-    const st = advanceSlides(this.slides.get(l.id), l, input.dt * 1000); this.slides.set(l.id, st);
+    const prevAt = this.slideAt.get(l.id); const dtMs = input.now !== undefined && prevAt !== undefined ? input.now - prevAt : input.dt * 1000; if (input.now !== undefined) this.slideAt.set(l.id, input.now);
+    const st = advanceSlides(this.slides.get(l.id), l, dtMs); this.slides.set(l.id, st);
     const v = slideView(st, l); if (!v) return;
     const virt = (it: SlideItem, id: string): ImageLayer | VideoLayer => ({ ...l, id, kind: it.kind, assetId: it.assetId, fit: l.fit, crop: { l: 0, t: 0, r: 0, b: 0 },
       ...(it.kind === "video" ? { loop: true, speed: 1, inPoint: 0, outPoint: null, playing: l.playing, restart: l.restart * 1000 + st.skip * 7 + v.position } : {}) } as unknown as ImageLayer | VideoLayer);
