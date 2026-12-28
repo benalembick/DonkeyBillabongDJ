@@ -16,6 +16,7 @@ const pat = document.getElementById("pat") as HTMLCanvasElement;
 const compCanvas = document.getElementById("comp") as HTMLCanvasElement;
 /** VML: the audience window composes the SAME document the operator preview does (received over the link, validated here). */
 let comp: CompositorHost | null = null;
+(window as unknown as { __audienceHost: () => CompositorHost | null }).__audienceHost = () => comp;
 /** Creative Studio: follows the operator's shared visual transport (slideshow, video and animation positions are derived from it). */
 const follower = new ClockFollower();
 (window as unknown as { __audienceClock: ClockFollower }).__audienceClock = follower;

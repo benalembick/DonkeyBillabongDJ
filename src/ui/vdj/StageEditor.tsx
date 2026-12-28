@@ -84,7 +84,7 @@ export function StageEditor({ studio }: { studio: LayerStudio }) {
   const onDown = (e: React.PointerEvent) => {
     wrapRef.current?.focus(); setMenu(null);
     const { sx, sy } = local(e); const p = toComp(sx, sy);
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    try { (e.target as Element).setPointerCapture?.(e.pointerId); } catch { /* synthetic or already-released pointer */ }
     if (e.button === 1 || spaceDown.current || (e.button === 0 && e.altKey)) { gest.current = { kind: "pan", sx, sy, v0: view }; return; }
     if (e.button === 2) { const hit = pickLayer(layersTop, aspect, p, dims); if (hit && !sel.includes(hit.id)) studio.selectMany([hit.id]); return; }
     const h = hitHandle(sx, sy);

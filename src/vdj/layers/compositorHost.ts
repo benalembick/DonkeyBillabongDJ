@@ -112,6 +112,7 @@ export class CompositorHost {
   }
   get transitioning(): boolean { return this.fadeStart !== null || this.fadePending; }
   composition(): Composition | null { return this.comp; }
+  slideInfo(id: string): { idx: number; tIn: number } | null { return this.compositor.slideInfo(id); }
   /** True when the composition needs the compositor (anything beyond the plain single visualiser). */
   get active(): boolean { return !!this.comp && !isLegacyOnly(this.comp); }
 

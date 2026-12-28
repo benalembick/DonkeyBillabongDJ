@@ -67,6 +67,8 @@ export class Compositor {
 
   private slides = new Map<string, SlideClock>(); private slideAt = new Map<string, number>();
   private gradeSurf: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
+  /** Slideshow position of a layer as last drawn (tests and diagnostics). */
+  slideInfo(id: string): { idx: number; tIn: number } | null { const s = this.slides.get(id); return s ? { idx: s.idx, tIn: s.tIn } : null; }
   reset(): void { this.rx.reset(); this.scratchAt = []; this.gradeSurf = null; this.fxSurf = null; this.slides.clear(); this.slideAt.clear(); }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, comp: Composition, input: FrameInput): DrawStats {
