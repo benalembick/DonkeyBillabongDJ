@@ -12,6 +12,8 @@ import { CompositeGuard, meanLuminance, type GuardStatus } from "./guard";
 import { GRID_COLS, GRID_ROWS, RegionalGuard, type RegionalStatus } from "./regionalGuard";
 import { MediaRuntime, mediaUrl } from "./mediaRuntime";
 import { featuresOf } from "./reactive";
+import type { ClockView } from "./visualClock";
+import type { Meta } from "./textTemplate";
 import { isLegacyOnly, validateComposition, type Composition } from "./types";
 import { FALLBACK_FRAME_MS, FALLBACK_GAIN, decodeTransition, easedProgress, type TransitionKind } from "./transitions";
 
@@ -110,7 +112,7 @@ export class CompositorHost {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.compositor.reset(); }
   }
 
-  frame(a: { visualiser: HTMLCanvasElement | OffscreenCanvas | null; audio: VisualAudioFrame | null; safety: RenderSafety; blackout: boolean }): void {
+  frame(a: { visualiser: HTMLCanvasElement | OffscreenCanvas | null; audio: VisualAudioFrame | null; safety: RenderSafety; blackout: boolean; clock?: ClockView | null; meta?: Meta }): void {
     const t0 = this.now();
     const w = this.canvas.width, h = this.canvas.height;
     try {
@@ -125,7 +127,8 @@ export class CompositorHost {
       this.lastStats = this.compositor.draw(ctx, w, h, this.comp, {
         dt, now: t0, audio: featuresOf(a.audio), slew: a.safety.maxLuminanceSlewPerSec, mediaBrightness: Math.max(0.05, Math.min(1, a.safety.brightness)),
         visualiser: vis && vis.width > 0 ? { el: vis, w: vis.width, h: vis.height } : null, blackout: false,
-        media: (l) => (l.kind === "image" ? this.media.image(l) : this.media.video(l)),
+        clock: a.clock ?? undefined, meta: a.meta,
+        media: (l, s) => (l.kind === "image" ? this.media.image(l) : this.media.video(l, s)),
       });
       this.media.end();
       if (this.tr) this.drawTransition(t0, w, h);

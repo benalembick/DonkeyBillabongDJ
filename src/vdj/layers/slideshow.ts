@@ -48,3 +48,26 @@ export function slideView(s: SlideClock, l: SlideshowLayer): SlideView | null {
   const fade = next && cross > 0 && item.kind === "image" && next.kind === "image" && s.tIn > d - cross ? (s.tIn - (d - cross)) / cross : 0;
   return { item, next, progress: Math.max(0, Math.min(1, s.tIn / d)), mix: Math.max(0, Math.min(1, fade)), position: s.idx, count: n, done: s.done };
 }
+
+/**
+ * Absolute (clock-derived) slideshow position: where the show is `elapsedMs` after an anchor that was at item `idx`, `tIn` ms in.
+ * Pure in (layer, anchor, elapsed), so every window that sees the same clock shows the same picture. A paused layer stays at the anchor.
+ */
+export function slideAtTime(l: SlideshowLayer, idx0: number, tIn0: number, elapsedMs: number): SlideClock {
+  const n = l.items.length; const base: SlideClock = { idx: 0, tIn: 0, restart: l.restart, skip: l.skip, done: false };
+  if (n === 0) return base;
+  const order = slideOrder(n, l.order, l.seed);
+  const dur = (i: number) => itemMs(l, l.items[order[i]]);
+  let idx = Math.max(0, Math.min(n - 1, Math.floor(idx0))); let t = Math.max(0, tIn0) + (l.playing ? Math.max(0, elapsedMs) : 0);
+  if (l.playing && l.repeat) {
+    let cycle = 0; for (let i = 0; i < n; i++) cycle += dur(i);
+    let before = 0; for (let i = 0; i < idx; i++) before += dur(i);
+    t = (before + t) % cycle; idx = 0;      // re-walk from the start of the cycle
+  }
+  for (let g = 0; g < n + 1; g++) {
+    const d = dur(idx); if (t < d) break;
+    t -= d;
+    if (idx + 1 >= n) { if (l.repeat) idx = 0; else return { ...base, idx: n - 1, tIn: d, done: true }; } else idx++;
+  }
+  return { ...base, idx, tIn: t };
+}

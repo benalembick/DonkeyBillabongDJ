@@ -5,7 +5,7 @@
  * A file that cannot be decoded marks that asset failed (the layer draws nothing); it never throws into the render loop.
  */
 import { MAX_VIDEO_LAYERS, type ImageLayer, type VideoLayer } from "./types";
-import type { DrawableSource } from "./compositor";
+import type { DrawableSource, MediaSync } from "./compositor";
 
 type ImgEntry = { kind: "image"; el: HTMLImageElement; state: "loading" | "ready" | "failed"; lastUse: number };
 type VidEntry = { kind: "video"; el: HTMLVideoElement; state: "loading" | "ready" | "failed"; lastUse: number; restart: number; touched: boolean };
@@ -17,6 +17,14 @@ export class MediaRuntime {
   private vids = new Map<string, VidEntry>();   // keyed by layer id (two layers may show the same file at different positions)
   private touched = new Set<string>();
   videosOverLimit = 0;
+  /** Worst absolute offset (ms) between a playing video and the shared transport, since the last `resetDrift()`. */
+  maxDriftMs = 0; private lastDriftMs = 0; hardSeeks = 0; nudges = 0;
+  resetDrift(): void { this.maxDriftMs = 0; this.hardSeeks = 0; this.nudges = 0; }
+  get driftMs(): number { return this.lastDriftMs; }
+  /** Current playback time of a layer's video in ms (for pause anchors), or null. */
+  videoTimeMs(layerId: string): number | null { const e = this.vids.get(layerId); return e && e.state === "ready" ? e.el.currentTime * 1000 : null; }
+  /** Duration (ms) of a layer's video once metadata is known. */
+  videoDurationMs(layerId: string): number | null { const e = this.vids.get(layerId); const d = e?.el.duration; return e && Number.isFinite(d) && d! > 0 ? d! * 1000 : null; }
   constructor(private o: MediaRuntimeOptions) {}
 
   begin(): void { this.touched.clear(); this.videosOverLimit = 0; }
@@ -38,7 +46,7 @@ export class MediaRuntime {
     return e.state === "ready" ? { el: e.el, w: e.el.naturalWidth, h: e.el.naturalHeight } : null;
   }
 
-  video(l: VideoLayer): DrawableSource | null {
+  video(l: VideoLayer, sync?: MediaSync): DrawableSource | null {
     if (!l.assetId) return null;
     const now = this.o.now();
     let e = this.vids.get(l.id);
@@ -62,6 +70,25 @@ export class MediaRuntime {
       v.muted = true;
       v.playbackRate = Math.max(0.25, Math.min(2, l.speed));
       v.loop = l.loop && l.outPoint === null && l.inPoint === 0;
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null;
+      if (sync && dur !== null && e.state === "ready") {
+        // Clock-derived position: wrap inside the in/out region, then correct the element towards it (bounded: nudge the rate, seek only when far).
+        const lo = l.inPoint, hi = Math.min(dur, l.outPoint ?? dur), len = Math.max(0.1, hi - lo);
+        const raw = sync.ms / 1000; const want = l.loop ? lo + (((raw % len) + len) % len) : lo + Math.min(raw, len);
+        let err = v.currentTime - want; if (l.loop && Math.abs(err) > len / 2) err += err > 0 ? -len : len;   // measured across the loop point
+        const run = sync.run && l.playing && !(!l.loop && raw >= len);
+        this.lastDriftMs = err * 1000;
+        if (run) {
+          if (Math.abs(err) > 0.2) { v.currentTime = want; this.hardSeeks++; v.playbackRate = Math.max(0.25, Math.min(2, l.speed)); }
+          else if (Math.abs(err) > 0.04) { v.playbackRate = Math.max(0.25, Math.min(2, l.speed * (1 - Math.max(-0.08, Math.min(0.08, err * 0.5))))); this.nudges++; }
+          if (Math.abs(err) * 1000 > this.maxDriftMs && v.readyState >= 2 && !v.seeking) this.maxDriftMs = Math.abs(err) * 1000;
+          if (v.paused && v.readyState >= 2) void v.play().catch(() => { /* retried next frame */ });
+        } else {
+          if (!v.paused) v.pause();
+          if (Math.abs(err) > 0.04 && !v.seeking) v.currentTime = want;     // scrubbing / paused: show exactly the transport's frame
+        }
+        return e.state === "ready" && v.videoWidth > 0 ? { el: v, w: v.videoWidth, h: v.videoHeight } : null;
+      }
       if (e.restart !== l.restart) { e.restart = l.restart; v.currentTime = l.inPoint; }
       if (l.outPoint !== null && v.currentTime >= l.outPoint) { if (l.loop) v.currentTime = l.inPoint; else v.pause(); }
       else if (v.currentTime < l.inPoint - 0.05) v.currentTime = l.inPoint;

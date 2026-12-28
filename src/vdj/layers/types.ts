@@ -7,6 +7,7 @@
  *
  * Versioning: `version` is the document version; a reader rejects other majors. Unknown fields are dropped on read.
  */
+import { sanitiseAnim, type LayerAnim } from "./animation";
 import { NO_FX, sanitiseFx, type LayerFx } from "./fx";
 import { FILTERS, NO_FILTER, type FilterId, type LayerFilter } from "./filters";
 export const COMPOSITION_VERSION = 1;
@@ -16,11 +17,11 @@ export const MAX_SLIDES = 60;
 export const MIN_SLIDE_MS = 1000, MAX_SLIDE_MS = 120000;
 export const MAX_VISUALISER_LAYERS = 4;       // copies of the one rendered visual
 export const MAX_VIDEO_LAYERS = 4;           // live video decoders; more are kept but drawn as their poster frame (see compositor)
-export const MAX_COMPOSITION_BYTES = 40 * 1024;
+export const MAX_COMPOSITION_BYTES = 60 * 1024;
 export const MAX_NAME_LEN = 60;
 export const MAX_TEXT_LEN = 120;
 
-export const LAYER_KINDS = ["visualiser", "solid", "gradient", "image", "video", "slideshow", "text", "effect", "group"] as const;
+export const LAYER_KINDS = ["visualiser", "solid", "gradient", "image", "video", "slideshow", "text", "shape", "effect", "group"] as const;
 export type LayerKind = (typeof LAYER_KINDS)[number];
 export const BLEND_MODES = ["normal", "add", "multiply", "screen", "overlay"] as const;
 export type BlendMode = (typeof BLEND_MODES)[number];
@@ -64,6 +65,15 @@ export interface Transform {
   rotation: number;
   /** Which point of the layer sits at (x, y). */
   anchor: Anchor;
+  /** Optional non-uniform stretch (Creative Studio canvas handles). 0.1..4, default 1. */
+  sx?: number; sy?: number;
+}
+/** Chroma key for images, videos and slideshows (WP3). */
+export interface ChromaKey { on: boolean; key: string; tolerance: number; softness: number; spill: number; invert: boolean }
+export const NO_CHROMA: ChromaKey = { on: false, key: "#00ff00", tolerance: 0.35, softness: 0.12, spill: 0.5, invert: false };
+export function sanitiseChroma(x: unknown): ChromaKey | undefined {
+  if (!isObj(x)) return undefined; const k = typeof x.key === "string" && HEX.test(x.key) ? x.key.toLowerCase() : NO_CHROMA.key;
+  return { on: x.on === true, key: k, tolerance: num(x.tolerance, 0.35, 0, 1), softness: num(x.softness, 0.12, 0, 0.5), spill: num(x.spill, 0.5, 0, 1), invert: x.invert === true };
 }
 
 export interface LayerBase {
@@ -80,6 +90,10 @@ export interface LayerBase {
   filter: LayerFilter;
   /** Adjustments, tint, vignette and shape mask (WP2). */
   fx: LayerFx;
+  /** Keyframe animation (optional; absent = static). */
+  anim?: LayerAnim;
+  /** Chroma key (media layers only). */
+  chroma?: ChromaKey;
 }
 export interface VisualiserLayer extends LayerBase { kind: "visualiser" }
 export interface SolidLayer extends LayerBase { kind: "solid"; color: string }
@@ -91,7 +105,25 @@ export interface VideoLayer extends LayerBase {
   restart: number;
   crop: { l: number; t: number; r: number; b: number };
 }
-export interface TextLayer extends LayerBase { kind: "text"; text: string; color: string; size: number; weight: "normal" | "bold"; align: "left" | "center" | "right"; shadow: boolean }
+export const FONTS = ["sans", "serif", "mono", "display", "rounded"] as const;
+export type FontId = (typeof FONTS)[number];
+export const FONT_STACKS: Record<FontId, string> = { sans: 'system-ui, "Segoe UI", Roboto, sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: 'Consolas, "SF Mono", Menlo, monospace', display: 'Impact, "Arial Black", "Helvetica Neue", sans-serif', rounded: '"Trebuchet MS", "Varela Round", "Segoe UI", sans-serif' };
+export const REVEAL_MODES = ["fade", "chars", "words"] as const;
+export type RevealMode = (typeof REVEAL_MODES)[number];
+export interface TextLayer extends LayerBase {
+  kind: "text"; text: string; color: string; size: number; weight: "normal" | "bold"; align: "left" | "center" | "right"; shadow: boolean;
+  font?: FontId; lineH?: number; spacing?: number; fill2?: string | null; gradAngle?: number; outline?: string | null; outlineW?: number;
+  bg?: string | null; bgAlpha?: number; pad?: number; bgRadius?: number; wrap?: boolean; revealMode?: RevealMode;
+  /** Scrolling ticker speed in box widths per second (0 = off). */
+  ticker?: number;
+}
+export const SHAPES = ["rect", "rrect", "circle", "ellipse", "triangle", "polygon", "star", "line", "arrow", "path"] as const;
+export type ShapeId = (typeof SHAPES)[number];
+export const SHAPE_LABELS: Record<ShapeId, string> = { rect: "Rectangle", rrect: "Rounded rectangle", circle: "Circle", ellipse: "Ellipse", triangle: "Triangle", polygon: "Polygon", star: "Star", line: "Line", arrow: "Arrow", path: "Custom path" };
+/** Native editable vector shape: geometry stays parameters (never flattened to pixels). w/h are fractions of the composition. */
+export interface ShapeLayer extends LayerBase {
+  kind: "shape"; shape: ShapeId; w: number; h: number; fill: string | null; fill2: string | null; gradAngle: number; stroke: string; strokeW: number; radius: number; sides: number; inner: number; pts: [number, number][];
+}
 export interface EffectLayer extends LayerBase { kind: "effect"; effect: EffectId; color: string; intensity: number }
 export interface GroupLayer extends LayerBase { kind: "group"; children: Layer[] }
 /** A timed playlist of images/videos shown in one layer: sequence or seeded shuffle, optional crossfade between images and a gentle zoom. Items play one decoder at a time. */
@@ -101,7 +133,7 @@ export interface SlideshowLayer extends LayerBase {
   /** Increment to restart from the first item. `skip` is a running count of next(+1)/previous(-1) presses; each client applies the difference. */
   restart: number; skip: number;
 }
-export type Layer = VisualiserLayer | SolidLayer | GradientLayer | ImageLayer | VideoLayer | SlideshowLayer | TextLayer | EffectLayer | GroupLayer;
+export type Layer = VisualiserLayer | SolidLayer | GradientLayer | ImageLayer | VideoLayer | SlideshowLayer | TextLayer | ShapeLayer | EffectLayer | GroupLayer;
 
 export interface Composition {
   version: typeof COMPOSITION_VERSION;
@@ -140,8 +172,8 @@ export function newId(prefix = "l"): string {
 
 export const defaultTransform = (): Transform => ({ x: 0.5, y: 0.5, scale: 1, rotation: 0, anchor: "center" });
 
-export const KIND_LABELS: Record<LayerKind, string> = { visualiser: "Visualiser", solid: "Solid colour", gradient: "Gradient", image: "Image / logo", video: "Video", slideshow: "Slideshow / playlist", text: "Text", effect: "Effect", group: "Group" };
-export const KIND_ICONS: Record<LayerKind, string> = { visualiser: "◉", solid: "■", gradient: "◪", image: "▣", video: "▶", slideshow: "▦", text: "T", effect: "✦", group: "▤" };
+export const KIND_LABELS: Record<LayerKind, string> = { visualiser: "Visualiser", solid: "Solid colour", gradient: "Gradient", image: "Image / logo", video: "Video", slideshow: "Slideshow / playlist", text: "Text", shape: "Shape", effect: "Effect", group: "Group" };
+export const KIND_ICONS: Record<LayerKind, string> = { visualiser: "◉", solid: "■", gradient: "◪", image: "▣", video: "▶", slideshow: "▦", text: "T", shape: "◆", effect: "✦", group: "▤" };
 
 export function makeLayer(kind: LayerKind, over: Partial<LayerBase> & Record<string, unknown> = {}): Layer {
   const base: LayerBase = { id: newId(), name: KIND_LABELS[kind], kind, visible: true, locked: false, opacity: 1, blend: "normal", transform: defaultTransform(), reactive: [], filter: { ...NO_FILTER }, fx: { ...NO_FX, mask: { ...NO_FX.mask } } };
@@ -154,6 +186,7 @@ export function makeLayer(kind: LayerKind, over: Partial<LayerBase> & Record<str
     case "video": l = { ...base, kind, assetId: null, fit: "fill", loop: true, speed: 1, inPoint: 0, outPoint: null, playing: true, restart: 0, crop: { l: 0, t: 0, r: 0, b: 0 } }; break;
     case "slideshow": l = { ...base, kind, items: [], defaultMs: 5000, order: "sequence", seed: 1, repeat: true, fit: "fit", crossMs: 800, zoom: 0.08, playing: true, restart: 0, skip: 0 }; break;
     case "text": l = { ...base, kind, text: "Your text", color: "#ffffff", size: 0.09, weight: "bold", align: "center", shadow: true }; break;
+    case "shape": l = { ...base, kind, shape: "rrect", w: 0.3, h: 0.3, fill: "#ff3d9a", fill2: null, gradAngle: 90, stroke: "#ffffff", strokeW: 0, radius: 0.12, sides: 5, inner: 0.45, pts: [[0.1, 0.9], [0.5, 0.1], [0.9, 0.9]] }; break;
     case "effect": l = { ...base, kind, effect: "vignette", color: "#000000", intensity: 0.6 }; break;
     case "group": l = { ...base, kind, children: [] }; break;
   }
@@ -197,11 +230,13 @@ function readLayer(x: unknown, depth: number, budget: { n: number }): Layer | nu
     id: typeof x.id === "string" && ID_RE.test(x.id) ? x.id : newId(),
     name: str(x.name, KIND_LABELS[kind], MAX_NAME_LEN).trim() || KIND_LABELS[kind],
     kind, visible: x.visible !== false, locked: x.locked === true, opacity: num(x.opacity, 1, 0, 1), blend: pick(x.blend, BLEND_MODES, "normal"),
-    transform: { x: num(t.x, 0.5, -1, 2), y: num(t.y, 0.5, -1, 2), scale: num(t.scale, 1, 0.02, 6), rotation: num(t.rotation, 0, -360, 360), anchor: pick(t.anchor, ANCHORS, "center") },
+    transform: { x: num(t.x, 0.5, -1, 2), y: num(t.y, 0.5, -1, 2), scale: num(t.scale, 1, 0.02, 6), rotation: num(t.rotation, 0, -360, 360), anchor: pick(t.anchor, ANCHORS, "center"), ...(fin(t.sx) && t.sx !== 1 ? { sx: clamp(t.sx, 0.1, 4) } : {}), ...(fin(t.sy) && t.sy !== 1 ? { sy: clamp(t.sy, 0.1, 4) } : {}) },
     filter: (() => { const o = isObj(x.filter) ? x.filter : {}; return { id: pick(o.id, FILTERS, "none" as FilterId), amount: num(o.amount, 1, 0, 1) }; })(),
     fx: sanitiseFx(x.fx),
     reactive: Array.isArray(x.reactive) ? x.reactive.slice(0, 6).map(readMapping).filter((m): m is ReactiveMapping => !!m) : [],
   };
+  const anim = sanitiseAnim(x.anim); if (anim && anim.tracks.length) base.anim = anim;
+  if (kind === "image" || kind === "video" || kind === "slideshow") { const ch = sanitiseChroma(x.chroma); if (ch && ch.on) base.chroma = ch; }
   const crop = (c: unknown) => { const o = isObj(c) ? c : {}; const l = num(o.l, 0, 0, 0.9), r = num(o.r, 0, 0, 0.9), tp = num(o.t, 0, 0, 0.9), b = num(o.b, 0, 0, 0.9); return { l, r: Math.min(r, 0.95 - l), t: tp, b: Math.min(b, 0.95 - tp) }; };
   const asset = (a: unknown) => (typeof a === "string" && ID_RE.test(a) ? a : null);
   switch (kind) {
@@ -214,7 +249,18 @@ function readLayer(x: unknown, depth: number, budget: { n: number }): Layer | nu
       return { ...base, kind, assetId: asset(x.assetId), fit: pick(x.fit, FITS, "fill"), loop: x.loop !== false, speed: num(x.speed, 1, 0.25, 2), inPoint: inP, outPoint: out !== null && out > inP ? out : null, playing: x.playing !== false, restart: Math.floor(num(x.restart, 0, 0, 1e9)), crop: crop(x.crop) };
     }
     case "slideshow": return { ...base, kind, items: sanitiseItems(x.items), defaultMs: num(x.defaultMs, 5000, MIN_SLIDE_MS, MAX_SLIDE_MS), order: x.order === "shuffle" ? "shuffle" : "sequence", seed: Math.floor(num(x.seed, 1, 0, 1e9)), repeat: x.repeat !== false, fit: pick(x.fit, FITS, "fit"), crossMs: num(x.crossMs, 800, 0, 3000), zoom: num(x.zoom, 0, 0, 0.3), playing: x.playing !== false, restart: Math.floor(num(x.restart, 0, 0, 1e9)), skip: Math.floor(num(x.skip, 0, -1e9, 1e9)) };
-    case "text": return { ...base, kind, text: str(x.text, "", MAX_TEXT_LEN), color: colour(x.color, "#ffffff"), size: num(x.size, 0.09, 0.02, 0.5), weight: x.weight === "normal" ? "normal" : "bold", align: pick(x.align, ["left", "center", "right"] as const, "center"), shadow: x.shadow !== false };
+    case "text": {
+      const t: TextLayer = { ...base, kind, text: str(x.text, "", MAX_TEXT_LEN), color: colour(x.color, "#ffffff"), size: num(x.size, 0.09, 0.02, 0.5), weight: x.weight === "normal" ? "normal" : "bold", align: pick(x.align, ["left", "center", "right"] as const, "center"), shadow: x.shadow !== false };
+      if (x.font !== undefined) t.font = pick(x.font, FONTS, "sans"); if (x.lineH !== undefined) t.lineH = num(x.lineH, 1.15, 0.8, 2.2); if (x.spacing !== undefined) t.spacing = num(x.spacing, 0, -0.1, 0.5);
+      if (typeof x.fill2 === "string" && HEX.test(x.fill2)) { t.fill2 = x.fill2.toLowerCase(); t.gradAngle = num(x.gradAngle, 90, 0, 360); }
+      if (typeof x.outline === "string" && HEX.test(x.outline)) { t.outline = x.outline.toLowerCase(); t.outlineW = num(x.outlineW, 0.06, 0, 0.3); }
+      if (typeof x.bg === "string" && HEX.test(x.bg)) { t.bg = x.bg.toLowerCase(); t.bgAlpha = num(x.bgAlpha, 0.6, 0, 1); t.pad = num(x.pad, 0.3, 0, 1); t.bgRadius = num(x.bgRadius, 0.2, 0, 0.5); }
+      if (x.wrap === true) t.wrap = true; if (x.revealMode !== undefined) t.revealMode = pick(x.revealMode, REVEAL_MODES, "fade"); if (fin(x.ticker) && x.ticker > 0) t.ticker = num(x.ticker, 0.15, 0, 1);
+      return t;
+    }
+    case "shape": return { ...base, kind, shape: pick(x.shape, SHAPES, "rrect"), w: num(x.w, 0.3, 0.01, 2), h: num(x.h, 0.3, 0.01, 2), fill: x.fill === null ? null : colour(x.fill, "#ff3d9a"), fill2: typeof x.fill2 === "string" && HEX.test(x.fill2) ? x.fill2.toLowerCase() : null, gradAngle: num(x.gradAngle, 90, 0, 360),
+      stroke: colour(x.stroke, "#ffffff"), strokeW: num(x.strokeW, 0, 0, 0.1), radius: num(x.radius, 0.12, 0, 0.5), sides: Math.round(num(x.sides, 5, 3, 12)), inner: num(x.inner, 0.45, 0.1, 0.9),
+      pts: Array.isArray(x.pts) ? x.pts.slice(0, 24).flatMap((p): [number, number][] => (Array.isArray(p) && fin(p[0]) && fin(p[1]) ? [[clamp(p[0], 0, 1), clamp(p[1], 0, 1)]] : [])) : [] };
     case "effect": return { ...base, kind, effect: pick(x.effect, EFFECTS, "vignette"), color: colour(x.color, "#000000"), intensity: num(x.intensity, 0.6, 0, 1) };
     case "group": {
       const kids: Layer[] = [];
@@ -263,7 +309,7 @@ export function walk(layers: Layer[], f: (l: Layer, parent: GroupLayer | null) =
 }
 export function countLayers(c: Composition): number { let n = 0; walk(c.layers, () => n++); return n; }
 export function findLayer(c: Composition, id: string): Layer | null { let r: Layer | null = null; walk(c.layers, (l) => { if (l.id === id) r = l; }); return r; }
-export function assetIds(c: Composition): string[] { const s = new Set<string>(); walk(c.layers, (l) => { if ((l.kind === "image" || l.kind === "video") && l.assetId) s.add(l.assetId); else if (l.kind === "slideshow") for (const i of l.items) s.add(i.assetId); }); return [...s]; }
+export function assetIds(c: Composition): string[] { const s = new Set<string>(); walk(c.layers, (l) => { if ((l.kind === "image" || l.kind === "video") && l.assetId) s.add(l.assetId); else if (l.kind === "slideshow") for (const i of l.items) s.add(i.assetId); if (l.fx.imgMask?.assetId) s.add(l.fx.imgMask.assetId); }); return [...s]; }
 export function countVisualisers(c: Composition): number { let n = 0; walk(c.layers, (l) => { if (l.kind === "visualiser") n++; }); return n; }
 export function hasVisualiser(c: Composition): boolean { let r = false; walk(c.layers, (l) => { if (l.kind === "visualiser") r = true; }); return r; }
 export function videoLayerCount(c: Composition): number { let n = 0; walk(c.layers, (l) => { if (l.kind === "video" && l.visible) n++; }); return n; }

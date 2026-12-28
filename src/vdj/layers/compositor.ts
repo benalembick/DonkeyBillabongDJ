@@ -6,12 +6,19 @@
  * Blackout: when `input.blackout` is set nothing from any layer, cached frame or transition is drawn; the surface is filled black.
  */
 import { filterCss } from "./filters";
+import { applyAnim, evalAnim } from "./animation";
+import { chromaKey } from "./chroma";
+import { isOpenShape, tracePath } from "./shapes";
+import { resolveTokens, type Meta } from "./textTemplate";
+import type { ClockView } from "./visualClock";
 import { adjustCss, applyFxPass, needsFxPass } from "./fx";
-import { ASPECTS, ANCHORS, type Anchor, type Composition, type EffectLayer, type GroupLayer, type ImageLayer, type Layer, type SlideItem, type SlideshowLayer, type TextLayer, type VideoLayer } from "./types";
+import { ASPECTS, ANCHORS, FONT_STACKS, type Anchor, type Composition, type EffectLayer, type GroupLayer, type ImageLayer, type Layer, type ShapeLayer, type SlideItem, type SlideshowLayer, type TextLayer, type VideoLayer } from "./types";
 import { ReactiveEvaluator, type AudioFeatures } from "./reactive";
-import { advanceSlides, slideView, type SlideClock } from "./slideshow";
+import { advanceSlides, slideAtTime, slideView, type SlideClock } from "./slideshow";
 
 export interface DrawableSource { el: CanvasImageSource; w: number; h: number }
+/** Where a video should be (ms into the clip, unwrapped) and whether the shared transport says it is running. */
+export interface MediaSync { ms: number; run: boolean }
 export interface FrameInput {
   dt: number;
   /** Optional wall-clock milliseconds; slideshows use it so a slow frame rate doesn't slow the show down. */
@@ -22,8 +29,12 @@ export interface FrameInput {
   /** 0..1 brightness applied to photographic media (image/video) — the safety profile's brightness cap. */
   mediaBrightness: number;
   visualiser: DrawableSource | null;
-  media(layer: ImageLayer | VideoLayer): DrawableSource | null;
+  media(layer: ImageLayer | VideoLayer, sync?: MediaSync): DrawableSource | null;
   blackout: boolean;
+  /** Shared visual transport (absolute time for slideshows, video, animation). Absent = legacy local timing. */
+  clock?: ClockView;
+  /** Text-token values (track, event, stage …). */
+  meta?: Meta;
 }
 export type SurfaceFactory = (w: number, h: number) => { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D };
 export interface DrawStats { layersDrawn: number; mediaMissing: number }
@@ -85,29 +96,42 @@ export class Compositor {
   private drawLayer(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number, input: FrameInput, stats: DrawStats, live: Set<string>): void {
     live.add(l.id);
     if (!l.visible) return;
-    if (l.kind !== "group" && needsFxPass(l.fx) && this.makeSurface && !this.inFx) {
+    this.curHue = 0; this.curReveal = 1;
+    if (l.anim && input.clock) {
+      const v = evalAnim(l.anim, input.clock, input.clock.anchors[`${l.id}#a`]);
+      if (v) { const r = applyAnim(l, v); l = r.layer; this.curHue = r.hue; this.curReveal = r.reveal; }
+    }
+    const hue = this.curHue, reveal = this.curReveal;
+    if (l.kind !== "group" && (needsFxPass(l.fx) || (l.chroma?.on ?? false)) && this.makeSurface && !this.inFx) {
       // Tint / vignette / mask: draw the layer alone on a scratch surface (fx applied in its own box), then composite with its opacity and blend.
       if (!this.fxSurf || this.fxSurf.canvas.width !== w || this.fxSurf.canvas.height !== h) this.fxSurf = this.makeSurface(w, h);
       const s = this.fxSurf; s.ctx.save(); s.ctx.setTransform(1, 0, 0, 1, 0, 0); s.ctx.globalAlpha = 1; s.ctx.globalCompositeOperation = "source-over"; s.ctx.filter = "none"; s.ctx.clearRect(0, 0, w, h); s.ctx.restore();
-      this.inFx = true; this.fxAlpha = 1; try { this.drawLayerInner(s.ctx, l, w, h, input, stats, live, true); } finally { this.inFx = false; }
+      this.inFx = true; this.fxAlpha = 1; try { this.curHue = hue; this.curReveal = reveal; this.drawLayerInner(s.ctx, l, w, h, input, stats, live, true); } finally { this.inFx = false; }
       if (this.fxAlpha > 0.001) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = this.fxAlpha; ctx.globalCompositeOperation = BLEND[l.blend] ?? "source-over"; ctx.filter = "none"; ctx.drawImage(s.canvas, 0, 0); ctx.restore(); }
       return;
     }
+    this.curHue = hue; this.curReveal = reveal;
     this.drawLayerInner(ctx, l, w, h, input, stats, live, false);
   }
+  private curHue = 0; private curReveal = 1;
+  private maskCache = new Map<string, HTMLCanvasElement>();
   private drawLayerInner(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number, input: FrameInput, stats: DrawStats, live: Set<string>, pass: boolean): void {
     const base = this.rx.resolve(l, { opacity: l.opacity, scale: l.transform.scale, intensity: l.kind === "effect" ? l.intensity : 1 }, input.audio, input.dt, input.slew);
     const alpha = Math.max(0, Math.min(1, base.opacity));
     if (alpha <= 0.001) return;
     const sc = Math.max(0.02, base.scale);
-    const bw = w * sc, bh = h * sc;
+    const bw = w * sc * (l.transform.sx ?? 1), bh = h * sc * (l.transform.sy ?? 1);
     const [ax, ay] = ANCHOR_XY[l.transform.anchor];
+    const reveal = this.curReveal; const animHue = this.curHue;
+    // Image mask that is missing or still loading: fail closed (draw nothing) rather than expose the unmasked layer.
+    let maskSrc: DrawableSource | null = null;
+    if (l.fx.imgMask?.assetId) { maskSrc = input.media({ ...(l as object), id: `${l.id}~mask`, kind: "image", assetId: l.fx.imgMask.assetId, fit: "fit", crop: { l: 0, t: 0, r: 0, b: 0 } } as unknown as ImageLayer); if (!maskSrc || maskSrc.w <= 0) { stats.mediaMissing++; return; } }
     ctx.save();
     this.fxAlpha = alpha;
     ctx.globalAlpha = pass ? 1 : alpha;
     ctx.globalCompositeOperation = pass ? "source-over" : (BLEND[l.blend] ?? "source-over");
     const filters: string[] = [];
-    if (base.hue) filters.push(`hue-rotate(${Math.round(base.hue)}deg)`);
+    if (base.hue + animHue) filters.push(`hue-rotate(${Math.round(base.hue + animHue)}deg)`);
     if ((l.kind === "image" || l.kind === "video") && input.mediaBrightness < 0.999) filters.push(`brightness(${Math.max(0.05, input.mediaBrightness).toFixed(3)})`);
     const look = filterCss(l.filter); if (look) filters.push(look);
     const adj = adjustCss(l.fx, Math.min(bw, bh)); if (adj) filters.push(adj);
@@ -126,23 +150,37 @@ export class Compositor {
       }
       case "image": case "video": this.drawMedia(ctx, l, bw, bh, input, stats); break;
       case "slideshow": this.drawSlideshow(ctx, l, bw, bh, input, stats); break;
-      case "text": this.drawText(ctx, l, bw, bh, h); stats.layersDrawn++; break;
+      case "text": this.drawText(ctx, l, bw, bh, h, input, reveal); stats.layersDrawn++; break;
+      case "shape": this.drawShape(ctx, l, bw, bh); stats.layersDrawn++; break;
       case "effect": this.drawEffect(ctx, l, bw, bh, Math.max(0, Math.min(1, base.intensity)), input); stats.layersDrawn++; break;
       case "group": this.drawGroup(ctx, l, w, h, input, stats, live); break;
     }
-    if (pass) applyFxPass(ctx, l.fx, bw, bh);
+    if (pass) {
+      if (l.chroma?.on && this.fxSurf) {
+        // Key BEFORE tint/mask so the screen colour is still the colour we are keying.
+        const keyed = chromaKey(this.fxSurf.canvas as HTMLCanvasElement, l.chroma);
+        if (keyed) { const s = this.fxSurf; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "copy"; ctx.filter = "none"; ctx.globalAlpha = 1; ctx.drawImage(keyed, 0, 0); ctx.restore(); void s; }
+      }
+      applyFxPass(ctx, l.fx, bw, bh, maskSrc ? this.imageMask(l, maskSrc, bw, bh) : null);
+    }
     ctx.restore();
   }
 
   /** Draws the current slide (+ a crossfade into the next image). The virtual layers reuse the image/video paths, so media limits, brightness cap and missing-file handling are identical. */
   private drawSlideshow(ctx: CanvasRenderingContext2D, l: SlideshowLayer, bw: number, bh: number, input: FrameInput, stats: DrawStats): void {
-    const prevAt = this.slideAt.get(l.id); const dtMs = input.now !== undefined && prevAt !== undefined ? input.now - prevAt : input.dt * 1000; if (input.now !== undefined) this.slideAt.set(l.id, input.now);
-    const st = advanceSlides(this.slides.get(l.id), l, dtMs); this.slides.set(l.id, st);
+    let st: SlideClock;
+    if (input.clock) {
+      // Absolute position from the shared transport: identical in every window.
+      const a = input.clock.anchors[l.id]; st = slideAtTime(l, a?.idx ?? 0, a?.tIn ?? 0, input.clock.pos - (a?.at ?? input.clock.on)); this.slides.set(l.id, st);
+    } else {
+      const prevAt = this.slideAt.get(l.id); const dtMs = input.now !== undefined && prevAt !== undefined ? input.now - prevAt : input.dt * 1000; if (input.now !== undefined) this.slideAt.set(l.id, input.now);
+      st = advanceSlides(this.slides.get(l.id), l, dtMs); this.slides.set(l.id, st);
+    }
     const v = slideView(st, l); if (!v) return;
     const virt = (it: SlideItem, id: string): ImageLayer | VideoLayer => ({ ...l, id, kind: it.kind, assetId: it.assetId, fit: l.fit, crop: { l: 0, t: 0, r: 0, b: 0 },
       ...(it.kind === "video" ? { loop: true, speed: 1, inPoint: 0, outPoint: null, playing: l.playing, restart: l.restart * 1000 + st.skip * 7 + v.position } : {}) } as unknown as ImageLayer | VideoLayer);
     const one = (it: SlideItem, id: string, alpha: number, k: number) => {
-      const src = input.media(virt(it, id)); if (!src || src.w <= 0 || src.h <= 0) { stats.mediaMissing++; return; }
+      const src = input.media(virt(it, id), it.kind === "video" && input.clock ? { ms: id === l.id ? st.tIn : 0, run: l.playing && input.clock.run && id === l.id } : undefined); if (!src || src.w <= 0 || src.h <= 0) { stats.mediaMissing++; return; }
       const f = fitRect(l.fit, src.w, src.h, bw, bh); const z = 1 + l.zoom * k;
       ctx.save(); ctx.globalAlpha *= alpha; ctx.beginPath(); ctx.rect(0, 0, bw, bh); ctx.clip();
       if (z !== 1) { ctx.translate(bw / 2, bh / 2); ctx.scale(z, z); ctx.translate(-bw / 2, -bh / 2); }
@@ -156,7 +194,7 @@ export class Compositor {
   }
 
   private drawMedia(ctx: CanvasRenderingContext2D, l: ImageLayer | VideoLayer, bw: number, bh: number, input: FrameInput, stats: DrawStats): void {
-    const src = l.assetId ? input.media(l) : null;
+    const src = l.assetId ? input.media(l, l.kind === "video" && input.clock ? this.videoSync(l, input.clock) : undefined) : null;
     if (!src || src.w <= 0 || src.h <= 0) { stats.mediaMissing++; return; }
     const c = l.crop;
     const cw = src.w * (1 - c.l - c.r), ch = src.h * (1 - c.t - c.b);
@@ -169,16 +207,86 @@ export class Compositor {
     stats.layersDrawn++;
   }
 
-  private drawText(ctx: CanvasRenderingContext2D, l: TextLayer, bw: number, bh: number, h: number): void {
+  /** Where a video layer should be, from the shared transport: playing layers advance with the clock, paused layers sit at their anchor. */
+  private videoSync(l: VideoLayer, c: ClockView): MediaSync {
+    const a = c.anchors[l.id]; const at = a?.at ?? c.on, t0 = a?.tIn ?? 0;
+    return { ms: l.playing ? t0 + Math.max(0, c.pos - at) * Math.max(0.25, Math.min(2, l.speed)) : t0, run: l.playing && c.run };
+  }
+
+  /** Alpha/luminance image mask → a canvas (layer-box sized) whose alpha is the mask, built from the cached asset. */
+  private imageMask(l: Layer, src: DrawableSource, bw: number, bh: number): HTMLCanvasElement | null {
+    const m = l.fx.imgMask; if (!m || !this.makeSurface) return null;
+    const W = Math.max(8, Math.round(bw)), H = Math.max(8, Math.round(bh));
+    const key = `${m.assetId}|${m.mode}|${m.invert}|${m.opacity}|${m.x}|${m.y}|${m.scale}|${m.rotation}|${m.feather}|${m.fit}|${W}x${H}`;
+    const hit = this.maskCache.get(l.id); if (hit && (hit as HTMLCanvasElement & { _k?: string })._k === key) return hit;
+    const surf = this.makeSurface(W, H); const c = surf.ctx; c.clearRect(0, 0, W, H);
+    // 1) the picture, placed
+    const f = fitRect(m.fit, src.w, src.h, W * m.scale, H * m.scale);
+    c.save(); c.translate(m.x * W, m.y * H); c.rotate((m.rotation * Math.PI) / 180); c.translate(-W * m.scale / 2, -H * m.scale / 2);
+    if (m.feather > 0) c.filter = `blur(${(m.feather * Math.min(W, H)).toFixed(1)}px)`;
+    c.drawImage(src.el, f.sx, f.sy, f.sW, f.sH, f.dx, f.dy, f.dw, f.dh); c.restore();
+    // 2) luminance → alpha (CPU, once per change; masks are small and cached)
+    if (m.mode === "luma" || m.invert) {
+      try { const img = c.getImageData(0, 0, W, H), d = img.data; for (let i = 0; i < d.length; i += 4) { let a = m.mode === "luma" ? ((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255) * (d[i + 3] / 255) : d[i + 3] / 255; if (m.invert) a = 1 - a; d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = Math.round(a * 255); } c.putImageData(img, 0, 0); } catch { return null; }
+    }
+    if (m.opacity < 1) { c.save(); c.globalCompositeOperation = "destination-over"; c.fillStyle = `rgba(0,0,0,${1 - m.opacity})`; c.fillRect(0, 0, W, H); c.restore(); }
+    (surf.canvas as HTMLCanvasElement & { _k?: string })._k = key; this.maskCache.set(l.id, surf.canvas as HTMLCanvasElement); return surf.canvas as HTMLCanvasElement;
+  }
+
+  private drawShape(ctx: CanvasRenderingContext2D, l: ShapeLayer, bw: number, bh: number): void {
+    const w = Math.max(1, l.w * bw), h = Math.max(1, l.h * bh), cx = bw / 2, cy = bh / 2, m = Math.min(bw, bh);
+    tracePath(ctx, l, cx, cy, w, h, l.radius * Math.min(w, h));
+    if (!isOpenShape(l) && l.fill) {
+      if (l.fill2) { const a = (l.gradAngle * Math.PI) / 180, r = Math.abs(Math.cos(a)) * w / 2 + Math.abs(Math.sin(a)) * h / 2; const g = ctx.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.addColorStop(0, l.fill); g.addColorStop(1, l.fill2); ctx.fillStyle = g; } else ctx.fillStyle = l.fill;
+      ctx.fill();
+    }
+    const sw = l.strokeW * m || (isOpenShape(l) || l.shape === "arrow" ? 0 : 0);
+    if (isOpenShape(l)) { ctx.strokeStyle = l.fill ?? l.stroke; ctx.lineWidth = Math.max(2, (l.strokeW || 0.012) * m); ctx.lineCap = "round"; ctx.stroke(); }
+    else if (sw > 0) { ctx.strokeStyle = l.stroke; ctx.lineWidth = sw; ctx.lineJoin = "round"; ctx.stroke(); }
+  }
+
+  private drawText(ctx: CanvasRenderingContext2D, l: TextLayer, bw: number, bh: number, h: number, input: FrameInput, reveal: number): void {
     const px = Math.max(8, l.size * h);
-    ctx.font = `${l.weight === "bold" ? "700" : "400"} ${px}px system-ui, "Segoe UI", sans-serif`;
-    ctx.textBaseline = "middle"; ctx.textAlign = l.align;
-    ctx.fillStyle = l.color;
+    ctx.font = `${l.weight === "bold" ? "700" : "400"} ${px}px ${FONT_STACKS[l.font ?? "sans"]}`;
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    const ls = l as TextLayer; const anyCtx = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+    if (ls.spacing && "letterSpacing" in anyCtx) anyCtx.letterSpacing = `${(ls.spacing * px).toFixed(2)}px`;
+    const text = resolveTokens(l.text, input.meta);
+    let lines = text.split("\n");
+    if (l.wrap) { const out: string[] = []; for (const ln of lines) { let cur = ""; for (const wd of ln.split(" ")) { const t = cur ? `${cur} ${wd}` : wd; if (cur && ctx.measureText(t).width > bw * 0.94) { out.push(cur); cur = wd; } else cur = t; } out.push(cur); } lines = out; }
+    lines = lines.slice(0, 8);
+    const widths = lines.map((t) => ctx.measureText(t).width); const maxW = Math.max(1, ...widths);
+    const lh = px * (l.lineH ?? 1.15), blockH = lines.length * lh;
+    const ticker = l.ticker && l.ticker > 0 && lines.length === 1 ? l.ticker : 0;
+    const pos = (input.clock?.pos ?? input.now ?? 0) / 1000;
+    const x0 = (w: number) => ticker ? bw - ((pos * ticker * bw) % (bw + w)) : (l.align === "left" ? 0 : l.align === "right" ? bw - w : (bw - w) / 2);
+    const y0 = bh / 2 - blockH / 2 + lh / 2;
+    // Reveal (typewriter / word-by-word / fade): the layout is measured on the full text so nothing jumps while it types on.
+    let chars = Infinity, words = Infinity, alpha = 1;
+    const total = lines.reduce((n, t) => n + t.length, 0);
+    if (reveal < 1) { const m = l.revealMode ?? "fade"; if (m === "chars") chars = Math.ceil(reveal * total); else if (m === "words") words = Math.ceil(reveal * lines.reduce((n, t) => n + t.split(" ").length, 0)); else alpha = reveal; }
+    if (l.bg) {
+      const pad = (l.pad ?? 0.3) * px, bwid = (ticker ? bw : maxW) + pad * 2, bx = ticker ? 0 : x0(maxW) - pad;
+      ctx.save(); ctx.globalAlpha *= (l.bgAlpha ?? 0.6) * alpha; ctx.fillStyle = l.bg; ctx.beginPath();
+      const rr = (l.bgRadius ?? 0.2) * (blockH + pad * 2) / 2;
+      if (typeof ctx.roundRect === "function" && rr > 0) ctx.roundRect(bx, bh / 2 - blockH / 2 - pad, bwid, blockH + pad * 2, rr); else ctx.rect(bx, bh / 2 - blockH / 2 - pad, bwid, blockH + pad * 2);
+      ctx.fill(); ctx.restore();
+    }
+    let fill: string | CanvasGradient = l.color;
+    if (l.fill2) { const a = ((l.gradAngle ?? 90) * Math.PI) / 180; const g = ctx.createLinearGradient(bw / 2 - Math.cos(a) * maxW / 2, bh / 2 - Math.sin(a) * blockH / 2, bw / 2 + Math.cos(a) * maxW / 2, bh / 2 + Math.sin(a) * blockH / 2); g.addColorStop(0, l.color); g.addColorStop(1, l.fill2); fill = g; }
+    ctx.save(); ctx.globalAlpha *= alpha;
     if (l.shadow) { ctx.shadowColor = "rgba(0,0,0,0.75)"; ctx.shadowBlur = px * 0.18; ctx.shadowOffsetY = px * 0.05; }
-    const lines = l.text.split("\n").slice(0, 4);
-    const x = l.align === "left" ? 0 : l.align === "right" ? bw : bw / 2;
-    const lh = px * 1.15, y0 = bh / 2 - ((lines.length - 1) * lh) / 2;
-    lines.forEach((t, i) => ctx.fillText(t, x, y0 + i * lh, bw));
+    let left = chars, wleft = words;
+    lines.forEach((t, i) => {
+      let shown = t;
+      if (chars !== Infinity) { shown = t.slice(0, Math.max(0, left)); left -= t.length; }
+      else if (words !== Infinity) { const ws = t.split(" "); shown = ws.slice(0, Math.max(0, wleft)).join(" "); wleft -= ws.length; }
+      if (!shown) return;
+      const x = x0(widths[i]), y = y0 + i * lh;
+      if (l.outline) { ctx.strokeStyle = l.outline; ctx.lineWidth = Math.max(1, (l.outlineW ?? 0.06) * px); ctx.lineJoin = "round"; ctx.strokeText(shown, x, y); }
+      ctx.fillStyle = fill; ctx.fillText(shown, x, y);
+    });
+    ctx.restore();
   }
 
   private drawEffect(ctx: CanvasRenderingContext2D, l: EffectLayer, bw: number, bh: number, k: number, input: FrameInput): void {
