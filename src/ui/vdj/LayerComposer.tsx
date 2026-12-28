@@ -32,7 +32,17 @@ export function LayerComposer({ studio }: { studio: LayerStudio }) {
   useEffect(() => { void studio.init(); }, [studio]);
   const sel = studio.selectedLayer();
   return (
-    <div className="vml" data-testid="vml-root">
+    <div className="vml" data-testid="vml-root" tabIndex={-1} onKeyDown={(e) => {
+      const tg = e.target as HTMLElement; if (tg.closest("input,select,textarea") && !(tg as HTMLInputElement).type?.match(/range|checkbox/)) return;
+      const id = st.selectedId; const k = e.key.toLowerCase(); const mod = e.ctrlKey || e.metaKey;
+      if (mod && k === "z") { e.preventDefault(); if (e.shiftKey) studio.redoEdit(); else studio.undoEdit(); }
+      else if (mod && k === "y") { e.preventDefault(); studio.redoEdit(); }
+      else if (mod && k === "c" && id) { e.preventDefault(); studio.copyLayer(id); }
+      else if (mod && k === "v") { e.preventDefault(); studio.pasteLayer(); }
+      else if (mod && k === "d" && id) { e.preventDefault(); studio.duplicateLayer(id); }
+      else if (k === "delete" && id && tg.tagName !== "INPUT") { e.preventDefault(); studio.removeLayer(id); }
+      else if (id && tg.tagName !== "INPUT" && ["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k)) { e.preventDefault(); const s = e.shiftKey ? 0.05 : 0.005; studio.nudge(id, k === "arrowleft" ? -s : k === "arrowright" ? s : 0, k === "arrowup" ? -s : k === "arrowdown" ? s : 0); }
+    }}>
       <div className="vml-bar">
         <input className="vml-name" value={st.comp.name} onChange={(e) => studio.setCompName(e.target.value)} aria-label="Composition name" />
         <select value={st.comp.aspect} onChange={(e) => studio.setAspect(e.target.value as AspectId)} aria-label="Aspect ratio" title="Composition aspect ratio (the output keeps this shape, letterboxed)">
@@ -113,6 +123,12 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
         {l.kind === "group" && <button onClick={() => studio.ungroup(l.id)}>Ungroup</button>}
         <button onClick={() => studio.removeLayer(l.id)} title="Delete" data-testid="vml-delete">🗑</button>
       </div>
+      <div className="row vml-tools" data-testid="vml-tools">
+        <button onClick={() => studio.copyLayer(l.id)} title="Copy layer (Ctrl+C)">Copy</button>
+        <button onClick={() => studio.pasteLayer()} title="Paste layer (Ctrl+V)" data-testid="vml-paste">Paste</button>
+        <button onClick={() => studio.copyStyle(l.id)} title="Copy opacity, blend, filter and effects">Copy style</button>
+        <button onClick={() => studio.pasteStyle(l.id)} title="Paste style onto this layer">Paste style</button>
+      </div>
       <Num label="Opacity" value={l.opacity} min={0} max={1} step={0.01} onChange={(v) => u({ opacity: v })} />
       <label className="vml-sel"><span>Filter</span><select value={l.filter.id} onChange={(e) => u({ filter: { ...l.filter, id: e.target.value } })} data-testid="vml-filter" aria-label="Filter">{FILTERS.map((f) => <option key={f} value={f}>{FILTER_LABELS[f]}</option>)}</select></label>
       {l.filter.id !== "none" && <Num label="Strength" value={l.filter.amount} min={0} max={1} step={0.05} onChange={(v) => u({ filter: { ...l.filter, amount: v } })} />}
@@ -124,7 +140,26 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
         <Num label="Scale" value={l.transform.scale} min={0.02} max={6} step={0.01} onChange={(v) => t({ scale: v })} unit="×" />
         <Num label="Rotate" value={l.transform.rotation} min={-360} max={360} step={1} onChange={(v) => t({ rotation: v })} unit="°" />
         <label className="vml-sel"><span>Anchor</span><select value={l.transform.anchor} onChange={(e) => t({ anchor: e.target.value })}>{ANCHORS.map((a) => <option key={a}>{a}</option>)}</select></label>
+        <div className="row vml-align" data-testid="vml-align">
+          {([["left", "⇤"], ["hcenter", "↔"], ["right", "⇥"], ["top", "⤒"], ["vmiddle", "↕"], ["bottom", "⤓"]] as const).map(([k, g]) => <button key={k} onClick={() => studio.alignLayer(l.id, k)} title={`Align ${k}`} aria-label={`Align ${k}`}>{g}</button>)}
+          <button onClick={() => studio.snapLayer(l.id)} title="Snap position to the grid / centre lines">Snap</button>
+          <button onClick={() => studio.resetTransform(l.id)} title="Reset position, scale and rotation">Reset</button>
+        </div>
       </>)}
+      {l.kind !== "group" && (
+        <details className="vml-fx" data-testid="vml-fx"><summary>Effects &amp; mask</summary>
+          <Num label="Brightness" value={l.fx.brightness} min={0.4} max={1.2} step={0.01} onChange={(v) => u({ fx: { ...l.fx, brightness: v } })} />
+          <Num label="Contrast" value={l.fx.contrast} min={0.5} max={1.6} step={0.01} onChange={(v) => u({ fx: { ...l.fx, contrast: v } })} />
+          <Num label="Saturation" value={l.fx.saturation} min={0} max={2} step={0.01} onChange={(v) => u({ fx: { ...l.fx, saturation: v } })} />
+          <Num label="Blur" value={l.fx.blur} min={0} max={0.05} step={0.002} onChange={(v) => u({ fx: { ...l.fx, blur: v } })} />
+          <label className="vml-sel"><span>Tint</span><input type="color" value={l.fx.tint} onChange={(e) => u({ fx: { ...l.fx, tint: e.target.value } })} aria-label="Tint colour" /></label>
+          <Num label="Tint amount" value={l.fx.tintAmount} min={0} max={1} step={0.01} onChange={(v) => u({ fx: { ...l.fx, tintAmount: v } })} />
+          <Num label="Vignette" value={l.fx.vignette} min={0} max={1} step={0.01} onChange={(v) => u({ fx: { ...l.fx, vignette: v } })} />
+          <label className="vml-sel"><span>Mask</span><select value={l.fx.mask.shape} onChange={(e) => u({ fx: { ...l.fx, mask: { ...l.fx.mask, shape: e.target.value } } })} data-testid="vml-mask" aria-label="Mask shape"><option value="none">None</option><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option></select></label>
+          {l.fx.mask.shape !== "none" && <><Num label="Corner radius" value={l.fx.mask.radius} min={0} max={0.5} step={0.01} onChange={(v) => u({ fx: { ...l.fx, mask: { ...l.fx.mask, radius: v } } })} /><Num label="Feather" value={l.fx.mask.feather} min={0} max={0.3} step={0.01} onChange={(v) => u({ fx: { ...l.fx, mask: { ...l.fx.mask, feather: v } } })} /></>}
+          <button onClick={() => studio.resetFx(l.id)}>Reset effects</button>
+        </details>
+      )}
       {l.kind === "solid" && <label className="vml-sel"><span>Colour</span><input type="color" value={l.color} onChange={(e) => u({ color: e.target.value })} /></label>}
       {l.kind === "gradient" && (<>
         <label className="vml-sel"><span>From</span><input type="color" value={l.from} onChange={(e) => u({ from: e.target.value })} /></label>

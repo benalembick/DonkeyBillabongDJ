@@ -6,6 +6,7 @@
  * Blackout: when `input.blackout` is set nothing from any layer, cached frame or transition is drawn; the surface is filled black.
  */
 import { filterCss } from "./filters";
+import { adjustCss, applyFxPass, needsFxPass } from "./fx";
 import { ASPECTS, ANCHORS, type Anchor, type Composition, type EffectLayer, type GroupLayer, type ImageLayer, type Layer, type SlideItem, type SlideshowLayer, type TextLayer, type VideoLayer } from "./types";
 import { ReactiveEvaluator, type AudioFeatures } from "./reactive";
 import { advanceSlides, slideView, type SlideClock } from "./slideshow";
@@ -53,7 +54,7 @@ export class Compositor {
 
   private slides = new Map<string, SlideClock>();
   private gradeSurf: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
-  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; this.slides.clear(); }
+  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; this.fxSurf = null; this.slides.clear(); }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, comp: Composition, input: FrameInput): DrawStats {
     const stats: DrawStats = { layersDrawn: 0, mediaMissing: 0 };
@@ -78,9 +79,21 @@ export class Compositor {
     return stats;
   }
 
+  private fxSurf: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null; private fxAlpha = 1; private inFx = false;
   private drawLayer(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number, input: FrameInput, stats: DrawStats, live: Set<string>): void {
     live.add(l.id);
     if (!l.visible) return;
+    if (l.kind !== "group" && needsFxPass(l.fx) && this.makeSurface && !this.inFx) {
+      // Tint / vignette / mask: draw the layer alone on a scratch surface (fx applied in its own box), then composite with its opacity and blend.
+      if (!this.fxSurf || this.fxSurf.canvas.width !== w || this.fxSurf.canvas.height !== h) this.fxSurf = this.makeSurface(w, h);
+      const s = this.fxSurf; s.ctx.save(); s.ctx.setTransform(1, 0, 0, 1, 0, 0); s.ctx.globalAlpha = 1; s.ctx.globalCompositeOperation = "source-over"; s.ctx.filter = "none"; s.ctx.clearRect(0, 0, w, h); s.ctx.restore();
+      this.inFx = true; this.fxAlpha = 1; try { this.drawLayerInner(s.ctx, l, w, h, input, stats, live, true); } finally { this.inFx = false; }
+      if (this.fxAlpha > 0.001) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = this.fxAlpha; ctx.globalCompositeOperation = BLEND[l.blend] ?? "source-over"; ctx.filter = "none"; ctx.drawImage(s.canvas, 0, 0); ctx.restore(); }
+      return;
+    }
+    this.drawLayerInner(ctx, l, w, h, input, stats, live, false);
+  }
+  private drawLayerInner(ctx: CanvasRenderingContext2D, l: Layer, w: number, h: number, input: FrameInput, stats: DrawStats, live: Set<string>, pass: boolean): void {
     const base = this.rx.resolve(l, { opacity: l.opacity, scale: l.transform.scale, intensity: l.kind === "effect" ? l.intensity : 1 }, input.audio, input.dt, input.slew);
     const alpha = Math.max(0, Math.min(1, base.opacity));
     if (alpha <= 0.001) return;
@@ -88,12 +101,14 @@ export class Compositor {
     const bw = w * sc, bh = h * sc;
     const [ax, ay] = ANCHOR_XY[l.transform.anchor];
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.globalCompositeOperation = BLEND[l.blend] ?? "source-over";
+    this.fxAlpha = alpha;
+    ctx.globalAlpha = pass ? 1 : alpha;
+    ctx.globalCompositeOperation = pass ? "source-over" : (BLEND[l.blend] ?? "source-over");
     const filters: string[] = [];
     if (base.hue) filters.push(`hue-rotate(${Math.round(base.hue)}deg)`);
     if ((l.kind === "image" || l.kind === "video") && input.mediaBrightness < 0.999) filters.push(`brightness(${Math.max(0.05, input.mediaBrightness).toFixed(3)})`);
     const look = filterCss(l.filter); if (look) filters.push(look);
+    const adj = adjustCss(l.fx, Math.min(bw, bh)); if (adj) filters.push(adj);
     ctx.filter = filters.length ? filters.join(" ") : "none";
     ctx.translate(l.transform.x * w, l.transform.y * h);
     const rot = (l.transform.rotation + base.rotation) * Math.PI / 180;
@@ -113,6 +128,7 @@ export class Compositor {
       case "effect": this.drawEffect(ctx, l, bw, bh, Math.max(0, Math.min(1, base.intensity)), input); stats.layersDrawn++; break;
       case "group": this.drawGroup(ctx, l, w, h, input, stats, live); break;
     }
+    if (pass) applyFxPass(ctx, l.fx, bw, bh);
     ctx.restore();
   }
 

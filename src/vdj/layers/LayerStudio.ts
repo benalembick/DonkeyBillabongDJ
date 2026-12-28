@@ -14,6 +14,7 @@ import { CompositorHost } from "./compositorHost";
 import { MediaLibrary, bridge, thumbOf, type SceneRecord } from "./mediaLibrary";
 import { TEMPLATES, templateById } from "./templates";
 import { FILTERS, NO_FILTER, type FilterId } from "./filters";
+import { NO_FX } from "./fx";
 import { PLAYLISTS_KEY, playlistLayer, sanitisePlaylists, missingItems, MAX_PLAYLISTS, type Playlist } from "./playlists";
 import { LAUNCHER_KEY, emptyLauncher, findSlot, sanitiseLauncher, slotLayerId, type LauncherDoc, type Slot, type SlotState } from "./launcher";
 import {
@@ -167,6 +168,32 @@ export class LayerStudio {
   newFromTemplate(id: string): void { const t = templateById(id); if (!t) return; const c = t.build(); this.loadComposition(c); this.say(`Template “${t.name}” loaded. Edit anything; save it as a scene to keep it.`); }
   resetToVisualiserOnly(): void { this.loadComposition(emptyComposition("Working composition")); }
 
+
+  // ── editing helpers (WP2): copy/paste, align, snap, nudge, reset ──
+  private clipLayer: Layer | null = null; private clipStyle: Pick<Layer, "opacity" | "blend" | "filter" | "fx"> | null = null;
+  copyLayer(id: string): void { const l = findLayer(this.comp, id); if (!l) return; if (l.kind === "group") { this.say("Groups can’t be copied yet — duplicate the group instead."); return; } this.clipLayer = JSON.parse(JSON.stringify(l)); this.say(`Copied “${l.name}”.`); }
+  pasteLayer(): string | null {
+    const c = this.clipLayer; if (!c) { this.say("Nothing copied."); return null; }
+    const l = { ...JSON.parse(JSON.stringify(c)), id: newId(), name: `${c.name} copy`.slice(0, 60), transform: { ...c.transform, x: Math.min(1.2, c.transform.x + 0.03), y: Math.min(1.2, c.transform.y + 0.03) } } as Layer;
+    const n = addLayer(this.comp, l); if (n === this.comp) { this.say("No more layers can be added (limit reached)."); return null; }
+    this.commit(n); this.selected = l.id; this.emit(); return l.id;
+  }
+  copyStyle(id: string): void { const l = findLayer(this.comp, id); if (!l) return; this.clipStyle = JSON.parse(JSON.stringify({ opacity: l.opacity, blend: l.blend, filter: l.filter, fx: l.fx })); this.say("Style copied."); }
+  pasteStyle(id: string): void { const s = this.clipStyle; if (!s) { this.say("No style copied."); return; } this.update(id, JSON.parse(JSON.stringify(s)) as Partial<Layer>); }
+  resetFx(id: string): void { this.update(id, { fx: { ...NO_FX, mask: { ...NO_FX.mask } }, filter: { ...NO_FILTER } } as Partial<Layer>); }
+  resetTransform(id: string): void { this.update(id, (l) => ({ ...l, transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, anchor: "center" } }) as Layer); }
+  /** Align the layer’s box to an edge/centre of the frame (rotation ignored). */
+  alignLayer(id: string, to: "left" | "hcenter" | "right" | "top" | "vmiddle" | "bottom"): void {
+    this.update(id, (l) => {
+      const a = { center: [0.5, 0.5], "top-left": [0, 0], top: [0.5, 0], "top-right": [1, 0], left: [0, 0.5], right: [1, 0.5], "bottom-left": [0, 1], bottom: [0.5, 1], "bottom-right": [1, 1] }[l.transform.anchor] ?? [0.5, 0.5]; const s = l.transform.scale, t = { ...l.transform };
+      if (to === "left") t.x = a[0] * s; else if (to === "right") t.x = 1 - (1 - a[0]) * s; else if (to === "hcenter") t.x = 0.5 - (0.5 - a[0]) * s;
+      else if (to === "top") t.y = a[1] * s; else if (to === "bottom") t.y = 1 - (1 - a[1]) * s; else t.y = 0.5 - (0.5 - a[1]) * s;
+      return { ...l, transform: t } as Layer;
+    });
+  }
+  /** Snap position to a grid (1/20 of the frame) and optionally to the centre lines. */
+  snapLayer(id: string, grid = 0.05): void { this.update(id, (l) => { const q = (v: number) => { const r = Math.round(v / grid) * grid; return Math.abs(v - 0.5) < grid / 2 ? 0.5 : Math.round(r * 1e4) / 1e4; }; return { ...l, transform: { ...l.transform, x: q(l.transform.x), y: q(l.transform.y) } } as Layer; }); }
+  nudge(id: string, dx: number, dy: number): void { this.update(id, (l) => ({ ...l, transform: { ...l.transform, x: Math.max(-1, Math.min(2, l.transform.x + dx)), y: Math.max(-1, Math.min(2, l.transform.y + dy)) } }) as Layer, false); }
 
   // ── performance: master, grade, pins ──────────────────────────────────────────────────────────────────────────────
   private mTimer: ReturnType<typeof setTimeout> | null = null; private mLast = 0; private mPending: number | null = null;

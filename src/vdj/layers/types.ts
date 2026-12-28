@@ -7,6 +7,7 @@
  *
  * Versioning: `version` is the document version; a reader rejects other majors. Unknown fields are dropped on read.
  */
+import { NO_FX, sanitiseFx, type LayerFx } from "./fx";
 import { FILTERS, NO_FILTER, type FilterId, type LayerFilter } from "./filters";
 export const COMPOSITION_VERSION = 1;
 export const MAX_LAYERS = 24;               // total, including group children
@@ -77,6 +78,8 @@ export interface LayerBase {
   reactive: ReactiveMapping[];
   /** Colour look applied over this layer (images, videos, visualiser, groups…). */
   filter: LayerFilter;
+  /** Adjustments, tint, vignette and shape mask (WP2). */
+  fx: LayerFx;
 }
 export interface VisualiserLayer extends LayerBase { kind: "visualiser" }
 export interface SolidLayer extends LayerBase { kind: "solid"; color: string }
@@ -141,7 +144,7 @@ export const KIND_LABELS: Record<LayerKind, string> = { visualiser: "Visualiser"
 export const KIND_ICONS: Record<LayerKind, string> = { visualiser: "◉", solid: "■", gradient: "◪", image: "▣", video: "▶", slideshow: "▦", text: "T", effect: "✦", group: "▤" };
 
 export function makeLayer(kind: LayerKind, over: Partial<LayerBase> & Record<string, unknown> = {}): Layer {
-  const base: LayerBase = { id: newId(), name: KIND_LABELS[kind], kind, visible: true, locked: false, opacity: 1, blend: "normal", transform: defaultTransform(), reactive: [], filter: { ...NO_FILTER } };
+  const base: LayerBase = { id: newId(), name: KIND_LABELS[kind], kind, visible: true, locked: false, opacity: 1, blend: "normal", transform: defaultTransform(), reactive: [], filter: { ...NO_FILTER }, fx: { ...NO_FX, mask: { ...NO_FX.mask } } };
   let l: Layer;
   switch (kind) {
     case "visualiser": l = { ...base, kind }; break;
@@ -196,6 +199,7 @@ function readLayer(x: unknown, depth: number, budget: { n: number }): Layer | nu
     kind, visible: x.visible !== false, locked: x.locked === true, opacity: num(x.opacity, 1, 0, 1), blend: pick(x.blend, BLEND_MODES, "normal"),
     transform: { x: num(t.x, 0.5, -1, 2), y: num(t.y, 0.5, -1, 2), scale: num(t.scale, 1, 0.02, 6), rotation: num(t.rotation, 0, -360, 360), anchor: pick(t.anchor, ANCHORS, "center") },
     filter: (() => { const o = isObj(x.filter) ? x.filter : {}; return { id: pick(o.id, FILTERS, "none" as FilterId), amount: num(o.amount, 1, 0, 1) }; })(),
+    fx: sanitiseFx(x.fx),
     reactive: Array.isArray(x.reactive) ? x.reactive.slice(0, 6).map(readMapping).filter((m): m is ReactiveMapping => !!m) : [],
   };
   const crop = (c: unknown) => { const o = isObj(c) ? c : {}; const l = num(o.l, 0, 0, 0.9), r = num(o.r, 0, 0, 0.9), tp = num(o.t, 0, 0, 0.9), b = num(o.b, 0, 0, 0.9); return { l, r: Math.min(r, 0.95 - l), t: tp, b: Math.min(b, 0.95 - tp) }; };
