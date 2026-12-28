@@ -98,7 +98,17 @@ export interface Composition {
   aspect: AspectId;
   background: string;
   layers: Layer[];
+  /** Master visual intensity 0..1 (performance control; multiplies the final picture, never brightens). */
+  master: number;
+  /** Final colour grade applied to the whole composite (launcher "effect" slots, templates). */
+  grade: LayerFilter;
+  /** Controls pinned to the Performance workspace; saved with the composition/scene. */
+  pins: Pin[];
 }
+export const PIN_CONTROLS = ["visible", "opacity", "restart", "play"] as const;
+export type PinControl = (typeof PIN_CONTROLS)[number];
+export interface Pin { layerId: string; control: PinControl }
+export const MAX_PINS = 12;
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -138,7 +148,7 @@ export function makeLayer(kind: LayerKind, over: Partial<LayerBase> & Record<str
 }
 
 export function emptyComposition(name = "New composition"): Composition {
-  return { version: COMPOSITION_VERSION, id: newId("c"), name, aspect: "16:9", background: "#000000", layers: [makeLayer("visualiser", { name: "Visualiser" })] };
+  return { version: COMPOSITION_VERSION, id: newId("c"), name, aspect: "16:9", background: "#000000", layers: [makeLayer("visualiser", { name: "Visualiser" })], master: 1, grade: { ...NO_FILTER }, pins: [] };
 }
 
 // ── validation / sanitising ────────────────────────────────────────────────────────────────────────────────────────
@@ -219,6 +229,9 @@ export function validateComposition(x: unknown): CompositionValidation {
       aspect: pick(x.aspect, Object.keys(ASPECTS) as AspectId[], "16:9"),
       background: colour(x.background, "#000000"),
       layers: dedupe(layers),
+      master: num(x.master, 1, 0, 1),
+      grade: (() => { const o = isObj(x.grade) ? x.grade : {}; return { id: pick(o.id, FILTERS, "none" as FilterId), amount: num(o.amount, 1, 0, 1) }; })(),
+      pins: Array.isArray(x.pins) ? x.pins.slice(0, MAX_PINS).flatMap((p): Pin[] => (isObj(p) && typeof p.layerId === "string" && ID_RE.test(p.layerId) && (PIN_CONTROLS as readonly unknown[]).includes(p.control) ? [{ layerId: p.layerId, control: p.control as PinControl }] : [])) : [],
     },
   };
 }
@@ -236,7 +249,7 @@ export function hasVisualiser(c: Composition): boolean { let r = false; walk(c.l
 export function videoLayerCount(c: Composition): number { let n = 0; walk(c.layers, (l) => { if (l.kind === "video" && l.visible) n++; }); return n; }
 /** A composition that is only the single visualiser (plus nothing else) draws exactly like the pre-VML pipeline and bypasses the compositor. */
 export function isLegacyOnly(c: Composition): boolean {
-  return c.layers.length === 1 && c.layers[0].kind === "visualiser" && c.layers[0].opacity === 1 && c.layers[0].blend === "normal" && c.layers[0].visible && c.layers[0].reactive.length === 0 && c.layers[0].filter.id === "none"
+  return c.layers.length === 1 && c.layers[0].kind === "visualiser" && c.layers[0].opacity === 1 && c.layers[0].blend === "normal" && c.layers[0].visible && c.layers[0].reactive.length === 0 && c.layers[0].filter.id === "none" && c.master === 1 && c.grade.id === "none"
     && c.layers[0].transform.x === 0.5 && c.layers[0].transform.y === 0.5 && c.layers[0].transform.scale === 1 && c.layers[0].transform.rotation === 0 && c.background === "#000000" && c.aspect === "16:9";
 }
 

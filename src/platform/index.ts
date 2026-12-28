@@ -74,6 +74,8 @@ export interface DesktopBridge {
   platform: string;
   /** VML: visual Media Library + scene library (main process; asset ids only, never paths). Typed in src/vdj/layers/mediaLibrary.ts. */
   media?: unknown;
+  /** Detached Mini DJ Console window (desktop only). */
+  console?: unknown;
   /** S01 audience output (display list, one audience window, hot-plug events). The picture itself travels over a MessagePort, not this bridge. */
   audience?: {
     displays(): Promise<{ displays: Array<{ id: number; label?: string; bounds: { x: number; y: number; width: number; height: number }; scaleFactor: number; rotation?: number; internal?: boolean; displayFrequency?: number }>; primaryId: number | null }>;

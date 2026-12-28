@@ -9,13 +9,14 @@ import type { RenderSafety } from "../contracts/render";
 import type { VisualAudioFrame } from "../contracts/audioFrame";
 import { Compositor, type DrawStats } from "./compositor";
 import { CompositeGuard, meanLuminance, type GuardStatus } from "./guard";
+import { GRID_COLS, GRID_ROWS, RegionalGuard, type RegionalStatus } from "./regionalGuard";
 import { MediaRuntime, mediaUrl } from "./mediaRuntime";
 import { featuresOf } from "./reactive";
 import { isLegacyOnly, validateComposition, type Composition } from "./types";
 
-const SAMPLE_W = 32, SAMPLE_H = 18, SAMPLE_EVERY_MS = 50;
+const SAMPLE_W = GRID_COLS, SAMPLE_H = GRID_ROWS, SAMPLE_EVERY_MS = 50;
 
-export interface HostStats extends DrawStats { guard: GuardStatus; media: ReturnType<MediaRuntime["stats"]>; frameMs: number; error: string | null; frames: number }
+export interface HostStats extends DrawStats { guard: GuardStatus; regional: RegionalStatus; media: ReturnType<MediaRuntime["stats"]>; frameMs: number; error: string | null; frames: number }
 
 export class CompositorHost {
   readonly canvas: HTMLCanvasElement;
@@ -25,6 +26,8 @@ export class CompositorHost {
   private compositor: Compositor;
   readonly media: MediaRuntime;
   readonly guard = new CompositeGuard();
+  /** Per-region luminance and saturated-red flash guards (see regionalGuard.ts). */
+  readonly regional = new RegionalGuard();
   private lastFrame = 0; private lastSample = -Infinity;
   private lastStats: DrawStats = { layersDrawn: 0, mediaMissing: 0 };
   private error: string | null = null; private frames = 0; private ms = 0;
@@ -35,7 +38,7 @@ export class CompositorHost {
     const c = this.canvas.getContext("2d", { alpha: false }); if (!c) throw new Error("2D canvas unavailable");
     this.ctx = c;
     this.sample = document.createElement("canvas"); this.sample.width = SAMPLE_W; this.sample.height = SAMPLE_H;
-    this.sctx = this.sample.getContext("2d", { willReadFrequently: true })!;
+    this.sctx = this.sample.getContext("2d", { willReadFrequently: true })!; this.sctx.imageSmoothingQuality = "high";
     this.now = o.now ?? (() => performance.now());
     this.media = new MediaRuntime({ urlFor: mediaUrl, now: this.now });
     this.compositor = new Compositor((w, h) => { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; return { canvas: cv, ctx: cv.getContext("2d")! }; });
@@ -52,7 +55,7 @@ export class CompositorHost {
   /** transitionMs > 0: "fade" — dip the current picture to black, swap at the bottom, fade the new one up (never a hard flash between two pictures). */
   set(c: Composition | null, transitionMs = 0): void {
     if (transitionMs > 0 && this.comp && c && this.active) { this.pending = c; this.fadeMs = Math.max(100, Math.min(5000, transitionMs)); this.fadeStart = this.now(); return; }
-    this.comp = c; this.pending = null; this.fadeStart = null; this.guard.reset(); if (!c) this.media.pauseAll();
+    this.comp = c; this.pending = null; this.fadeStart = null; this.guard.reset(); this.regional.reset(); if (!c) this.media.pauseAll();
   }
   private pending: Composition | null = null; private fadeStart: number | null = null; private fadeMs = 0;
   /** 1 = full picture, 0 = black, for the current transition phase. */
@@ -60,7 +63,7 @@ export class CompositorHost {
     if (this.fadeStart === null) return 1;
     const half = this.fadeMs / 2, e = t - this.fadeStart;
     if (e < half) return 1 - e / half;
-    if (this.pending) { this.comp = this.pending; this.pending = null; this.guard.reset(); }
+    if (this.pending) { this.comp = this.pending; this.pending = null; this.guard.reset(); this.regional.reset(); }
     if (e < this.fadeMs) return (e - half) / half;
     this.fadeStart = null; return 1;
   }
@@ -82,7 +85,7 @@ export class CompositorHost {
       if (!this.comp || a.blackout || a.safety.mode === "blackout") {
         // Blackout overrides everything: no layer, video frame or cached picture is drawn; videos are paused and the guard forgets its history.
         ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore();
-        this.media.pauseAll(); this.guard.reset(); this.error = null; return;
+        this.media.pauseAll(); this.guard.reset(); this.regional.reset(); this.error = null; return;
       }
       this.media.begin();
       const vis = a.visualiser as HTMLCanvasElement | null;
@@ -96,10 +99,12 @@ export class CompositorHost {
       if (t0 - this.lastSample >= SAMPLE_EVERY_MS) {
         this.lastSample = t0;
         this.sctx.drawImage(this.canvas, 0, 0, SAMPLE_W, SAMPLE_H);
-        let y = 1; try { y = meanLuminance(this.sctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data); } catch { y = 1; /* unreadable → assume bright */ }
-        this.guard.step(y, t0, { maxMeanLuminance: Math.max(0.05, a.safety.meanLuminance), maxLuminanceSlewPerSec: Math.max(0.2, a.safety.maxLuminanceSlewPerSec), maxFlashesPerSecond: Math.max(0.5, a.safety.maxFlashesPerSecond), minFlashSpacingMs: Math.max(100, a.safety.minFlashSpacingMs) });
+        const lim = { maxMeanLuminance: Math.max(0.05, a.safety.meanLuminance), maxLuminanceSlewPerSec: Math.max(0.2, a.safety.maxLuminanceSlewPerSec), maxFlashesPerSecond: Math.max(0.5, a.safety.maxFlashesPerSecond), minFlashSpacingMs: Math.max(100, a.safety.minFlashSpacingMs) };
+        let px: Uint8ClampedArray | null = null; try { px = this.sctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data; } catch { px = null; /* unreadable → assume bright */ }
+        this.guard.step(px ? meanLuminance(px) : 1, t0, lim);
+        this.regional.step(px ?? new Uint8ClampedArray(0), t0, lim);
       }
-      const g = this.guard.status.gain * this.fadeGain(t0);
+      const g = Math.min(this.guard.status.gain, this.regional.status.gain) * this.fadeGain(t0) * Math.max(0, Math.min(1, this.comp.master));
       if (g < 1) { ctx.save(); ctx.globalAlpha = 1 - g; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore(); }
       this.error = null; this.frames++;
     } catch (e) {
@@ -108,6 +113,6 @@ export class CompositorHost {
     } finally { this.ms = this.now() - t0; }
   }
 
-  stats(): HostStats { return { ...this.lastStats, guard: this.guard.status, media: this.media.stats(), frameMs: Math.round(this.ms * 100) / 100, error: this.error, frames: this.frames }; }
+  stats(): HostStats { return { ...this.lastStats, guard: this.guard.status, regional: this.regional.status, media: this.media.stats(), frameMs: Math.round(this.ms * 100) / 100, error: this.error, frames: this.frames }; }
   dispose(): void { this.media.dispose(); }
 }

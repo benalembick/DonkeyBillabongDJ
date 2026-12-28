@@ -186,14 +186,15 @@ describe("S02-A presentation preferences", () => {
   const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
   it("defaults, round trip and recovery from bad data", () => {
     const s = mem(); expect(loadConsolePrefs(s)).toEqual(DEFAULT_CONSOLE_PREFS);
-    saveConsolePrefs({ v: 1, open: true, collapsed: true, pair: "cd", waveFps: 5, meters: false, x: 10, y: 20, w: 800 }, s); expect(loadConsolePrefs(s)).toEqual({ v: 1, open: true, collapsed: true, pair: "cd", waveFps: 5, meters: false, x: 10, y: 20, w: 800 });
+    const P = { ...DEFAULT_CONSOLE_PREFS, open: true, collapsed: true, pair: "cd" as const, waveFps: 5, meters: false, x: 10, y: 20, w: 800 };
+    saveConsolePrefs(P, s); expect(loadConsolePrefs(s)).toEqual(P);
     s.m.set(CONSOLE_PREFS_KEY, "{not json"); expect(loadConsolePrefs(s)).toEqual(DEFAULT_CONSOLE_PREFS);
-    expect(sanitiseConsolePrefs({ v: 1, open: "yes", pair: "zz", waveFps: 7 })).toEqual({ v: 1, open: false, collapsed: false, pair: "auto", waveFps: DEFAULT_CONSOLE_PREFS.waveFps, meters: true, x: null, y: null, w: DEFAULT_CONSOLE_PREFS.w });
+    expect(sanitiseConsolePrefs({ v: 1, open: "yes", pair: "zz", waveFps: 7 })).toEqual({ ...DEFAULT_CONSOLE_PREFS, open: false, pair: "auto" });
     expect(sanitiseConsolePrefs({ v: 9, open: true })).toEqual(DEFAULT_CONSOLE_PREFS);
   });
   it("stores presentation only: no playback or command data", () => {
-    const s = mem(); saveConsolePrefs({ v: 1, open: true, collapsed: false, pair: "ab", waveFps: 10, meters: true, x: null, y: null, w: 760 }, s);
-    expect(Object.keys(JSON.parse(s.m.get(CONSOLE_PREFS_KEY)!)).sort()).toEqual(["collapsed", "meters", "open", "pair", "v", "w", "waveFps", "x", "y"]);
+    const s = mem(); saveConsolePrefs({ ...DEFAULT_CONSOLE_PREFS, open: true, pair: "ab" }, s);
+    expect(Object.keys(JSON.parse(s.m.get(CONSOLE_PREFS_KEY)!)).sort()).toEqual(["collapsed", "compact", "detached", "groups", "meters", "onTop", "open", "pair", "preview", "profile", "saved", "v", "w", "waveFps", "x", "y"]);
   });
   it("decksFor maps pairs and adapts to the deck count", () => {
     expect(decksFor("ab", 4)).toEqual([0, 1]); expect(decksFor("cd", 4)).toEqual([2, 3]); expect(decksFor("all", 4)).toEqual([0, 1, 2, 3]); expect(decksFor("auto", 4)).toEqual([0, 1, 2, 3]);
@@ -248,7 +249,9 @@ describe("S02-B console source guarantees (static check)", () => {
     const src = readdirSync(dir).filter((f) => /\.tsx?$/.test(f)).map((f) => [f, readFileSync(`${dir}/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")] as const);
     expect(src.length).toBeGreaterThanOrEqual(5);
     for (const [f, text] of src) {
-      for (const bad of [/new\s+(DJEngine|WebAudioEngine|AudioContext|OfflineAudioContext|AudioWorkletNode|Worker|AnalysisService)\b/, /requestMIDIAccess/, /\bbus\.(send|dispatch)\b/, /\bapp\.bus\b/, /\.analy[sz]e\s*\(/, /\b(engine|audio)\.(play|pause|setPlaying)\s*\(/])
+      // The embedded host is the ONE place that forwards a command, and only after the action allow-list check.
+      if (f === "embeddedHost.ts") expect(text).toMatch(/CONSOLE_ACTION_RE\.test\(action\)[^;]*app\.bus\.send/);
+      for (const bad of [/new\s+(DJEngine|WebAudioEngine|AudioContext|OfflineAudioContext|AudioWorkletNode|Worker|AnalysisService)\b/, /requestMIDIAccess/, ...(f === "embeddedHost.ts" ? [] : [/\bbus\.(send|dispatch)\b/, /\bapp\.bus\b/]), /\.analy[sz]e\s*\(/, /\b(engine|audio)\.(play|pause|setPlaying)\s*\(/])
         expect(text, `${f} must not match ${bad}`).not.toMatch(bad);
     }
   });

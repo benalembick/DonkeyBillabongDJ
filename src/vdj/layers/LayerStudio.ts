@@ -32,6 +32,8 @@ export interface LayerState {
   transition: { kind: TransitionKind; ms: number };
   canUndo: boolean; canRedo: boolean;
   guard: GuardStatus | null;
+  /** Human-readable reason the safety guard is limiting right now ("" = not limiting). */
+  safetyDetail: string;
   /** Asset ids used by the program that are missing from the library or whose file is missing. */
   missing: string[];
   /** Why the audience must not receive this composition ("" = allowed). */
@@ -85,7 +87,7 @@ export class LayerStudio {
     const missing = assetIds(this.comp).filter((id) => { const a = known.get(id); return !a || a.missing; });
     this.cache = {
       rev: this.rev, comp: this.comp, selectedId: this.selected, next: this.next, scenes: this.scenes, message: this.message, transition: this.tr,
-      canUndo: this.undo.length > 0, canRedo: this.redo.length > 0, guard: ms?.guard ?? null, missing, audienceBlocked: this.blockedReason(), compositorActive: !!this.preview && this.preview.active,
+      canUndo: this.undo.length > 0, canRedo: this.redo.length > 0, guard: ms ? (ms.regional.gain < ms.guard.gain ? { ...ms.regional } : ms.guard) : null, safetyDetail: ms ? (ms.regional.gain < ms.guard.gain && ms.regional.signal !== "none" ? (ms.regional.signal === "red" ? "saturated red flash" : "regional flash") : ms.guard.limited === "none" ? "" : ms.guard.limited) : "", missing, audienceBlocked: this.blockedReason(), compositorActive: !!this.preview && this.preview.active,
       stats: ms ? { layersDrawn: ms.layersDrawn, mediaMissing: ms.mediaMissing, frameMs: ms.frameMs, videos: ms.media.videos, videosPlaying: ms.media.playing, overLimit: ms.media.overLimit, error: ms.error } : null,
     };
     return this.cache;
@@ -215,16 +217,21 @@ export class LayerStudio {
   private onFrame(st: RenderState): void {
     const host = this.preview; if (!host) return;
     const vis = this.studio.previewCanvas();
-    if (host.active && this.overlay) {
+    if (host.active && (this.overlay || this.taps.size)) {
       const [aw, ah] = ASPECTS[this.comp.aspect];
       host.resize(960, Math.round((960 * ah) / aw));
       host.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout });
-      const o = this.overlay, c = host.canvas;
-      if (o.width !== c.width || o.height !== c.height) { o.width = c.width; o.height = c.height; }
-      o.getContext("2d")?.drawImage(c, 0, 0);
-      if (o.style.display === "none") o.style.display = "block";
+      const c = host.canvas;
+      if (this.overlay) {
+        const o = this.overlay;
+        if (o.width !== c.width || o.height !== c.height) { o.width = c.width; o.height = c.height; }
+        o.getContext("2d")?.drawImage(c, 0, 0);
+        if (o.style.display === "none") o.style.display = "block";
+      }
       if (host.active !== this.wasActive) { this.wasActive = host.active; this.emit(true); } else this.emit(false);
     } else if (this.overlay && this.overlay.style.display !== "none") { this.overlay.style.display = "none"; host.media.pauseAll(); this.wasActive = false; this.emit(true); }
+    // Taps (Mini DJ preview, Performance workspace) get the FINAL picture, in the same task as the draw (the WebGL canvas is not preserved).
+    if (this.taps.size) { const final = host.active ? host.canvas : vis; for (const t of [...this.taps]) { try { t(st, final); } catch { /* a tap never affects output */ } } }
     if (this.next && this.nextHost && this.nextCanvas && st.quality && performance.now() - this.lastNextDraw > 66) {
       this.lastNextDraw = performance.now();
       this.nextHost.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout });
@@ -233,6 +240,10 @@ export class LayerStudio {
       o.getContext("2d")?.drawImage(c, 0, 0);
     }
   }
+
+  private taps = new Set<(st: RenderState, final: HTMLCanvasElement | null) => void>();
+  /** Register a consumer of the final composited picture (called once per rendered frame while registered). Returns the unregister function. */
+  addTap(fn: (st: RenderState, final: HTMLCanvasElement | null) => void): () => void { this.taps.add(fn); return () => { this.taps.delete(fn); }; }
 
   dispose(): void { this.studio.frameHook = null; if (this.resend) clearInterval(this.resend); this.resend = null; if (this.trail) clearTimeout(this.trail); this.trail = null; this.preview?.dispose(); this.nextHost?.dispose(); }
 }

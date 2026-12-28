@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 /** The only privileged surface exposed to the renderer. Mirrors `DesktopBridge` in src/platform. */
+// Detached Mini DJ Console: its MessagePort arrives here too.
+ipcRenderer.on("dbdj-console-port", (e, info: { session?: unknown }) => {
+  window.postMessage({ kind: "dbdj-console-port", session: typeof info?.session === "string" ? info.session : "" }, "*", e.ports);
+});
 // S01 audience output: the MessagePort for the audience renderer arrives here and is handed to the page (contextBridge cannot pass ports).
 ipcRenderer.on("dbdj-audience-port", (e, info: { session?: unknown }) => {
   window.postMessage({ kind: "dbdj-audience-port", session: typeof info?.session === "string" ? info.session : "" }, "*", e.ports);
@@ -23,6 +27,17 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
       setThumb: (id: string, thumb: Uint8Array) => ipcRenderer.invoke("dbdj:scenes:thumb", id, thumb),
       export: (id: string) => ipcRenderer.invoke("dbdj:scenes:export", id),
       import: () => ipcRenderer.invoke("dbdj:scenes:import"),
+    },
+  },
+  console: {
+    open: (req: unknown) => ipcRenderer.invoke("dbdj:console:open", req),
+    close: () => ipcRenderer.invoke("dbdj:console:close"),
+    setOnTop: (on: boolean) => ipcRenderer.invoke("dbdj:console:setOnTop", on === true),
+    state: () => ipcRenderer.invoke("dbdj:console:state"),
+    onEvent: (cb: (e: unknown) => void) => {
+      const h = (_e: unknown, p: unknown) => cb(p);
+      ipcRenderer.on("dbdj:console:event", h);
+      return () => ipcRenderer.removeListener("dbdj:console:event", h);
     },
   },
   audience: {

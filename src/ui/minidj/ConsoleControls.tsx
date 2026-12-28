@@ -6,13 +6,13 @@
  * Meters and waveforms run their own throttled timers only while mounted (the console unmounts them when hidden / collapsed / disabled).
  */
 import { memo, useEffect, useRef } from "react";
-import { useApp, useSend } from "../context";
+import { useConsoleHost, useConsoleSend } from "./consoleHost";
 import type { ConsoleDeck, ConsoleView } from "./consoleContract";
 
 const canAct = (d: ConsoleDeck) => d.phase !== "empty" && d.phase !== "loading" && d.phase !== "error" && d.phase !== "unavailable";
 
 export function DeckTransport({ deck }: { deck: ConsoleDeck }) {
-  const send = useSend();
+  const send = useConsoleSend();
   const p = `deck${deck.index + 1}`;
   const ok = canAct(deck);
   const L = deck.letter;
@@ -33,7 +33,7 @@ export function DeckTransport({ deck }: { deck: ConsoleDeck }) {
 }
 
 export function ChannelFader({ deck }: { deck: ConsoleDeck }) {
-  const send = useSend();
+  const send = useConsoleSend();
   return (
     <label className="mdj-fader">
       <span>VOL {deck.letter}</span>
@@ -45,7 +45,7 @@ export function ChannelFader({ deck }: { deck: ConsoleDeck }) {
 }
 
 export function Crossfader({ view }: { view: ConsoleView }) {
-  const send = useSend();
+  const send = useConsoleSend();
   return (
     <label className="mdj-xfade">
       <span>A</span>
@@ -58,7 +58,7 @@ export function Crossfader({ view }: { view: ConsoleView }) {
 
 /** Level meters for the shown decks plus the master. Reads the existing analyser levels at 15 Hz; no new audio node. */
 export const Meters = memo(function Meters({ decks }: { decks: number[] }) {
-  const app = useApp();
+  const host = useConsoleHost();
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const mref = useRef<HTMLDivElement | null>(null);
   const peak = useRef<number[]>([]);
@@ -66,7 +66,7 @@ export const Meters = memo(function Meters({ decks }: { decks: number[] }) {
     const h = setInterval(() => {
       if (document.hidden) return;
       let lv: { channels: number[]; master: number } | null = null;
-      try { lv = app.audio.getLevels(); } catch { lv = null; }
+      lv = host.levels();
       const set = (el: HTMLDivElement | null, v: number, k: number) => {
         if (!el) return;
         const x = Math.max(0, Math.min(1, Math.sqrt(Math.max(0, v))));   // perceptual-ish curve
@@ -78,7 +78,7 @@ export const Meters = memo(function Meters({ decks }: { decks: number[] }) {
       set(mref.current, lv?.master ?? 0, 9);
     }, 66);
     return () => clearInterval(h);
-  }, [app, decks]);
+  }, [host, decks]);
   return (
     <div className="mdj-meters" role="img" aria-label="Level meters">
       {decks.map((d, k) => <div key={d} className="mdj-meter" ref={(el) => { refs.current[k] = el; }} data-testid={`mdj-meter-${"ABCD"[d]}`} title={`Deck ${"ABCD"[d]} level`}><i /><b>{"ABCD"[d]}</b></div>)}
@@ -89,8 +89,8 @@ export const Meters = memo(function Meters({ decks }: { decks: number[] }) {
 
 /** Compact overview waveform with playhead, cue and beat-grid (bar) markers. Drawn at `fps` while mounted; the base raster is cached per track and size. */
 export const MiniWave = memo(function MiniWave({ index, fps }: { index: number; fps: number }) {
-  const app = useApp();
-  const send = useSend();
+  const host = useConsoleHost();
+  const send = useConsoleSend();
   const cv = useRef<HTMLCanvasElement>(null);
   const cache = useRef<{ key: string; img: HTMLCanvasElement | null }>({ key: "", img: null });
   useEffect(() => {
@@ -100,20 +100,20 @@ export const MiniWave = memo(function MiniWave({ index, fps }: { index: number; 
       const w = Math.max(2, Math.floor(c.clientWidth)), h = Math.max(2, Math.floor(c.clientHeight));
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       const g = c.getContext("2d"); if (!g) return;
-      const d = app.engine.getState().decks[index];
       g.clearRect(0, 0, w, h);
-      if (!d || d.status !== "ready" || d.duration <= 0) return;
-      const ov = app.analysis.get(index);
-      const key = `${d.track?.ref ?? ""}:${w}x${h}:${ov ? ov.peaks.length : 0}`;
+      const d = host.wave(index);
+      if (!d) return;
+      const key = `${d.key}:${w}x${h}`;
       if (cache.current.key !== key) {
         const off = document.createElement("canvas"); off.width = w; off.height = h;
         const og = off.getContext("2d")!;
-        if (ov && ov.peaks.length) {
+        const pk = d.peaks;
+        if (pk && pk.length) {
           const style = getComputedStyle(c).getPropertyValue("--mdj-c").trim() || "#4aa3ff";
           og.fillStyle = style; og.globalAlpha = 0.85;
           for (let x = 0; x < w; x++) {
-            const i0 = Math.floor((x / w) * ov.peaks.length), i1 = Math.max(i0 + 1, Math.floor(((x + 1) / w) * ov.peaks.length));
-            let m = 0; for (let i = i0; i < i1; i++) m = Math.max(m, ov.peaks[i]);
+            const i0 = Math.floor((x / w) * pk.length), i1 = Math.max(i0 + 1, Math.floor(((x + 1) / w) * pk.length));
+            let m = 0; for (let i = i0; i < i1; i++) m = Math.max(m, pk[i]);
             const hh = Math.max(1, Math.min(1, m) * h * 0.95);
             og.fillRect(x, (h - hh) / 2, 1, hh);
           }
@@ -122,20 +122,18 @@ export const MiniWave = memo(function MiniWave({ index, fps }: { index: number; 
       }
       if (cache.current.img) g.drawImage(cache.current.img, 0, 0);
       const X = (t: number) => (t / d.duration) * w;
-      const pos = app.engine.getPosition(index);
-      g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, 0, X(pos), h);
-      const bg = d.beatGrid;
-      if (bg && bg.bpm > 0) {
-        const bar = (60 / bg.bpm) * 4;
-        if (bar > 0 && d.duration / bar < 400) { g.fillStyle = "rgba(255,255,255,0.22)"; for (let t = bg.firstBeat ?? 0; t < d.duration; t += bar) g.fillRect(Math.round(X(t)), 0, 1, h); }
+      g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, 0, X(d.pos), h);
+      if (d.bpm && d.bpm > 0) {
+        const bar = (60 / d.bpm) * 4;
+        if (bar > 0 && d.duration / bar < 400) { g.fillStyle = "rgba(255,255,255,0.22)"; for (let t = d.firstBeat ?? 0; t < d.duration; t += bar) g.fillRect(Math.round(X(t)), 0, 1, h); }
       }
-      g.fillStyle = "#ffd166"; g.fillRect(Math.round(X(d.cuePoint ?? 0)), 0, 2, h);
-      g.fillStyle = "#fff"; g.fillRect(Math.round(X(pos)) - 1, 0, 2, h);
+      g.fillStyle = "#ffd166"; g.fillRect(Math.round(X(d.cue)), 0, 2, h);
+      g.fillStyle = "#fff"; g.fillRect(Math.round(X(d.pos)) - 1, 0, 2, h);
     };
     draw();
     const h = setInterval(draw, Math.round(1000 / fps));
     return () => clearInterval(h);
-  }, [app, index, fps]);
+  }, [host, index, fps]);
   return <canvas ref={cv} className="mdj-wave" data-testid={`mdj-wave-${"ABCD"[index]}`} aria-label={`Deck ${"ABCD"[index]} waveform. Click to jump.`}
     onPointerDown={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); send(`deck${index + 1}.seek`, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); }} />;
 });

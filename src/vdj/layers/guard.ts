@@ -26,7 +26,18 @@ export const FALLBACK_LIMITS: GuardLimits = { maxMeanLuminance: 0.45, maxLuminan
 
 export interface GuardStatus { gain: number; limited: "none" | "brightness" | "slew" | "flash"; flashesPerSec: number; meanOut: number; holdMs: number }
 
+export interface GuardOptions {
+  /** Relative change counted as a flash edge (0.1 for luminance; 0.2 for the saturated-red signal). */
+  flashStep?: number;
+  /** false: no mean-luminance cap (used by the regional guards, which only judge flashing and ramps). */
+  capMean?: boolean;
+  /** Multiplier on the allowed upward slew (regional windows tolerate more local change than the whole picture). */
+  slewScale?: number;
+}
+
 export class CompositeGuard {
+  private hist: { t: number; y: number }[] = [];   // recent input values: the low envelope is what a held (flattened) picture is clamped to
+  constructor(private o: GuardOptions = {}) {}
   private outY = 0;               // post-gain luminance last frame
   private lastT: number | null = null;
   private edges: { t: number; dir: 1 | -1 }[] = [];
@@ -36,7 +47,7 @@ export class CompositeGuard {
   private gain = 1;
   status: GuardStatus = { gain: 1, limited: "none", flashesPerSec: 0, meanOut: 0, holdMs: 0 };
 
-  reset(): void { this.outY = 0; this.lastT = null; this.edges = []; this.lastDir = 0; this.holdUntil = 0; this.slow = 0; this.gain = 1; this.status = { gain: 1, limited: "none", flashesPerSec: 0, meanOut: 0, holdMs: 0 }; }
+  reset(): void { this.hist = []; this.outY = 0; this.lastT = null; this.edges = []; this.lastDir = 0; this.holdUntil = 0; this.slow = 0; this.gain = 1; this.status = { gain: 1, limited: "none", flashesPerSec: 0, meanOut: 0, holdMs: 0 }; }
 
   /** @param y mean luminance of the composite BEFORE the guard (0..1); @param nowMs monotonic ms */
   step(y: number, nowMs: number, lim: GuardLimits): GuardStatus {
@@ -46,11 +57,13 @@ export class CompositeGuard {
     let limited: GuardStatus["limited"] = "none";
     let target = Y;
     // 1. mean luminance cap
-    if (target > lim.maxMeanLuminance) { target = lim.maxMeanLuminance; limited = "brightness"; }
+    if (this.o.capMean !== false && target > lim.maxMeanLuminance) { target = lim.maxMeanLuminance; limited = "brightness"; }
+    const step = this.o.flashStep ?? FLASH_STEP;
+    this.hist.push({ t: nowMs, y: target }); while (this.hist.length > 1 && nowMs - this.hist[0].t > 1500) this.hist.shift();
     // 3. flash accounting on the (already capped) target signal
-    const prevTarget = this.lastDir === 0 ? target : this.lastExtreme;
-    const delta = target - prevTarget;
-    if (Math.abs(delta) >= FLASH_STEP) {
+    // (Earlier revision compared against `target` itself while no direction was set, so no edge was ever detected; the reference is always the last extreme.)
+    const delta = target - this.lastExtreme;
+    if (Math.abs(delta) >= step) {
       const dir: 1 | -1 = delta > 0 ? 1 : -1;
       if (dir !== this.lastDir) { this.edges.push({ t: nowMs, dir }); this.lastDir = dir; }
       this.lastExtreme = target;
@@ -65,9 +78,11 @@ export class CompositeGuard {
     if (flashes > lim.maxFlashesPerSecond || spacingBad) this.holdUntil = nowMs + 1500;
     this.slow += (target - this.slow) * Math.min(1, dt / 0.6);
     const holding = nowMs < this.holdUntil;
-    if (holding) { target = Math.min(target, this.slow); limited = "flash"; }
+    // Held: flatten peaks down to the recent LOW level (plus a margin below the flash step). Clamping to the average would leave a swing of
+    // (average − low) ≥ the flash step; clamping to the low envelope leaves less than one flash step, so the flashing actually stops.
+    if (holding) { let lo = 1; for (const h of this.hist) lo = Math.min(lo, h.y); target = Math.min(target, lo + 0.8 * step, Math.max(this.slow, 0)); limited = "flash"; }
     // 2. upward slew limit on the post-gain luminance
-    const maxUp = lim.maxLuminanceSlewPerSec * dt;
+    const maxUp = lim.maxLuminanceSlewPerSec * (this.o.slewScale ?? 1) * dt;
     let out = target;
     if (out > this.outY + maxUp) { out = this.outY + maxUp; if (limited === "none") limited = "slew"; }
     out = Math.min(out, Y);   // never brighter than the input

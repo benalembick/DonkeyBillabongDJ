@@ -19,5 +19,6 @@ await Promise.all([
   build({ ...common, entryPoints: ["electron/main.ts"], outfile: "dist-electron/main.cjs" }),
   build({ ...common, entryPoints: ["electron/preload.ts"], outfile: "dist-electron/preload.cjs" }),
   build({ ...common, entryPoints: ["electron/audiencePreload.ts"], outfile: "dist-electron/audience-preload.cjs" }),
+  build({ ...common, entryPoints: ["electron/consolePreload.ts"], outfile: "dist-electron/console-preload.cjs" }),
   build({ ...common, entryPoints: ["electron/stems/worker.ts"], outfile: "dist-electron/stems-worker.cjs" }),
 ]);

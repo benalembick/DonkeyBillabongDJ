@@ -32,7 +32,7 @@ export default defineConfig({
   // Relative base so the built renderer loads from file:// inside Electron.
   base: "./",
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
-  build: { outDir: "dist", target: "es2022", sourcemap: true, rollupOptions: { input: { index: path.resolve(__dirname, "index.html"), audience: path.resolve(__dirname, "audience.html") } } },
+  build: { outDir: "dist", target: "es2022", sourcemap: true, rollupOptions: { input: { index: path.resolve(__dirname, "index.html"), audience: path.resolve(__dirname, "audience.html"), console: path.resolve(__dirname, "console.html") } } },
   worker: { format: "es" },
   test: {
     environment: "node",

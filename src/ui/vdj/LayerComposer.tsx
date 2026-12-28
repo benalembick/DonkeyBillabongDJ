@@ -39,7 +39,7 @@ export function LayerComposer({ studio }: { studio: LayerStudio }) {
         <button onClick={() => studio.undoEdit()} disabled={!st.canUndo} title="Undo">↶</button>
         <button onClick={() => studio.redoEdit()} disabled={!st.canRedo} title="Redo">↷</button>
         <span className={`vml-guard ${st.guard && st.guard.limited !== "none" ? "act" : ""}`} data-testid="vml-guard" role="status" title="The final composite is checked for brightness, flash rate and brightness change; it is only ever dimmed.">
-          {!st.compositorActive ? "Visualiser only" : st.guard && st.guard.limited !== "none" ? `Safety limiting (${st.guard.limited})` : "Safety OK"}
+          {!st.compositorActive ? "Visualiser only" : st.guard && st.guard.limited !== "none" ? `Safety limiting (${st.safetyDetail || st.guard.limited})` : "Safety OK"}
         </span>
       </div>
       {st.message && <p className="vml-msg" role="status">{st.message}</p>}

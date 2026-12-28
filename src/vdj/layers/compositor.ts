@@ -50,7 +50,8 @@ export class Compositor {
   private scratch: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
   constructor(private makeSurface?: SurfaceFactory) {}
 
-  reset(): void { this.rx.reset(); this.scratch = null; }
+  private gradeSurf: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
+  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, comp: Composition, input: FrameInput): DrawStats {
     const stats: DrawStats = { layersDrawn: 0, mediaMissing: 0 };
@@ -60,7 +61,15 @@ export class Compositor {
     ctx.fillRect(0, 0, w, h);
     if (input.blackout) { ctx.restore(); return stats; }
     const live = new Set<string>();
-    for (const l of comp.layers) this.drawLayer(ctx, l, w, h, input, stats, live);
+    const look = filterCss(comp.grade);
+    if (look && this.makeSurface) {
+      // Whole-composite grade: draw everything to a surface, then put it on the output through the filter.
+      if (!this.gradeSurf || this.gradeSurf.canvas.width !== w || this.gradeSurf.canvas.height !== h) this.gradeSurf = this.makeSurface(w, h);
+      const s = this.gradeSurf; s.ctx.save(); s.ctx.setTransform(1, 0, 0, 1, 0, 0); s.ctx.globalAlpha = 1; s.ctx.globalCompositeOperation = "source-over"; s.ctx.filter = "none"; s.ctx.fillStyle = comp.background; s.ctx.fillRect(0, 0, w, h);
+      for (const l of comp.layers) this.drawLayer(s.ctx, l, w, h, input, stats, live);
+      s.ctx.restore();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = look; ctx.drawImage(s.canvas, 0, 0); ctx.filter = "none";
+    } else for (const l of comp.layers) this.drawLayer(ctx, l, w, h, input, stats, live);
     this.rx.prune(live);
     ctx.restore();
     return stats;

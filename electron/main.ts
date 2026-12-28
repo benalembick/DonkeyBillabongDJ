@@ -18,6 +18,7 @@ import { registerRemoteIpc } from "./remote/ipc";
 import { registerDistributedIpc } from "./distributed/ipc";
 import { registerLightingIpc } from "./lighting/ipc";
 import { registerAudienceOutput } from "./audienceOutput";
+import { registerConsoleWindow } from "./consoleWindow";
 import { registerUpdater } from "./updater";
 import { transcodeToWav } from "./audio/transcode";
 import { initialWindowState, trackWindowState } from "./windowState";
@@ -855,6 +856,7 @@ function runSmokeTest(win: BrowserWindow): void {
 // S01: the audience output window manager needs the operator window (narrowly scoped; see electron/audienceOutput.ts).
 let mainWin: BrowserWindow | null = null;
 let audienceOutput: { closeAll(): void } | null = null;
+let consoleWindow: { closeAll(): void } | null = null;
 
 function createWindow(): void {
   // Sized to the screen (and remembered between sessions); smoke tests use a fixed 1440×900.
@@ -879,7 +881,7 @@ function createWindow(): void {
   });
 
   mainWin = win;
-  win.on("closed", () => { audienceOutput?.closeAll(); if (mainWin === win) mainWin = null; });
+  win.on("closed", () => { audienceOutput?.closeAll(); consoleWindow?.closeAll(); if (mainWin === win) mainWin = null; });
 
   if (state) {
     win.once("ready-to-show", () => {
@@ -986,6 +988,7 @@ app.whenReady().then(() => {
   void registerAcquireIpc();
   registerLightingIpc();
   audienceOutput = registerAudienceOutput(() => mainWin, path.join(__dirname, "..", "dist"));
+  consoleWindow = registerConsoleWindow(() => mainWin, path.join(__dirname, "..", "dist"));
   registerUpdater();
   void registerStemIpc();
   createWindow();

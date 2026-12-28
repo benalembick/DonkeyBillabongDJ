@@ -69,3 +69,21 @@
 .mdj-results { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 3px; }
 .mdj-results li { display: flex; align-items: center; gap: 4px; }
 .mdj-results li .mdj-ellip { flex: 1 1 auto; max-width: none; }
+
+/* Mini DJ: layout menu, compact layout, accents/camera/preview strips */
+.mdj-layout { display: inline-block; position: relative; }
+.mdj-layout > summary { cursor: pointer; list-style: none; padding: 2px 8px; border: 1px solid #2d3a4d; border-radius: 4px; }
+.mdj-layout-body { position: absolute; right: 0; top: 26px; z-index: 5; min-width: 260px; padding: 8px; background: #121a26; border: 1px solid #2d3a4d; border-radius: 6px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.mdj-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+.mdj-row { display: flex; gap: 4px; align-items: center; }
+.mdj-compact .mdj-artist, .mdj-compact .mdj-facts dt { display: none; }
+.mdj-compact .mdj-deck { padding: 4px 6px; }
+.mdj-params { flex-wrap: wrap; }
+.mdj-param { display: inline-flex; flex-direction: column; font-size: 10px; min-width: 90px; }
+.mdj-pal { display: inline-flex; align-items: center; gap: 4px; }
+.mdj-swatch { display: inline-block; width: 36px; height: 12px; border-radius: 3px; border: 1px solid #0006; }
+.mdj-pad { display: inline-flex; gap: 2px; }
+.mdj-preview { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 4px 8px; }
+.mdj-preview canvas { background: #000; border: 1px solid #2d3a4d; border-radius: 3px; image-rendering: auto; }
+.mdj-previewopts { gap: 10px; }
+.mdj-ontop { display: inline-flex; gap: 4px; align-items: center; }
