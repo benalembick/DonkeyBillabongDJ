@@ -62,12 +62,12 @@ export function fitRect(fit: "fit" | "fill" | "stretch" | "none", sw: number, sh
 
 export class Compositor {
   private rx = new ReactiveEvaluator();
-  private scratch: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
+  private scratchAt: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D }[] = []; private gDepth = 0;
   constructor(private makeSurface?: SurfaceFactory) {}
 
   private slides = new Map<string, SlideClock>(); private slideAt = new Map<string, number>();
   private gradeSurf: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
-  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; this.fxSurf = null; this.slides.clear(); this.slideAt.clear(); }
+  reset(): void { this.rx.reset(); this.scratchAt = []; this.gradeSurf = null; this.fxSurf = null; this.slides.clear(); this.slideAt.clear(); }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, comp: Composition, input: FrameInput): DrawStats {
     const stats: DrawStats = { layersDrawn: 0, mediaMissing: 0 };
@@ -153,7 +153,7 @@ export class Compositor {
       case "text": this.drawText(ctx, l, bw, bh, h, input, reveal); stats.layersDrawn++; break;
       case "shape": this.drawShape(ctx, l, bw, bh); stats.layersDrawn++; break;
       case "effect": this.drawEffect(ctx, l, bw, bh, Math.max(0, Math.min(1, base.intensity)), input); stats.layersDrawn++; break;
-      case "group": this.drawGroup(ctx, l, w, h, input, stats, live); break;
+      case "group": this.drawGroup(ctx, l, w, h, bw, bh, input, stats, live); break;
     }
     if (pass) {
       if (l.chroma?.on && this.fxSurf) {
@@ -302,19 +302,18 @@ export class Compositor {
     }
   }
 
-  private drawGroup(ctx: CanvasRenderingContext2D, g: GroupLayer, w: number, h: number, input: FrameInput, stats: DrawStats, live: Set<string>): void {
+  private drawGroup(ctx: CanvasRenderingContext2D, g: GroupLayer, w: number, h: number, bw: number, bh: number, input: FrameInput, stats: DrawStats, live: Set<string>): void {
     if (!this.makeSurface || !g.children.length) { for (const k of g.children) live.add(k.id); return; }
     // A group is drawn as one unit (so its opacity/blend apply to the combined picture): children go to a scratch surface, then that is composited.
-    if (!this.scratch || this.scratch.canvas.width !== w || this.scratch.canvas.height !== h) this.scratch = this.makeSurface(w, h);
-    const s = this.scratch;
+    let s = this.scratchAt[this.gDepth]; if (!s || s.canvas.width !== w || s.canvas.height !== h) s = this.scratchAt[this.gDepth] = this.makeSurface(w, h);
+    const depth = this.gDepth;
     s.ctx.save(); s.ctx.setTransform(1, 0, 0, 1, 0, 0); s.ctx.globalAlpha = 1; s.ctx.globalCompositeOperation = "source-over"; s.ctx.filter = "none"; s.ctx.clearRect(0, 0, w, h); s.ctx.restore();
     // The group's own transform is applied by the caller around this call; children are laid out in the (unscaled) composition space.
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    for (const k of g.children) this.drawLayer(s.ctx, k, w, h, input, stats, live);
+    this.gDepth = depth + 1; try { for (const k of g.children) this.drawLayer(s.ctx, k, w, h, input, stats, live); } finally { this.gDepth = depth; }
     ctx.restore();
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(s.canvas, 0, 0);
-    ctx.restore();
+    // The group is one picture: it takes the group's own position / scale / rotation (the caller already set up the transform) and opacity.
+    ctx.drawImage(s.canvas as CanvasImageSource, 0, 0, bw, bh);
   }
 }
 

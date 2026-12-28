@@ -223,7 +223,7 @@ export function sanitiseItems(x: unknown): SlideItem[] {
 function readLayer(x: unknown, depth: number, budget: { n: number }): Layer | null {
   if (!isObj(x) || budget.n <= 0) return null;
   const kind = pick(x.kind, LAYER_KINDS, "" as LayerKind);
-  if (!kind || (kind === "group" && depth > 0)) return null;
+  if (!kind || (kind === "group" && depth > 1)) return null;     // groups nest two levels deep
   budget.n--;
   const t = isObj(x.transform) ? x.transform : {};
   const base: LayerBase = {
@@ -331,11 +331,15 @@ export function addLayer(c: Composition, layer: Layer, groupId?: string): Compos
   if (layer.kind === "visualiser" && countVisualisers(c) >= MAX_VISUALISER_LAYERS) return c;
   if (groupId) {
     const g = findLayer(c, groupId);
-    if (!g || g.kind !== "group" || g.children.length >= MAX_GROUP_CHILDREN || layer.kind === "group") return c;
+    if (!g || g.kind !== "group" || g.children.length >= MAX_GROUP_CHILDREN || (layer.kind === "group" && groupDepth(c, groupId) >= 1)) return c;
     return mapLayers(c, (ls) => ls.map((l) => (l.id === groupId && l.kind === "group" ? { ...l, children: [...l.children, layer] } : l)));
   }
   return { ...c, layers: [...c.layers, layer] };
 }
+/** 0 for a top-level layer, 1 for a child of a top-level group… */
+export function groupDepth(c: Composition, id: string): number { let d = -1; const rec = (ls: Layer[], k: number): boolean => { for (const l of ls) { if (l.id === id) { d = k; return true; } if (l.kind === "group" && rec(l.children, k + 1)) return true; } return false; }; rec(c.layers, 0); return d; }
+/** True when the layer or any ancestor group is locked. */
+export function effectivelyLocked(c: Composition, id: string): boolean { let r = false; const rec = (ls: Layer[], anc: boolean): boolean => { for (const l of ls) { const lk = anc || l.locked; if (l.id === id) { r = lk; return true; } if (l.kind === "group" && rec(l.children, lk)) return true; } return false; }; rec(c.layers, false); return r; }
 export function removeLayer(c: Composition, id: string): Composition {
   const t = findLayer(c, id); if (!t || t.locked) return c;
   return mapLayers(c, (ls) => ls.filter((l) => l.id !== id));
@@ -358,7 +362,7 @@ export function moveLayer(c: Composition, id: string, toIndex: number): Composit
   return mapLayers(c, (ls) => { const i = ls.findIndex((l) => l.id === id); if (i < 0) return ls; const o = ls.slice(); const [m] = o.splice(i, 1); o.splice(clamp(toIndex, 0, o.length), 0, m); return o; });
 }
 export function groupLayers(c: Composition, ids: string[], name = "Group"): Composition {
-  const top = c.layers.filter((l) => ids.includes(l.id) && l.kind !== "group" && l.kind !== "visualiser" && !l.locked);
+  const top = c.layers.filter((l) => ids.includes(l.id) && l.kind !== "visualiser" && !l.locked);
   if (top.length < 1 || top.length > MAX_GROUP_CHILDREN) return c;
   const at = c.layers.findIndex((l) => l.id === top[0].id);
   const g = makeLayer("group", { name }) as GroupLayer; g.children = top.map(clone);

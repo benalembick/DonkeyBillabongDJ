@@ -26,7 +26,8 @@ import { VisualClock, type ClockView } from "./visualClock";
 import { slideAtTime } from "./slideshow";
 import { quantisePos, type LayerAnim } from "./animation";
 import type { Meta } from "./textTemplate";
-import { walk } from "./types";
+import { walk, effectivelyLocked } from "./types";
+import { aspectOf, layerBox, alignDeltas, distributeDeltas, moveBy, type AlignMode } from "./geometry";
 
 export const WORKING_KEY = "dbdj.vml.working.v1";
 export type { TransitionKind } from "./transitions";
@@ -49,7 +50,7 @@ export interface LayerState {
   /** Why the audience must not receive this composition ("" = allowed). */
   audienceBlocked: string;
   compositorActive: boolean;
-  launcher: LauncherDoc;
+  launcher: LauncherDoc; selectedIds: string[];
   playlists: Playlist[];
   slotStates: Record<string, SlotState>;
   stats: { layersDrawn: number; mediaMissing: number; frameMs: number; videos: number; videosPlaying: number; overLimit: number; error: string | null } | null;
@@ -109,7 +110,7 @@ export class LayerStudio {
     this.cache = {
       rev: this.rev, comp: this.comp, selectedId: this.selected, next: this.next, scenes: this.scenes, message: this.message, transition: this.tr,
       canUndo: this.undo.length > 0, canRedo: this.redo.length > 0, guard: ms ? (ms.regional.gain < ms.guard.gain ? { ...ms.regional } : ms.guard) : null, safetyDetail: ms ? (ms.regional.gain < ms.guard.gain && ms.regional.signal !== "none" ? (ms.regional.signal === "red" ? "saturated red flash" : "regional flash") : ms.guard.limited === "none" ? "" : ms.guard.limited) : "", missing, audienceBlocked: this.blockedReason(), compositorActive: !!this.preview && this.preview.active,
-      launcher: this.launcher, playlists: this.playlists, slotStates: this.slotStates(),
+      launcher: this.launcher, playlists: this.playlists, slotStates: this.slotStates(), selectedIds: this.selection,
       stats: ms ? { layersDrawn: ms.layersDrawn, mediaMissing: ms.mediaMissing, frameMs: ms.frameMs, videos: ms.media.videos, videosPlaying: ms.media.playing, overLimit: ms.media.overLimit, error: ms.error } : null,
     };
     return this.cache;
@@ -209,6 +210,70 @@ export class LayerStudio {
   /** Snap position to a grid (1/20 of the frame) and optionally to the centre lines. */
   snapLayer(id: string, grid = 0.05): void { this.update(id, (l) => { const q = (v: number) => { const r = Math.round(v / grid) * grid; return Math.abs(v - 0.5) < grid / 2 ? 0.5 : Math.round(r * 1e4) / 1e4; }; return { ...l, transform: { ...l.transform, x: q(l.transform.x), y: q(l.transform.y) } } as Layer; }); }
   nudge(id: string, dx: number, dy: number): void { this.update(id, (l) => ({ ...l, transform: { ...l.transform, x: Math.max(-1, Math.min(2, l.transform.x + dx)), y: Math.max(-1, Math.min(2, l.transform.y + dy)) } }) as Layer, false); }
+
+  // ── Creative Studio: selection, gestures, multi-layer edits ───────────────────────────────────────────────────────────
+  private multi: string[] = [];
+  get selection(): string[] { const ids = this.multi.filter((id) => !!findLayer(this.comp, id)); return ids.length ? ids : this.selected ? [this.selected] : []; }
+  /** Replace the selection (primary = last). Hidden layers can be selected from the list; locked layers can be selected but never transformed. */
+  selectMany(ids: string[], primary?: string): void { const ok = ids.filter((id) => !!findLayer(this.comp, id)); this.multi = ok; this.selected = primary && ok.includes(primary) ? primary : ok[ok.length - 1] ?? null; this.emit(); }
+  toggleSelect(id: string): void { const cur = this.selection; this.selectMany(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id], cur.includes(id) ? undefined : id); }
+  selectAll(): void { const ids: string[] = []; walk(this.comp.layers, (l, p) => { if (!p) ids.push(l.id); }); this.selectMany(ids); }
+  /** Natural size of a layer's decoded media (selection bounds). */
+  dimsOf(l: Layer): { w: number; h: number } | null { return this.preview?.media.dims(l as { kind: string; id: string; assetId?: string | null }) ?? null; }
+  isLocked(id: string): boolean { return effectivelyLocked(this.comp, id); }
+  private gesture: { before: string } | null = null; private liveTimer: ReturnType<typeof setTimeout> | null = null; private liveDirty = false;
+  /** Start a drag/resize/rotate: ONE undo step for the whole gesture. */
+  beginGesture(): void { if (this.gesture) return; this.gesture = { before: JSON.stringify(this.comp) }; }
+  /** Apply an in-gesture change: the local preview updates at once; save and audience publish are throttled (~30 Hz). */
+  liveEdit(fn: (c: Composition) => Composition): void {
+    const next = fn(this.comp); if (next === this.comp) return;
+    this.comp = next; this.docRev++; this.preview?.set(next, 0); this.liveDirty = true; this.emit(false);
+    if (!this.liveTimer) this.liveTimer = setTimeout(() => { this.liveTimer = null; if (this.liveDirty) { this.liveDirty = false; this.publish(0); } }, 33);
+  }
+  endGesture(): void {
+    const g = this.gesture; this.gesture = null; if (this.liveTimer) { clearTimeout(this.liveTimer); this.liveTimer = null; }
+    if (!g) return; this.saveWorking(); this.publish(0);
+    if (g.before !== JSON.stringify(this.comp)) { this.undo.push(g.before); if (this.undo.length > MAX_UNDO) this.undo.shift(); this.redo = []; }
+    this.emit();
+  }
+  /** One undo step for an edit that touches several layers. Locked layers (or layers in locked groups) are skipped. */
+  updateMany(ids: string[], fn: (l: Layer) => Layer, record = true): number {
+    let c = this.comp, n = 0;
+    for (const id of ids) { const l = findLayer(c, id); if (!l || effectivelyLocked(c, id)) continue; const m = updateLayer(c, id, fn(l)); if (m !== c) { c = m; n++; } }
+    if (n) this.commit(c, record); else if (ids.length) this.say("The selected layers are locked.");
+    return n;
+  }
+  alignSelection(mode: AlignMode, to: "selection" | "canvas"): void {
+    const ids = this.selection.filter((id) => !effectivelyLocked(this.comp, id)); const asp = aspectOf(this.comp.aspect);
+    const boxes = new Map(ids.flatMap((id) => { const l = findLayer(this.comp, id); return l ? [[id, layerBox(l, asp, this.dimsOf(l))] as const] : []; }));
+    const d = alignDeltas(boxes, asp, mode, ids.length < 2 ? "canvas" : to);
+    this.updateMany([...d.keys()], (l) => { const v = d.get(l.id)!; return { ...l, transform: moveBy(l, asp, v.x, v.y) } as Layer; });
+  }
+  distributeSelection(axis: "h" | "v"): void {
+    const asp = aspectOf(this.comp.aspect); const ids = this.selection.filter((id) => !effectivelyLocked(this.comp, id));
+    const boxes = new Map(ids.flatMap((id) => { const l = findLayer(this.comp, id); return l ? [[id, layerBox(l, asp, this.dimsOf(l))] as const] : []; }));
+    const d = distributeDeltas(boxes, axis); if (!d.size) { this.say("Select three or more layers to distribute."); return; }
+    this.updateMany([...d.keys()], (l) => { const v = d.get(l.id)!; return { ...l, transform: moveBy(l, asp, v.x, v.y) } as Layer; });
+  }
+  groupSelection(): void { const ids = this.selection; if (!ids.length) return; const before = this.comp; const n = groupLayers(before, ids); if (n === before) { this.say("Those layers can’t be grouped (locked, visualiser, or group full)."); return; } this.commit(n); const g = n.layers.find((l) => l.kind === "group" && l.children.some((k) => ids.includes(k.id))); if (g) this.selectMany([g.id]); }
+  ungroupSelection(): void { let c = this.comp; const out: string[] = []; for (const id of this.selection) { const l = findLayer(c, id); if (l?.kind === "group" && !l.locked) { out.push(...l.children.map((k) => k.id)); c = ungroup(c, id); } } if (c !== this.comp) { this.commit(c); this.selectMany(out); } }
+  /** Z-order for the selection (top-level and group-local). */
+  reorder(ids: string[], how: "front" | "back" | "forward" | "backward"): void {
+    let c = this.comp;
+    const order = how === "front" || how === "forward" ? ids : [...ids].reverse();
+    for (const id of order) {
+      const parent = (() => { let p: Layer[] = c.layers; walk(c.layers, (l) => { if (l.kind === "group" && l.children.some((k) => k.id === id)) p = l.children; }); return p; })();
+      const i = parent.findIndex((l) => l.id === id); if (i < 0) continue;
+      c = moveLayer(c, id, how === "front" ? parent.length - 1 : how === "back" ? 0 : how === "forward" ? Math.min(parent.length - 1, i + 1) : Math.max(0, i - 1));
+    }
+    if (c !== this.comp) this.commit(c);
+  }
+  setLockMany(ids: string[], locked: boolean): void { let c = this.comp; for (const id of ids) c = updateLayer(c, id, { locked } as Partial<Layer>); if (c !== this.comp) this.commit(c); }
+  setVisibleMany(ids: string[], visible: boolean): void { let c = this.comp; for (const id of ids) c = updateLayer(c, id, { visible } as Partial<Layer>); if (c !== this.comp) this.commit(c); }
+  deleteSelection(): void { let c = this.comp; let n = 0; for (const id of this.selection) { const m = removeLayer(c, id); if (m !== c) { c = m; n++; } } if (n) { this.multi = []; this.selected = null; this.commit(c); } else if (this.selection.length) this.say("Unlock the layer(s) before deleting."); }
+  duplicateSelection(): void { let c = this.comp; const out: string[] = []; for (const id of this.selection) { const m = duplicateLayer(c, id); if (m !== c) { c = m; } } if (c !== this.comp) { this.commit(c); void out; } }
+  /** Paste a layer's animation/effects to every selected layer. */
+  pasteStyleToSelection(): void { for (const id of this.selection) this.pasteStyle(id); }
 
   // ── performance: master, grade, pins ──────────────────────────────────────────────────────────────────────────────
   private mTimer: ReturnType<typeof setTimeout> | null = null; private mLast = 0; private mPending: number | null = null;

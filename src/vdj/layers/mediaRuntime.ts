@@ -23,6 +23,12 @@ export class MediaRuntime {
   get driftMs(): number { return this.lastDriftMs; }
   /** Current playback time of a layer's video in ms (for pause anchors), or null. */
   videoTimeMs(layerId: string): number | null { const e = this.vids.get(layerId); return e && e.state === "ready" ? e.el.currentTime * 1000 : null; }
+  /** Natural size of a layer's media once decoded (for selection bounds). */
+  dims(l: { kind: string; id: string; assetId?: string | null }): { w: number; h: number } | null {
+    if (l.kind === "image" && l.assetId) { const e = this.imgs.get(l.assetId); return e && e.state === "ready" ? { w: e.el.naturalWidth, h: e.el.naturalHeight } : null; }
+    if (l.kind === "video") { const e = this.vids.get(l.id); return e && e.state === "ready" && e.el.videoWidth > 0 ? { w: e.el.videoWidth, h: e.el.videoHeight } : null; }
+    return null;
+  }
   /** Duration (ms) of a layer's video once metadata is known. */
   videoDurationMs(layerId: string): number | null { const e = this.vids.get(layerId); const d = e?.el.duration; return e && Number.isFinite(d) && d! > 0 ? d! * 1000 : null; }
   constructor(private o: MediaRuntimeOptions) {}
