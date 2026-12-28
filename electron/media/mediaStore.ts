@@ -246,6 +246,35 @@ export function registerMediaIpc(getMain: () => BrowserWindow | null): void {
     if (a.managed && r) { try { await fs.rm(r.path, { force: true }); } catch { /* best effort */ } }   // only OUR managed copy; an original is never touched
     return { ok: true };
   }));
+  /** OS drag-and-drop: the renderer gives the dropped paths (webUtils.getPathForFile). Files go through the same checks as the picker (extension, magic bytes, size); folders are walked (no symlinks, depth-limited). */
+  ipcMain.handle("dbdj:media:importPaths", guard<ImportResult>(EMPTY, async (_e, paths, o) => {
+    if (!Array.isArray(paths)) return EMPTY;
+    const files: string[] = [];
+    for (const p of paths.slice(0, 500)) {
+      if (typeof p !== "string" || !path.isAbsolute(p) || p.length > 1024) continue;
+      try { const st = await fs.lstat(p); if (st.isSymbolicLink()) continue; if (st.isDirectory()) await walk(p, 0, files); else if (st.isFile()) files.push(p); } catch { /* skip unreadable */ }
+    }
+    return importPaths(files, optsOf(o));
+  }));
+  /** Bulk relink: pick the folder where the files moved to; every MISSING asset whose original file name is found there (and passes the same content checks, same kind) is relinked. Nothing is copied, moved or deleted. */
+  ipcMain.handle("dbdj:media:relinkFolder", guard<{ ok: boolean; relinked: number; stillMissing: number; error?: string }>({ ok: false, relinked: 0, stillMissing: 0 }, async (e) => {
+    const tf = testPick(); let dir: string | null = tf?.[0] ?? null;
+    if (!dir) { const w = win(e); const r = await (w ? dialog.showOpenDialog(w, { properties: ["openDirectory"] }) : dialog.showOpenDialog({ properties: ["openDirectory"] })); dir = r.canceled ? null : r.filePaths[0] ?? null; }
+    if (!dir) return { ok: false, relinked: 0, stillMissing: 0 };
+    const found: string[] = []; await walk(dir, 0, found);
+    const byName = new Map<string, string>(); for (const f of found) { const k = path.basename(f).toLowerCase(); if (!byName.has(k)) byName.set(k, f); }
+    const d = open(); const missing = d.prepare("SELECT id, path, kind FROM media_assets WHERE missing=1").all() as { id: string; path: string; kind: string }[];
+    let relinked = 0;
+    for (const m of missing) {
+      const cand = byName.get(path.basename(String(m.path)).toLowerCase()); if (!cand) continue;
+      try {
+        const st = await fs.stat(cand); const fh = await fs.open(cand, "r"); const head = Buffer.alloc(2048); let n = 0; try { n = (await fh.read(head, 0, 2048, 0)).bytesRead; } finally { await fh.close(); }
+        const chk = checkImport(path.basename(cand), st.size, head.subarray(0, n)); if (!chk.ok || chk.kind !== m.kind) continue;
+        d.prepare("UPDATE media_assets SET path=?, ext=?, size=?, missing=0, managed=0, status='pending' WHERE id=?").run(cand, extOf(cand), st.size, m.id); relinked++;
+      } catch { /* leave it missing */ }
+    }
+    return { ok: true, relinked, stillMissing: missing.length - relinked };
+  }));
   ipcMain.handle("dbdj:media:relink", guard<{ ok: boolean; error?: string }>({ ok: false }, async (e, id) => {
     if (typeof id !== "string" || !ASSET_ID_RE.test(id)) return { ok: false };
     const a = assetById(id); if (!a) return { ok: false };

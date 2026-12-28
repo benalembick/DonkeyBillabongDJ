@@ -437,6 +437,10 @@ export class LayerStudio {
   async duplicateScene(id: string): Promise<void> { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) return; const sid = newId("s"); await bridge()?.scenes.save({ ...s, id: sid, name: `${s.name} copy`.slice(0, 60), composition: { ...c, id: sid } }); await this.refreshScenes(); }
   async deleteScene(id: string): Promise<void> { await bridge()?.scenes.remove(id); await this.refreshScenes(); await this.media.refresh(); }
   async exportScene(id: string): Promise<void> { const ok = await bridge()?.scenes.export(id); this.say(ok ? "Scene exported (media files are referenced by id, not included)." : null); }
+  /** Save an imported scene composition as a NEW scene record (used by show-package import; never overwrites). */
+  async saveImportedScene(name: string, comp: Composition): Promise<string | null> {
+    const b = bridge(); if (!b) return null; const r = await b.scenes.save({ id: comp.id, name, composition: comp, tags: ["imported"], favourite: false, collection: null, template: null }); await this.refreshScenes(); return r.ok ? comp.id : null;
+  }
   async importScene(): Promise<void> { const r = await bridge()?.scenes.import(); if (r?.ok) { await this.refreshScenes(); this.say("Scene imported. Media it references shows as missing until you relink or import it."); } else if (r?.error) this.say(r.error); }
   templates = TEMPLATES;
 

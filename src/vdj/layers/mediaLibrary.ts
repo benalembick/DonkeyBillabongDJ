@@ -12,6 +12,8 @@ export interface MediaBridge {
   list(): Promise<{ assets: MediaAsset[]; collections: string[] }>;
   importFiles(o: { managed: boolean; collection: string | null }): Promise<ImportResult>;
   importFolder(o: { managed: boolean; collection: string | null }): Promise<ImportResult>;
+  importPaths(paths: string[], o: { managed: boolean; collection: string | null }): Promise<ImportResult>;
+  relinkFolder(): Promise<{ ok: boolean; relinked: number; stillMissing: number; error?: string }>;
   setMeta(id: string, meta: Record<string, unknown>, thumb: Uint8Array | null): Promise<boolean>;
   update(id: string, patch: Record<string, unknown>): Promise<boolean>;
   remove(id: string, force?: boolean): Promise<{ ok: boolean; usedBy?: string[] }>;
@@ -94,6 +96,25 @@ export class MediaLibrary {
       this.set({ busy: null, message: r.added.length || r.duplicates.length || r.rejected.length ? parts.join(" · ") : null });
       return r;
     } catch { this.set({ busy: null, message: "Import failed" }); return null; }
+  }
+  /** OS drag-and-drop of files and folders (paths come from the preload's getPathForFile). */
+  async importDropped(paths: string[], managed = false): Promise<ImportResult | null> {
+    const b = bridge(); if (!b || !paths.length) return null;
+    this.set({ busy: "Importing…", message: null });
+    try {
+      const col = this.st.query.collection !== "all" && this.st.query.collection !== "none" ? this.st.query.collection : null;
+      const r = await b.importPaths(paths, { managed, collection: col }); await this.refresh();
+      const parts = [`${r.added.length} added`]; if (r.duplicates.length) parts.push(`${r.duplicates.length} already in the library`); if (r.rejected.length) parts.push(`${r.rejected.length} skipped (${r.rejected[0].reason})`);
+      this.set({ busy: null, message: parts.join(" · ") }); return r;
+    } catch { this.set({ busy: null, message: "Import failed" }); return null; }
+  }
+  /** Choose the folder the files were moved to; every missing asset found there by name is relinked. */
+  async relinkFolder(): Promise<{ ok: boolean; relinked: number; stillMissing: number } | null> {
+    const b = bridge(); if (!b) return null;
+    const wasMissing = this.st.assets.filter((a) => a.missing).map((a) => a.id);
+    const r = await b.relinkFolder(); await this.refresh();
+    if (r.ok) { this.set({ message: `${r.relinked} relinked · ${r.stillMissing} still missing` }); for (const id of wasMissing) this.onAssetChanged?.(id); }
+    return r;
   }
   async update(id: string, patch: Record<string, unknown>): Promise<void> { await bridge()?.update(id, patch); await this.refresh(); }
   async remove(id: string, force = false): Promise<{ ok: boolean; usedBy?: string[] }> { const r = (await bridge()?.remove(id, force)) ?? { ok: false }; await this.refresh(); if (r.ok) this.onAssetChanged?.(id); return r; }

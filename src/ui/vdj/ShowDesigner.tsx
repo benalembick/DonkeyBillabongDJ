@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import type { VdjStudio } from "../../vdj/studio/VdjStudio";
+import { buildPack, readPack } from "../../vdj/show/showPack";
 import { MAX_CLIPS, SHOW_TEMPLATES, ShowRunner, ShowStore, TRIGGERS, newShowId, prepareShow, validateShow, type ShowClip, type ShowIssue, type TriggerName, type VisualShow } from "../../vdj/show/visualShow";
 
 interface Ctx { store: ShowStore; runner: ShowRunner }
@@ -65,6 +66,19 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
   const patchClipLive = (id: string, t: number) => edit((s) => { for (const tr of s.tracks) { const c = tr.clips.find((x) => x.id === id); if (c) c.t = Math.max(0, Math.min(s.durMs - 100, t)); } return s; });
   const onUp = () => { const d = drag.current; drag.current = null; if (d && "clipId" in d && d.moved) setShow((s) => { const n = JSON.parse(JSON.stringify(s)) as VisualShow; n.tracks.forEach((t) => t.clips.sort((a, b) => a.t - b.t)); return n; }); };
 
+  const exportPack = async () => {
+    const media = studio.media.getState().assets.map((a) => ({ id: a.id, name: a.name, kind: a.kind as "image" | "video", size: a.size ?? 0 }));
+    const text = await buildPack(show, ls.scenes, media); const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = `${show.name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "show"}.dbdjshow`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setMsg("Package exported. Media files are not included — the package lists them so missing files are reported on import.");
+  };
+  const importPack = async (f: File) => {
+    if (f.size > 8 * 1024 * 1024) { setMsg("That file is too large to be a show package."); return; }
+    const r = await readPack(await f.text()); if (!r.ok) { setMsg(r.error); return; }
+    for (const s of r.scenes) await studio.saveImportedScene(s.name, s.composition);
+    const saved = store.save(r.show); if (saved) { if (runner.state().mode !== "edit") runner.stop(); setShow(saved); setSel(null); }
+    setMsg(`Imported “${r.show.name}” as a new show with ${r.scenes.length} new scene(s). ${r.warnings.join(" ")}`);
+  };
   const loadTemplate = (id: string) => { const t = SHOW_TEMPLATES.find((x) => x.id === id); if (!t) return; if (running) runner.stop(); setShow(t.build()); setSel(null); setMsg(`Template “${t.name}” loaded. Assign your scenes to each scene clip.`); };
   const stateLabel = state.mode === "live" ? (state.running ? "LIVE" : state.ended ? "LIVE — finished" : "LIVE — paused") : state.mode === "preview" ? (state.running ? "PREVIEW" : "PREVIEW — paused") : "EDITING";
   const errs = issues.filter((i) => i.level === "error").length;
@@ -77,6 +91,8 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         <select aria-label="Open show" value="" onChange={(e) => { const s = store.get(e.target.value); if (s) { if (running) runner.stop(); setShow(JSON.parse(JSON.stringify(s))); setSel(null); } }}><option value="">Open saved…</option>{store.list().map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <select aria-label="New from template" value="" onChange={(e) => e.target.value && loadTemplate(e.target.value)}><option value="">New from template…</option>{SHOW_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.blurb}</option>)}</select>
         <button data-testid="show-save" onClick={() => { const s = store.save(show); if (s) { setShow(s); setSaved((n) => n + 1); setMsg("Show saved."); } else setMsg("Couldn't save the show."); }}>Save</button>
+        <button data-testid="show-export" onClick={() => void exportPack()} title="Save this show, its scenes and a media manifest as one self-checking file">Export package…</button>
+        <label className="cs-show-import" title="Import a show package as a NEW show (nothing is overwritten)">Import package… <input data-testid="show-import" type="file" accept=".dbdjshow,application/json" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importPack(f); }} /></label>
         <button onClick={() => { const d = store.save(show) && store.duplicate(show.id); if (d) { setShow(d); setMsg("Duplicated."); } }}>Duplicate</button>
         <button disabled={running} onClick={() => { store.remove(show.id); setShow(store.list()[0] ?? SHOW_TEMPLATES[0].build()); setMsg("Deleted."); }}>Delete</button>
         <label>Length (min) <input type="number" min={1} max={240} value={Math.round(show.durMs / 60000)} disabled={running} onChange={(e) => edit((s) => { s.durMs = Math.max(1, Math.min(240, +e.target.value || 1)) * 60000; return s; })} style={{ width: 56 }} /></label>

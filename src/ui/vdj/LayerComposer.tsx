@@ -255,6 +255,7 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
   const [size, setSize] = useState<number>(() => { try { const n = Number(localStorage.getItem("dbdj.vml.mediasize")); return n >= 64 && n <= 220 ? n : 110; } catch { return 110; } });
   const setV = (v: "grid" | "list") => { setView(v); try { localStorage.setItem("dbdj.vml.mediaview", v); } catch { /* ok */ } };
   const setS = (n: number) => { setSize(n); try { localStorage.setItem("dbdj.vml.mediasize", String(n)); } catch { /* ok */ } };
+  const [dropOver, setDropOver] = useState(false);
   const shown = studio.media.visible();
   const picked = shown.filter((a) => sel.has(a.id));
   const toggle = (id: string) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -262,11 +263,14 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
   const q = lib.query;
   const cur = studio.media.byId(openId);
   return (
-    <div className="vml-media" data-testid="vml-media">
+    <div className={`vml-media ${dropOver ? "drop" : ""}`} data-testid="vml-media"
+      onDragOver={(e) => { if (lib.available && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropOver(true); } }} onDragLeave={() => setDropOver(false)}
+      onDrop={(e) => { setDropOver(false); if (!lib.available || !e.dataTransfer.files.length) return; e.preventDefault(); const get = (globalThis as unknown as { dbdjDesktop?: { getPathForFile?: (f: File) => string } }).dbdjDesktop?.getPathForFile; if (!get) return; const paths = [...e.dataTransfer.files].map((f) => { try { return get(f); } catch { return ""; } }).filter(Boolean); void studio.media.importDropped(paths, managed); }}>
       {!lib.available && <p className="vml-msg warn">The media library needs the desktop app.</p>}
       <div className="row">
         <button onClick={() => void studio.media.import("files", managed)} disabled={!lib.available || !!lib.busy} data-testid="vml-import-files">Import files…</button>
         <button onClick={() => void studio.media.import("folder", managed)} disabled={!lib.available || !!lib.busy}>Import folder…</button>
+        <button onClick={() => void studio.media.relinkFolder()} disabled={!lib.available || !!lib.busy || !lib.assets.some((a) => a.missing)} title="Choose the folder your files were moved to: every missing file found there by name is relinked." data-testid="vml-relink-folder">Relink missing from folder…</button>
         <label className="vml-chk" title="Off: the library refers to your original files. On: copies are stored in the app's data folder."><input type="checkbox" checked={managed} onChange={(e) => setManaged(e.target.checked)} /> Copy into app</label>
       </div>
       {lib.message && <p className="vml-msg" role="status">{lib.message}</p>}

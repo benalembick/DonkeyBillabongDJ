@@ -313,3 +313,4 @@
 .cs-show-issues .error { color:#f87171; } .cs-show-issues .warning { color:#fbbf24; } .cs-show-issues .ok { color:#34d399; }
 .cs-show-log { margin-top:6px; opacity:.8; font-size:11px; } .cs-show-msg { opacity:.9; }
 .cs-tempo{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:11px}.cs-tempo em{opacity:.7;font-style:normal}
+.vml-media.drop{outline:2px dashed #38bdf8;outline-offset:-4px}
