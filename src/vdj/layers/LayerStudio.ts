@@ -14,6 +14,7 @@ import { CompositorHost } from "./compositorHost";
 import { MediaLibrary, bridge, thumbOf, type SceneRecord } from "./mediaLibrary";
 import { TEMPLATES, templateById } from "./templates";
 import { FILTERS, NO_FILTER, type FilterId } from "./filters";
+import { PLAYLISTS_KEY, playlistLayer, sanitisePlaylists, missingItems, MAX_PLAYLISTS, type Playlist } from "./playlists";
 import { LAUNCHER_KEY, emptyLauncher, findSlot, sanitiseLauncher, slotLayerId, type LauncherDoc, type Slot, type SlotState } from "./launcher";
 import {
   ASPECTS, addLayer, assetIds, duplicateLayer, emptyComposition, findLayer, groupLayers, isLegacyOnly, makeLayer, moveLayer, newId, placementPatch, removeLayer, ungroup, updateLayer, validateComposition,
@@ -42,6 +43,7 @@ export interface LayerState {
   audienceBlocked: string;
   compositorActive: boolean;
   launcher: LauncherDoc;
+  playlists: Playlist[];
   slotStates: Record<string, SlotState>;
   stats: { layersDrawn: number; mediaMissing: number; frameMs: number; videos: number; videosPlaying: number; overLimit: number; error: string | null } | null;
 }
@@ -65,7 +67,7 @@ export class LayerStudio {
   private cache: LayerState | null = null;
 
   constructor(private studio: VdjStudio, private storage: Pick<Storage, "getItem" | "setItem"> | null = (() => { try { return localStorage; } catch { return null; } })()) {
-    this.comp = this.loadWorking(); this.launcher = this.loadLauncher();
+    this.comp = this.loadWorking(); this.launcher = this.loadLauncher(); this.playlists = this.loadPlaylists();
     this.selected = this.comp.layers[this.comp.layers.length - 1]?.id ?? null;
     let host: CompositorHost | null = null; try { host = new CompositorHost(); } catch { host = null; }
     this.preview = host;
@@ -92,7 +94,7 @@ export class LayerStudio {
     this.cache = {
       rev: this.rev, comp: this.comp, selectedId: this.selected, next: this.next, scenes: this.scenes, message: this.message, transition: this.tr,
       canUndo: this.undo.length > 0, canRedo: this.redo.length > 0, guard: ms ? (ms.regional.gain < ms.guard.gain ? { ...ms.regional } : ms.guard) : null, safetyDetail: ms ? (ms.regional.gain < ms.guard.gain && ms.regional.signal !== "none" ? (ms.regional.signal === "red" ? "saturated red flash" : "regional flash") : ms.guard.limited === "none" ? "" : ms.guard.limited) : "", missing, audienceBlocked: this.blockedReason(), compositorActive: !!this.preview && this.preview.active,
-      launcher: this.launcher, slotStates: this.slotStates(),
+      launcher: this.launcher, playlists: this.playlists, slotStates: this.slotStates(),
       stats: ms ? { layersDrawn: ms.layersDrawn, mediaMissing: ms.mediaMissing, frameMs: ms.frameMs, videos: ms.media.videos, videosPlaying: ms.media.playing, overLimit: ms.media.overLimit, error: ms.error } : null,
     };
     return this.cache;
@@ -197,8 +199,29 @@ export class LayerStudio {
     if (s.kind === "video" && a.kind !== "video") return "That item is not a video."; if (s.kind !== "video" && a.kind !== "image") return "That item is not an image.";
     return "";
   }
-  /** Playlists are provided by the slideshow module (WP5); until a playlist exists the slot reports unavailable. */
-  protected playlistUnavailable(_ref: string): string { return "Playlists are not available yet."; }
+  private playlistUnavailable(ref: string): string {
+    const p = this.playlists.find((x) => x.id === ref); if (!p) return "That playlist no longer exists.";
+    if (p.items.length === 0) return "That playlist is empty.";
+    return missingItems(p, (id) => this.media.byId(id)) >= p.items.length ? "All media in that playlist is missing — relink it in the Media Library." : "";
+  }
+
+  // ── playlists / slideshows (WP5) ──
+  private playlists: Playlist[];
+  private loadPlaylists(): Playlist[] { try { const raw = this.storage?.getItem(PLAYLISTS_KEY); if (raw) return sanitisePlaylists(JSON.parse(raw)); } catch { /* none */ } return []; }
+  savePlaylist(p: Playlist): void {
+    const next = this.playlists.some((x) => x.id === p.id) ? this.playlists.map((x) => (x.id === p.id ? p : x)) : [...this.playlists, p].slice(0, MAX_PLAYLISTS);
+    this.playlists = sanitisePlaylists(next); try { this.storage?.setItem(PLAYLISTS_KEY, JSON.stringify(this.playlists)); } catch { /* still live */ } this.emit();
+  }
+  deletePlaylist(id: string): void { this.playlists = this.playlists.filter((x) => x.id !== id); try { this.storage?.setItem(PLAYLISTS_KEY, JSON.stringify(this.playlists)); } catch { /* */ } this.emit(); }
+  /** Add a slideshow layer showing a saved playlist (full-screen). */
+  addPlaylistLayer(id: string): string | null {
+    const p = this.playlists.find((x) => x.id === id); if (!p) return null; if (p.items.length === 0) { this.say("Add some media to the playlist first."); return null; }
+    const l = playlistLayer(p); const n = addLayer(this.comp, l); if (n === this.comp) { this.say("No more layers can be added (limit reached)."); return null; }
+    this.commit(n); this.selected = l.id; this.emit(); return l.id;
+  }
+  slideCommand(id: string, c: "next" | "prev" | "restart" | "play" | "pause"): void {
+    this.update(id, (l) => { if (l.kind !== "slideshow") return l; return c === "next" ? { ...l, skip: l.skip + 1 } : c === "prev" ? { ...l, skip: l.skip - 1 } : c === "restart" ? { ...l, restart: l.restart + 1, playing: true } : { ...l, playing: c === "play" }; }, false);
+  }
   private slotActive(s: Slot): boolean {
     if (s.kind === "scene") return this.progScene === s.ref;
     if (s.kind === "effect") return this.comp.grade.id === s.ref && this.comp.grade.id !== "none";
@@ -218,6 +241,7 @@ export class LayerStudio {
     const lid = slotLayerId(s); const ex = findLayer(c, lid);
     if (!on) return ex ? removeLayer(c, lid) : c;
     if (ex) return ex.kind === "video" ? updateLayer(c, lid, (l) => (l.kind === "video" ? { ...l, restart: l.restart + 1, playing: true, loop: s.mode !== "oneshot" } : l)) : c;
+    if (s.kind === "playlist") { const pl = this.playlists.find((x) => x.id === s.ref); return pl ? addLayer(c, playlistLayer(pl, { id: lid, name: s.name, repeat: s.mode === "loop" ? true : pl.repeat })) : c; }
     const a = this.media.byId(s.ref); if (!a) return c;
     const p = placementPatch(s.kind === "video" || s.kind === "image" ? "full" : "centre");
     const layer = a.kind === "video"

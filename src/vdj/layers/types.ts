@@ -11,13 +11,15 @@ import { FILTERS, NO_FILTER, type FilterId, type LayerFilter } from "./filters";
 export const COMPOSITION_VERSION = 1;
 export const MAX_LAYERS = 24;               // total, including group children
 export const MAX_GROUP_CHILDREN = 12;
+export const MAX_SLIDES = 60;
+export const MIN_SLIDE_MS = 1000, MAX_SLIDE_MS = 120000;
 export const MAX_VISUALISER_LAYERS = 4;       // copies of the one rendered visual
 export const MAX_VIDEO_LAYERS = 4;           // live video decoders; more are kept but drawn as their poster frame (see compositor)
 export const MAX_COMPOSITION_BYTES = 40 * 1024;
 export const MAX_NAME_LEN = 60;
 export const MAX_TEXT_LEN = 120;
 
-export const LAYER_KINDS = ["visualiser", "solid", "gradient", "image", "video", "text", "effect", "group"] as const;
+export const LAYER_KINDS = ["visualiser", "solid", "gradient", "image", "video", "slideshow", "text", "effect", "group"] as const;
 export type LayerKind = (typeof LAYER_KINDS)[number];
 export const BLEND_MODES = ["normal", "add", "multiply", "screen", "overlay"] as const;
 export type BlendMode = (typeof BLEND_MODES)[number];
@@ -89,7 +91,14 @@ export interface VideoLayer extends LayerBase {
 export interface TextLayer extends LayerBase { kind: "text"; text: string; color: string; size: number; weight: "normal" | "bold"; align: "left" | "center" | "right"; shadow: boolean }
 export interface EffectLayer extends LayerBase { kind: "effect"; effect: EffectId; color: string; intensity: number }
 export interface GroupLayer extends LayerBase { kind: "group"; children: Layer[] }
-export type Layer = VisualiserLayer | SolidLayer | GradientLayer | ImageLayer | VideoLayer | TextLayer | EffectLayer | GroupLayer;
+/** A timed playlist of images/videos shown in one layer: sequence or seeded shuffle, optional crossfade between images and a gentle zoom. Items play one decoder at a time. */
+export interface SlideItem { assetId: string; kind: "image" | "video"; durationMs: number | null }
+export interface SlideshowLayer extends LayerBase {
+  kind: "slideshow"; items: SlideItem[]; defaultMs: number; order: "sequence" | "shuffle"; seed: number; repeat: boolean; fit: Fit; crossMs: number; zoom: number; playing: boolean;
+  /** Increment to restart from the first item. `skip` is a running count of next(+1)/previous(-1) presses; each client applies the difference. */
+  restart: number; skip: number;
+}
+export type Layer = VisualiserLayer | SolidLayer | GradientLayer | ImageLayer | VideoLayer | SlideshowLayer | TextLayer | EffectLayer | GroupLayer;
 
 export interface Composition {
   version: typeof COMPOSITION_VERSION;
@@ -128,8 +137,8 @@ export function newId(prefix = "l"): string {
 
 export const defaultTransform = (): Transform => ({ x: 0.5, y: 0.5, scale: 1, rotation: 0, anchor: "center" });
 
-export const KIND_LABELS: Record<LayerKind, string> = { visualiser: "Visualiser", solid: "Solid colour", gradient: "Gradient", image: "Image / logo", video: "Video", text: "Text", effect: "Effect", group: "Group" };
-export const KIND_ICONS: Record<LayerKind, string> = { visualiser: "◉", solid: "■", gradient: "◪", image: "▣", video: "▶", text: "T", effect: "✦", group: "▤" };
+export const KIND_LABELS: Record<LayerKind, string> = { visualiser: "Visualiser", solid: "Solid colour", gradient: "Gradient", image: "Image / logo", video: "Video", slideshow: "Slideshow / playlist", text: "Text", effect: "Effect", group: "Group" };
+export const KIND_ICONS: Record<LayerKind, string> = { visualiser: "◉", solid: "■", gradient: "◪", image: "▣", video: "▶", slideshow: "▦", text: "T", effect: "✦", group: "▤" };
 
 export function makeLayer(kind: LayerKind, over: Partial<LayerBase> & Record<string, unknown> = {}): Layer {
   const base: LayerBase = { id: newId(), name: KIND_LABELS[kind], kind, visible: true, locked: false, opacity: 1, blend: "normal", transform: defaultTransform(), reactive: [], filter: { ...NO_FILTER } };
@@ -140,6 +149,7 @@ export function makeLayer(kind: LayerKind, over: Partial<LayerBase> & Record<str
     case "gradient": l = { ...base, kind, from: "#1b1464", to: "#c0127a", angle: 90 }; break;
     case "image": l = { ...base, kind, assetId: null, fit: "fit", crop: { l: 0, t: 0, r: 0, b: 0 } }; break;
     case "video": l = { ...base, kind, assetId: null, fit: "fill", loop: true, speed: 1, inPoint: 0, outPoint: null, playing: true, restart: 0, crop: { l: 0, t: 0, r: 0, b: 0 } }; break;
+    case "slideshow": l = { ...base, kind, items: [], defaultMs: 5000, order: "sequence", seed: 1, repeat: true, fit: "fit", crossMs: 800, zoom: 0.08, playing: true, restart: 0, skip: 0 }; break;
     case "text": l = { ...base, kind, text: "Your text", color: "#ffffff", size: 0.09, weight: "bold", align: "center", shadow: true }; break;
     case "effect": l = { ...base, kind, effect: "vignette", color: "#000000", intensity: 0.6 }; break;
     case "group": l = { ...base, kind, children: [] }; break;
@@ -169,6 +179,11 @@ export const TARGET_RANGE: Record<ReactTarget, { lo: number; hi: number; min: nu
   hue: { lo: -180, hi: 180, min: -60, max: 60, unit: "°" },
 };
 
+export function sanitiseItems(x: unknown): SlideItem[] {
+  if (!Array.isArray(x)) return [];
+  return x.slice(0, MAX_SLIDES).flatMap((i): SlideItem[] => isObj(i) && typeof i.assetId === "string" && ID_RE.test(i.assetId) ? [{ assetId: i.assetId, kind: i.kind === "video" ? "video" : "image", durationMs: i.durationMs === null || i.durationMs === undefined ? null : num(i.durationMs, MIN_SLIDE_MS, MIN_SLIDE_MS, MAX_SLIDE_MS) }] : []);
+}
+
 function readLayer(x: unknown, depth: number, budget: { n: number }): Layer | null {
   if (!isObj(x) || budget.n <= 0) return null;
   const kind = pick(x.kind, LAYER_KINDS, "" as LayerKind);
@@ -194,6 +209,7 @@ function readLayer(x: unknown, depth: number, budget: { n: number }): Layer | nu
       const inP = num(x.inPoint, 0, 0, 86400), out = x.outPoint === null || x.outPoint === undefined ? null : num(x.outPoint, 0, 0, 86400);
       return { ...base, kind, assetId: asset(x.assetId), fit: pick(x.fit, FITS, "fill"), loop: x.loop !== false, speed: num(x.speed, 1, 0.25, 2), inPoint: inP, outPoint: out !== null && out > inP ? out : null, playing: x.playing !== false, restart: Math.floor(num(x.restart, 0, 0, 1e9)), crop: crop(x.crop) };
     }
+    case "slideshow": return { ...base, kind, items: sanitiseItems(x.items), defaultMs: num(x.defaultMs, 5000, MIN_SLIDE_MS, MAX_SLIDE_MS), order: x.order === "shuffle" ? "shuffle" : "sequence", seed: Math.floor(num(x.seed, 1, 0, 1e9)), repeat: x.repeat !== false, fit: pick(x.fit, FITS, "fit"), crossMs: num(x.crossMs, 800, 0, 3000), zoom: num(x.zoom, 0, 0, 0.3), playing: x.playing !== false, restart: Math.floor(num(x.restart, 0, 0, 1e9)), skip: Math.floor(num(x.skip, 0, -1e9, 1e9)) };
     case "text": return { ...base, kind, text: str(x.text, "", MAX_TEXT_LEN), color: colour(x.color, "#ffffff"), size: num(x.size, 0.09, 0.02, 0.5), weight: x.weight === "normal" ? "normal" : "bold", align: pick(x.align, ["left", "center", "right"] as const, "center"), shadow: x.shadow !== false };
     case "effect": return { ...base, kind, effect: pick(x.effect, EFFECTS, "vignette"), color: colour(x.color, "#000000"), intensity: num(x.intensity, 0.6, 0, 1) };
     case "group": {
@@ -243,7 +259,7 @@ export function walk(layers: Layer[], f: (l: Layer, parent: GroupLayer | null) =
 }
 export function countLayers(c: Composition): number { let n = 0; walk(c.layers, () => n++); return n; }
 export function findLayer(c: Composition, id: string): Layer | null { let r: Layer | null = null; walk(c.layers, (l) => { if (l.id === id) r = l; }); return r; }
-export function assetIds(c: Composition): string[] { const s = new Set<string>(); walk(c.layers, (l) => { if ((l.kind === "image" || l.kind === "video") && l.assetId) s.add(l.assetId); }); return [...s]; }
+export function assetIds(c: Composition): string[] { const s = new Set<string>(); walk(c.layers, (l) => { if ((l.kind === "image" || l.kind === "video") && l.assetId) s.add(l.assetId); else if (l.kind === "slideshow") for (const i of l.items) s.add(i.assetId); }); return [...s]; }
 export function countVisualisers(c: Composition): number { let n = 0; walk(c.layers, (l) => { if (l.kind === "visualiser") n++; }); return n; }
 export function hasVisualiser(c: Composition): boolean { let r = false; walk(c.layers, (l) => { if (l.kind === "visualiser") r = true; }); return r; }
 export function videoLayerCount(c: Composition): number { let n = 0; walk(c.layers, (l) => { if (l.kind === "video" && l.visible) n++; }); return n; }

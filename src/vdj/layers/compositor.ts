@@ -6,8 +6,9 @@
  * Blackout: when `input.blackout` is set nothing from any layer, cached frame or transition is drawn; the surface is filled black.
  */
 import { filterCss } from "./filters";
-import { ASPECTS, ANCHORS, type Anchor, type Composition, type EffectLayer, type GroupLayer, type ImageLayer, type Layer, type TextLayer, type VideoLayer } from "./types";
+import { ASPECTS, ANCHORS, type Anchor, type Composition, type EffectLayer, type GroupLayer, type ImageLayer, type Layer, type SlideItem, type SlideshowLayer, type TextLayer, type VideoLayer } from "./types";
 import { ReactiveEvaluator, type AudioFeatures } from "./reactive";
+import { advanceSlides, slideView, type SlideClock } from "./slideshow";
 
 export interface DrawableSource { el: CanvasImageSource; w: number; h: number }
 export interface FrameInput {
@@ -50,8 +51,9 @@ export class Compositor {
   private scratch: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
   constructor(private makeSurface?: SurfaceFactory) {}
 
+  private slides = new Map<string, SlideClock>();
   private gradeSurf: { canvas: CanvasImageSource & { width: number; height: number }; ctx: CanvasRenderingContext2D } | null = null;
-  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; }
+  reset(): void { this.rx.reset(); this.scratch = null; this.gradeSurf = null; this.slides.clear(); }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, comp: Composition, input: FrameInput): DrawStats {
     const stats: DrawStats = { layersDrawn: 0, mediaMissing: 0 };
@@ -71,6 +73,7 @@ export class Compositor {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = look; ctx.drawImage(s.canvas, 0, 0); ctx.filter = "none";
     } else for (const l of comp.layers) this.drawLayer(ctx, l, w, h, input, stats, live);
     this.rx.prune(live);
+    for (const id of [...this.slides.keys()]) if (!live.has(id)) this.slides.delete(id);
     ctx.restore();
     return stats;
   }
@@ -105,11 +108,32 @@ export class Compositor {
         g.addColorStop(0, l.from); g.addColorStop(1, l.to); ctx.fillStyle = g; ctx.fillRect(0, 0, bw, bh); stats.layersDrawn++; break;
       }
       case "image": case "video": this.drawMedia(ctx, l, bw, bh, input, stats); break;
+      case "slideshow": this.drawSlideshow(ctx, l, bw, bh, input, stats); break;
       case "text": this.drawText(ctx, l, bw, bh, h); stats.layersDrawn++; break;
       case "effect": this.drawEffect(ctx, l, bw, bh, Math.max(0, Math.min(1, base.intensity)), input); stats.layersDrawn++; break;
       case "group": this.drawGroup(ctx, l, w, h, input, stats, live); break;
     }
     ctx.restore();
+  }
+
+  /** Draws the current slide (+ a crossfade into the next image). The virtual layers reuse the image/video paths, so media limits, brightness cap and missing-file handling are identical. */
+  private drawSlideshow(ctx: CanvasRenderingContext2D, l: SlideshowLayer, bw: number, bh: number, input: FrameInput, stats: DrawStats): void {
+    const st = advanceSlides(this.slides.get(l.id), l, input.dt * 1000); this.slides.set(l.id, st);
+    const v = slideView(st, l); if (!v) return;
+    const virt = (it: SlideItem, id: string): ImageLayer | VideoLayer => ({ ...l, id, kind: it.kind, assetId: it.assetId, fit: l.fit, crop: { l: 0, t: 0, r: 0, b: 0 },
+      ...(it.kind === "video" ? { loop: true, speed: 1, inPoint: 0, outPoint: null, playing: l.playing, restart: l.restart * 1000 + st.skip * 7 + v.position } : {}) } as unknown as ImageLayer | VideoLayer);
+    const one = (it: SlideItem, id: string, alpha: number, k: number) => {
+      const src = input.media(virt(it, id)); if (!src || src.w <= 0 || src.h <= 0) { stats.mediaMissing++; return; }
+      const f = fitRect(l.fit, src.w, src.h, bw, bh); const z = 1 + l.zoom * k;
+      ctx.save(); ctx.globalAlpha *= alpha; ctx.beginPath(); ctx.rect(0, 0, bw, bh); ctx.clip();
+      if (z !== 1) { ctx.translate(bw / 2, bh / 2); ctx.scale(z, z); ctx.translate(-bw / 2, -bh / 2); }
+      ctx.drawImage(src.el, f.sx, f.sy, f.sW, f.sH, f.dx, f.dy, f.dw, f.dh); ctx.restore();
+    };
+    one(v.item, l.id, 1, v.progress);
+    if (v.next && v.mix > 0) one(v.next, `${l.id}~n`, v.mix, 0);
+    // Preload one item ahead (an image decode only): bounded, and never a second video decoder.
+    else if (v.next && v.next.kind === "image") input.media(virt(v.next, `${l.id}~n`));
+    stats.layersDrawn++;
   }
 
   private drawMedia(ctx: CanvasRenderingContext2D, l: ImageLayer | VideoLayer, bw: number, bh: number, input: FrameInput, stats: DrawStats): void {

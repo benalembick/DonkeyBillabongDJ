@@ -1,5 +1,6 @@
 /** VML: Layer Composer panel (layer stack, inspector, Media Library, scenes). The composition preview is the stage overlay in VdjStudioWorkspace. */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PlaylistPanel } from "./PlaylistPanel";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import { mediaUrl, thumbUrl } from "../../vdj/layers/mediaRuntime";
 import { FILTERS, FILTER_LABELS } from "../../vdj/layers/filters";
@@ -26,7 +27,7 @@ function Num({ label, value, min, max, step, onChange, unit }: { label: string; 
 export function LayerComposer({ studio }: { studio: LayerStudio }) {
   const st = useLS(studio);
   const lib = useLib(studio);
-  const [sub, setSub] = useState<"layers" | "media" | "scenes">("layers");
+  const [sub, setSub] = useState<"layers" | "media" | "playlists" | "scenes">("layers");
   useEffect(() => { void studio.init(); }, [studio]);
   const sel = studio.selectedLayer();
   return (
@@ -46,10 +47,11 @@ export function LayerComposer({ studio }: { studio: LayerStudio }) {
       {st.audienceBlocked && <p className="vml-msg warn">{st.audienceBlocked}</p>}
       {st.missing.length > 0 && <p className="vml-msg warn" data-testid="vml-missing">{st.missing.length} media item(s) used here are missing — they are skipped. Open Media to relink.</p>}
       <nav className="vml-sub" role="tablist">
-        {(["layers", "media", "scenes"] as const).map((t) => <button key={t} role="tab" aria-selected={sub === t} className={sub === t ? "on" : ""} onClick={() => setSub(t)} data-testid={`vml-tab-${t}`}>{t === "layers" ? "Layers" : t === "media" ? `Media (${lib.assets.length})` : `Scenes (${st.scenes.length})`}</button>)}
+        {(["layers", "media", "playlists", "scenes"] as const).map((t) => <button key={t} role="tab" aria-selected={sub === t} className={sub === t ? "on" : ""} onClick={() => setSub(t)} data-testid={`vml-tab-${t}`}>{t === "layers" ? "Layers" : t === "media" ? `Media (${lib.assets.length})` : t === "playlists" ? `Playlists (${st.playlists.length})` : `Scenes (${st.scenes.length})`}</button>)}
       </nav>
       {sub === "layers" && <LayersPanel studio={studio} sel={sel} />}
       {sub === "media" && <MediaPanel studio={studio} />}
+      {sub === "playlists" && <PlaylistPanel studio={studio} />}
       {sub === "scenes" && <ScenesPanel studio={studio} />}
     </div>
   );
@@ -148,6 +150,22 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
         <label className="vml-sel"><span>Fit</span><select value={l.fit} onChange={(e) => u({ fit: e.target.value })}>{FITS.map((f) => <option key={f}>{f}</option>)}</select></label>
         {(["l", "t", "r", "b"] as const).map((k) => <Num key={k} label={`Crop ${k.toUpperCase()}`} value={l.crop[k]} min={0} max={0.9} step={0.01} onChange={(v) => u({ crop: { ...l.crop, [k]: v } })} />)}
       </>)}
+      {l.kind === "slideshow" && (
+        <div className="vml-video" data-testid="vml-slideshow">
+          <p className="vml-hint">{l.items.length} item(s). Edit the list in the Playlists tab and use “Show as layer” to refresh.</p>
+          <div className="row">
+            <button onClick={() => studio.slideCommand(l.id, "prev")} aria-label="Previous slide">⏮</button>
+            <button onClick={() => studio.slideCommand(l.id, l.playing ? "pause" : "play")}>{l.playing ? "Pause" : "Play"}</button>
+            <button onClick={() => studio.slideCommand(l.id, "next")} aria-label="Next slide" data-testid="vml-slide-next">⏭</button>
+            <button onClick={() => studio.slideCommand(l.id, "restart")}>Restart</button>
+            <label className="vml-chk"><input type="checkbox" checked={l.repeat} onChange={(e) => u({ repeat: e.target.checked })} /> Repeat</label>
+          </div>
+          <Num label="Default time" value={l.defaultMs / 1000} min={1} max={120} step={1} onChange={(v) => u({ defaultMs: v * 1000 })} unit="s" />
+          <Num label="Crossfade" value={l.crossMs} min={0} max={3000} step={100} onChange={(v) => u({ crossMs: v })} unit="ms" />
+          <Num label="Gentle zoom" value={l.zoom} min={0} max={0.3} step={0.01} onChange={(v) => u({ zoom: v })} />
+          <label className="vml-sel"><span>Fit</span><select value={l.fit} onChange={(e) => u({ fit: e.target.value })}>{FITS.map((f) => <option key={f}>{f}</option>)}</select></label>
+        </div>
+      )}
       {l.kind === "video" && (
         <div className="vml-video" data-testid="vml-video">
           <div className="row">

@@ -150,7 +150,7 @@ function SlotEditor({ studio, bank, index, slot, onClose }: { studio: LayerStudi
   const [mode, setMode] = useState<TriggerMode>(slot?.mode ?? MODES_BY_KIND[kind][0]);
   const [color, setColor] = useState(slot?.color ?? SLOT_COLOURS[0]);
   const assets = studio.media.getState().assets.filter((a) => (kind === "video" ? a.kind === "video" : a.kind === "image"));
-  const options: { id: string; name: string }[] = kind === "scene" ? st.scenes.map((s) => ({ id: s.id, name: s.name })) : kind === "effect" ? FILTERS.filter((f) => f !== "none").map((f) => ({ id: f, name: FILTER_LABELS[f] })) : kind === "playlist" ? [] : assets.map((a) => ({ id: a.id, name: a.name }));
+  const options: { id: string; name: string }[] = kind === "scene" ? st.scenes.map((s) => ({ id: s.id, name: s.name })) : kind === "effect" ? FILTERS.filter((f) => f !== "none").map((f) => ({ id: f, name: FILTER_LABELS[f] })) : kind === "playlist" ? st.playlists.map((p) => ({ id: p.id, name: p.name })) : assets.map((a) => ({ id: a.id, name: a.name }));
   const modes = MODES_BY_KIND[kind];
   const save = () => { if (!ref) return; const s = { ...makeSlot(kind, ref, name || options.find((o) => o.id === ref)?.name || "Clip", color, modes.includes(mode) ? mode : modes[0]), id: slot?.id ?? makeSlot(kind, ref, "x").id }; studio.editLauncher((d) => setSlotAt(d, bank, index, s)); onClose(); };
   return (
