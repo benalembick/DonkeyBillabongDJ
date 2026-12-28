@@ -30,3 +30,26 @@ describe("event visuals", () => {
     expect(sanitiseMap({ "bad id": { s: { kind: "scene", ref: "x" } }, p: { s: { kind: "evil", ref: "x" }, t: { kind: "scene", ref: "../x" }, u: { kind: "playlist", ref: "ok" } } })).toEqual({ p: { u: { kind: "playlist", ref: "ok" } } });
   });
 });
+
+describe("event visuals follow the stage clock (WP9)", () => {
+  const evPlan: PlanView = { ...plan, eventId: "evt1" };
+  function frig(blackout = false) {
+    const calls: string[] = []; let bo = blackout;
+    const ev = new EventVisuals({ prepareScene: (i) => calls.push(`ps:${i}`), preparePlaylist: () => {}, takePrepared: () => calls.push("take"), sceneExists: () => true, playlistExists: () => true, blackoutActive: () => bo }, () => [evPlan], mem());
+    ev.assign("plan1", "s1", { kind: "scene", ref: "a" }); ev.assign("plan1", "s2", { kind: "scene", ref: "b" }); return { ev, calls, setBo: (v: boolean) => { bo = v; } };
+  }
+  it("does nothing while following is off (the default)", () => { const { ev, calls } = frig(); expect(ev.onStageClock("evt1", "s1")).toBe(false); expect(calls).toEqual([]); });
+  it("prepare mode prepares the new stage's visual once per stage change and never takes", () => {
+    const { ev, calls } = frig(); ev.setFollow("prepare");
+    ev.onStageClock("evt1", "s1"); ev.onStageClock("evt1", "s1"); ev.onStageClock("evt1", "s2");
+    expect(calls).toEqual(["ps:a", "ps:b"]);
+  });
+  it("take mode takes on a stage change, but never under blackout", () => {
+    const { ev, calls, setBo } = frig(); ev.setFollow("take"); ev.onStageClock("evt1", "s1"); expect(calls).toEqual(["ps:a", "take"]);
+    setBo(true); ev.onStageClock("evt1", "s2"); expect(calls).toEqual(["ps:a", "take", "ps:b"]); expect(ev.getState().message).toMatch(/blackout/i);
+  });
+  it("manual override always wins and the stage is not retried", () => {
+    const { ev, calls } = frig(); ev.setFollow("take"); ev.setOverride(true); ev.onStageClock("evt1", "s1"); expect(calls).toEqual([]);
+  });
+  it("ignores unknown events and stages", () => { const { ev, calls } = frig(); ev.setFollow("take"); expect(ev.onStageClock("other", "s1")).toBe(false); expect(ev.onStageClock("evt1", "nope")).toBe(false); expect(calls).toEqual([]); });
+});

@@ -540,7 +540,7 @@ export function createApp(): App {
   const layerStudio = new LayerStudio(vdjStudio);
   // WP8: beat-unit animations follow the master deck's existing beat grid (read-only; never a second detector, never touches audio).
   layerStudio.beatSource = () => { let tm = scheduler.masterTiming(); if (!tm) { for (let d = 0; d < 4 && !tm; d++) { const t = scheduler.deckTiming(d); if (t?.playing && t.reliable) tm = t; } } /* no master chosen: the first playing deck with a trustworthy grid */ return tm && tm.playing && tm.reliable && tm.bpm > 0 ? { bpm: tm.bpm, beatMs: (tm.phase * 60000) / tm.bpm } : null; };
-  const eventVisuals = new EventVisuals({ prepareScene: (id) => layerStudio.prepare(id), preparePlaylist: (id) => layerStudio.preparePlaylist(id), takePrepared: () => layerStudio.take(), sceneExists: (id) => layerStudio.hasScene(id), playlistExists: (id) => layerStudio.hasPlaylist(id) }, () => eventPlans.all().map((p) => ({ id: p.id, eventName: p.eventName, version: p.version, status: p.status, stages: p.stages.map((s) => ({ stageId: s.stageId, name: s.name, order: s.order })) })));
+  const eventVisuals = new EventVisuals({ prepareScene: (id) => layerStudio.prepare(id), preparePlaylist: (id) => layerStudio.preparePlaylist(id), takePrepared: () => layerStudio.take(), sceneExists: (id) => layerStudio.hasScene(id), playlistExists: (id) => layerStudio.hasPlaylist(id), blackoutActive: () => vdjStudio.getState().blackout }, () => eventPlans.all().map((p) => ({ id: p.id, eventId: p.eventId, eventName: p.eventName, version: p.version, status: p.status, stages: p.stages.map((s) => ({ stageId: s.stageId, name: s.name, order: s.order })) })));
   const intelligentLighting = new IntelligentLighting({
     lx: lightingPerformance,
     host: lighting,
@@ -1268,6 +1268,9 @@ export function createApp(): App {
     decks: () => { const s = engine.getState(), master = faderToGain(s.mixer.masterLevel); return s.decks.map((d, i) => ({ deck: i, ref: d.track?.ref ?? null, playing: !!d.playing && !!d.track, outputGain: engine.channelRouting(i).outputGain * master, bpm: d.track ? (engine.getBpm(i) || null) : null, key: d.track?.camelot ?? d.track?.key ?? null, positionSec: engine.getPosition(i) })); },
     autoDjRunning: () => autoDJ.getState().status !== "OFF",
   }, kvOf("dbdj.live.session.v1"), kvOf("dbdj.live.prefs.v1"));
+  // WP9: the live session's stage is the authoritative stage clock; EventVisuals follows it only when the operator has switched following on.
+  let lastVisualStage: string | null = null;
+  live.on("change", () => { const s = live.session; if (s && s.endedAt == null) { eventVisuals.onStageClock(s.eventId, s.stageId); if (s.stageId !== lastVisualStage) { if (lastVisualStage !== null) layerStudio.triggerAnims("stage"); lastVisualStage = s.stageId; } } });
   // The session refers to an event by id, so it can only be validated once the event documents have loaded.
   void eventsLoaded.then(() => live.load()).catch(() => live.load());
   // Library write-behind is lowest priority while anything is playing: smaller batches with pauses between them.

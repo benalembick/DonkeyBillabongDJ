@@ -188,6 +188,7 @@ function EventStages({ studio, ev }: { studio: LayerStudio; ev: EventVisuals }) 
       <div className="row">
         <select value={st.planId ?? ""} onChange={(e) => ev.selectPlan(e.target.value || null)} aria-label="Event plan" data-testid="ev-plan"><option value="">— choose an event plan —</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.eventName} v{p.version} ({p.status})</option>)}</select>
         {plan && <><button onClick={() => ev.step(-1)} data-testid="ev-prev">◀ Stage</button><button onClick={() => ev.step(1)} data-testid="ev-next">Stage ▶</button>
+          <label className="vml-chk">Follow stage clock <select value={st.follow} onChange={(e) => ev.setFollow(e.target.value as "off" | "prepare" | "take")} data-testid="ev-follow" aria-label="Follow the event stage clock"><option value="off">Off (buttons only)</option><option value="prepare">Prepare next visual</option><option value="take">Take on stage change</option></select></label>
           <label className="vml-chk"><input type="checkbox" checked={st.override} onChange={(e) => ev.setOverride(e.target.checked)} data-testid="ev-override" /> Manual override</label>
           {st.override && <button onClick={() => ev.returnToAutomation()} data-testid="ev-return">Return to automation</button>}</>}
       </div>
