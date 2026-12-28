@@ -6,6 +6,7 @@
  */
 import { OFF, SEMANTIC, dim, lit, type ActionContext, type PadActionRegistry } from "./registry";
 import type { LedState } from "./types";
+import { TRANSITIONS, TRANSITION_LABELS, type TransitionKind } from "../../vdj/layers/transitions";
 
 /** What the Launchpad needs from the visual system (kept structural so tests can fake it). */
 export interface VisualControl {
@@ -17,8 +18,8 @@ export interface VisualControl {
   hasNext(): boolean;
   take(): void;
   clearNext(): void;
-  transition(): { kind: "cut" | "fade"; ms: number };
-  setTransition(p: { kind?: "cut" | "fade"; ms?: number }): void;
+  transition(): { kind: TransitionKind; ms: number };
+  setTransition(p: { kind?: TransitionKind; ms?: number }): void;
   look(): string;
   setLook(id: string): void;
   master(): number;
@@ -38,6 +39,7 @@ export const MASTER_STEPS = [0, 15, 30, 45, 60, 75, 90, 100] as const;
 const BLUE = "#3b82f6";
 const V = (ctx: ActionContext) => ctx.host.visuals ?? null;
 const num = (ctx: ActionContext, k: string, d: number) => { const n = Number(ctx.params[k]); return Number.isFinite(n) ? n : d; };
+const kindOf = (ctx: ActionContext): TransitionKind => ((TRANSITIONS as readonly unknown[]).includes(ctx.params.kind) ? (ctx.params.kind as TransitionKind) : "fade");
 const SLOT_CHOICES = Array.from({ length: 32 }, (_, i) => i + 1);
 const BANK_CHOICES = [1, 2, 3, 4];
 const LAYER_CHOICES = Array.from({ length: 8 }, (_, i) => i + 1);
@@ -73,12 +75,12 @@ export function registerVisualActions(registry: PadActionRegistry): void {
     press: (ctx) => V(ctx)?.clearNext(),
   });
   registry.register({
-    id: "visual.transition", label: "VDJ transition", group: "VDJ Visuals", description: "Sets the TAKE transition: Fade (via black) or Cut.",
-    params: [{ key: "kind", label: "Transition", kind: "choice", choices: ["fade", "cut"], labels: { fade: "Fade", cut: "Cut" }, default: "fade" }], behaviour: "press",
-    padLabel: (ctx) => (ctx.params.kind === "cut" ? "CUT" : "FADE"),
+    id: "visual.transition", label: "VDJ transition", group: "VDJ Visuals", description: "Sets the TAKE transition: Cut, Fade (via black), Dissolve, Wipe, Slide or Zoom. Anything the safety guard dislikes falls back to fade-through-black.",
+    params: [{ key: "kind", label: "Transition", kind: "choice", choices: TRANSITIONS, labels: TRANSITION_LABELS, default: "fade" }], behaviour: "press",
+    padLabel: (ctx) => String(ctx.params.kind ?? "fade").slice(0, 6).toUpperCase(),
     availability: (ctx) => (V(ctx) ? null : none),
-    feedback: (ctx) => (V(ctx)?.transition().kind === (ctx.params.kind === "cut" ? "cut" : "fade") ? lit(BLUE) : dim(BLUE, 0.25)),
-    press: (ctx) => V(ctx)?.setTransition({ kind: ctx.params.kind === "cut" ? "cut" : "fade" }),
+    feedback: (ctx) => (V(ctx)?.transition().kind === kindOf(ctx) ? lit(BLUE) : dim(BLUE, 0.25)),
+    press: (ctx) => V(ctx)?.setTransition({ kind: kindOf(ctx) }),
   });
   registry.register({
     id: "visual.transition.time", label: "VDJ transition time", group: "VDJ Visuals", description: "Sets the fade duration.",

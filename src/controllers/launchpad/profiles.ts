@@ -1721,10 +1721,10 @@ export function vdjPerformanceProfile(): LaunchpadProfile {
     pads[58] = { action: "visual.transition", params: { kind: "fade" } }; pads[59] = { action: "visual.transition", params: { kind: "cut" } };
     [400, 800, 1500].forEach((ms, i) => { pads[60 + i] = { action: "visual.transition.time", params: { ms } }; });
     pads[63] = { action: "visual.blackout" };
-    const side: (PadAssignment | null)[] = [{ action: "visual.take" }, { action: "visual.clear" }, { action: "visual.transition", params: { kind: "fade" } }, { action: "visual.transition", params: { kind: "cut" } }, null, null, null, { action: "visual.blackout" }];
+    const side: (PadAssignment | null)[] = [{ action: "visual.take" }, { action: "visual.clear" }, { action: "visual.transition", params: { kind: "fade" } }, { action: "visual.transition", params: { kind: "cut" } }, { action: "visual.transition", params: { kind: "dissolve" } }, { action: "visual.transition", params: { kind: "wipe" } }, { action: "visual.transition", params: { kind: "slide" } }, { action: "visual.blackout" }];
     return { name: `Visuals ${bank}`, pads, side, rows: ["Launcher slots 1–8", "Launcher slots 9–16", "Launcher slots 17–24", "Launcher slots 25–32", "Layer show / hide 1–8", "Looks", "Master intensity", "TAKE · clear · transition · blackout"] };
   });
-  return lpHybrid(PROFILE_IDS.vdjPerformance, "VDJ Performance", "#3b82f6", "Drive the VDJ clip / scene launcher: rows 1–4 are the launcher slots (one profile bank per launcher bank), row 5 layer show/hide, row 6 looks, row 7 master intensity, row 8 TAKE / clear / fade / cut / fade times / blackout. Pads call the same services as the Perform tab, so the safety guard, blackout and audience-output authorisation always apply. Visual only: audio, lasers and lighting are untouched.", banks);
+  return lpHybrid(PROFILE_IDS.vdjPerformance, "VDJ Performance", "#3b82f6", "Drive the VDJ clip / scene launcher: rows 1–4 are the launcher slots (one profile bank per launcher bank), row 5 layer show/hide, row 6 looks, row 7 master intensity, row 8 TAKE / clear / fade / cut / fade times / blackout; side buttons add dissolve, wipe and slide. Pads call the same services as the Perform tab, so the safety guard, blackout and audience-output authorisation always apply. Visual only: audio, lasers and lighting are untouched.", banks);
 }
 
 const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });

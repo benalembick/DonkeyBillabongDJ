@@ -23,7 +23,8 @@ import {
 import type { GuardStatus } from "./guard";
 
 export const WORKING_KEY = "dbdj.vml.working.v1";
-export type TransitionKind = "cut" | "fade";
+export type { TransitionKind } from "./transitions";
+import { encodeTransition, type TransitionKind } from "./transitions";
 export interface NextScene { name: string; comp: Composition; sceneId: string | null }
 export interface LayerState {
   rev: number;
@@ -117,11 +118,11 @@ export class LayerStudio {
 
   // ── editing (program) ──────────────────────────────────────────────────────────────────────────────────────────────
   /** Apply a new program document. `record` pushes undo; the audience gets it on the next publish. */
-  private commit(next: Composition, record = true, tMs = 0): void {
+  private commit(next: Composition, record = true, tMs = 0, kind: TransitionKind = "fade"): void {
     if (next === this.comp) return;
     if (record) { this.undo.push(JSON.stringify(this.comp)); if (this.undo.length > MAX_UNDO) this.undo.shift(); this.redo = []; }
     this.comp = next; this.docRev++; if (!this.launching) this.progScene = this.nextProgScene; this.nextProgScene = null;
-    this.preview?.set(next, tMs); this.saveWorking(); this.publish(tMs); this.message = null; this.emit();
+    this.preview?.set(next, tMs, kind); this.saveWorking(); this.publish(tMs > 0 ? encodeTransition(kind, tMs) : 0); this.message = null; this.emit();
   }
   undoEdit(): void { const j = this.undo.pop(); if (!j) return; this.redo.push(JSON.stringify(this.comp)); const v = validateComposition(JSON.parse(j)); if (v.ok) { this.commit(v.comp, false); } }
   redoEdit(): void { const j = this.redo.pop(); if (!j) return; this.undo.push(JSON.stringify(this.comp)); const v = validateComposition(JSON.parse(j)); if (v.ok) this.commit(v.comp, false); }
@@ -162,7 +163,7 @@ export class LayerStudio {
   setCompName(n: string): void { this.commit({ ...this.comp, name: n.trim().slice(0, 60) || "Composition" }, false); }
   setTransition(p: Partial<{ kind: TransitionKind; ms: number }>): void { this.tr = { kind: p.kind ?? this.tr.kind, ms: Math.max(200, Math.min(3000, p.ms ?? this.tr.ms)) }; this.emit(); }
   /** Replace the program with a fresh composition (templates, "new"). Uses the configured transition when the audience is live. */
-  loadComposition(c: Composition, viaTransition = true): void { this.selected = c.layers[c.layers.length - 1]?.id ?? null; this.commit(c, true, viaTransition && this.tr.kind === "fade" ? this.tr.ms : 0); }
+  loadComposition(c: Composition, viaTransition = true): void { this.selected = c.layers[c.layers.length - 1]?.id ?? null; this.commit(c, true, viaTransition && this.tr.kind !== "cut" ? this.tr.ms : 0, this.tr.kind); }
   newFromTemplate(id: string): void { const t = templateById(id); if (!t) return; const c = t.build(); this.loadComposition(c); this.say(`Template “${t.name}” loaded. Edit anything; save it as a scene to keep it.`); }
   resetToVisualiserOnly(): void { this.loadComposition(emptyComposition("Working composition")); }
 

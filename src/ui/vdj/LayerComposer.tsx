@@ -1,5 +1,6 @@
 /** VML: Layer Composer panel (layer stack, inspector, Media Library, scenes). The composition preview is the stage overlay in VdjStudioWorkspace. */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { TRANSITIONS, TRANSITION_LABELS } from "../../vdj/layers/transitions";
 import { PlaylistPanel } from "./PlaylistPanel";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import { mediaUrl, thumbUrl } from "../../vdj/layers/mediaRuntime";
@@ -290,7 +291,7 @@ function ScenesPanel({ studio }: { studio: LayerStudio }) {
           <>
             <canvas ref={nextRef} width={320} height={180} className="vml-next-cv" aria-label={`Preview of ${st.next.name}`} />
             <div className="row"><b>{st.next.name}</b>
-              <select value={st.transition.kind} onChange={(e) => studio.setTransition({ kind: e.target.value as never })} aria-label="Transition"><option value="fade">Fade (via black)</option><option value="cut">Cut</option></select>
+              <select value={st.transition.kind} onChange={(e) => studio.setTransition({ kind: e.target.value as never })} aria-label="Transition">{TRANSITIONS.map((k) => <option key={k} value={k}>{TRANSITION_LABELS[k]}</option>)}</select>
               <button className="take" onClick={() => studio.take()} data-testid="vml-take">TAKE</button>
               <button onClick={() => studio.clearNext()}>Clear</button></div>
           </>

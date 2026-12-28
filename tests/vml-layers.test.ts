@@ -140,7 +140,7 @@ describe("VML audience link", () => {
   const timers: Timers = { now: () => 0, setInterval: () => 1, clearInterval: () => {} };
   const rig = () => { const [t, r] = linked(); const got: { rev: number; json: string; ms: number }[] = []; const tx = new StateSender(t, "s1", timers); new StateReceiver(r, "s1", { onState() {}, onCommand: () => ({ ok: true }), onFailsafe() {}, onComposition: (rev, json, ms) => got.push({ rev, json, ms }) }, timers, 1500); return { tx, t, got }; };
   const wait = () => new Promise((r) => setTimeout(r, 5));
-  it("delivers compositions with a clamped transition", async () => { const x = rig(); x.tx.sendComposition(3, "{}", 99999); await wait(); expect(x.got).toEqual([{ rev: 3, json: "{}", ms: 5000 }]); });
+  it("delivers compositions with a clamped transition", async () => { const x = rig(); x.tx.sendComposition(3, "{}", 99999); await wait(); expect(x.got).toEqual([{ rev: 3, json: "{}", ms: 49999 }]); });
   it("drops oversized and wrong-session messages", async () => {
     const x = rig(); x.tx.sendComposition(1, "x".repeat(70 * 1024), 0);
     x.t.postMessage({ kind: "comp", session: "other", rev: 2, json: "{}", t: 0 }); await wait(); expect(x.got).toEqual([]);

@@ -13,10 +13,11 @@ import { GRID_COLS, GRID_ROWS, RegionalGuard, type RegionalStatus } from "./regi
 import { MediaRuntime, mediaUrl } from "./mediaRuntime";
 import { featuresOf } from "./reactive";
 import { isLegacyOnly, validateComposition, type Composition } from "./types";
+import { FALLBACK_FRAME_MS, FALLBACK_GAIN, decodeTransition, easedProgress, type TransitionKind } from "./transitions";
 
 const SAMPLE_W = GRID_COLS, SAMPLE_H = GRID_ROWS, SAMPLE_EVERY_MS = 50;
 
-export interface HostStats extends DrawStats { guard: GuardStatus; regional: RegionalStatus; media: ReturnType<MediaRuntime["stats"]>; frameMs: number; error: string | null; frames: number }
+export interface HostStats extends DrawStats { guard: GuardStatus; regional: RegionalStatus; media: ReturnType<MediaRuntime["stats"]>; frameMs: number; error: string | null; frames: number; transition: string | null; transitionFallbacks: number }
 
 export class CompositorHost {
   readonly canvas: HTMLCanvasElement;
@@ -50,13 +51,45 @@ export class CompositorHost {
     let x: unknown; try { x = JSON.parse(json); } catch { return false; }
     const v = validateComposition(x); if (!v.ok) return false;
     if (rev === this.rev) return true;
-    this.rev = rev; this.set(v.comp, transitionMs); return true;
+    this.rev = rev; const t = decodeTransition(transitionMs); this.set(v.comp, t.ms, t.kind); return true;
   }
   /** transitionMs > 0: "fade" — dip the current picture to black, swap at the bottom, fade the new one up (never a hard flash between two pictures). */
-  set(c: Composition | null, transitionMs = 0): void {
+  set(c: Composition | null, transitionMs = 0, kind: TransitionKind = "fade"): void {
+    if (transitionMs > 0 && kind !== "fade" && kind !== "cut" && this.comp && c && this.active && this.snapshot()) {
+      // Dissolve / wipe / slide / zoom: the outgoing picture is a single frozen copy of the output (already safety-dimmed); the new composition runs live under it.
+      this.comp = c; this.pending = null; this.fadeStart = null; this.tr = { kind, start: this.now(), ms: Math.max(200, Math.min(5000, transitionMs)) }; return;
+    }
+    this.tr = null;
     if (transitionMs > 0 && this.comp && c && this.active) { this.pending = c; this.fadeMs = Math.max(100, Math.min(5000, transitionMs)); this.fadeStart = this.now(); return; }
     this.comp = c; this.pending = null; this.fadeStart = null; this.guard.reset(); this.regional.reset(); if (!c) this.media.pauseAll();
   }
+  private tr: { kind: TransitionKind; start: number; ms: number } | null = null; private snap: HTMLCanvasElement | null = null; private fallbacks = 0;
+  /** Copy the current output into the single snapshot surface (bounded: one canvas, same size as the output). */
+  private snapshot(): boolean {
+    try {
+      if (!this.snap) this.snap = document.createElement("canvas");
+      if (this.snap.width !== this.canvas.width || this.snap.height !== this.canvas.height) { this.snap.width = this.canvas.width; this.snap.height = this.canvas.height; }
+      const c = this.snap.getContext("2d"); if (!c) return false; c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; c.filter = "none"; c.drawImage(this.canvas, 0, 0); return true;
+    } catch { return false; }
+  }
+  private dropTransition(): void { this.tr = null; if (this.snap) { this.snap.width = 1; this.snap.height = 1; } }
+  /** Lay the frozen outgoing frame over the new picture according to the transition kind. */
+  private drawTransition(t: number, w: number, h: number): void {
+    const tr = this.tr; if (!tr || !this.snap) return;
+    const e = t - tr.start; if (e >= tr.ms) { this.dropTransition(); return; }
+    const p = easedProgress(e, tr.ms), ctx = this.ctx;
+    ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.globalAlpha = 1;
+    switch (tr.kind) {
+      case "dissolve": ctx.globalAlpha = 1 - p; ctx.drawImage(this.snap, 0, 0, w, h); break;
+      case "wipe": { const x = Math.round(p * w); ctx.beginPath(); ctx.rect(x, 0, w - x, h); ctx.clip(); ctx.drawImage(this.snap, 0, 0, w, h); break; }
+      case "slide": ctx.drawImage(this.snap, Math.round(-p * w), 0, w, h); break;
+      case "zoom": { const k = 1 + p * 0.6; ctx.globalAlpha = 1 - p; ctx.translate(w / 2, h / 2); ctx.scale(k, k); ctx.translate(-w / 2, -h / 2); ctx.drawImage(this.snap, 0, 0, w, h); break; }
+      default: break;
+    }
+    ctx.restore();
+  }
+  /** Unsafe or expensive: replace the transition with fade-through-black (the new picture fades up from black). */
+  private fallBack(t: number): void { this.dropTransition(); this.fallbacks++; this.fadeMs = 700; this.fadeStart = t - this.fadeMs / 2; this.pending = null; }
   private pending: Composition | null = null; private fadeStart: number | null = null; private fadeMs = 0;
   /** 1 = full picture, 0 = black, for the current transition phase. */
   private fadeGain(t: number): number {
@@ -85,7 +118,7 @@ export class CompositorHost {
       if (!this.comp || a.blackout || a.safety.mode === "blackout") {
         // Blackout overrides everything: no layer, video frame or cached picture is drawn; videos are paused and the guard forgets its history.
         ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore();
-        this.media.pauseAll(); this.guard.reset(); this.regional.reset(); this.error = null; return;
+        this.media.pauseAll(); this.guard.reset(); this.regional.reset(); this.error = null; this.dropTransition(); this.pending = null; this.fadeStart = null; return;
       }
       this.media.begin();
       const vis = a.visualiser as HTMLCanvasElement | null;
@@ -95,6 +128,7 @@ export class CompositorHost {
         media: (l) => (l.kind === "image" ? this.media.image(l) : this.media.video(l)),
       });
       this.media.end();
+      if (this.tr) this.drawTransition(t0, w, h);
       // Final-composite safety evaluation (sampled), then the veil.
       if (t0 - this.lastSample >= SAMPLE_EVERY_MS) {
         this.lastSample = t0;
@@ -104,6 +138,7 @@ export class CompositorHost {
         this.guard.step(px ? meanLuminance(px) : 1, t0, lim);
         this.regional.step(px ?? new Uint8ClampedArray(0), t0, lim);
       }
+      if (this.tr && (Math.min(this.guard.status.gain, this.regional.status.gain) < FALLBACK_GAIN || this.ms > FALLBACK_FRAME_MS)) this.fallBack(t0);
       const g = Math.min(this.guard.status.gain, this.regional.status.gain) * this.fadeGain(t0) * Math.max(0, Math.min(1, this.comp.master));
       if (g < 1) { ctx.save(); ctx.globalAlpha = 1 - g; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); ctx.restore(); }
       this.error = null; this.frames++;
@@ -113,6 +148,6 @@ export class CompositorHost {
     } finally { this.ms = this.now() - t0; }
   }
 
-  stats(): HostStats { return { ...this.lastStats, guard: this.guard.status, regional: this.regional.status, media: this.media.stats(), frameMs: Math.round(this.ms * 100) / 100, error: this.error, frames: this.frames }; }
-  dispose(): void { this.media.dispose(); }
+  stats(): HostStats { return { ...this.lastStats, guard: this.guard.status, regional: this.regional.status, media: this.media.stats(), frameMs: Math.round(this.ms * 100) / 100, error: this.error, frames: this.frames, transition: this.tr?.kind ?? (this.fadeStart !== null ? "fade" : null), transitionFallbacks: this.fallbacks }; }
+  dispose(): void { this.media.dispose(); this.snap = null; }
 }

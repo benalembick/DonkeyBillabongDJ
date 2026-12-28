@@ -7,6 +7,7 @@ import {
   LAUNCHER_COLS, MAX_BANKS, MODES_BY_KIND, MODE_LABELS, SLOTS_PER_BANK, SLOT_COLOURS, SLOT_KINDS, SLOT_KIND_LABELS, addBank, duplicateSlot, makeSlot, moveSlot, renameBank, setSlotAt,
   type Slot, type SlotKind, type TriggerMode,
 } from "../../vdj/layers/launcher";
+import { TRANSITIONS, TRANSITION_LABELS } from "../../vdj/layers/transitions";
 import { findLayer, type Layer, type PinControl } from "../../vdj/layers/types";
 
 function useLS(s: LayerStudio) { return useSyncExternalStore(s.subscribe, s.getState); }
@@ -56,7 +57,7 @@ export function PerformancePanel({ studio, blackout, live, onBlackout, onRestore
           <h4>NEXT {st.next ? <b>{st.next.name}</b> : <small>nothing prepared</small>}</h4>
           {st.next ? <canvas ref={nextRef} width={320} height={180} aria-label={`Preview of ${st.next.name}`} /> : <div className="perf-empty">Prepare a scene or clip.<br />The audience sees nothing change until TAKE.</div>}
           <div className="row">
-            <select value={st.transition.kind} onChange={(e) => studio.setTransition({ kind: e.target.value as never })} aria-label="Transition"><option value="fade">Fade (via black)</option><option value="cut">Cut</option></select>
+            <select value={st.transition.kind} onChange={(e) => studio.setTransition({ kind: e.target.value as never })} aria-label="Transition">{TRANSITIONS.map((k) => <option key={k} value={k}>{TRANSITION_LABELS[k]}</option>)}</select>
             <label className="perf-ms">{st.transition.ms} ms<input type="range" min={200} max={3000} step={100} value={st.transition.ms} onChange={(e) => studio.setTransition({ ms: Number(e.target.value) })} aria-label="Transition duration" disabled={st.transition.kind === "cut"} /></label>
             <button className="take perf-take" onClick={() => studio.take()} disabled={!st.next} data-testid="perf-take">TAKE</button>
             <button onClick={() => studio.clearNext()} disabled={!st.next}>Clear</button>

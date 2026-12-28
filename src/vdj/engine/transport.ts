@@ -247,7 +247,7 @@ export class StateReceiver {
       if (typeof c.rev !== "number" || !Number.isInteger(c.rev) || typeof c.json !== "string" || c.json.length > 64 * 1024) return this.reject("bad composition message");
       this.lastSeen = this.timers.now();
       const tm = (c as { t?: unknown }).t;
-      this.h.onComposition?.(c.rev, c.json, typeof tm === "number" && Number.isFinite(tm) ? Math.max(0, Math.min(5000, tm)) : 0);
+      this.h.onComposition?.(c.rev, c.json, typeof tm === "number" && Number.isFinite(tm) ? Math.max(0, Math.min(49999, tm)) : 0);
     } else if (m.kind === "hb") {
       const h = d as Heartbeat;
       if (h.session !== this.session) return this.reject("wrong session");
