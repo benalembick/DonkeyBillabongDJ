@@ -142,3 +142,13 @@ describe("chroma, shapes, text", () => {
     const t = { ...s, shape: "triangle" as const }; expect(hitShape(t, 0, 0.3)).toBe(true); expect(hitShape(t, -0.45, -0.4)).toBe(false);
   });
 });
+
+describe("animation anchors survive the clock", () => {
+  it("accepts and round-trips the '#a' animation anchor key", () => {
+    const c = new VisualClock();
+    c.anchor("lay1#a", { at: 100, idx: 1, tIn: 500 });
+    expect(c.anchorOf("lay1#a")).toEqual({ at: 100, idx: 1, tIn: 500 });
+    const back = validateClock(JSON.parse(JSON.stringify(c.state())));
+    expect(back?.anchors["lay1#a"]?.tIn).toBe(500);
+  });
+});

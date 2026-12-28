@@ -44,7 +44,7 @@ export interface ClockView { mono: number; pos: number; run: boolean; rate: numb
 const perfOrigin = (): number => (typeof performance !== "undefined" && typeof performance.timeOrigin === "number" ? performance.timeOrigin : 0);
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
-const ID_OK = /^[A-Za-z0-9._:~-]{1,70}$/;
+const ID_OK = /^[A-Za-z0-9._:~#-]{1,72}$/;
 
 export function sanitiseAnchor(a: unknown): LayerAnchor | null {
   if (!a || typeof a !== "object") return null; const o = a as Record<string, unknown>;
