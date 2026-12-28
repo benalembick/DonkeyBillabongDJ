@@ -71,6 +71,7 @@ export function buildConsoleDeck(d: DeckState, i: number, inp: ConsoleViewInput)
     key: t ? t.camelot || t.key || null : null,
     durationS: loaded && Number.isFinite(d.duration) && d.duration > 0 ? Math.round(d.duration * 10) / 10 : null,
     onAir, air, sync: loaded ? (d.sync ? "yes" : "no") : "na",
+    playing: d.playing === true, volume: inp.engine.mixer?.channels?.[i]?.volume ?? 0, mute: inp.engine.mixer?.channels?.[i]?.mute === true, reserved: inp.engine.reservations?.[i] ?? "manual",
     analysis: !loaded ? "na" : d.beatGrid ? "analysed" : "none",
     loadProgress: d.status === "loading" && typeof d.loadProgress === "number" ? Math.max(0, Math.min(1, d.loadProgress)) : null,
     error: d.status === "error" ? (d.error ? scrubPaths(String(d.error)) : "Load failed") : null,
@@ -81,8 +82,8 @@ export function buildConsoleDeck(d: DeckState, i: number, inp: ConsoleViewInput)
 export function buildConsoleView(inp: ConsoleViewInput): ConsoleView {
   const n = inp.deckMode === 4 ? 4 : 2;
   const decks = inp.engine.decks.slice(0, n).map((d, i) => buildConsoleDeck(d, i, inp));
-  return { v: 1, rev: inp.rev, at: inp.at, deckCount: n, decks, connection: inp.connection ?? "live" };
+  return { v: 1, rev: inp.rev, at: inp.at, deckCount: n, decks, mixer: { crossfader: inp.engine.mixer?.crossfader ?? 0.5, master: inp.engine.mixer?.masterLevel ?? 1 }, connection: inp.connection ?? "live" };
 }
 
 /** The part of a view that is worth re-rendering for (everything but rev/at). */
-export function viewSignature(v: ConsoleView): string { return JSON.stringify([v.deckCount, v.connection, v.decks]); }
+export function viewSignature(v: ConsoleView): string { return JSON.stringify([v.deckCount, v.connection, v.decks, v.mixer]); }

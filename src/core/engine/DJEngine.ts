@@ -23,6 +23,7 @@ import {
   stepVolume,
   type CrossfaderCurve,
 } from "./mixerMath";
+import { deckLoadVerdict, type DeckLoadContext, type DeckLoadVerdict, type LoadSource } from "./deckLoadGuard";
 import type { AudioEngine, FxType, StemMixPoint, TrackInfo } from "./types";
 import type { PreparedCue, SavedLoop } from "../../preparation/types";
 import type { ManualMashupSetup } from "../../mashup/types";
@@ -359,6 +360,7 @@ export interface PreparationPort {
 
 export type EngineEvent =
   | { type: "loadRequested"; deck: number; source: "manual" | "auto-dj" }
+  | { type: "loadRefused"; deck: number; code: string; reason: string; overridable: boolean }
   | { type: "trackLoaded"; deck: number; track: TrackInfo; audioHandle: unknown; source: "manual" | "auto-dj" }
   | { type: "trackUnloaded"; deck: number }
   /** A setting changed from inside the engine (e.g. a crossfader assignment from a controller or key): persist it. */
@@ -1966,7 +1968,20 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
     this.emit("event", { type: "trackUnloaded", deck });
   }
 
-  async loadTrack(deck: number, track: TrackInfo, source: "manual" | "auto-dj" = "manual"): Promise<void> {
+  /** Context provider for the shared deck-load guard (Auto DJ / event facts live outside the engine; createApp injects them). */
+  private loadGuardCtx: (() => DeckLoadContext["autoDj"]) | null = null;
+  setLoadGuardContext(f: (() => DeckLoadContext["autoDj"]) | null): void { this.loadGuardCtx = f; }
+  /** Would a load onto this deck be allowed right now? (The same verdict loadTrack applies.) */
+  deckLoadVerdict(deck: number, source: LoadSource = "manual"): DeckLoadVerdict {
+    const d = this.state.decks[deck];
+    if (!d) return { allow: false, code: "playing", reason: "No such deck.", overridable: false };
+    let routedGain: number | null = null;
+    try { routedGain = this.channelRouting(deck).outputGain * faderToGain(this.state.mixer.masterLevel); } catch { routedGain = null; }
+    let autoDj: DeckLoadContext["autoDj"] = null;
+    try { autoDj = this.loadGuardCtx?.() ?? null; } catch { autoDj = null; }
+    return deckLoadVerdict(deck, source, { playing: d.playing, reservation: this.state.reservations[deck], routedGain, autoDj, lockPlayingDecks: this.settings.lockPlayingDecks });
+  }
+  async loadTrack(deck: number, track: TrackInfo, source: LoadSource = "manual", opts: { confirmed?: boolean } = {}): Promise<void> {
     this.emit("event", { type: "loadRequested", deck, source });
     const d = this.state.decks[deck];
     if (!d) return;
@@ -1982,6 +1997,12 @@ export class DJEngine extends Emitter<{ state: EngineState; event: EngineEvent }
     }
     if (this.settings.lockPlayingDecks && d.playing) {
       this.log.warn("engine", `Deck ${deckLetter(deck)} is playing — pause it before loading a new track.`);
+      return;
+    }
+    const verdict = this.deckLoadVerdict(deck, source);
+    if (!verdict.allow && !(verdict.overridable && opts.confirmed)) {
+      this.log.warn("engine", `Load refused: ${verdict.reason}`);
+      this.emit("event", { type: "loadRefused", deck, code: verdict.code, reason: verdict.reason, overridable: verdict.overridable });
       return;
     }
     if (track.unavailableReason) {

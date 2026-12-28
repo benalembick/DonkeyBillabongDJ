@@ -11,7 +11,7 @@ import type { EngineState } from "../src/core/engine/DJEngine";
 type D = Record<string, unknown>;
 const track = (over: D = {}) => ({ ref: "C:/Music/secret/path/a.mp3", title: "Mr. Brightside", artist: "The Killers", bpm: 148, camelot: "10B", ...over });
 const deck = (i: number, over: D = {}) => ({ index: i, track: null, status: "empty", duration: 0, playing: false, cuePoint: 0, sync: false, beatGrid: null, ...over });
-const eng = (decks: D[]) => ({ decks, mixer: { masterLevel: 0.8 } }) as unknown as EngineState;
+const eng = (decks: D[]) => ({ decks, mixer: { masterLevel: 0.8, crossfader: 0.5, channels: [0, 1, 2, 3].map(() => ({ volume: 1, mute: false })) }, reservations: ["automation", "automation", "manual", "manual"] }) as unknown as EngineState;
 const base = (decks: D[], over: Record<string, unknown> = {}) => ({ engine: eng(decks), deckMode: 4 as const, masterGain: 1, routingGain: () => 1, bpmOf: () => 148, posOf: () => 0, rev: 1, at: 1000, ...over });
 const four = () => [deck(0, { track: track(), status: "ready", playing: true, duration: 200, beatGrid: { bpm: 148 }, sync: true }), deck(1), deck(2), deck(3)];
 
@@ -186,14 +186,14 @@ describe("S02-A presentation preferences", () => {
   const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
   it("defaults, round trip and recovery from bad data", () => {
     const s = mem(); expect(loadConsolePrefs(s)).toEqual(DEFAULT_CONSOLE_PREFS);
-    saveConsolePrefs({ v: 1, open: true, collapsed: true, pair: "cd" }, s); expect(loadConsolePrefs(s)).toEqual({ v: 1, open: true, collapsed: true, pair: "cd" });
+    saveConsolePrefs({ v: 1, open: true, collapsed: true, pair: "cd", waveFps: 5, meters: false, x: 10, y: 20, w: 800 }, s); expect(loadConsolePrefs(s)).toEqual({ v: 1, open: true, collapsed: true, pair: "cd", waveFps: 5, meters: false, x: 10, y: 20, w: 800 });
     s.m.set(CONSOLE_PREFS_KEY, "{not json"); expect(loadConsolePrefs(s)).toEqual(DEFAULT_CONSOLE_PREFS);
-    expect(sanitiseConsolePrefs({ v: 1, open: "yes", pair: "zz" })).toEqual({ v: 1, open: false, collapsed: false, pair: "auto" });
+    expect(sanitiseConsolePrefs({ v: 1, open: "yes", pair: "zz", waveFps: 7 })).toEqual({ v: 1, open: false, collapsed: false, pair: "auto", waveFps: DEFAULT_CONSOLE_PREFS.waveFps, meters: true, x: null, y: null, w: DEFAULT_CONSOLE_PREFS.w });
     expect(sanitiseConsolePrefs({ v: 9, open: true })).toEqual(DEFAULT_CONSOLE_PREFS);
   });
   it("stores presentation only: no playback or command data", () => {
-    const s = mem(); saveConsolePrefs({ v: 1, open: true, collapsed: false, pair: "ab" }, s);
-    expect(Object.keys(JSON.parse(s.m.get(CONSOLE_PREFS_KEY)!)).sort()).toEqual(["collapsed", "open", "pair", "v"]);
+    const s = mem(); saveConsolePrefs({ v: 1, open: true, collapsed: false, pair: "ab", waveFps: 10, meters: true, x: null, y: null, w: 760 }, s);
+    expect(Object.keys(JSON.parse(s.m.get(CONSOLE_PREFS_KEY)!)).sort()).toEqual(["collapsed", "meters", "open", "pair", "v", "w", "waveFps", "x", "y"]);
   });
   it("decksFor maps pairs and adapts to the deck count", () => {
     expect(decksFor("ab", 4)).toEqual([0, 1]); expect(decksFor("cd", 4)).toEqual([2, 3]); expect(decksFor("all", 4)).toEqual([0, 1, 2, 3]); expect(decksFor("auto", 4)).toEqual([0, 1, 2, 3]);
@@ -223,7 +223,7 @@ describe("S02-A console rendering (server-side render of the presentational body
     expect(html({ ...buildConsoleView(base(four())), connection: "stale" }, "ab")).toContain("STALE");
   });
   it("clock formatting", () => { expect(fmtClock(75.9)).toBe("01:15"); expect(fmtClock(-3)).toBe("00:00"); expect(fmtClock(NaN)).toBe("00:00"); });
-  it("exposes no transport, mixer, waveform or library controls (S02-A is monitor-only)", () => {
+  it("the presentational body without `controls` stays free of buttons, canvases and inputs (monitor mode)", () => {
     const h = html(buildConsoleView(base(four())), "all");
     expect(h).not.toMatch(/<button/i); expect(h).not.toMatch(/<canvas/i); expect(h).not.toMatch(/<input/i);
   });
@@ -241,15 +241,35 @@ describe("S02-A no file paths in the view", () => {
   });
 });
 
-describe("S02-A monitor-only guarantees (static check of the console sources)", () => {
-  it("creates no engine/deck/audio node/MIDI connection, sends no command and starts no analysis", async () => {
+describe("S02-B console source guarantees (static check)", () => {
+  it("creates no engine/deck/audio node/MIDI connection, no direct bus use and starts no analysis; commands only via useSend", async () => {
     const { readdirSync, readFileSync } = await import("node:fs");
     const dir = "src/ui/minidj";
     const src = readdirSync(dir).filter((f) => /\.tsx?$/.test(f)).map((f) => [f, readFileSync(`${dir}/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")] as const);
     expect(src.length).toBeGreaterThanOrEqual(5);
     for (const [f, text] of src) {
-      for (const bad of [/new\s+(DJEngine|WebAudioEngine|AudioContext|OfflineAudioContext|AudioWorkletNode|Worker|AnalysisService)\b/, /requestMIDIAccess/, /bus\.(send|dispatch)\b/, /\.loadTrack\s*\(/, /\.analy[sz]e\s*\(/, /\.play\s*\(|\.pause\s*\(/])
+      for (const bad of [/new\s+(DJEngine|WebAudioEngine|AudioContext|OfflineAudioContext|AudioWorkletNode|Worker|AnalysisService)\b/, /requestMIDIAccess/, /\bbus\.(send|dispatch)\b/, /\bapp\.bus\b/, /\.analy[sz]e\s*\(/, /\b(engine|audio)\.(play|pause|setPlaying)\s*\(/])
         expect(text, `${f} must not match ${bad}`).not.toMatch(bad);
     }
+  });
+});
+
+describe("S02-B authoritative transport/mixer fields", () => {
+  it("view carries engine playing, fader, mute, reservation and mixer values", () => {
+    const e = base(four());
+    e.engine.decks[0].playing = true; e.engine.mixer.crossfader = 0.25; e.engine.mixer.masterLevel = 0.8; e.engine.mixer.channels[1].volume = 0.4; e.engine.mixer.channels[1].mute = true;
+    const v = buildConsoleView(e);
+    expect(v.decks[0].playing).toBe(true); expect(v.decks[1].playing).toBe(false);
+    expect(v.decks[1].volume).toBe(0.4); expect(v.decks[1].mute).toBe(true);
+    expect(v.mixer).toEqual({ crossfader: 0.25, master: 0.8 });
+    expect(v.decks[0].reserved).toBe("automation"); expect(v.decks[2].reserved).toBe("manual");
+  });
+  it("a fader or crossfader change changes the signature (so hardware/remote moves re-render the console)", () => {
+    const a = buildConsoleView(base(four())); const e2 = base(four()); e2.engine.mixer.crossfader = 0.9;
+    expect(viewSignature(buildConsoleView(e2))).not.toBe(viewSignature(a));
+  });
+  it("the validator keeps the S02-B fields and clamps bad values", () => {
+    const v = JSON.parse(JSON.stringify(buildConsoleView(base(four())))); v.mixer = { crossfader: 9, master: -3 }; v.decks[0].volume = 5;
+    const r = validateConsoleView(v)!; expect(r.mixer).toEqual({ crossfader: 1, master: 0 }); expect(r.decks[0].volume).toBe(1);
   });
 });

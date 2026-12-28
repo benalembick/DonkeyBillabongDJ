@@ -27,7 +27,7 @@ const EFFECTIVE_KEY: Record<string, string> = { nodeDensity: "nodeDensity", ring
 import { PROFILE_LABELS, SAFETY_PROFILE_IDS, type SafetyProfileId } from "../../vdj/safety/policy";
 import { SOURCE_LABELS, VISUAL_AUDIO_SOURCES, type VisualAudioSource } from "../../vdj/contracts/audioFrame";
 import type { QualityChoice, VdjStudio } from "../../vdj/studio/VdjStudio";
-import { MiniConsole, useConsolePrefs } from "../minidj/MiniConsole";
+import { useConsolePrefs } from "../minidj/MiniConsole";
 import "./vdj.css";
 
 /** Controls tab navigation (UX-1): an icon for each group and section so a long list of controls can be scanned and jumped through. Glyphs, not emoji, so they take the theme colour. */
@@ -270,7 +270,7 @@ export function VdjStudioWorkspace() {
           </select>
         </label>
         <span className="vdj-spacer" />
-        <button onClick={() => mdjUpdate({ open: !mdjPrefs.open, collapsed: false })} aria-pressed={mdjPrefs.open} data-testid="mdj-toggle" title="Show or hide the Mini DJ Console: live deck monitoring (read-only)">Mini DJ</button>
+        <button onClick={() => mdjUpdate({ open: !mdjPrefs.open, collapsed: false })} aria-pressed={mdjPrefs.open} data-testid="mdj-toggle-vdj" title="Show or hide the Mini DJ Console: live deck monitoring (read-only)">Mini DJ</button>
         <button className="vdj-blackout" onClick={() => studio.blackout()} disabled={!live} aria-label="Blackout (B)" title="Blackout — visuals go black immediately. Press B.">BLACKOUT</button>
       </header>
 
@@ -312,7 +312,6 @@ export function VdjStudioWorkspace() {
             <button onClick={() => void toggleFullscreen()} disabled={!live}>{fullscreen || enlarged ? "Exit full screen" : "Full screen"}</button>
             {st.blackout && live && <button className="vdj-restore" onClick={() => run(studio.restore())}>Restore visuals</button>}
           </div>
-          <MiniConsole prefs={mdjPrefs} update={mdjUpdate} />
           {note && <p className="vdj-note" role="status">{note}</p>}
           {st.adjustmentText.length > 0 && <ul className="vdj-adjust">{st.adjustmentText.map((t) => <li key={t}>{t}</li>)}</ul>}
 

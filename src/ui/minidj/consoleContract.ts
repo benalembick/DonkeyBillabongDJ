@@ -52,6 +52,13 @@ export interface ConsoleDeck {
   /** The detail behind onAir (yes = on-air or tail). */
   air: AirState;
   sync: Tri;
+  /** S02-B: authoritative engine `playing` (never inferred). Play/Pause buttons use this, not the phase label. */
+  playing: boolean;
+  /** Channel fader 0..1 and mute, straight from the mixer. */
+  volume: number;
+  mute: boolean;
+  /** Who may drive this deck (engine reservation). */
+  reserved: "automation" | "manual";
   analysis: AnalysisState;
   loadProgress: number | null;
   error: string | null;
@@ -66,6 +73,8 @@ export interface ConsoleView {
   at: number;
   deckCount: 2 | 4;
   decks: ConsoleDeck[];
+  /** Crossfader 0..1 (0 = A side) and master level fader 0..1. */
+  mixer: { crossfader: number; master: number };
   connection: ConsoleConnection;
 }
 
@@ -105,9 +114,12 @@ export function validateConsoleView(x: unknown): ConsoleView | null {
       index: i, letter: LETTERS[i] ?? String(i + 1), phase: d.phase as DeckPhase,
       trackKey: typeof d.trackKey === "string" && /^[0-9a-f]{8}$/.test(d.trackKey) ? d.trackKey : null,
       title: text(d.title, 160), artist: text(d.artist, 160), bpm: num(d.bpm), key: text(d.key, 16), durationS: num(d.durationS),
-      onAir: d.onAir as Tri, air: d.air as AirState, sync: d.sync as Tri, analysis: d.analysis as AnalysisState, loadProgress: num(d.loadProgress),
+      onAir: d.onAir as Tri, air: d.air as AirState, sync: d.sync as Tri,
+      playing: d.playing === true, volume: Math.max(0, Math.min(1, num(d.volume) ?? 0)), mute: d.mute === true, reserved: d.reserved === "automation" ? "automation" : "manual", analysis: d.analysis as AnalysisState, loadProgress: num(d.loadProgress),
       error: text(d.error, 160), unavailableReason: text(d.unavailableReason, 160),
     });
   }
-  return { v: CONSOLE_CONTRACT_VERSION, rev, at, deckCount: o.deckCount, decks, connection: o.connection };
+  const mx = (typeof o.mixer === "object" && o.mixer !== null ? o.mixer : {}) as Record<string, unknown>;
+  const mixer = { crossfader: Math.max(0, Math.min(1, num(mx.crossfader) ?? 0.5)), master: Math.max(0, Math.min(1, num(mx.master) ?? 1)) };
+  return { v: CONSOLE_CONTRACT_VERSION, rev, at, deckCount: o.deckCount, decks, mixer, connection: o.connection };
 }

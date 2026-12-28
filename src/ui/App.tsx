@@ -29,6 +29,7 @@ import { AudioOutputSwitch } from "./remote/RemoteAudioPanel";
 import { DjLightingDashboard } from "./lighting/DjLightingDashboard";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
 import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
+import { FloatingMiniConsole, useConsolePrefs } from "./minidj/MiniConsole";
 const VdjStudioWorkspace = lazy(() => import("./vdj/VdjStudioWorkspace").then((m) => ({ default: m.VdjStudioWorkspace })));
 import { CompactDeck, DeckModeSwitch, FourDeckBar, MicroDeck, useWorkspace } from "./FourDeck";
 import { useMediaQuery } from "./workspaceHooks";
@@ -139,6 +140,11 @@ function LightsStatusBadge() {
 }
 
 /** One-click sound-responsive lights (bass / mids / highs and beats from the mix drive the selected fixtures). */
+function MiniDjToggle() {
+  const [prefs, update] = useConsolePrefs();
+  return <button className={`minidj-toggle${prefs.open ? " active" : ""}`} aria-pressed={prefs.open} data-testid="mdj-toggle" onClick={() => update({ open: !prefs.open, collapsed: false })} title="Show or hide the floating Mini DJ Console: transport, mixer, waveforms and meters">Mini DJ</button>;
+}
+
 function SoundLightsToggle() {
   const { lighting, log } = useApp();
   const [, bump] = useState(0);
@@ -864,6 +870,7 @@ function Shell() {
         <LayoutSwitch />
         <div className="statuses">
           <div className="system-status-grid"><AudioStatusBadge /><ControllerStatus /><LaunchpadStatusBadge /><LightsStatusBadge /><RemoteStatusBadge onOpen={() => openSettingsAt("[data-settings='remote']")} /></div>
+          <MiniDjToggle />
           <SoundLightsToggle />
           {platform.kind === "desktop" ? <UpdateBadge onOpen={() => setTool("About")} /> : <DownloadDesktopButton />}
           <button className={`launchpad-popup-trigger${launchpadPopup ? " active" : ""}`} aria-pressed={launchpadPopup} onClick={() => setLaunchpadPopup((open) => !open)} title={launchpadPopup ? "Hide the Launchpad live reference" : "Show a movable Launchpad live reference over the decks"} aria-label="Toggle Launchpad live reference">▦</button>
@@ -888,6 +895,7 @@ function Shell() {
       {tool && <ToolsOverlay tab={tool} setTab={setTool} onClose={() => setTool(null)} />}
       <StartupModeChooser />
       {launchpadPopup && <Boundary name="Launchpad live reference"><LaunchpadPerformancePopup onClose={() => setLaunchpadPopup(false)} onOpenTools={() => { setLaunchpadPopup(false); setTool("Launchpad"); }} /></Boundary>}
+      <Boundary name="Mini DJ Console"><FloatingMiniConsole /></Boundary>
       <Toasts />
       <MatchDialogHost />
     </div>

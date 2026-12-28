@@ -458,6 +458,8 @@ export function createApp(): App {
     validatePreparedContext: (plan) => events.executionContextIssues(plan.eventId, plan.stageId),
     settings: load("dbdj.autoDJ.v1", DEFAULT_AUTO_DJ), saveSettings: (s) => save("dbdj.autoDJ.v1", s),
     rememberedQueue: load("dbdj.autoDJ.queue.v1", { playlistId: null, current: null, upcoming: [], played: [] }), saveQueue: (q) => save("dbdj.autoDJ.queue.v1", q) });
+  // Shared deck-load guard (S02-D4): Auto DJ / event facts for DJEngine.deckLoadVerdict.
+  engine.setLoadGuardContext(() => { const a = autoDJ.getState(); const ex = a.execution; return { status: a.status, transitionDecks: a.status === "TRANSITIONING" ? [a.deck, 1 - a.deck] : [], eventDecks: ex ? [...AUTO_DJ_DECKS] : [], eventRunning: !!ex && (ex.status === "starting" || ex.status === "running" || ex.status === "paused") }; });
   // Ownership: while Auto DJ is mid-transition it owns decks A/B's timing, so time-moving performance
   // actions there (beat jump, beat roll, performance FX — from any controller or the screen) are refused
   // with a message instead of silently breaking the mix. Decks C/D, and everything outside a transition, stay free.
