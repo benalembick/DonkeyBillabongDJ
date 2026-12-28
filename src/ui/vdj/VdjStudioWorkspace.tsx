@@ -573,7 +573,7 @@ export function VdjStudioWorkspace() {
           )}
 
           {tab === "layers" && <LayerComposer studio={app.layerStudio} />}
-          {tab === "perform" && <PerformancePanel studio={app.layerStudio} blackout={st.blackout} live={live} onBlackout={() => studio.blackout()} onRestore={() => run(studio.restore())} out={studio.output} />}
+          {tab === "perform" && <PerformancePanel events={app.eventVisuals} studio={app.layerStudio} blackout={st.blackout} live={live} onBlackout={() => studio.blackout()} onRestore={() => run(studio.restore())} out={studio.output} />}
           {tab === "output" && <AudienceOutputTab out={studio.output} />}
           {tab === "library" && (
             <div className="vdj-pane">

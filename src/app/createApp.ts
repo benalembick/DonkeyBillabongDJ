@@ -6,6 +6,7 @@
  *   Controllers┘      ↑                 └─ AnalysisService (worker)
  *        └──── LED feedback ←── engine state
  */
+import { EventVisuals } from "../vdj/layers/eventVisuals";
 import { createVisualControl } from "../controllers/launchpad/visualAdapter";
 import { AnalysisService } from "../analysis/AnalysisService";
 import { LaserOutputPolicy } from "../laser/policy";
@@ -153,6 +154,8 @@ export interface App {
   vdjStudio: VdjStudio;
   /** VML: layered composition controller + media/scene library. Inert until the Layer Composer is opened (init()). */
   layerStudio: LayerStudio;
+  /** Event Set stage → scene/playlist mapping and stage stepping (WP7). */
+  eventVisuals: EventVisuals;
   bus: CommandBus;
   log: EventLog;
   audio: WebAudioEngine;
@@ -535,6 +538,7 @@ export function createApp(): App {
     });
   }
   const layerStudio = new LayerStudio(vdjStudio);
+  const eventVisuals = new EventVisuals({ prepareScene: (id) => layerStudio.prepare(id), preparePlaylist: (id) => layerStudio.preparePlaylist(id), takePrepared: () => layerStudio.take(), sceneExists: (id) => layerStudio.hasScene(id), playlistExists: (id) => layerStudio.hasPlaylist(id) }, () => eventPlans.all().map((p) => ({ id: p.id, eventName: p.eventName, version: p.version, status: p.status, stages: p.stages.map((s) => ({ stageId: s.stageId, name: s.name, order: s.order })) })));
   const intelligentLighting = new IntelligentLighting({
     lx: lightingPerformance,
     host: lighting,
@@ -1331,6 +1335,7 @@ export function createApp(): App {
     vdjAudio,
     vdjStudio,
     layerStudio,
+    eventVisuals,
     showStudio,
     djLighting,
     resetLighting,

@@ -225,3 +225,9 @@
 .pl-lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; max-height: 220px; overflow: auto; }
 .pl-lib li { display: flex; flex-direction: column; align-items: center; font-size: 10px; padding: 2px; border: 1px solid #333; border-radius: 4px; cursor: pointer; } .pl-lib li.sel { border-color: #3b82f6; background: #1c2a44; }
 .pl-lib .nm { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-stages { list-style: none; padding: 0; margin: 4px 0; } .ev-stages li { display: flex; gap: 6px; align-items: center; padding: 2px 0; } .ev-stages li.cur { background: #1c2a44; } .ev-stages li.on .nm { color: #9be3ab; } .ev-stages .nm { min-width: 140px; }
+/* Media Library: thumbnail size, list view, bulk selection (WP8) */
+.vml-grid { grid-template-columns: repeat(auto-fill, minmax(var(--vml-thumb, 104px), 1fr)); }
+.vml-grid.list { grid-template-columns: 1fr; } .vml-grid.list li { flex-direction: row; align-items: center; gap: 8px; } .vml-grid.list li img, .vml-grid.list li .ph { width: 48px; height: 28px; object-fit: cover; }
+.vml-grid li .pick { position: absolute; top: 2px; left: 2px; z-index: 1; } .vml-grid.list li .pick { position: static; }
+.vml-viewbar button.on { background: #3b82f6; color: #fff; } .vml-bulk { background: #1c2a44; padding: 4px; border-radius: 4px; }

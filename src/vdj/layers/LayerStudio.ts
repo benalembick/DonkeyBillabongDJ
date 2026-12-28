@@ -247,6 +247,13 @@ export class LayerStudio {
     const l = playlistLayer(p); const n = addLayer(this.comp, l); if (n === this.comp) { this.say("No more layers can be added (limit reached)."); return null; }
     this.commit(n); this.selected = l.id; this.emit(); return l.id;
   }
+  /** Put a saved playlist into NEXT (program unchanged until TAKE). */
+  preparePlaylist(id: string): void {
+    const p = this.playlists.find((x) => x.id === id); if (!p || p.items.length === 0) { this.say("That playlist is empty or missing."); return; }
+    const c = addLayer(this.comp, playlistLayer(p)); this.setNext({ name: p.name, comp: { ...c, id: newId("c") }, sceneId: null });
+  }
+  hasScene(id: string): boolean { return this.scenes.some((x) => x.id === id); }
+  hasPlaylist(id: string): boolean { return this.playlists.some((x) => x.id === id); }
   slideCommand(id: string, c: "next" | "prev" | "restart" | "play" | "pause"): void {
     this.update(id, (l) => { if (l.kind !== "slideshow") return l; return c === "next" ? { ...l, skip: l.skip + 1 } : c === "prev" ? { ...l, skip: l.skip - 1 } : c === "restart" ? { ...l, restart: l.restart + 1, playing: true } : { ...l, playing: c === "play" }; }, false);
   }

@@ -8,16 +8,17 @@ import {
   type Slot, type SlotKind, type TriggerMode,
 } from "../../vdj/layers/launcher";
 import { TRANSITIONS, TRANSITION_LABELS } from "../../vdj/layers/transitions";
+import type { EventVisuals } from "../../vdj/layers/eventVisuals";
 import { findLayer, type Layer, type PinControl } from "../../vdj/layers/types";
 
 function useLS(s: LayerStudio) { return useSyncExternalStore(s.subscribe, s.getState); }
 const flat = (ls: Layer[]): Layer[] => ls.flatMap((l) => (l.kind === "group" ? [l, ...flat(l.children)] : [l]));
 
-export interface PerformanceProps { studio: LayerStudio; blackout: boolean; live: boolean; onBlackout: () => void; onRestore: () => void; out: OutputController | null }
+export interface PerformanceProps { events?: EventVisuals | null; studio: LayerStudio; blackout: boolean; live: boolean; onBlackout: () => void; onRestore: () => void; out: OutputController | null }
 const none: OutputSnapshot = null as never;
 const useOut = (c: OutputController | null): OutputSnapshot => useSyncExternalStore(c ? c.subscribe : () => () => undefined, c ? c.getState : () => none);
 
-export function PerformancePanel({ studio, blackout, live, onBlackout, onRestore, out }: PerformanceProps) {
+export function PerformancePanel({ events, studio, blackout, live, onBlackout, onRestore, out }: PerformanceProps) {
   const st = useLS(studio);
   const os = useOut(out);
   const nextRef = useRef<HTMLCanvasElement>(null);
@@ -101,6 +102,7 @@ export function PerformancePanel({ studio, blackout, live, onBlackout, onRestore
           </ul>
         </details>
       </section>
+      {events && <EventStages studio={studio} ev={events} />}
       <section className="perf-launch" data-testid="perf-launcher">
         <div className="row">
           {st.launcher.banks.map((x, i) => <button key={i} className={i === bi ? "on" : ""} onClick={() => setBank(i)} data-testid={`perf-bank-${i}`}>{x.name}</button>)}
@@ -171,3 +173,44 @@ function SlotEditor({ studio, bank, index, slot, onClose }: { studio: LayerStudi
   );
 }
 export { SLOTS_PER_BANK };
+
+/** Event Set stages → visuals (WP7). Read-only on the plans; assignments are stored separately. Stage changes are operator-approved. */
+function EventStages({ studio, ev }: { studio: LayerStudio; ev: EventVisuals }) {
+  const st = useSyncExternalStore(ev.subscribe, ev.getState);
+  const ls = useLS(studio);
+  const plans = ev.listPlans();
+  const plan = plans.find((p) => p.id === st.planId) ?? null;
+  const stages = plan ? [...plan.stages].sort((a, b) => a.order - b.order) : [];
+  const label = (v: { kind: string; ref: string } | null) => (v ? `${v.kind}:${v.ref}` : "");
+  return (
+    <details className="perf-events" data-testid="perf-events" open={!!plan}>
+      <summary>Event stages {plan ? `· ${plan.eventName}` : ""}</summary>
+      <div className="row">
+        <select value={st.planId ?? ""} onChange={(e) => ev.selectPlan(e.target.value || null)} aria-label="Event plan" data-testid="ev-plan"><option value="">— choose an event plan —</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.eventName} v{p.version} ({p.status})</option>)}</select>
+        {plan && <><button onClick={() => ev.step(-1)} data-testid="ev-prev">◀ Stage</button><button onClick={() => ev.step(1)} data-testid="ev-next">Stage ▶</button>
+          <label className="vml-chk"><input type="checkbox" checked={st.override} onChange={(e) => ev.setOverride(e.target.checked)} data-testid="ev-override" /> Manual override</label>
+          {st.override && <button onClick={() => ev.returnToAutomation()} data-testid="ev-return">Return to automation</button>}</>}
+      </div>
+      {st.message && <p className="vml-msg" role="status">{st.message}</p>}
+      {plans.length === 0 && <p className="vml-hint">No event plans yet — create one in Event Sets. Visuals are only prepared or taken when you press the stage buttons; plans are never changed, and no lighting or laser output is touched.</p>}
+      <ul className="ev-stages">
+        {stages.map((s, i) => {
+          const v = ev.assignment(plan!.id, s.stageId); const bad = ev.check(v);
+          return (
+            <li key={s.stageId} className={`${st.active?.stageId === s.stageId ? "on" : ""} ${i === st.stageIndex ? "cur" : ""}`}>
+              <span className="nm">{i + 1}. {s.name}</span>
+              <select value={label(v)} onChange={(e) => { const [k, ...r] = e.target.value.split(":"); ev.assign(plan!.id, s.stageId, e.target.value ? { kind: k as "scene" | "playlist", ref: r.join(":") } : null); }} aria-label={`Visual for ${s.name}`} data-testid={`ev-assign-${i}`}>
+                <option value="">— none —</option>
+                <optgroup label="Scenes">{ls.scenes.map((x) => <option key={x.id} value={`scene:${x.id}`}>{x.name}</option>)}</optgroup>
+                <optgroup label="Playlists">{ls.playlists.map((x) => <option key={x.id} value={`playlist:${x.id}`}>{x.name}</option>)}</optgroup>
+              </select>
+              {bad && <em className="warn">{bad}</em>}
+              <button onClick={() => { ev.setStage(i); ev.activate(s.stageId, "prepare"); }} disabled={!v} data-testid={`ev-prepare-${i}`}>Prepare</button>
+              <button onClick={() => { ev.setStage(i); ev.activate(s.stageId, "take"); }} disabled={!v}>Take</button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}

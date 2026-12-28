@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TRANSITIONS, TRANSITION_LABELS } from "../../vdj/layers/transitions";
 import { PlaylistPanel } from "./PlaylistPanel";
+import { newPlaylist } from "../../vdj/layers/playlists";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import { mediaUrl, thumbUrl } from "../../vdj/layers/mediaRuntime";
 import { FILTERS, FILTER_LABELS } from "../../vdj/layers/filters";
@@ -246,7 +247,16 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
   const [managed, setManaged] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newCol, setNewCol] = useState("");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [bulkTag, setBulkTag] = useState("");
+  const [view, setView] = useState<"grid" | "list">(() => { try { return localStorage.getItem("dbdj.vml.mediaview") === "list" ? "list" : "grid"; } catch { return "grid"; } });
+  const [size, setSize] = useState<number>(() => { try { const n = Number(localStorage.getItem("dbdj.vml.mediasize")); return n >= 64 && n <= 220 ? n : 110; } catch { return 110; } });
+  const setV = (v: "grid" | "list") => { setView(v); try { localStorage.setItem("dbdj.vml.mediaview", v); } catch { /* ok */ } };
+  const setS = (n: number) => { setSize(n); try { localStorage.setItem("dbdj.vml.mediasize", String(n)); } catch { /* ok */ } };
   const shown = studio.media.visible();
+  const picked = shown.filter((a) => sel.has(a.id));
+  const toggle = (id: string) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const bulk = async (patchOf: (a: MediaAsset) => Record<string, unknown>) => { for (const a of picked) await studio.media.update(a.id, patchOf(a)); };
   const q = lib.query;
   const cur = studio.media.byId(openId);
   return (
@@ -266,16 +276,34 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
         <label className="vml-chk"><input type="checkbox" checked={q.favouritesOnly} onChange={(e) => studio.media.setQuery({ favouritesOnly: e.target.checked })} /> ★</label>
         <label className="vml-chk"><input type="checkbox" checked={q.showMissingOnly} onChange={(e) => studio.media.setQuery({ showMissingOnly: e.target.checked })} /> Missing</label>
       </div>
+      <div className="row vml-viewbar" data-testid="vml-viewbar">
+        <button className={view === "grid" ? "on" : ""} onClick={() => setV("grid")} aria-pressed={view === "grid"}>Grid</button>
+        <button className={view === "list" ? "on" : ""} onClick={() => setV("list")} aria-pressed={view === "list"} data-testid="vml-view-list">List</button>
+        <label className="vml-chk">Size <input type="range" min={64} max={220} step={4} value={size} onChange={(e) => setS(Number(e.target.value))} aria-label="Thumbnail size" data-testid="vml-thumbsize" /></label>
+        <button onClick={() => setSel(new Set(shown.map((a) => a.id)))} disabled={!shown.length}>Select all</button>
+        <small>{shown.length} shown · {picked.length} selected</small>
+      </div>
+      {picked.length > 0 && (
+        <div className="row vml-bulk" data-testid="vml-bulk">
+          <input placeholder="Tag for selected" value={bulkTag} onChange={(e) => setBulkTag(e.target.value)} aria-label="Bulk tag" />
+          <button disabled={!bulkTag.trim()} onClick={() => { const t = bulkTag.trim().toLowerCase(); void bulk((a) => ({ tags: [...new Set([...a.tags, t])] })); setBulkTag(""); }} data-testid="vml-bulk-tag">Add tag</button>
+          <select value="" onChange={(e) => { if (e.target.value !== "") void bulk(() => ({ collection: e.target.value === "__none" ? null : e.target.value })); }} aria-label="Move selected to collection"><option value="">Move to…</option><option value="__none">No collection</option>{lib.collections.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <button onClick={() => void bulk(() => ({ favourite: true }))}>★</button>
+          <button onClick={() => { const items = picked.filter((a) => !a.missing && a.kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((a) => ({ assetId: a.id, kind: a.kind, durationMs: null })); const p = { ...newPlaylist(`Playlist ${studio.getState().playlists.length + 1}`), items }; studio.savePlaylist(p); }} data-testid="vml-bulk-playlist">Make playlist</button>
+          <button onClick={() => setSel(new Set())}>Clear</button>
+        </div>
+      )}
       <div className="row">
         <input placeholder="New collection" value={newCol} onChange={(e) => setNewCol(e.target.value)} aria-label="New collection name" />
         <button disabled={!newCol.trim()} onClick={() => { void studio.media.collection("create", newCol.trim()); setNewCol(""); }}>Create</button>
       </div>
-      <ul className="vml-grid" data-testid="vml-grid">
+      <ul className={`vml-grid ${view === "list" ? "list" : ""}`} data-testid="vml-grid" style={{ ["--vml-thumb" as never]: `${size}px` }}>
         {shown.map((a) => (
           <li key={a.id} className={`${a.missing ? "miss" : ""} ${a.id === openId ? "sel" : ""}`} onClick={() => setOpenId(a.id)} draggable onDragStart={(e) => e.dataTransfer.setData("text/x-vml-asset", a.id)} data-testid="vml-asset-tile" data-kind={a.kind}>
+            <input type="checkbox" className="pick" checked={sel.has(a.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(a.id)} aria-label={`Select ${a.name}`} />
             <Thumb a={a} />
             <span className="nm">{a.name}</span>
-            <span className="meta">{a.status === "unsupported" ? "unsupported" : a.status === "pending" ? "reading…" : a.missing ? "missing" : `${a.width ?? "?"}×${a.height ?? "?"}${a.duration ? ` · ${a.duration.toFixed(1)}s` : ""}`}</span>
+            <span className="meta">{a.status === "unsupported" ? "unsupported" : a.status === "pending" ? "reading…" : a.missing ? "missing" : `${a.width ?? "?"}×${a.height ?? "?"}${a.duration ? ` · ${a.duration.toFixed(1)}s` : ""} · ${a.format}${a.managed ? " · ⎘ copy" : " · ↗ original"}`}</span>
             {a.favourite && <span className="fav">★</span>}
             <button onClick={(e) => { e.stopPropagation(); studio.addAsset(a.id); }} disabled={a.missing || a.status === "unsupported"} data-testid="vml-use">Add to composition</button>
           </li>

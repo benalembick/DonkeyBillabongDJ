@@ -1784,7 +1784,6 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.virtualStage]: "lighting",
   [PROFILE_IDS.avPerformance]: "hybrid",
   [PROFILE_IDS.laserPerformance]: "lighting",
-  [PROFILE_IDS.vdjPerformance]: "hybrid",
 };
 
 /** Phase L4: lighting profiles split further for filtering (the selector pages and categories don't change). */
