@@ -1,0 +1,239 @@
+/**
+ * VML: the Layer Composer controller. Owns the working composition (the single authoritative document), undo/redo, the scene library, the
+ * prepared ("next") scene, the media library mirror, the preview compositor, and publishes the composition to the audience window.
+ * UI components only read `getState()` and call methods; nothing here touches audio.
+ *
+ *  - Program vs prepared: edits and "Take" act on the PROGRAM (what the audience sees). A scene loaded with "Prepare" goes to `next` (a small
+ *    independent preview) and changes nothing on the audience output until "Take" (cut or fade through black).
+ *  - Audience: the program document is sent over the existing output link whenever it changes and every 3 s (late windows catch up).
+ *  - Safety: the final composite is evaluated by the CompositeGuard in the preview AND, independently, in the audience window.
+ */
+import type { VdjStudio } from "../studio/VdjStudio";
+import type { RenderState } from "../contracts/render";
+import { CompositorHost } from "./compositorHost";
+import { MediaLibrary, bridge, thumbOf, type SceneRecord } from "./mediaLibrary";
+import { TEMPLATES, templateById } from "./templates";
+import {
+  ASPECTS, addLayer, assetIds, duplicateLayer, emptyComposition, findLayer, groupLayers, isLegacyOnly, makeLayer, moveLayer, newId, placementPatch, removeLayer, ungroup, updateLayer, validateComposition,
+  type AspectId, type Composition, type Layer, type LayerKind, type Placement,
+} from "./types";
+import type { GuardStatus } from "./guard";
+
+export const WORKING_KEY = "dbdj.vml.working.v1";
+export type TransitionKind = "cut" | "fade";
+export interface NextScene { name: string; comp: Composition; sceneId: string | null }
+export interface LayerState {
+  rev: number;
+  comp: Composition;
+  selectedId: string | null;
+  next: NextScene | null;
+  scenes: SceneRecord[];
+  message: string | null;
+  transition: { kind: TransitionKind; ms: number };
+  canUndo: boolean; canRedo: boolean;
+  guard: GuardStatus | null;
+  /** Asset ids used by the program that are missing from the library or whose file is missing. */
+  missing: string[];
+  /** Why the audience must not receive this composition ("" = allowed). */
+  audienceBlocked: string;
+  compositorActive: boolean;
+  stats: { layersDrawn: number; mediaMissing: number; frameMs: number; videos: number; videosPlaying: number; overLimit: number; error: string | null } | null;
+}
+
+const MAX_UNDO = 40;
+export class LayerStudio {
+  readonly media = new MediaLibrary();
+  readonly preview: CompositorHost | null;
+  private nextHost: CompositorHost | null = null;
+  private comp: Composition;
+  private selected: string | null = null;
+  private next: NextScene | null = null;
+  private undo: string[] = []; private redo: string[] = [];
+  private scenes: SceneRecord[] = [];
+  private message: string | null = null;
+  private tr: { kind: TransitionKind; ms: number } = { kind: "fade", ms: 800 };
+  private rev = 0; private docRev = 1;
+  private ls = new Set<() => void>();
+  private overlay: HTMLCanvasElement | null = null; private nextCanvas: HTMLCanvasElement | null = null;
+  private lastEmit = 0; private resend: ReturnType<typeof setInterval> | null = null; private lastNextDraw = 0;
+  private cache: LayerState | null = null;
+
+  constructor(private studio: VdjStudio, private storage: Pick<Storage, "getItem" | "setItem"> | null = (() => { try { return localStorage; } catch { return null; } })()) {
+    this.comp = this.loadWorking();
+    this.selected = this.comp.layers[this.comp.layers.length - 1]?.id ?? null;
+    let host: CompositorHost | null = null; try { host = new CompositorHost(); } catch { host = null; }
+    this.preview = host;
+    this.media.onAssetChanged = (id) => { this.preview?.media.invalidate(id); this.nextHost?.media.invalidate(id); };
+    studio.frameHook = (st) => this.onFrame(st);
+  }
+
+  // ── state ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+  subscribe = (l: () => void) => { this.ls.add(l); this.ensureTimers(); return () => { this.ls.delete(l); }; };
+  /** `force=false` coalesces high-rate callers (frame loop, media refresh): the snapshot is invalidated at once, listeners are told at most every 250 ms, with a trailing notification so the last change is never lost. */
+  private emit(force = true): void {
+    this.cache = null;
+    const n = performance.now();
+    if (!force && n - this.lastEmit < 250) { if (!this.trail) this.trail = setTimeout(() => { this.trail = null; this.emit(true); }, 260); return; }
+    this.lastEmit = n; this.rev++; this.ls.forEach((l) => l());
+  }
+  private trail: ReturnType<typeof setTimeout> | null = null; private wasActive = false;
+  getState = (): LayerState => {
+    if (this.cache) return this.cache;
+    const ms = this.preview?.stats();
+    const lib = this.media.getState();
+    const known = new Map(lib.assets.map((a) => [a.id, a]));
+    const missing = assetIds(this.comp).filter((id) => { const a = known.get(id); return !a || a.missing; });
+    this.cache = {
+      rev: this.rev, comp: this.comp, selectedId: this.selected, next: this.next, scenes: this.scenes, message: this.message, transition: this.tr,
+      canUndo: this.undo.length > 0, canRedo: this.redo.length > 0, guard: ms?.guard ?? null, missing, audienceBlocked: this.blockedReason(), compositorActive: !!this.preview && this.preview.active,
+      stats: ms ? { layersDrawn: ms.layersDrawn, mediaMissing: ms.mediaMissing, frameMs: ms.frameMs, videos: ms.media.videos, videosPlaying: ms.media.playing, overLimit: ms.media.overLimit, error: ms.error } : null,
+    };
+    return this.cache;
+  };
+  selectedLayer(): Layer | null { return this.selected ? findLayer(this.comp, this.selected) : null; }
+  private say(m: string | null): void { this.message = m; this.emit(); }
+
+  /** Static gate for the audience. The runtime guard is always on; this blocks only what cannot be shown at all. */
+  private blockedReason(): string {
+    if (!this.preview) return "The layer compositor is unavailable in this window.";
+    return "";
+  }
+
+  // ── persistence of the working document ────────────────────────────────────────────────────────────────────────────
+  private loadWorking(): Composition {
+    try { const raw = this.storage?.getItem(WORKING_KEY); if (raw) { const v = validateComposition(JSON.parse(raw)); if (v.ok) return v.comp; } } catch { /* fall through */ }
+    return emptyComposition("Working composition");
+  }
+  private saveWorking(): void { try { this.storage?.setItem(WORKING_KEY, JSON.stringify(this.comp)); } catch { /* storage full: the document is still live */ } }
+
+  // ── editing (program) ──────────────────────────────────────────────────────────────────────────────────────────────
+  /** Apply a new program document. `record` pushes undo; the audience gets it on the next publish. */
+  private commit(next: Composition, record = true, tMs = 0): void {
+    if (next === this.comp) return;
+    if (record) { this.undo.push(JSON.stringify(this.comp)); if (this.undo.length > MAX_UNDO) this.undo.shift(); this.redo = []; }
+    this.comp = next; this.docRev++;
+    this.preview?.set(next, tMs); this.saveWorking(); this.publish(tMs); this.message = null; this.emit();
+  }
+  undoEdit(): void { const j = this.undo.pop(); if (!j) return; this.redo.push(JSON.stringify(this.comp)); const v = validateComposition(JSON.parse(j)); if (v.ok) { this.commit(v.comp, false); } }
+  redoEdit(): void { const j = this.redo.pop(); if (!j) return; this.undo.push(JSON.stringify(this.comp)); const v = validateComposition(JSON.parse(j)); if (v.ok) this.commit(v.comp, false); }
+  select(id: string | null): void { this.selected = id; this.emit(); }
+  addLayer(kind: LayerKind, over: Record<string, unknown> = {}): string | null {
+    const l = makeLayer(kind, over);
+    const sel = this.selectedLayer();
+    const n = addLayer(this.comp, l, sel && sel.kind === "group" && kind !== "group" ? sel.id : undefined);
+    if (n === this.comp) { this.say(kind === "visualiser" ? "A composition can contain one visualiser layer." : "No more layers can be added (limit reached)."); return null; }
+    this.commit(n); this.selected = l.id; this.emit(); return l.id;
+  }
+  /** Add an image or video layer for a library asset, full-screen for backgrounds or centred for logos/photos. */
+  addAsset(assetId: string, placement: Placement = "centre"): string | null {
+    const a = this.media.byId(assetId); if (!a) { this.say("That media item is not in the library."); return null; }
+    const p = placementPatch(a.kind === "video" ? "full" : placement);
+    return this.addLayer(a.kind, { name: a.name.slice(0, 40), assetId, fit: p.fit, transform: p.transform });
+  }
+  removeLayer(id: string): void { const l = findLayer(this.comp, id); if (l?.locked) { this.say("Unlock the layer before deleting it."); return; } const n = removeLayer(this.comp, id); if (this.selected === id) this.selected = null; this.commit(n); }
+  duplicateLayer(id: string): void { const before = this.comp; const n = duplicateLayer(before, id); if (n !== before) { this.commit(n); } }
+  moveLayer(id: string, toIndex: number): void { this.commit(moveLayer(this.comp, id, toIndex)); }
+  update(id: string, patch: Partial<Layer> | ((l: Layer) => Layer), record = true): void {
+    const l = findLayer(this.comp, id); if (!l) return;
+    if (l.locked && !(typeof patch === "object" && Object.keys(patch).every((k) => k === "locked" || k === "name" || k === "visible"))) { this.say("This layer is locked."); return; }
+    this.commit(updateLayer(this.comp, id, patch), record);
+  }
+  rename(id: string, name: string): void { this.update(id, { name: name.trim().slice(0, 60) || "Layer" }); }
+  toggleVisible(id: string): void { const l = findLayer(this.comp, id); if (l) this.update(id, { visible: !l.visible }); }
+  toggleLock(id: string): void { const l = findLayer(this.comp, id); if (l) this.update(id, { locked: !l.locked }); }
+  placeLayer(id: string, p: Placement): void { const pp = placementPatch(p); this.update(id, (l) => ({ ...l, transform: pp.transform, ...(l.kind === "image" || l.kind === "video" ? { fit: pp.fit } : {}) } as Layer)); }
+  assignAsset(id: string, assetId: string | null): void { this.update(id, (l) => ((l.kind === "image" || l.kind === "video") ? { ...l, assetId } : l) as Layer); }
+  videoCommand(id: string, c: "restart" | "play" | "pause" | "stop"): void {
+    this.update(id, (l) => { if (l.kind !== "video") return l; return c === "restart" ? { ...l, restart: l.restart + 1, playing: true } : c === "play" ? { ...l, playing: true } : c === "pause" ? { ...l, playing: false } : { ...l, playing: false, restart: l.restart + 1 }; });
+  }
+  group(ids: string[]): void { this.commit(groupLayers(this.comp, ids)); }
+  ungroup(id: string): void { this.commit(ungroup(this.comp, id)); }
+  setAspect(a: AspectId): void { if (a in ASPECTS) this.commit({ ...this.comp, aspect: a }); }
+  setBackground(c: string): void { if (/^#[0-9a-fA-F]{6}$/.test(c)) this.commit({ ...this.comp, background: c.toLowerCase() }, false); this.saveWorking(); }
+  setCompName(n: string): void { this.commit({ ...this.comp, name: n.trim().slice(0, 60) || "Composition" }, false); }
+  setTransition(p: Partial<{ kind: TransitionKind; ms: number }>): void { this.tr = { kind: p.kind ?? this.tr.kind, ms: Math.max(200, Math.min(3000, p.ms ?? this.tr.ms)) }; this.emit(); }
+  /** Replace the program with a fresh composition (templates, "new"). Uses the configured transition when the audience is live. */
+  loadComposition(c: Composition, viaTransition = true): void { this.selected = c.layers[c.layers.length - 1]?.id ?? null; this.commit(c, true, viaTransition && this.tr.kind === "fade" ? this.tr.ms : 0); }
+  newFromTemplate(id: string): void { const t = templateById(id); if (!t) return; const c = t.build(); this.loadComposition(c); this.say(`Template “${t.name}” loaded. Edit anything; save it as a scene to keep it.`); }
+  resetToVisualiserOnly(): void { this.loadComposition(emptyComposition("Working composition")); }
+
+  // ── scenes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+  async refreshScenes(): Promise<void> { const b = bridge(); if (!b) return; try { this.scenes = await b.scenes.list(); } catch { this.scenes = []; } this.emit(); }
+  async init(): Promise<void> { await this.media.refresh(); await this.refreshScenes(); this.media.subscribe(() => this.emit(false)); }
+  async saveScene(name: string, id?: string): Promise<string | null> {
+    const b = bridge(); if (!b) { this.say("Saving scenes needs the desktop app."); return null; }
+    const prev = id ? this.scenes.find((s) => s.id === id) : undefined;
+    const sid = id ?? newId("s");
+    const r = await b.scenes.save({ id: sid, name: name.trim() || this.comp.name, composition: { ...this.comp, id: sid }, tags: prev?.tags ?? [], favourite: prev?.favourite ?? false, collection: prev?.collection ?? null, template: prev?.template ?? null });
+    if (!r.ok) { this.say(`Could not save: ${r.error ?? "error"}`); return null; }
+    await this.captureThumb(r.id!);
+    await this.refreshScenes(); await this.media.refresh(); this.say(`Saved “${name.trim() || this.comp.name}”.`); return r.id ?? null;
+  }
+  private async captureThumb(sceneId: string): Promise<void> {
+    try {
+      const src = this.preview && this.preview.active ? this.preview.canvas : this.studio.previewCanvas();
+      if (!src || !src.width) return;
+      // The preview canvas is only readable in the frame task for WebGL; the composite 2D canvas always is. For a plain visualiser scene use a one-shot draw.
+      const t = await thumbOf(src, src.width, src.height); if (t) await bridge()?.scenes.setThumb(sceneId, t);
+    } catch { /* thumbnails are optional */ }
+  }
+  private sceneComp(s: SceneRecord): Composition | null { const v = validateComposition(s.composition); return v.ok ? v.comp : null; }
+  /** Recall onto the PROGRAM (audience sees it, with the chosen transition). */
+  recall(id: string): void { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) { this.say("That scene could not be loaded."); return; } this.loadComposition({ ...c, id: newId("c") }); this.say(s.missingAssets.length ? `Scene “${s.name}” loaded. ${s.missingAssets.length} media file(s) are missing — relink them in the Media Library.` : `Scene “${s.name}” loaded.`); }
+  /** Prepare: load into the NEXT slot only. The audience output does not change. */
+  prepare(id: string): void { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) { this.say("That scene could not be loaded."); return; } this.setNext({ name: s.name, comp: { ...c, id: newId("c") }, sceneId: s.id }); }
+  prepareTemplate(id: string): void { const t = templateById(id); if (t) this.setNext({ name: t.name, comp: t.build(), sceneId: null }); }
+  private setNext(n: NextScene | null): void {
+    this.next = n;
+    if (n) { try { this.nextHost ??= new CompositorHost(); this.nextHost.resize(320, 180); this.nextHost.set(n.comp); } catch { this.nextHost = null; } } else { this.nextHost?.dispose(); this.nextHost = null; }
+    this.emit();
+  }
+  clearNext(): void { this.setNext(null); }
+  /** TAKE: the prepared scene becomes the program, using the selected transition. */
+  take(): void { const n = this.next; if (!n) return; this.loadComposition(n.comp, true); this.setNext(null); this.say(`On air: “${n.name}”.`); }
+  async renameScene(id: string, name: string): Promise<void> { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) return; await bridge()?.scenes.save({ ...s, name, composition: c }); await this.refreshScenes(); }
+  async patchScene(id: string, p: Partial<Pick<SceneRecord, "tags" | "favourite" | "collection">>): Promise<void> { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) return; await bridge()?.scenes.save({ ...s, ...p, composition: c }); await this.refreshScenes(); }
+  async duplicateScene(id: string): Promise<void> { const s = this.scenes.find((x) => x.id === id); const c = s && this.sceneComp(s); if (!s || !c) return; const sid = newId("s"); await bridge()?.scenes.save({ ...s, id: sid, name: `${s.name} copy`.slice(0, 60), composition: { ...c, id: sid } }); await this.refreshScenes(); }
+  async deleteScene(id: string): Promise<void> { await bridge()?.scenes.remove(id); await this.refreshScenes(); await this.media.refresh(); }
+  async exportScene(id: string): Promise<void> { const ok = await bridge()?.scenes.export(id); this.say(ok ? "Scene exported (media files are referenced by id, not included)." : null); }
+  async importScene(): Promise<void> { const r = await bridge()?.scenes.import(); if (r?.ok) { await this.refreshScenes(); this.say("Scene imported. Media it references shows as missing until you relink or import it."); } else if (r?.error) this.say(r.error); }
+  templates = TEMPLATES;
+
+  // ── audience publishing ────────────────────────────────────────────────────────────────────────────────────────────
+  private publish(tMs = 0): void {
+    const out = this.studio.output; if (!out) return;
+    try { out.sendComposition(this.docRev, JSON.stringify(this.comp), tMs); } catch { /* the audience keeps its previous picture */ }
+  }
+  private ensureTimers(): void {
+    if (this.resend) return;
+    this.resend = setInterval(() => { if (this.studio.output?.hasPeerPort()) this.publish(0); }, 3000);
+  }
+
+  // ── frame hook ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  bindPreview(overlay: HTMLCanvasElement | null): void { this.overlay = overlay; if (overlay && this.preview) { /* the host draws into its own canvas; the overlay is a mirror target */ } }
+  bindNext(c: HTMLCanvasElement | null): void { this.nextCanvas = c; }
+  private onFrame(st: RenderState): void {
+    const host = this.preview; if (!host) return;
+    const vis = this.studio.previewCanvas();
+    if (host.active && this.overlay) {
+      const [aw, ah] = ASPECTS[this.comp.aspect];
+      host.resize(960, Math.round((960 * ah) / aw));
+      host.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout });
+      const o = this.overlay, c = host.canvas;
+      if (o.width !== c.width || o.height !== c.height) { o.width = c.width; o.height = c.height; }
+      o.getContext("2d")?.drawImage(c, 0, 0);
+      if (o.style.display === "none") o.style.display = "block";
+      if (host.active !== this.wasActive) { this.wasActive = host.active; this.emit(true); } else this.emit(false);
+    } else if (this.overlay && this.overlay.style.display !== "none") { this.overlay.style.display = "none"; host.media.pauseAll(); this.wasActive = false; this.emit(true); }
+    if (this.next && this.nextHost && this.nextCanvas && st.quality && performance.now() - this.lastNextDraw > 66) {
+      this.lastNextDraw = performance.now();
+      this.nextHost.frame({ visualiser: vis, audio: st.audio, safety: st.safety, blackout: st.blackout });
+      const c = this.nextHost.canvas, o = this.nextCanvas;
+      if (o.width !== c.width) { o.width = c.width; o.height = c.height; }
+      o.getContext("2d")?.drawImage(c, 0, 0);
+    }
+  }
+
+  dispose(): void { this.studio.frameHook = null; if (this.resend) clearInterval(this.resend); this.resend = null; if (this.trail) clearTimeout(this.trail); this.trail = null; this.preview?.dispose(); this.nextHost?.dispose(); }
+}
+void isLegacyOnly;

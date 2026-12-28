@@ -103,6 +103,7 @@ import { TeachLoopService } from "../teachloop/TeachLoopService";
 import { HeadphonePreview } from "../audio/HeadphonePreview";
 import { browserSpotifySessionStore, RecordingSourceAdapter, SpotifyPlaybackAdapter, SpotifySessionCoordinator } from "../acquire/SpotifySessionCoordinator";
 import { VdjStudio } from "../vdj/studio/VdjStudio";
+import { LayerStudio } from "../vdj/layers/LayerStudio";
 import type { OutputBridge } from "../vdj/output/outputController";
 import type { PortLike } from "../vdj/engine/transport";
 import { VDJ_SETTINGS_KEY } from "../vdj/settings/settings";
@@ -149,6 +150,8 @@ export interface App {
   vdjAudio: VisualAudioAdapter;
   /** VDJ Studio operator controller. Inert until the Live Visuals workspace is opened (no renderer, engine, frame loop or analysis lease before then). */
   vdjStudio: VdjStudio;
+  /** VML: layered composition controller + media/scene library. Inert until the Layer Composer is opened (init()). */
+  layerStudio: LayerStudio;
   bus: CommandBus;
   log: EventLog;
   audio: WebAudioEngine;
@@ -530,6 +533,7 @@ export function createApp(): App {
       vdjStudio.output?.attachPort(ev.ports[0] as unknown as PortLike, d.session);
     });
   }
+  const layerStudio = new LayerStudio(vdjStudio);
   const intelligentLighting = new IntelligentLighting({
     lx: lightingPerformance,
     host: lighting,
@@ -1325,6 +1329,7 @@ export function createApp(): App {
     sharedAnalysis,
     vdjAudio,
     vdjStudio,
+    layerStudio,
     showStudio,
     djLighting,
     resetLighting,

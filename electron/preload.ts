@@ -7,6 +7,24 @@ ipcRenderer.on("dbdj-audience-port", (e, info: { session?: unknown }) => {
 });
 
 contextBridge.exposeInMainWorld("dbdjDesktop", {
+  media: {
+    list: () => ipcRenderer.invoke("dbdj:media:list"),
+    importFiles: (o: unknown) => ipcRenderer.invoke("dbdj:media:importFiles", o),
+    importFolder: (o: unknown) => ipcRenderer.invoke("dbdj:media:importFolder", o),
+    setMeta: (id: string, meta: unknown, thumb: Uint8Array | null) => ipcRenderer.invoke("dbdj:media:setMeta", id, meta, thumb),
+    update: (id: string, patch: unknown) => ipcRenderer.invoke("dbdj:media:update", id, patch),
+    remove: (id: string, force?: boolean) => ipcRenderer.invoke("dbdj:media:remove", id, force === true),
+    relink: (id: string) => ipcRenderer.invoke("dbdj:media:relink", id),
+    collection: (op: string, name: string, to?: string) => ipcRenderer.invoke("dbdj:media:collection", op, name, to),
+    scenes: {
+      list: () => ipcRenderer.invoke("dbdj:scenes:list"),
+      save: (s: unknown) => ipcRenderer.invoke("dbdj:scenes:save", s),
+      remove: (id: string) => ipcRenderer.invoke("dbdj:scenes:remove", id),
+      setThumb: (id: string, thumb: Uint8Array) => ipcRenderer.invoke("dbdj:scenes:thumb", id, thumb),
+      export: (id: string) => ipcRenderer.invoke("dbdj:scenes:export", id),
+      import: () => ipcRenderer.invoke("dbdj:scenes:import"),
+    },
+  },
   audience: {
     displays: () => ipcRenderer.invoke("dbdj:audience:displays"),
     open: (req: unknown) => ipcRenderer.invoke("dbdj:audience:open", req),

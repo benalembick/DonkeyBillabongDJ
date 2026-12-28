@@ -21,6 +21,7 @@ const SIM = process.env.DBDJ_AUDIENCE_SIM === "1";
 const toRaw = (d: Display): RawDisplay => ({ id: d.id, label: d.label ?? "", bounds: { ...d.bounds }, scaleFactor: d.scaleFactor, rotation: d.rotation, internal: d.internal, displayFrequency: d.displayFrequency });
 const sessionOk = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9._:-]{1,64}$/.test(s);
 
+import { attachMediaProtocol } from "./media/mediaStore";
 export function registerAudienceOutput(getMain: () => BrowserWindow | null, distDir: string): { closeAll(): void } {
   let win: BrowserWindow | null = null;
   let winDisplayId: number | null = null;
@@ -60,6 +61,7 @@ export function registerAudienceOutput(getMain: () => BrowserWindow | null, dist
       sessionPartition.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
       sessionPartition.setPermissionCheckHandler(() => false);
       sessionPartition.setDevicePermissionHandler(() => false);
+      attachMediaProtocol(sessionPartition); // read-only, id-only media (VML): the audience window can show the operator's images and videos
     }
     return sessionPartition;
   };

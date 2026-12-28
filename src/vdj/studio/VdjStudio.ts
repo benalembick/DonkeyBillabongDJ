@@ -380,6 +380,10 @@ export class VdjStudio {
 
   private clock(): number { return this.frozenAt ?? this.d.now(); }
 
+  /** VML: called once per drawn frame, in the same task as the render (so the WebGL canvas is still readable). */
+  frameHook: ((st: import("../contracts/render").RenderState) => void) | null = null;
+  /** VML: the preview canvas currently attached (the layer compositor reads the visualiser from it). */
+  previewCanvas(): HTMLCanvasElement | null { return this.canvas; }
   private loop = (): void => {
     this.raf = this.d.raf(this.loop);
     const e = this.engine; if (!e) return;
@@ -392,6 +396,7 @@ export class VdjStudio {
         if (this.life === "running") { this.winFrames++; this.winDts.push(dt); }
         const st = e.tick(this.clock());
         if (st && this.output) this.output.offer(st);
+        if (st && this.frameHook) { try { this.frameHook(st); } catch { /* a layer failure never stops the visualiser or the audio */ } }
       }
     }
     if (this.life === "paused" && this.needsFrame) { this.needsFrame = false; e.start(); e.tick(now); e.pause(); }

@@ -4,6 +4,7 @@
  * everything. Nothing here touches deck transport, so opening or closing it cannot interrupt music.
  */
 import type { ReactNode } from "react";
+import { LayerComposer } from "./LayerComposer";
 import { AudienceOutputTab, AudienceQuickBar } from "./AudienceOutputPanel";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../context";
@@ -46,7 +47,7 @@ const formThumb = (prefix: string, k: number) => FORM_THUMBS[`../../vdj/presets/
 const THUMBS = import.meta.glob("../../vdj/presets/thumbnails/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const thumbFor = (id: string): string | undefined => Object.entries(THUMBS).find(([k]) => k.endsWith(`/${id}.png`))?.[1];
 
-type Tab = "visuals" | "controls" | "library" | "output";
+type Tab = "visuals" | "controls" | "library" | "layers" | "output";
 const QUALITY_CHOICES: { id: QualityChoice; label: string }[] = [
   { id: "auto", label: "Auto (adapts to protect audio)" }, { id: "minimal", label: "Minimal" }, { id: "low", label: "Low" }, { id: "standard", label: "Standard" }, { id: "high", label: "High" },
 ];
@@ -74,6 +75,8 @@ export function VdjStudioWorkspace() {
   const app = useApp();
   const [mdjPrefs, mdjUpdate] = useConsolePrefs();
   const studio: VdjStudio = app.vdjStudio;
+  const compRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { app.layerStudio.bindPreview(compRef.current); return () => app.layerStudio.bindPreview(null); }, [app]);
   const st = useSyncExternalStore(studio.subscribe, studio.getState);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -278,6 +281,7 @@ export function VdjStudioWorkspace() {
         <section className="vdj-left">
           <div className={`vdj-stage${fullscreen ? " is-fs" : ""}`} ref={stageRef}>
             <canvas ref={canvasRef} width={960} height={540} className="vdj-canvas" aria-label={st.camera ? "Live visual preview. Drag to orbit the camera, Shift-drag to pan, scroll to zoom; arrow keys, plus and minus when focused; 0 returns to the automatic camera." : "Live visual preview"} tabIndex={st.camera ? 0 : undefined} style={st.camera ? { touchAction: "none", cursor: "grab" } : undefined} />
+            <canvas ref={compRef} className="vdj-composite" style={{ display: "none" }} aria-label="Layered composition preview" data-testid="vml-preview" />
             {st.camera && <div className="vdj-camstatus" role="status">Camera: {st.camera.label}{st.camera.override && <button onClick={() => studio.cameraResume()} title="Return to the automatic camera path (smooth). Keyboard: 0 with the preview focused.">Return to automatic</button>}</div>}
             {(st.blackout || st.lifecycle !== "running") && (
               <div className="vdj-overlay" role="status">
@@ -357,7 +361,7 @@ export function VdjStudioWorkspace() {
 
         <aside className="vdj-right">
           <nav className="vdj-tabs" role="tablist">
-            {(["visuals", "controls", "library", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : "Output"}</button>)}
+            {(["visuals", "controls", "library", "layers", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Layers" : "Output"}</button>)}
           </nav>
 
           {tab === "visuals" && (
@@ -567,6 +571,7 @@ export function VdjStudioWorkspace() {
             </div>
           )}
 
+          {tab === "layers" && <LayerComposer studio={app.layerStudio} />}
           {tab === "output" && <AudienceOutputTab out={studio.output} />}
           {tab === "library" && (
             <div className="vdj-pane">

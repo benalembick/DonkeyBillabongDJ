@@ -24,6 +24,8 @@ export interface AudienceHost {
   layout(place: Placement, target: { width: number; height: number }): void;
   /** Show (or clear) a static test pattern instead of the picture. Only called with a pattern when no blackout is active. */
   pattern(p: { id: TestPatternId; label: string } | null): void;
+  /** VML: called right after each drawn frame (same task, so the WebGL canvas is still readable). `black` = something is forcing black. */
+  afterFrame?(state: RenderState, black: boolean): void;
 }
 export interface AudienceOptions {
   renderer: SceneRenderer;
@@ -36,6 +38,8 @@ export interface AudienceOptions {
   failsafeMs?: number;
   /** ms timestamp at which the page started (for the first-frame measurement). */
   startedAt?: number;
+  /** VML: a composition document arrived over the link. */
+  onComposition?(rev: number, json: string, transitionMs: number): void;
 }
 
 const BLACK: Draw = { background: [0, 0, 0], fill: 0, items: [], shaderLoops: 0, particleCount: 0 };
@@ -74,6 +78,7 @@ export class AudienceRenderer {
     this.receiver = new StateReceiver(o.port, o.session, {
       onState: (s) => { this.cur = s; },
       onCommand: (env) => this.command(env),
+      onComposition: (rev, json, t) => this.o.onComposition?.(rev, json, t),
       onFailsafe: () => { this.blackout.failsafe("failsafe"); },
       onReject: (r) => { this.rejected++; this.lastReject = r; },
     }, this.timers, o.failsafeMs ?? AUDIENCE_FAILSAFE_MS);
@@ -157,10 +162,15 @@ export class AudienceRenderer {
     if (this.lost) { this.maybeReport(nowMs); return false; }
     try {
       if (pattern) { /* the host shows the pattern; the picture canvas is hidden, nothing to draw */ }
-      else if (black || !this.cur) this.o.renderer.render(BLACK, this.cur ? { ...this.cur, quality: this.qualityFor(), blackout: true } : this.fallbackState(), dt);
+      else if (black || !this.cur) {
+        const bs = this.cur ? { ...this.cur, quality: this.qualityFor(), blackout: true } : this.fallbackState();
+        this.o.renderer.render(BLACK, bs, dt);
+        try { this.o.host.afterFrame?.(bs, true); } catch { /* contained */ }
+      }
       else {
         const st: RenderState = { ...this.cur, quality: this.qualityFor(), blackout: false };
         this.o.renderer.render(this.draw(st, dt), st, dt);
+        try { this.o.host.afterFrame?.(st, false); } catch { /* a layer failure never blanks the audience picture */ }
         this.drawnSeq = st.seq; this.drawnAt = nowMs;
         if (this.firstFrameMs === null) this.firstFrameMs = Math.max(0, nowMs - (this.o.startedAt ?? this.winStart));
       }

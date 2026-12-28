@@ -280,6 +280,10 @@ export class OutputController {
     return { lastMs: Math.round(this.delaySamples[this.delaySamples.length - 1]), p95Ms: Math.round(d[Math.min(d.length - 1, Math.floor(d.length * 0.95))]), samples: d.length };
   }
   /** Offer the operator engine's latest render state (latest-wins; nothing is queued). */
+  /** VML: forward the layer composition to the audience window (no-op while no window is connected). */
+  sendComposition(rev: number, json: string, transitionMs = 0): void { if (this.sender && (this.status === "active" || this.status === "blackout")) this.sender.sendComposition(rev, json, transitionMs); }
+  /** True once the audience window's port is attached (the layer system uses it to (re)send the current composition). */
+  hasPeerPort(): boolean { return !!this.sender; }
   offer(state: RenderState): void {
     this.globalBlack = state.blackout;
     const now = this.d.now();

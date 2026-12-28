@@ -22,8 +22,10 @@ import { registerUpdater } from "./updater";
 import { transcodeToWav } from "./audio/transcode";
 import { initialWindowState, trackWindowState } from "./windowState";
 import { handleArtProtocol, registerArtScheme } from "./library/artwork";
+import { attachMediaProtocol, registerMediaIpc, registerMediaScheme } from "./media/mediaStore";
 
 registerArtScheme();
+registerMediaScheme();
 import * as libraryDb from "./library/db";
 import * as aiProvider from "./ai/complete";
 import * as musicBrainz from "./ai/musicbrainz";
@@ -964,6 +966,8 @@ app.whenReady().then(() => {
   });
 
   handleArtProtocol();
+  attachMediaProtocol(session.defaultSession);
+  registerMediaIpc(() => mainWin);
   // USB DMX (Web Serial): choose a DMX interface automatically — FTDI-based interfaces
   // (Enttec DMX USB Pro, DMXking…) or ports that say DMX/Enttec — never an arbitrary COM port.
   ses.on("select-serial-port", (event, portList, _wc, callback) => {

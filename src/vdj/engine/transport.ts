@@ -76,6 +76,12 @@ export class StateSender {
     this.port.postMessage(state);
   }
 
+  /** VML: the layer composition document (idempotent; the sender repeats it periodically so a window that opens late still receives it). */
+  sendComposition(rev: number, json: string, transitionMs = 0): void {
+    if (this.closed) return;
+    this.port.postMessage({ kind: "comp", session: this.session, rev, json, t: transitionMs });
+  }
+
   /** Reliable command. Resolves with the ack, or null if the retry budget is exhausted (the caller must treat that as failure). */
   command(cmd: ControlCommand): Promise<AckEnvelope | null> {
     if (this.pendingCmds.size >= MAX_PENDING_COMMANDS) return Promise.resolve(null);
@@ -172,6 +178,8 @@ export interface ReceiverHandlers {
   onState(state: RenderState): void;
   /** Called once per distinct command id, in id order of arrival (duplicates re-ack but are not re-applied). */
   onCommand(env: ControlEnvelope): { ok: boolean; error?: string };
+  /** VML: a composition document arrived (already session-checked; the handler validates the content). */
+  onComposition?(rev: number, json: string, transitionMs: number): void;
   /** Watchdog expired: black out. */
   onFailsafe(): void;
   onReject?(reason: string): void;
@@ -233,6 +241,13 @@ export class StateReceiver {
       this.results.set(v.env.id, r);
       if (this.results.size > 128) this.results.delete(this.results.keys().next().value as number);
       this.port.postMessage({ kind: "ack", session: this.session, id: v.env.id, ok: r.ok, error: r.error } satisfies AckEnvelope);
+    } else if (m.kind === "comp") {
+      const c = d as { session?: unknown; rev?: unknown; json?: unknown };
+      if (c.session !== this.session) return this.reject("wrong session");
+      if (typeof c.rev !== "number" || !Number.isInteger(c.rev) || typeof c.json !== "string" || c.json.length > 64 * 1024) return this.reject("bad composition message");
+      this.lastSeen = this.timers.now();
+      const tm = (c as { t?: unknown }).t;
+      this.h.onComposition?.(c.rev, c.json, typeof tm === "number" && Number.isFinite(tm) ? Math.max(0, Math.min(5000, tm)) : 0);
     } else if (m.kind === "hb") {
       const h = d as Heartbeat;
       if (h.session !== this.session) return this.reject("wrong session");
