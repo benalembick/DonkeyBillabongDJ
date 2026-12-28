@@ -27,10 +27,10 @@ function Num({ label, value, min, max, step, onChange, unit }: { label: string; 
   );
 }
 
-export function LayerComposer({ studio }: { studio: LayerStudio }) {
+export function LayerComposer({ studio, initialSub = "layers" }: { studio: LayerStudio; initialSub?: "layers" | "media" | "playlists" | "scenes" }) {
   const st = useLS(studio);
   const lib = useLib(studio);
-  const [sub, setSub] = useState<"layers" | "media" | "playlists" | "scenes">("layers");
+  const [sub, setSub] = useState<"layers" | "media" | "playlists" | "scenes">(initialSub);
   useEffect(() => { void studio.init(); }, [studio]);
   const sel = studio.selectedLayer();
   return (

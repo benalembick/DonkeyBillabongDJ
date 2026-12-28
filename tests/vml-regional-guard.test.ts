@@ -64,3 +64,32 @@ describe("regional composite guard", () => {
     strobe(g, hi, lo, 6, 2); g.reset(); expect(g.step(lo, 5000, LIM).gain).toBe(1);
   });
 });
+
+describe("regional guard: multi-scale + fail-closed (WP12)", () => {
+  it("a SMALL region (≈ 3 % of the picture) flashing at 6 Hz is caught by the fine scale", () => {
+    const rect: [number, number, number, number] = [20, 28, 12, 18];          // 8×6 cells = 2.3 % of the picture
+    const on = frame([10, 10, 10], [255, 255, 255], rect), off = frame([10, 10, 10], null);
+    const r = strobe(new RegionalGuard(), on, off, 6, 3);
+    expect(r.min).toBeLessThan(1);
+  });
+  it("the same small region changing slowly (0.5 Hz) is left alone", () => {
+    const rect: [number, number, number, number] = [20, 28, 12, 18];
+    const on = frame([10, 10, 10], [255, 255, 255], rect), off = frame([10, 10, 10], null);
+    expect(strobe(new RegionalGuard(), on, off, 0.5, 6).min).toBe(1);
+  });
+  it("unreadable, short or non-finite samples fail closed (dimmed), never open", () => {
+    const g = new RegionalGuard();
+    expect(g.step(new Uint8ClampedArray(10), 0, LIM).gain).toBeLessThan(1);
+    const nan = new Float32Array(N * 4).fill(NaN); expect(new RegionalGuard().step(nan, 0, LIM).gain).toBeLessThan(1);
+  });
+  it("saturated-red alternation is still caught at both scales", () => {
+    const rect: [number, number, number, number] = [10, 50, 6, 30];
+    const red = frame([20, 20, 20], [255, 0, 0], rect), dark = frame([20, 20, 20], null);
+    expect(strobe(new RegionalGuard(), red, dark, 5, 3).min).toBeLessThan(1);
+  });
+  it("an animation-driven flash (opacity keyframed 0↔1 at 8 Hz) is held back by the guard", () => {
+    const g = new RegionalGuard(); const rect: [number, number, number, number] = [16, 48, 8, 28];
+    let min = 1; for (let t = 0; t < 3000; t += 25) { const on = Math.floor(t / 62.5) % 2 === 0; min = Math.min(min, g.step(on ? frame([0, 0, 0], [255, 255, 255], rect) : frame([0, 0, 0], null), t, LIM).gain); }
+    expect(min).toBeLessThan(0.7);
+  });
+});
