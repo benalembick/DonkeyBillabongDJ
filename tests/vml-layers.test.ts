@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   COMPOSITION_VERSION, MAX_LAYERS, countVisualisers, addLayer, assetIds, countLayers, duplicateLayer, emptyComposition, findLayer, groupLayers, isLegacyOnly, makeLayer, moveLayer, placementPatch, removeLayer, ungroup, updateLayer, validateComposition,
 } from "../src/vdj/layers/types";
+import { FILTERS, filterCss } from "../src/vdj/layers/filters";
 import { ReactiveEvaluator, NO_AUDIO } from "../src/vdj/layers/reactive";
 import { CompositeGuard, FALLBACK_LIMITS } from "../src/vdj/layers/guard";
 import { TEMPLATES } from "../src/vdj/layers/templates";
@@ -63,6 +64,20 @@ describe("VML composition model", () => {
   it("every template is valid, has only generated content (no asset ids bound) and fits the limits", () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual(expect.arrayContaining(["scouts-disco", "christmas-party", "birthday", "wedding", "corporate", "neon-nightclub", "ambient", "logo-visualiser", "photo-slideshow"]));
     for (const t of TEMPLATES) { const c = t.build(); expect(validateComposition(JSON.parse(JSON.stringify(c))).ok, t.id).toBe(true); expect(assetIds(c)).toEqual([]); expect(countLayers(c)).toBeLessThanOrEqual(MAX_LAYERS); }
+  });
+});
+
+describe("VML filters", () => {
+  it("produce CSS for every look, none for none/zero, and clamp hostile values", () => {
+    for (const id of FILTERS) { const css = filterCss({ id, amount: 1 }); expect(id === "none" ? css === "" : css.length > 0, id).toBe(true); expect(css).not.toMatch(/url|;|\{/); }
+    expect(filterCss({ id: "pop", amount: 0 })).toBe("");
+    expect(filterCss({ id: "pop", amount: 99 })).toBe(filterCss({ id: "pop", amount: 1 }));
+  });
+  it("validation defaults missing filters and drops unknown ones", () => {
+    const c = addLayer(emptyComposition("x"), makeLayer("image")); const j = JSON.parse(JSON.stringify(c));
+    delete j.layers[1].filter; let v = validateComposition(j); expect(v.ok && v.comp.layers[1].filter.id).toBe("none");
+    j.layers[1].filter = { id: "url(evil)", amount: 5 }; v = validateComposition(j); expect(v.ok && v.comp.layers[1].filter).toEqual({ id: "none", amount: 1 });
+    j.layers[1].filter = { id: "pop", amount: 0.5 }; v = validateComposition(j); expect(v.ok && v.comp.layers[1].filter).toEqual({ id: "pop", amount: 0.5 });
   });
 });
 

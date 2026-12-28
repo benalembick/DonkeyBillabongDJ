@@ -5,6 +5,7 @@
  *
  * Blackout: when `input.blackout` is set nothing from any layer, cached frame or transition is drawn; the surface is filled black.
  */
+import { filterCss } from "./filters";
 import { ASPECTS, ANCHORS, type Anchor, type Composition, type EffectLayer, type GroupLayer, type ImageLayer, type Layer, type TextLayer, type VideoLayer } from "./types";
 import { ReactiveEvaluator, type AudioFeatures } from "./reactive";
 
@@ -80,6 +81,7 @@ export class Compositor {
     const filters: string[] = [];
     if (base.hue) filters.push(`hue-rotate(${Math.round(base.hue)}deg)`);
     if ((l.kind === "image" || l.kind === "video") && input.mediaBrightness < 0.999) filters.push(`brightness(${Math.max(0.05, input.mediaBrightness).toFixed(3)})`);
+    const look = filterCss(l.filter); if (look) filters.push(look);
     ctx.filter = filters.length ? filters.join(" ") : "none";
     ctx.translate(l.transform.x * w, l.transform.y * h);
     const rot = (l.transform.rotation + base.rotation) * Math.PI / 180;

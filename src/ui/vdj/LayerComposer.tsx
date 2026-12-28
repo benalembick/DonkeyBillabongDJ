@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import { mediaUrl, thumbUrl } from "../../vdj/layers/mediaRuntime";
+import { FILTERS, FILTER_LABELS } from "../../vdj/layers/filters";
 import type { MediaAsset } from "../../vdj/layers/mediaTypes";
 import {
   ANCHORS, ASPECTS, BLEND_LABELS, BLEND_MODES, EFFECTS, FITS, KIND_ICONS, KIND_LABELS, LAYER_KINDS, REACT_SOURCES, REACT_TARGETS, TARGET_RANGE, MAX_LAYERS, PLACEMENTS, PLACEMENT_LABELS,
@@ -110,6 +111,8 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
         <button onClick={() => studio.removeLayer(l.id)} title="Delete" data-testid="vml-delete">🗑</button>
       </div>
       <Num label="Opacity" value={l.opacity} min={0} max={1} step={0.01} onChange={(v) => u({ opacity: v })} />
+      <label className="vml-sel"><span>Filter</span><select value={l.filter.id} onChange={(e) => u({ filter: { ...l.filter, id: e.target.value } })} data-testid="vml-filter" aria-label="Filter">{FILTERS.map((f) => <option key={f} value={f}>{FILTER_LABELS[f]}</option>)}</select></label>
+      {l.filter.id !== "none" && <Num label="Strength" value={l.filter.amount} min={0} max={1} step={0.05} onChange={(v) => u({ filter: { ...l.filter, amount: v } })} />}
       <label className="vml-sel"><span>Blend</span><select value={l.blend} onChange={(e) => u({ blend: e.target.value })}>{BLEND_MODES.map((b) => <option key={b} value={b}>{BLEND_LABELS[b]}</option>)}</select></label>
       {l.kind !== "visualiser" && (<>
         <div className="vml-place">{PLACE_LIST.map((p) => <button key={p.id} onClick={() => studio.placeLayer(l.id, p.id)} data-testid={`vml-place-${p.id}`}>{p.label}</button>)}</div>
