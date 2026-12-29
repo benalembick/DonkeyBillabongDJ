@@ -4,14 +4,28 @@ import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import type { VdjStudio } from "../../vdj/studio/VdjStudio";
 import { Sec, SecNav } from "./StudioSection";
 import { buildPack, readPack } from "../../vdj/show/showPack";
-import { MAX_CLIPS, SHOW_TEMPLATES, ShowRunner, ShowStore, TRIGGERS, newShowId, prepareShow, validateShow, type ShowClip, type ShowIssue, type TriggerName, type VisualShow } from "../../vdj/show/visualShow";
+import { CLIP_KIND_LABEL, LX_KINDS, MAX_CLIPS, MAX_TRACKS, SHOW_TEMPLATES, ShowRunner, ShowStore, TRIGGERS, isLx, newShowId, prepareShow, resizeClip, snapMs, splitClip, validateShow, type ClipKind, type ShowClip, type ShowIssue, type TriggerName, type VisualShow } from "../../vdj/show/visualShow";
+import { useApp } from "../context";
+import { applyLx, lxHas, type ShowLxDeps } from "../../unified/showHost";
+import { EFFECTS } from "../../lighting/performance/effects";
 
 interface Ctx { store: ShowStore; runner: ShowRunner }
 const ctxs = new WeakMap<LayerStudio, Ctx>();
-function ctxFor(studio: LayerStudio, vdj: VdjStudio): Ctx {
+type App = ReturnType<typeof useApp>;
+const lxDeps = (app: App): ShowLxDeps => ({
+  unified: { takeCoordinated: (id) => app.unified.takeCoordinated(id), recallScene: (id, m) => app.unified.recallScene(id, m), hasScene: (id) => app.unified.doc.scenes.some((x) => x.id === id), usePalette: (id) => app.unified.usePalette(id), hasPalette: (id) => app.unified.doc.palettes.some((p) => p.id === id) },
+  lx: { fixtures: () => app.lightingPerformance.fixtures(), groups: () => app.lightingPerformance.groups(), scenes: () => app.lightingPerformance.scenes(), effectPresets: () => app.lightingPerformance.effectPresets(),
+    launchScene: (n) => app.lightingPerformance.launchScene(n), automate: (p) => app.lightingPerformance.automate(p), setGroupLevel: (g, v) => app.lightingPerformance.setGroupLevel(g, v),
+    moveReason: (id) => { const f = app.lightingPerformance.fixtures().find((x) => x.id === id); return f ? app.lightingPerformance.moveReason(f) : "unknown fixture"; },
+    isMovement: (t) => EFFECTS.find((e) => e.type === t)?.family === "movement", isArmed: () => app.lighting.isArmed() },
+});
+function ctxFor(studio: LayerStudio, vdj: VdjStudio, app: App): Ctx {
   let c = ctxs.get(studio);
   if (!c) {
-    const runner = new ShowRunner({ prepareScene: (id) => studio.prepare(id), takePrepared: () => studio.take(), trigger: (t) => { studio.triggerAnims(t); }, blackoutActive: () => vdj.getState().blackout, say: () => undefined });
+    let savedTr: { kind: "cut" | "fade" | "dissolve" | "wipe" | "slide" | "zoom"; ms: number } | null = null;
+    const runner = new ShowRunner({ lx: (e, mode) => applyLx(lxDeps(app), e, mode),
+      transition: (tr) => { if (tr) { savedTr = studio.getState().transition; studio.setTransition(tr); } else if (savedTr) { studio.setTransition(savedTr); savedTr = null; } },
+      prepareScene: (id) => studio.prepare(id), takePrepared: () => studio.take(), trigger: (t) => { studio.triggerAnims(t); }, blackoutActive: () => vdj.getState().blackout, say: () => undefined });
     setInterval(() => runner.tick(), 30);   // the runner is a singleton so a running show keeps going while you change tabs
     c = { store: new ShowStore(), runner }; ctxs.set(studio, c);
   }
@@ -19,10 +33,14 @@ function ctxFor(studio: LayerStudio, vdj: VdjStudio): Ctx {
 }
 const fmt = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const LABEL_W = 110, ROW_H = 30, RULER_H = 22;
-type Drag = { clipId: string; track: number; startX: number; t0: number; moved: boolean } | { marker: string; startX: number; t0: number } | { scrub: true } | null;
+type Drag = { clipId: string; track: number; startX: number; t0: number; moved: boolean } | { resize: "start" | "end"; clipId: string; startX: number; t0: number; d0: number } | { marker: string; startX: number; t0: number } | { scrub: true } | null;
 
 export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStudio }) {
-  const { store, runner } = ctxFor(studio, vdj);
+  const app = useApp(); const { store, runner } = ctxFor(studio, vdj, app);
+  const [snap, setSnap] = useState(true); const [snapBeats, setSnapBeats] = useState(1); const [addKind, setAddKind] = useState<ClipKind>("uscene");
+  const dep = lxDeps(app);
+  const tempo = () => { const v = studio.clock.view(); return v.bpm > 0 ? { bpm: v.bpm, bt: v.bt } : null; };
+  const sn = (t: number) => snapMs(t, tempo(), snapBeats, snap);
   const ls = useSyncExternalStore(studio.subscribe, studio.getState);
   useSyncExternalStore(runner.subscribe, () => runnerSnap(runner));
   const [show, setShow] = useState<VisualShow>(() => store.list()[0] ?? SHOW_TEMPLATES[0].build());
@@ -38,20 +56,20 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
   const w = Math.max(600, (show.durMs / 1000) * pxs);
   const hasScene = (id: string) => ls.scenes.some((s) => s.id === id);
   useEffect(() => { void studio.refreshScenes(); }, [studio]);
-  useEffect(() => { setIssues(validateShow(show, { live: true, hasScene })); }, [show, ls.scenes]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setIssues(validateShow(show, { live: true, hasScene, has: (k, r) => lxHas(dep, k, r) })); }, [show, ls.scenes, app.unified.getState().rev]);   // eslint-disable-line react-hooks/exhaustive-deps
   void saved;
 
   const edit = (f: (s: VisualShow) => VisualShow) => { if (running) { setMsg("Stop the show to edit it (a running show uses a frozen snapshot)."); return; } setShow((s) => f(JSON.parse(JSON.stringify(s)))); };
   const selClip = useMemo(() => { for (const t of show.tracks) { const c = t.clips.find((x) => x.id === sel); if (c) return c; } return null; }, [show, sel]);
   const patchClip = (id: string, p: Partial<ShowClip>) => edit((s) => { for (const t of s.tracks) { const c = t.clips.find((x) => x.id === id); if (c) { Object.assign(c, p); t.clips.sort((a, b) => a.t - b.t); } } return s; });
-  const addClip = (ti: number, kind: "scene" | "trigger") => edit((s) => {
+  const addClip = (ti: number, kind: ClipKind) => edit((s) => {
     if (s.tracks.flatMap((t) => t.clips).length >= MAX_CLIPS) return s;
-    const t = Math.round(Math.min(s.durMs - 1000, state.pos || 0) / 100) * 100;
-    const c: ShowClip = { id: newShowId("c"), kind, t, dur: kind === "scene" ? 10_000 : 2000, label: kind === "scene" ? "Scene" : "Trigger", ref: kind === "trigger" ? "cue" : null };
+    const t = sn(Math.min(s.durMs - 1000, state.pos || 0));
+    const c: ShowClip = { id: newShowId("c"), kind, t, dur: kind === "scene" || kind === "uscene" ? 10_000 : kind === "trigger" ? 2000 : 8000, label: kind === "trigger" ? "Trigger" : CLIP_KIND_LABEL[kind], ref: kind === "trigger" ? "cue" : null, ...(kind === "intensity" ? { value: 1 } : {}) };
     s.tracks[ti].clips.push(c); s.tracks[ti].clips.sort((a, b) => a.t - b.t); setSel(c.id); return s;
   });
   const start = (mode: "preview" | "live") => {
-    const r = prepareShow(show, { live: mode === "live", hasScene });
+    const r = prepareShow(show, { live: mode === "live", hasScene, has: (k, r2) => lxHas(dep, k, r2) });
     setIssues(r.issues);
     if (!r.ok) { setMsg(`Can't start: ${r.issues.filter((i) => i.level === "error").length} problem(s) to fix first.`); return; }
     runner.load(r.snapshot, mode, 0); runner.play(); setMsg(mode === "live" ? "Show running live. Blackout always overrides it." : "Previewing — scenes are only prepared in Next; Program is untouched.");
@@ -61,11 +79,12 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
     const d = drag.current; if (!d) return;
     if ("scrub" in d) { if (running) runner.seek(pointerT(e), runner.state().mode === "preview"); return; }
     const dt = ((e.clientX - d.startX) / pxs) * 1000;
-    if ("clipId" in d) { if (Math.abs(e.clientX - d.startX) > 3) d.moved = true; if (d.moved) patchClipLive(d.clipId, Math.round((d.t0 + dt) / 100) * 100); }
+    if ("resize" in d) { edit((s) => resizeClip(s, d.clipId, d.resize, sn(d.resize === "end" ? d.t0 + d.d0 + dt : d.t0 + dt))); return; }
+    if ("clipId" in d) { if (Math.abs(e.clientX - d.startX) > 3) d.moved = true; if (d.moved) patchClipLive(d.clipId, sn(d.t0 + dt)); }
     else edit((s) => { const m = s.markers.find((x) => x.id === d.marker); if (m) m.t = Math.max(0, Math.min(s.durMs, Math.round((d.t0 + dt) / 100) * 100)); return s; });
   };
   const patchClipLive = (id: string, t: number) => edit((s) => { for (const tr of s.tracks) { const c = tr.clips.find((x) => x.id === id); if (c) c.t = Math.max(0, Math.min(s.durMs - 100, t)); } return s; });
-  const onUp = () => { const d = drag.current; drag.current = null; if (d && "clipId" in d && d.moved) setShow((s) => { const n = JSON.parse(JSON.stringify(s)) as VisualShow; n.tracks.forEach((t) => t.clips.sort((a, b) => a.t - b.t)); return n; }); };
+  const onUp = () => { const d = drag.current; drag.current = null; if (d && ("resize" in d || ("clipId" in d && d.moved))) setShow((s) => { const n = JSON.parse(JSON.stringify(s)) as VisualShow; n.tracks.forEach((t) => t.clips.sort((a, b) => a.t - b.t)); return n; }); };
 
   const exportPack = async () => {
     const media = studio.media.getState().assets.map((a) => ({ id: a.id, name: a.name, kind: a.kind as "image" | "video", size: a.size ?? 0 }));
@@ -117,7 +136,14 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
       </div>
       </Sec>
       <Sec id="sd-tl" icon="≡" title="Timeline" hint="drag clips · scrub the ruler">
-      <label className="cs-show-zoom">Zoom <input type="range" min={0.25} max={4} step={0.25} value={zoom} onChange={(e) => setZoom(+e.target.value)} /></label>
+      <div className="cs-show-tools" data-testid="show-tools">
+        <label className="cs-show-zoom">Zoom <input type="range" min={0.25} max={4} step={0.25} value={zoom} onChange={(e) => setZoom(+e.target.value)} /></label>
+        <label><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} data-testid="show-snap" /> Snap to beat</label>
+        <select value={snapBeats} onChange={(e) => setSnapBeats(+e.target.value)} aria-label="Snap size" title="Snap size (needs a tempo from a deck or a manual tempo)"><option value={0.5}>½ beat</option><option value={1}>beat</option><option value={4}>bar</option><option value={16}>4 bars</option></select>
+        <select value={addKind} onChange={(e) => setAddKind(e.target.value as ClipKind)} aria-label="New clip type" data-testid="show-addkind">{LX_KINDS.map((k) => <option key={k} value={k}>{CLIP_KIND_LABEL[k]}</option>)}</select>
+        <button disabled={running} data-testid="show-addclip" onClick={() => { const ti = Math.max(0, show.tracks.findIndex((t) => t.clips.length && t.clips.every((c) => c.kind === addKind))); addClip(ti >= 0 && show.tracks[ti].clips.length ? ti : Math.min(show.tracks.length - 1, 2), addKind); }}>＋ Add clip</button>
+        <button disabled={running || show.tracks.length >= MAX_TRACKS} data-testid="show-addtracks" title="Add Combined / Lighting / Palette / Intensity / Movement tracks" onClick={() => edit((s) => { for (const n of ["Combined", "Lighting", "Palettes", "Intensity", "Movement"]) if (s.tracks.length < MAX_TRACKS && !s.tracks.some((t) => t.name === n)) s.tracks.push({ id: newShowId("t"), name: n, clips: [] }); return s; })}>＋ Unified tracks</button>
+      </div>
       <div className="cs-show-tl" data-testid="show-timeline" ref={wrap} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}>
         <div style={{ width: w + LABEL_W, position: "relative" }}>
           <div className="cs-show-ruler" style={{ height: RULER_H, paddingLeft: LABEL_W }} onPointerDown={(e) => { drag.current = { scrub: true }; if (running) runner.seek(pointerT(e), state.mode === "preview"); }}>
@@ -126,11 +152,14 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
           </div>
           {show.tracks.map((tr, ti) => (
             <div key={tr.id} className="cs-show-track" style={{ height: ROW_H }}>
-              <span className="cs-show-tname" style={{ width: LABEL_W }}>{tr.name}<button title="Add clip at playhead" disabled={running} onClick={() => addClip(ti, ti === 0 ? "scene" : "trigger")}>＋</button></span>
+              <span className="cs-show-tname" style={{ width: LABEL_W }}>{tr.name}<button title="Add clip at playhead" disabled={running} onClick={() => addClip(ti, tr.clips[0]?.kind ?? (ti === 0 ? "scene" : ti === 1 ? "trigger" : addKind))}>＋</button></span>
               {tr.clips.map((c) => {
                 const bad = issues.some((i) => i.clipId === c.id && i.level === "error"); const warn = issues.some((i) => i.clipId === c.id && i.level === "warning");
                 return <div key={c.id} data-testid="show-clip" className={`cs-show-clip ${c.kind} ${sel === c.id ? "on" : ""} ${bad ? "bad" : warn ? "warn" : ""}`} style={{ left: LABEL_W + (c.t / 1000) * pxs, width: Math.max(14, (c.dur / 1000) * pxs) }} title={`${c.label} — ${fmt(c.t)}`}
-                  onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); if (!running) drag.current = { clipId: c.id, track: ti, startX: e.clientX, t0: c.t, moved: false }; }}>{c.label}</div>;
+                  onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); if (!running) drag.current = { clipId: c.id, track: ti, startX: e.clientX, t0: c.t, moved: false }; }}>
+                  <span className="cs-show-h l" data-testid="show-clip-trim-start" onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); if (!running) drag.current = { resize: "start", clipId: c.id, startX: e.clientX, t0: c.t, d0: c.dur }; }} />
+                  {c.label}{c.tr ? " ⇄" : ""}
+                  <span className="cs-show-h r" data-testid="show-clip-trim-end" onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); if (!running) drag.current = { resize: "end", clipId: c.id, startX: e.clientX, t0: c.t, d0: c.dur }; }} /></div>;
               })}
             </div>
           ))}
@@ -142,13 +171,16 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         <Sec id="sd-clip" icon="✎" title="Clip" hint={selClip ? selClip.label : "none selected"}>
         <div className="cs-show-clipedit">
           {selClip ? <>
-            <b>{selClip.kind === "scene" ? "Scene clip" : "Trigger clip"}</b>
+            <b>{CLIP_KIND_LABEL[selClip.kind]} clip</b>
             <label>Label <input value={selClip.label} disabled={running} onChange={(e) => patchClip(selClip.id, { label: e.target.value.slice(0, 60) })} /></label>
-            {selClip.kind === "scene"
+            {isLx(selClip.kind) ? <LxPicker clip={selClip} running={running} dep={dep} app={app} patch={(p) => patchClip(selClip.id, p)} />
+            : selClip.kind === "scene"
               ? <label>Scene <select data-testid="show-scene-pick" value={selClip.ref ?? ""} disabled={running} onChange={(e) => patchClip(selClip.id, { ref: e.target.value || null })}><option value="">— assign a scene —</option>{ls.scenes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
               : <label>Fires <select value={selClip.ref ?? "cue"} disabled={running} onChange={(e) => patchClip(selClip.id, { ref: e.target.value as TriggerName })}>{TRIGGERS.map((t) => <option key={t} value={t}>animations set to “{t}”</option>)}</select></label>}
+            {(selClip.kind === "scene" || selClip.kind === "uscene") && <label>Transition <select data-testid="show-clip-tr" value={selClip.tr?.kind ?? ""} disabled={running} onChange={(e) => patchClip(selClip.id, { tr: e.target.value ? { kind: e.target.value as "cut", ms: selClip.tr?.ms ?? 600 } : undefined })}><option value="">default</option>{["cut", "fade", "dissolve", "wipe", "slide", "zoom"].map((k) => <option key={k} value={k}>{k}</option>)}</select>{selClip.tr && selClip.tr.kind !== "cut" && <input type="number" min={0} max={3000} step={100} value={selClip.tr.ms} disabled={running} onChange={(e) => patchClip(selClip.id, { tr: { kind: selClip.tr!.kind, ms: Math.max(0, Math.min(3000, +e.target.value || 0)) } })} style={{ width: 64 }} aria-label="Transition ms" />}</label>}
             <label>Start (s) <input type="number" step={0.1} min={0} value={selClip.t / 1000} disabled={running} onChange={(e) => patchClip(selClip.id, { t: Math.max(0, Math.round((+e.target.value || 0) * 1000)) })} style={{ width: 70 }} /></label>
             <label>Length (s) <input type="number" step={0.5} min={0.1} value={selClip.dur / 1000} disabled={running} onChange={(e) => patchClip(selClip.id, { dur: Math.max(100, Math.round((+e.target.value || 1) * 1000)) })} style={{ width: 70 }} /></label>
+            <button disabled={running} data-testid="show-split" title="Split at the playhead (or the middle of the clip)" onClick={() => edit((s) => { const at = state.pos > selClip.t + 100 && state.pos < selClip.t + selClip.dur - 100 ? state.pos : selClip.t + selClip.dur / 2; const id = splitClip(s, selClip.id, sn(at)); if (id) setSel(id); return s; })}>Split</button>
             <button disabled={running} onClick={() => { edit((s) => { s.tracks.forEach((t) => { t.clips = t.clips.filter((c) => c.id !== selClip.id); }); return s; }); setSel(null); }}>Delete clip</button>
           </> : <span className="cs-show-hint">Select a clip to edit it, or press ＋ on a track to add one at the playhead. Double-click a marker to make it hold until Go; right-click removes it.</span>}
         </div>
@@ -168,4 +200,19 @@ let lastSnap: { key: string; v: number } = { key: "", v: 0 };
 function runnerSnap(r: ShowRunner): number {
   const s = r.state(); const key = `${s.mode}|${s.running}|${Math.floor(s.pos / 100)}|${s.heldAt}|${s.log.length}|${s.ended}`;
   if (key !== lastSnap.key) lastSnap = { key, v: lastSnap.v + 1 }; return lastSnap.v;
+}
+
+function LxPicker({ clip, running, dep, app, patch }: { clip: ShowClip; running: boolean; dep: ShowLxDeps; app: App; patch: (p: Partial<ShowClip>) => void }) {
+  const opts: { id: string; name: string }[] = clip.kind === "uscene" ? app.unified.doc.scenes.map((x) => ({ id: x.id, name: x.name }))
+    : clip.kind === "lscene" ? dep.lx.scenes().map((x) => ({ id: x.id, name: x.name }))
+    : clip.kind === "palette" ? app.unified.doc.palettes.map((x) => ({ id: x.id, name: x.name }))
+    : clip.kind === "intensity" ? dep.lx.groups().map((x) => ({ id: x.id, name: x.name }))
+    : dep.lx.effectPresets().filter((p) => dep.lx.isMovement(p.type) === (clip.kind === "move")).map((x) => ({ id: x.id, name: x.name }));
+  const heads = clip.kind === "move" ? dep.lx.fixtures().filter((f) => f.type !== "laser" && dep.lx.moveReason(f.id) === null).length : null;
+  return (<>
+    <label>{CLIP_KIND_LABEL[clip.kind]} <select data-testid="show-lx-pick" value={clip.ref ?? ""} disabled={running} onChange={(e) => patch({ ref: e.target.value || null })}><option value="">— assign —</option>{opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+    {clip.kind === "intensity" && <label>Level <input type="range" min={0} max={100} value={Math.round((clip.value ?? 1) * 100)} disabled={running} onChange={(e) => patch({ value: +e.target.value / 100 })} /> {Math.round((clip.value ?? 1) * 100)}%</label>}
+    {heads === 0 && <small className="warn">No calibrated moving heads: this clip will do nothing.</small>}
+    {opts.length === 0 && <small>None available yet: create one in {clip.kind === "uscene" ? "the Unified tab" : "Lighting"}.</small>}
+  </>);
 }

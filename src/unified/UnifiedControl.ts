@@ -335,6 +335,8 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     const p = { id: rid("p"), name: name.trim().slice(0, 40) || "Palette", colours: cs }; this.doc.palettes.push(p); this.save(); return p;
   }
   deletePalette(id: string): void { this.doc.palettes = this.doc.palettes.filter((p) => p.id !== id); this.save(); }
+  hasScene(id: string): boolean { return this.doc.scenes.some((x) => x.id === id); }
+  hasPalette(id: string): boolean { return this.doc.palettes.some((x) => x.id === id); }
   usePalette(id: string): void { const p = this.doc.palettes.find((x) => x.id === id); if (p) this.setSync({ mode: "palette", palette: p.colours }); }
 
   // ───────────── combined scenes ─────────────

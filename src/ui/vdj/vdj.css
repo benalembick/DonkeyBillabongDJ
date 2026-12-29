@@ -364,3 +364,7 @@ body.library-resizing { cursor: col-resize; user-select: none; }
 .un-table { width: 100%; border-collapse: collapse; font-size: 12px; } .un-table td { padding: 3px 4px; border-bottom: 1px solid #1c232d; vertical-align: middle; } .un-table small { color: var(--muted); }
 .un-stage { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #0b0f16; }
 .un .live { background: #7a1c1c; }
+
+.cs-show-clip .cs-show-h { position:absolute; top:0; bottom:0; width:6px; cursor:ew-resize; background:rgba(255,255,255,.25); } .cs-show-clip .cs-show-h.l { left:0; border-radius:4px 0 0 4px; } .cs-show-clip .cs-show-h.r { right:0; border-radius:0 4px 4px 0; }
+.cs-show-clip.uscene { background:#0f766e; } .cs-show-clip.lscene { background:#b45309; } .cs-show-clip.leffect { background:#a21caf; } .cs-show-clip.palette { background:#be185d; } .cs-show-clip.intensity { background:#4d7c0f; } .cs-show-clip.move { background:#0369a1; }
+.cs-show-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px; }
