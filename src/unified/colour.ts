@@ -55,8 +55,12 @@ export interface Adjust { saturation: number; intensity: number; minLevel: numbe
  * 30% intensity slider means about 30% of the lamp's level; the floor applies only while there is colour (black stays black).
  */
 export function adjustColour(c: Rgb, o: Adjust): Rgb {
-  const lab = rgbToLab(c); const sat = Math.max(0, o.saturation);
-  const boosted = labToRgb({ L: lab.L, a: lab.a * sat, b: lab.b * sat });
+  const sat = Math.max(0, o.saturation);
+  // Saturation works on the colour channels directly: each channel moves away from (sat > 1) or toward (sat < 1) the colour's own grey, then clips.
+  // It is monotonic: a higher setting never gives a paler colour, and an already-maximal primary stays that primary. (The earlier OKLab boost relied on
+  // a stepped gamut reduction, so the result was a sawtooth in the setting: 1.9 looked right, 1.8 and 2.0 paler.)
+  const grey = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  const boosted = sat === 1 ? { r: clamp01(c.r), g: clamp01(c.g), b: clamp01(c.b) } : { r: clamp01(grey + (c.r - grey) * sat), g: clamp01(grey + (c.g - grey) * sat), b: clamp01(grey + (c.b - grey) * sat) };
   const peak = Math.max(boosted.r, boosted.g, boosted.b);
   if (peak <= 0.002) return { r: 0, g: 0, b: 0 };
   const inten = clamp01(o.intensity);

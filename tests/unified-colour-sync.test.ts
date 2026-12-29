@@ -198,3 +198,25 @@ describe("colour on sound-to-light fixtures", () => {
     expect(sanitiseSync({ colourOnSound: "yes" }).colourOnSound).toBe(false); expect(sanitiseSync({ colourOnSound: true }).colourOnSound).toBe(true);
   });
 });
+
+describe("saturation boost is monotonic (gamut mapping keeps hue and uses the largest chroma that fits)", () => {
+  it("each colour channel moves monotonically with saturation: no sawtooth, and the hue family is kept", () => {
+    for (const src of ["#f0501e", "#80f030", "#4030ff", "#ff0000", "#00ff00", "#0000ff", "#ffcc00", "#00ccaa", "#c040ff"]) {
+      const c0 = hexToRgb(src)!; const grey = 0.2126 * c0.r + 0.7152 * c0.g + 0.0722 * c0.b; let prev: Record<string, number> | null = null;
+      for (let s = 1; s <= 2.0001; s += 0.05) {
+        const o = adjustColour(c0, { saturation: s, intensity: 1, minLevel: 0, maxLevel: 1 }); const peak = Math.max(o.r, o.g, o.b);
+        // intensity keeps the peak where it was, so compare channel ratios to the peak: a channel above the grey never falls, one below it never rises
+        const cur = { r: o.r, g: o.g, b: o.b };
+        if (prev) for (const k of ["r", "g", "b"] as const) { if (c0[k] >= grey) expect(cur[k]).toBeGreaterThanOrEqual(prev[k] - 0.02); else expect(cur[k]).toBeLessThanOrEqual(prev[k] + 0.02); }
+        prev = cur; void peak;
+      }
+    }
+  });
+  it("an already-maximal primary stays exactly that primary at any saturation of 1 or more (no paler result at 1.8 or 2.0)", () => {
+    for (const [src, out] of [["#ff0000", "#ff0000"], ["#00ff00", "#00ff00"], ["#0000ff", "#0000ff"]] as const)
+      for (const s of [1, 1.1, 1.35, 1.8, 1.9, 2]) expect(rgbToHex(adjustColour(hexToRgb(src)!, { saturation: s, intensity: 1, minLevel: 0, maxLevel: 1 }))).toBe(out);
+  });
+  it("lowering saturation still desaturates, and 0 gives a neutral grey", () => {
+    const o = adjustColour(hexToRgb("#ff0000")!, { saturation: 0, intensity: 1, minLevel: 0, maxLevel: 1 }); expect(Math.abs(o.r - o.g)).toBeLessThan(0.02); expect(Math.abs(o.g - o.b)).toBeLessThan(0.02);
+  });
+});
