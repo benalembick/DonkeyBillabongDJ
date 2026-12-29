@@ -9,6 +9,7 @@ import { PerformancePanel } from "./PerformancePanel";
 import { StageEditor } from "./StageEditor";
 import { AnimationDock } from "./AnimationDock";
 import { ShowDesigner } from "./ShowDesigner";
+import { ResizeHandle } from "../library/ResizeHandle";
 import { AudienceOutputTab, AudienceQuickBar } from "./AudienceOutputPanel";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../context";
@@ -85,6 +86,8 @@ export function VdjStudioWorkspace() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>("visuals");
+  const [panelW, setPanelW] = useState<number>(() => { try { const n = Number(localStorage.getItem("dbdj.vdj.panelW")); return n >= 300 && n <= 1400 ? n : 380; } catch { return 380; } });
+  const setPanelWidth = (n: number) => { setPanelW(n); try { localStorage.setItem("dbdj.vdj.panelW", String(n)); } catch { /* ignore */ } };
   const [fullscreen, setFullscreen] = useState(false);
   const [enlarged, setEnlarged] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -365,7 +368,8 @@ export function VdjStudioWorkspace() {
           </div>
         </section>
 
-        <aside className="vdj-right">
+        <ResizeHandle label="Resize the Studio panel" value={panelW} min={300} max={1200} grow="left" onChange={setPanelWidth} onDoubleClick={() => setPanelWidth(380)} />
+        <aside className="vdj-right" style={{ flexBasis: panelW, maxWidth: "75%" }}>
           <nav className="vdj-tabs" role="tablist">
             {(["visuals", "controls", "library", "layers", "show", "perform", "media", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Creative Studio" : t === "show" ? "Show Designer" : t === "perform" ? "Perform" : t === "media" ? "Media" : "Output"}</button>)}
           </nav>
