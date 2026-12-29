@@ -140,3 +140,32 @@ describe("ColourSync", () => {
     expect(() => s.feed(split, 100)).not.toThrow(); expect(s.status().message).toMatch(/No fixtures/);
   });
 });
+
+describe("ColourSync combined safety", () => {
+  const white = frame(16, 8, () => [255, 255, 255]), black = frame(16, 8, () => [0, 0, 0]);
+  const on = (hh: ReturnType<typeof host>) => { const s = new ColourSync(hh.h, () => 0); s.setMap(lr()); s.setConfig({ enabled: true, gentle: false, attackMs: 20, releaseMs: 20, responseHz: 20 }); return s; };
+  it("automated colour matching can never ask for a strobe, effect or scene (plan has colour + dimmer + fade only)", () => {
+    const hh = host(); const s = on(hh); s.feed(split, 100); s.feed(white, 200);
+    for (const p of hh.calls) expect(Object.keys(p).sort()).toEqual(["colours", "dimmer", "fadeMs"]);
+  });
+  it("a picture flashing white/black is slowed down by the flash budget (never sped up)", () => {
+    const hh = host(); const s = on(hh); let t = 0; const lights: number[] = [];
+    for (let k = 0; k < 40; k++) { t += 50; s.feed(k % 2 ? white : black, t); lights.push(rgbToLab(hexToRgb(Object.values(hh.calls[hh.calls.length - 1]?.colours ?? { x: "#000000" })[0])!).L); }
+    expect(s.status().tightened).toBe(true);
+    const late = lights.slice(-10); expect(Math.max(...late) - Math.min(...late)).toBeLessThan(0.45);   // no longer swinging full range
+  });
+  it("a lost picture feed releases the lights and resumes when frames return", () => {
+    const hh = host(); const s = on(hh); s.feed(split, 100); s.watchdog(1000); expect(hh.released.length).toBe(0);
+    s.watchdog(100 + 2600); expect(s.status().stale).toBe(true); expect(hh.released.length).toBe(1); expect(s.status().message).toMatch(/feed lost/);
+    s.feed(split, 3000); expect(s.status().stale).toBe(false); expect(hh.calls.length).toBeGreaterThan(1);
+  });
+  it("repeated lighting write failures stop sync and release (and a throwing transport cannot crash the frame loop)", () => {
+    const hh = host({ automate: () => { throw new Error("transport down"); } }); const s = on(hh);
+    for (let k = 1; k <= 4; k++) s.feed(k % 2 ? white : split, k * 100);
+    expect(s.config.enabled).toBe(false); expect(s.status().message).toMatch(/stopped after 3/);
+  });
+  it("blackout holds without writing; automation never clears it; nothing is written for owned fixtures", () => {
+    let bo = true; const hh = host({ isBlackout: () => bo, ownedBy: (id) => (id === "L" ? "sound-to-light" : null) }); const s = on(hh);
+    s.feed(split, 100); expect(hh.calls.length).toBe(0); bo = false; s.feed(split, 300); expect(Object.keys(hh.calls[0].colours)).toEqual(["R"]);
+  });
+});

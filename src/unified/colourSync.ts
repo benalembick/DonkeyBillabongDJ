@@ -32,6 +32,10 @@ export interface SyncConfig {
 }
 export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true };
 export const GENTLE_FLOOR_MS = 120;
+/** Combined flash budget: a fixture whose lightness reverses by more than REVERSAL_L this many times in one second is slowed (never sped up). */
+export const REVERSAL_L = 0.18, MAX_REVERSALS_PER_S = 3, TIGHTEN_MS = 2500, TIGHT_FLOOR_MS = 450;
+/** The picture feed is considered lost after this long without a sampled frame while sync is on. */
+export const STALE_FEED_MS = 2500, MAX_TRANSPORT_FAILURES = 3;
 
 const num = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 export function sanitiseSync(x: unknown): SyncConfig {
@@ -57,7 +61,7 @@ export interface SyncHost {
   isBlackout(): boolean;
   isArmed(): boolean;
 }
-export interface SyncStatus { running: boolean; message: string; driven: number; skipped: { id: string; name: string; reason: string }[]; armed: boolean; blackout: boolean; appliedHz: number; frames: number }
+export interface SyncStatus { tightened: boolean; failures: number; stale: boolean; running: boolean; message: string; driven: number; skipped: { id: string; name: string; reason: string }[]; armed: boolean; blackout: boolean; appliedHz: number; frames: number }
 export interface RegionLive { regionId: string; hex: string }
 
 export class ColourSync extends Emitter<{ change: void }> {
@@ -70,6 +74,9 @@ export class ColourSync extends Emitter<{ change: void }> {
   private frames = 0;
   private rate = 0; private rateAt = 0; private rateN = 0;
   private msg = "Off";
+  /** Per-fixture lightness history for the flash budget: [time, L, direction]. */
+  private hist = new Map<string, { t: number; dir: number }[]>();
+  private tightUntil = 0; private failures = 0; private isStale = false;
   private skipped: SyncStatus["skipped"] = [];
   regionColours: RegionLive[] = [];
   fixtureColours = new Map<string, string>();
@@ -86,13 +93,29 @@ export class ColourSync extends Emitter<{ change: void }> {
   setMap(map: RegionMap | null): void { this.map = map; this.sent.clear(); this.emit("change", undefined); }
 
   status(): SyncStatus {
-    return { running: this.config.enabled, message: this.msg, driven: this.driven.size, skipped: this.skipped, armed: this.host.isArmed(), blackout: this.host.isBlackout(), appliedHz: Math.round(this.rate * 10) / 10, frames: this.frames };
+    return { tightened: this.now() < this.tightUntil, failures: this.failures, stale: this.isStale, running: this.config.enabled, message: this.msg, driven: this.driven.size, skipped: this.skipped, armed: this.host.isArmed(), blackout: this.host.isBlackout(), appliedHz: Math.round(this.rate * 10) / 10, frames: this.frames };
+  }
+
+  /** Count lightness reversals per fixture; too many in one second tightens the slew floor for a while. Only ever slows things down. */
+  private budget(id: string, prevL: number | undefined, L: number, t: number): void {
+    if (prevL === undefined) return; const d = L - prevL; if (Math.abs(d) < REVERSAL_L / 4) return;
+    const h = this.hist.get(id) ?? []; const dir = d > 0 ? 1 : -1; const lastDir = h.length ? h[h.length - 1].dir : 0;
+    if (dir !== lastDir && Math.abs(d) >= REVERSAL_L / 4) h.push({ t, dir });
+    while (h.length && t - h[0].t > 1000) h.shift();
+    this.hist.set(id, h);
+    if (h.length > MAX_REVERSALS_PER_S) { this.tightUntil = t + TIGHTEN_MS; h.length = 0; this.msg = "Rapid light changes — slowing the lights down"; }
+  }
+
+  /** Called on a timer: if the picture feed stops while sync is on, give the lights back instead of freezing them. */
+  watchdog(t: number = this.now()): void {
+    if (!this.config.enabled || this.isStale) return;
+    if (this.last && t - this.last > STALE_FEED_MS && !this.host.isBlackout()) { this.isStale = true; this.release(600); this.msg = "Picture feed lost — lights released (sync resumes when it returns)"; this.emit("change", undefined); }
   }
 
   /** Give back every fixture this module is driving (colours go back to the desk / other layers). */
   release(fadeMs = 0): void {
     if (this.driven.size) this.host.releaseFixtures([...this.driven], fadeMs);
-    this.driven.clear(); this.sent.clear(); this.state.clear(); this.fixtureColours.clear(); this.msg = "Off"; this.emit("change", undefined);
+    this.driven.clear(); this.sent.clear(); this.state.clear(); this.fixtureColours.clear(); this.hist.clear(); this.msg = "Off"; this.emit("change", undefined);
   }
 
   private target(c: Rgb): Rgb {
@@ -109,10 +132,11 @@ export class ColourSync extends Emitter<{ change: void }> {
     const period = 1000 / this.config.responseHz;
     if (this.last && t - this.last < period - 1) return;
     if (this.host.isBlackout()) { this.msg = "Blackout — holding"; this.last = t; this.emit("change", undefined); return; }
-    const dt = this.last ? Math.min(1000, t - this.last) : 0; this.last = t; this.frames++;
+    const dt = this.last ? Math.min(1000, t - this.last) : 0; this.last = t; this.frames++; this.isStale = false;
     const known = new Set(this.host.fixtures().map((f) => f.id)); const groups = this.host.groups(); const fx = new Map(this.host.fixtures().map((f) => [f.id, f]));
     const gentle = this.config.gentle ? GENTLE_FLOOR_MS : 20;
-    const attack = Math.max(gentle, this.config.attackMs), release = Math.max(gentle, this.config.releaseMs);
+    const floor = t < this.tightUntil ? TIGHT_FLOOR_MS : gentle;
+    const attack = Math.max(floor, this.config.attackMs), release = Math.max(floor, this.config.releaseMs);
     const colours: Record<string, string> = {}; const live: RegionLive[] = []; this.skipped = [];
     for (const r of this.map.regions) {
       const raw = sampleRegion(frame, r, this.config.sampling);
@@ -123,15 +147,20 @@ export class ColourSync extends Emitter<{ change: void }> {
         if (f.type === "laser") { this.skipped.push({ id, name: f.name, reason: "Laser fixtures are never driven by colour sync" }); continue; }
         const owner = this.host.ownedBy(id); if (owner) { this.skipped.push({ id, name: f.name, reason: `Owned by ${owner}` }); continue; }
         const next = smoothLab(this.state.get(id) ?? null, rgbToLab(wanted), dt, attack, release);
+        this.budget(id, this.state.get(id)?.L, next.L, t);
         this.state.set(id, next); colours[id] = rgbToHex(labToRgb(next));
       }
     }
     this.regionColours = live;
     const changed = Object.entries(colours).filter(([id, hex]) => this.sent.get(id) !== hex);
     if (changed.length) {
-      const err = this.host.automate({ fixtureIds: Object.keys(colours), colours, dimmer: 1, fadeMs: 0 });
-      if (err) this.msg = err;
-      else { for (const [id, hex] of changed) this.sent.set(id, hex); for (const id of Object.keys(colours)) this.driven.add(id); this.fixtureColours = new Map(Object.entries(colours)); this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)"; this.rateN++; }
+      let err: string | null = null;
+      try { err = this.host.automate({ fixtureIds: Object.keys(colours), colours, dimmer: 1, fadeMs: 0 }); } catch (e) { err = e instanceof Error ? e.message : "lighting write failed"; }
+      if (err) {
+        this.failures++; this.msg = err;
+        if (this.failures >= MAX_TRANSPORT_FAILURES) { this.config = { ...this.config, enabled: false }; this.release(); this.msg = `Colour sync stopped after ${this.failures} failed lighting writes: ${err}`; return; }
+      } else {
+        this.failures = 0; for (const [id, hex] of changed) this.sent.set(id, hex); for (const id of Object.keys(colours)) this.driven.add(id); this.fixtureColours = new Map(Object.entries(colours)); this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)"; this.rateN++; }
     } else if (Object.keys(colours).length) this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)";
     else this.msg = this.map.regions.some((r) => r.targets.length) ? "No usable fixtures (see the list below)" : "Assign fixtures or groups to the regions";
     if (t - this.rateAt >= 1000) { this.rate = (this.rateN * 1000) / Math.max(1, t - this.rateAt); this.rateN = 0; this.rateAt = t; }

@@ -8,7 +8,7 @@
 import { Emitter } from "../core/events";
 import { ColourSync, DEFAULT_SYNC, sanitiseSync, type SyncConfig, type SyncHost } from "./colourSync";
 import { autoAssign, MAP_PRESETS, presetMap, sanitiseMap, sanitiseRegion, type Frame, type MapPresetId, type Region, type RegionMap } from "./regions";
-import { BeatTracker, matchRules, sanitiseRules, MAX_RULES, type ClockLike, type EventRule } from "./musicalEvents";
+import { ActionLimiter, BeatTracker, matchRules, sanitiseGrid, sanitiseRules, MAX_RULES, type ClockLike, type EventRule, type Grid, type MusicalEvent } from "./musicalEvents";
 import { fromLch, chromaOf, hexToRgb, hueOf, labToRgb, rgbToHex, rgbToLab } from "./colour";
 
 export const UNIFIED_KEY = "dbdj.unified.v1";
@@ -21,7 +21,7 @@ export interface UnifiedScene {
   mapId: string | null; sync: Omit<SyncConfig, "enabled">; syncOn: boolean;
   tags: string[]; favourite: boolean;
 }
-export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean; rules: EventRule[] }
+export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean; rules: EventRule[]; grid: Grid }
 
 /** Narrow views of the collaborating services (real ones satisfy these structurally; tests pass fakes). */
 export interface UnifiedDeps {
@@ -39,6 +39,7 @@ export interface UnifiedDeps {
   clock?(): ClockLike;
   /** Output latency (ms) the lighting path adds; a coordinated take launches lighting this much earlier than the picture (capped 250). */
   leadMs?(): number;
+  noTimers?: boolean;
   after?(ms: number, fn: () => void): void;
   lighting: { isBlackout(): boolean; setBlackout(on: boolean): void; isArmed(): boolean; onBlackoutChange(fn: () => void): () => void };
   visual: {
@@ -66,7 +67,7 @@ export function sanitiseDoc(x: unknown): UnifiedDoc {
     scenes.push({ id: /^[\w.-]{1,40}$/.test(String(q.id)) ? String(q.id) : rid("u"), name: str(q.name, 60, "Scene"), created: Number.isFinite(q.created) ? Number(q.created) : 0, visualSceneId: typeof q.visualSceneId === "string" ? q.visualSceneId.slice(0, 80) : null, lightingSceneId: typeof q.lightingSceneId === "string" ? q.lightingSceneId.slice(0, 80) : null, mapId: typeof q.mapId === "string" ? q.mapId.slice(0, 40) : null, sync, syncOn: q.syncOn === true, tags: Array.isArray(q.tags) ? q.tags.filter((t): t is string => typeof t === "string").slice(0, 10).map((t) => t.slice(0, 24)) : [], favourite: q.favourite === true });
   }
   const activeMapId = typeof o.activeMapId === "string" && maps.some((m) => m.id === o.activeMapId) ? o.activeMapId : maps[0]?.id ?? null;
-  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false, rules: sanitiseRules(o.rules) };
+  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false, rules: sanitiseRules(o.rules), grid: sanitiseGrid(o.grid) };
 }
 
 export interface UnifiedState {
@@ -87,9 +88,9 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   private cache: UnifiedState | null = null;
   private weSetLightingBlackout = false;
   private lastVisualAny = false; private lastVisualOp = false; private lastLightingBO = false;
-  private offs: (() => void)[] = [];
+  private offs: (() => void)[] = []; private wd: ReturnType<typeof setInterval> | null = null;
   private lastSample = 0;
-  readonly beats = new BeatTracker(); private lastRuleAt = -1e9;
+  readonly beats: BeatTracker; private limiter = new ActionLimiter(); ruleStatus = "Rules off";
   /** Runtime only: never persisted as on, so a restart never auto-fires scenes. */
   rulesOn = false; lastFired: string | null = null;
   private sampler: { draw(src: CanvasImageSource): Uint8ClampedArray | null } | null = null;
@@ -99,6 +100,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     super();
     this.now = d.now ?? (() => performance.now());
     this.doc = this.load();
+    this.beats = new BeatTracker(this.doc.grid);
     this.sync = new ColourSync(d.lx, this.now);
     this.sync.config = { ...this.doc.sync, enabled: false };
     this.sync.setMap(this.activeMap());
@@ -110,24 +112,36 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     if (this.offs.length) return;
     this.lastVisualAny = this.d.visual.blackoutActive(); this.lastVisualOp = this.d.visual.operatorBlackout(); this.lastLightingBO = this.d.lighting.isBlackout();
     this.offs.push(this.d.addFrameTap((f) => this.onFrame(f)));
+    if (!this.d.noTimers) this.wd = setInterval(() => this.sync.watchdog(), 500);
     this.offs.push(this.d.visual.onChange(() => this.onVisualChange()));
     this.offs.push(this.d.lighting.onBlackoutChange(() => this.onLightingChange()));
   }
-  stop(): void { for (const o of this.offs.splice(0)) o(); this.sync.setConfig({ enabled: false }); }
+  stop(): void { if (this.wd) { clearInterval(this.wd); this.wd = null; } for (const o of this.offs.splice(0)) o(); this.sync.setConfig({ enabled: false }); }
   /** The UI asks for live frames while a preview is open (they are otherwise only sampled while sync is on). */
   watch(on: boolean): () => void { this.watchers += on ? 1 : 0; let done = !on; return () => { if (!done) { done = true; this.watchers = Math.max(0, this.watchers - 1); } }; }
 
   /** Drive the musical event bus from the visual clock; at most one scene action per second, never during a blackout. */
   private tickEvents(): void {
-    if (!this.rulesOn || !this.d.clock || !this.doc.rules.length) return;
-    const t = this.now(); const ev = this.beats.update(this.d.clock(), t); if (!ev.length) return;
-    const r = matchRules(this.doc.rules, ev, this.lastRuleAt, t); if (!r) return;
-    if (this.d.visual.blackoutActive() || this.d.lighting.isBlackout()) return;
-    if (!this.doc.scenes.some((s) => s.id === r.sceneId)) return;
-    this.lastRuleAt = t; this.lastFired = r.id;
-    if (r.mode === "take") this.takeCoordinated(r.sceneId); else this.recallScene(r.sceneId, "prepare");
+    if (!this.rulesOn || !this.doc.rules.length) return;
+    const c = this.d.clock?.(); if (!c) { this.ruleStatus = "No visual clock"; return; }
+    if (!c.run || !(c.bpm > 0)) { this.ruleStatus = !c.run ? "Clock stopped: rules idle" : "No tempo: rules idle (set a manual tempo or load a track)"; this.beats.update(c, this.now()); return; }
+    this.ruleStatus = "Following the music grid";
+    this.fireEvents(this.beats.update(c, this.now()), c.bpm);
   }
-  setRulesOn(on: boolean): void { this.rulesOn = on; this.beats.reset(); this.message = on ? "Musical rules ON: scenes fire on the bar/phrase grid." : "Musical rules off."; this.touch(); }
+  /** Section events come from detected structure (Intelligent Lighting), not from counting. */
+  onSection(label: string, index: number): void { if (this.rulesOn) this.fireEvents([{ type: "section", index, at: this.now(), label }], this.d.clock?.().bpm ?? 0); }
+  private fireEvents(ev: MusicalEvent[], bpm: number): void {
+    if (!ev.length) return;
+    const hit = matchRules(this.doc.rules, ev); if (!hit.length) return;
+    if (this.d.visual.blackoutActive() || this.d.lighting.isBlackout()) { this.ruleStatus = "Blackout: rules held"; return; }
+    if (!this.limiter.allow(this.now(), bpm)) { this.ruleStatus = "Too many scene changes: rule skipped"; return; }
+    for (const r of hit) {
+      if (!this.doc.scenes.some((s) => s.id === r.sceneId)) continue;
+      this.lastFired = r.id; if (r.mode === "take") this.takeCoordinated(r.sceneId); else this.recallScene(r.sceneId, "prepare");
+    }
+  }
+  setGrid(g: Partial<Grid>): void { this.doc.grid = sanitiseGrid({ ...this.doc.grid, ...g }); this.beats.grid = this.doc.grid; this.beats.reset(); this.save(); this.touch(); }
+  setRulesOn(on: boolean): void { this.rulesOn = on; this.beats.reset(); this.limiter.reset(); this.ruleStatus = on ? "Waiting for the music grid" : "Rules off"; this.message = on ? "Musical rules ON: scenes fire on the bar/phrase grid." : "Musical rules off."; this.touch(); }
   addRule(r: Partial<EventRule> & { sceneId: string }): void { if (this.doc.rules.length >= MAX_RULES) return; this.doc.rules = sanitiseRules([...this.doc.rules, r]); this.save(); this.touch(); }
   updateRule(id: string, p: Partial<EventRule>): void { this.doc.rules = sanitiseRules(this.doc.rules.map((r) => (r.id === id ? { ...r, ...p, id } : r))); this.save(); this.touch(); }
   removeRule(id: string): void { this.doc.rules = this.doc.rules.filter((r) => r.id !== id); this.save(); this.touch(); }

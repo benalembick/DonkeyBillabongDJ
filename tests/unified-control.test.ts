@@ -8,7 +8,7 @@ function rig(opts: { restoreOk?: boolean; extra?: Partial<UnifiedDeps> } = {}) {
   const colours: { colours: Record<string, string> }[] = []; let tap: ((f: CanvasImageSource | null) => void) | null = null; let now = 0;
   const notify = (s: Set<() => void>) => s.forEach((f) => f());
   const d: UnifiedDeps = {
-    storage, now: () => now, addFrameTap: (fn) => { tap = fn; return () => { tap = null; }; },
+    storage, noTimers: true, now: () => now, addFrameTap: (fn) => { tap = fn; return () => { tap = null; }; },
     makeSampler: () => ({ draw: () => { const a = new Uint8ClampedArray(64 * 36 * 4); for (let i = 0; i < a.length; i += 4) { a[i] = 255; a[i + 3] = 255; } return a; } }),
     lx: {
       fixtures: () => [{ id: "a", name: "A", universe: 1, address: 1, type: "par", canColour: true }, { id: "b", name: "B", universe: 1, address: 6, type: "par", canColour: true }, { id: "l", name: "Laser", universe: 1, address: 20, type: "laser", canColour: false }],
@@ -91,7 +91,7 @@ describe("UnifiedControl combined scenes", () => {
   });
 });
 
-import { BeatTracker, matchRules, sanitiseRules } from "../src/unified/musicalEvents";
+import { ActionLimiter, BeatTracker, matchRules, sanitiseGrid, sanitiseRules } from "../src/unified/musicalEvents";
 
 describe("musical events", () => {
   it("emits beat, bar and phrase on the grid and ignores seeks", () => {
@@ -107,9 +107,28 @@ describe("musical events", () => {
     expect(seen.filter((x) => x.startsWith("bar"))).toEqual(["bar1", "bar2", "bar3", "bar4"]); expect(seen).toContain("phrase1");
   });
   it("paused clock emits nothing and resets", () => { const b = new BeatTracker(); expect(b.update({ pos: 5000, run: false, bpm: 120, bt: 0 }, 0)).toEqual([]); });
-  it("rules are bounded and rate limited", () => {
-    const rules = sanitiseRules([{ on: "bar", every: 9999, sceneId: "x" }, { sceneId: "" }, 5]); expect(rules.length).toBe(1); expect(rules[0].every).toBe(64);
-    const ev = [{ type: "bar" as const, index: 64, at: 0 }]; expect(matchRules(rules, ev, -1e9, 5000)?.id).toBe(rules[0].id); expect(matchRules(rules, ev, 4500, 5000)).toBeNull();
+  it("rules are bounded; every matching rule fires for one event", () => {
+    const rules = sanitiseRules([{ on: "bar", every: 9999, sceneId: "x" }, { sceneId: "" }, 5, { on: "bar", every: 2, sceneId: "y" }]); expect(rules.length).toBe(2); expect(rules[0].every).toBe(64);
+    expect(matchRules(rules, [{ type: "bar", index: 128, at: 0 }]).length).toBe(2); expect(matchRules(rules, [{ type: "bar", index: 3, at: 0 }]).length).toBe(0);
+  });
+  it("the action limiter allows a bar line at normal tempo but stops runaway rules", () => {
+    const l = new ActionLimiter(); expect(l.allow(0, 120)).toBe(true); expect(l.allow(100, 120)).toBe(false); expect(l.allow(520, 120)).toBe(true);   // one beat later is fine
+    const b = new ActionLimiter(); let ok = 0; for (let k = 0; k < 40; k++) if (b.allow(k * 500, 120)) ok++; expect(ok).toBeLessThanOrEqual(12);   // at most 6 per 10 s
+    const s2 = new ActionLimiter(); expect([0, 2000, 4000, 6000].every((t) => s2.allow(t, 120))).toBe(true);   // a bar every 2 s is never suppressed
+  });
+  it("the bar / phrase grid is configurable (3/4 time, 2-bar phrases)", () => {
+    const b = new BeatTracker({ beatsPerBar: 3, barsPerPhrase: 2 }); const c = { pos: 0, run: true, bpm: 60, bt: 0 }; b.update(c, 0); const seen: string[] = [];
+    for (let beat = 1; beat <= 6; beat++) { c.pos = beat * 1000 + 5; for (const e of b.update(c, beat)) seen.push(e.type + e.index); }
+    expect(seen).toContain("bar1"); expect(seen).toContain("bar2"); expect(seen).toContain("phrase1"); expect(sanitiseGrid({ beatsPerBar: 99, barsPerPhrase: 0 })).toEqual({ beatsPerBar: 12, barsPerPhrase: 1 });
+  });
+  it("detected sections fire section rules only; counting never does", async () => {
+    const c = { pos: 0, run: true, bpm: 120, bt: 0 }; const r = rig({ extra: { clock: () => c } });
+    const sc = await r.u.captureScene("S", { visualSceneId: "s1", lightingSceneId: null }); r.u.addRule({ on: "section", every: 1, sceneId: sc!.id, mode: "prepare" }); r.u.setRulesOn(true);
+    r.tick(0); c.pos = 4000; r.tick(10); expect(r.vis.calls).toEqual([]); r.u.onSection("drop", 1); expect(r.vis.calls).toEqual(["prepare:s1"]);
+  });
+  it("rules report why they are idle (no clock / stopped / no tempo)", async () => {
+    const c = { pos: 0, run: false, bpm: 0, bt: 0 }; const r = rig({ extra: { clock: () => c } }); const sc = await r.u.captureScene("S", { visualSceneId: "s1", lightingSceneId: null }); r.u.addRule({ sceneId: sc!.id }); r.u.setRulesOn(true);
+    r.tick(0); expect(r.u.ruleStatus).toMatch(/stopped/); c.run = true; r.tick(10); expect(r.u.ruleStatus).toMatch(/No tempo/); c.bpm = 120; r.tick(20); expect(r.u.ruleStatus).toMatch(/grid/);
   });
   const grid = (r: ReturnType<typeof rig>, _c: unknown) => r;
   it("a rule prepares a scene on the bar only while rules are on, and never during a blackout", async () => {
