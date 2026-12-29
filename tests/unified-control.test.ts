@@ -164,3 +164,16 @@ describe("test pattern and latency report", () => {
     const rep = r.u.latencyReport(); expect(rep.leadMs).toBe(250); expect(rep.totalMs).toBe(rep.sampleMs + rep.smoothingMs + rep.engineMs + 250);
   });
 });
+
+describe("choosing the active layout again resets the areas, not your lights", () => {
+  it("keeps every assigned light, region name and id; moves only the areas; a different layout still makes a new map", () => {
+    const r = rig(); r.u.addPreset("three-zone", true); const m = r.u.activeMap()!; const before = m.regions.map((x) => ({ id: x.id, name: x.name, targets: JSON.stringify(x.targets) }));
+    r.u.updateRegion(m.id, m.regions[0].id, { x: 0.1, y: 0.2, w: 0.3, h: 0.4, name: "Mine", targets: [{ kind: "fixture", id: "custom" }] as never });
+    expect(r.u.presetResetsActive("three-zone")).toBe(true); expect(r.u.presetResetsActive("left-right")).toBe(false);
+    const maps = r.u.getState().doc.maps.length; r.u.addPreset("three-zone", true);
+    const a = r.u.activeMap()!; expect(r.u.getState().doc.maps.length).toBe(maps); expect(a.id).toBe(m.id);
+    expect(a.regions[0]).toMatchObject({ id: before[0].id, name: "Mine", x: 0, y: 0 }); expect(a.regions[0].w).toBeCloseTo(1 / 3); expect(a.regions[0].h).toBe(1);
+    expect(a.regions[0].targets).toEqual([{ kind: "fixture", id: "custom" }]); expect(a.regions.slice(1).map((x) => JSON.stringify(x.targets))).toEqual(before.slice(1).map((x) => x.targets));
+    r.u.addPreset("left-right", true); expect(r.u.getState().doc.maps.length).toBe(maps + 1);
+  });
+});

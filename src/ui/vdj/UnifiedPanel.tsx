@@ -81,7 +81,7 @@ export function UnifiedPanel() {
 
       <Sec id="u-regions" icon="▦" title="Screen regions → fixtures" hint={map ? `${map.name} · ${map.regions.length}` : "none yet"} testid="un-regions">
         <div className="row un-presets">
-          {MAP_PRESETS.map((p) => <button key={p.id} onClick={() => u.addPreset(p.id, true)} title={`New map: ${p.label}, fixtures spread in rig order`} data-testid={`un-preset-${p.id}`}>{p.label}</button>)}
+          {MAP_PRESETS.map((p) => <button key={p.id} onClick={() => u.addPreset(p.id, true)} title={u.presetResetsActive(p.id) ? `Reset the areas to ${p.label}. Your assigned lights stay.` : `New map: ${p.label}, fixtures spread in rig order`} data-testid={`un-preset-${p.id}`}>{p.label}</button>)}
         </div>
         {st.doc.maps.length > 0 && (
           <div className="row">

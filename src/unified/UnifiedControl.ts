@@ -364,7 +364,15 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     if (this.doc.maps.length >= MAX_MAPS) { this.message = `At most ${MAX_MAPS} region maps.`; this.touch(); return; }
     this.doc.maps.push(m); if (activate) this.selectMap(m.id); else this.save();
   }
-  addPreset(id: MapPresetId, assign: boolean): void { const m = presetMap(id); this.addMap(assign ? autoAssign(m, this.d.lx.fixtures().filter((f) => f.canColour && f.type !== "laser")) : m); }
+  /** True when choosing this preset would reset the active map's areas in place (same layout) instead of creating a new map. */
+  presetResetsActive(id: MapPresetId): boolean { const m = presetMap(id), a = this.activeMap(); return !!a && a.name === m.name && a.regions.length === m.regions.length; }
+  addPreset(id: MapPresetId, assign: boolean): void {
+    const m = presetMap(id); const a = this.activeMap();
+    // The same layout as the active map: put the AREAS back to the preset positions and keep the lights you assigned (and the region names / ids).
+    if (a && this.presetResetsActive(id)) {
+      a.regions = a.regions.map((r, i) => ({ ...r, x: m.regions[i].x, y: m.regions[i].y, w: m.regions[i].w, h: m.regions[i].h }));
+      this.sync.setMap(this.activeMap()); this.message = `Areas reset to ${m.name}. Your lights stay assigned (use Auto-assign to spread them again).`; this.save(); this.touch(); return;
+    } this.addMap(assign ? autoAssign(m, this.d.lx.fixtures().filter((f) => f.canColour && f.type !== "laser")) : m); }
   selectMap(id: string | null): void { this.doc.activeMapId = this.doc.maps.some((m) => m.id === id) ? id : null; this.sync.setMap(this.activeMap()); this.save(); }
   deleteMap(id: string): void { this.doc.maps = this.doc.maps.filter((m) => m.id !== id); if (this.doc.activeMapId === id) this.selectMap(this.doc.maps[0]?.id ?? null); else this.save(); }
   renameMap(id: string, name: string): void { const m = this.doc.maps.find((x) => x.id === id); if (m) { m.name = name.slice(0, 60) || m.name; this.save(); } }
