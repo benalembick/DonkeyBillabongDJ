@@ -29,8 +29,21 @@ export interface SyncConfig {
   palette: string[];
   /** Keep every change slow enough that the lights cannot flash (floors the smoothing time). */
   gentle: boolean;
+  /** IHA-07: a named response profile, or "custom" once any of its values was edited by hand. */
+  profile: SyncProfileId;
+  /** A fixture's target colour only moves when the picture's colour moved at least this far (OKLab-L*a*b* distance, 0 = always). Only ever slows things down. */
+  minChange: number;
+  /** A fixture's target colour is held at least this long before it may change again (ms, 0 = no hold). Only ever slows things down. */
+  holdMs: number;
 }
-export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true };
+export type SyncProfileId = "ambient" | "balanced" | "responsive" | "custom";
+/** Response profiles. Every value stays inside the sanitised ranges, and the combined flash budget and gentle floor apply on top of any of them. */
+export const SYNC_PROFILES: Record<Exclude<SyncProfileId, "custom">, { label: string; hint: string; values: Pick<SyncConfig, "responseHz" | "attackMs" | "releaseMs" | "minChange" | "holdMs" | "gentle"> }> = {
+  ambient: { label: "Ambient", hint: "Slow, smooth washes. Ignores small changes; each colour is held for a moment.", values: { responseHz: 8, attackMs: 900, releaseMs: 1600, minChange: 6, holdMs: 600, gentle: true } },
+  balanced: { label: "Balanced", hint: "The default: follows the picture smoothly.", values: { responseHz: 12, attackMs: 140, releaseMs: 420, minChange: 0, holdMs: 0, gentle: true } },
+  responsive: { label: "Responsive", hint: "Quicker following. The flash budget still slows the lights if they reverse too often.", values: { responseHz: 20, attackMs: 60, releaseMs: 220, minChange: 0, holdMs: 0, gentle: true } },
+};
+export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true, profile: "balanced", minChange: 0, holdMs: 0 };
 export const GENTLE_FLOOR_MS = 120;
 /** Combined flash budget: a fixture whose lightness reverses by more than REVERSAL_L this many times in one second is slowed (never sped up). */
 export const REVERSAL_L = 0.18, MAX_REVERSALS_PER_S = 3, TIGHTEN_MS = 2500, TIGHT_FLOOR_MS = 450;
@@ -48,7 +61,14 @@ export function sanitiseSync(x: unknown): SyncConfig {
     mode: modes.includes(o.mode as SyncMode) ? (o.mode as SyncMode) : DEFAULT_SYNC.mode, sampling: samp.includes(o.sampling as SampleMode) ? (o.sampling as SampleMode) : DEFAULT_SYNC.sampling,
     responseHz: num(o.responseHz, DEFAULT_SYNC.responseHz, 1, 20), attackMs: num(o.attackMs, DEFAULT_SYNC.attackMs, 20, 5000), releaseMs: num(o.releaseMs, DEFAULT_SYNC.releaseMs, 20, 8000),
     intensity: num(o.intensity, 1, 0, 1), saturation: num(o.saturation, DEFAULT_SYNC.saturation, 0, 2), minLevel: Math.min(minLevel, maxLevel), maxLevel, palette, gentle: o.gentle !== false,
+    profile: o.profile === "ambient" || o.profile === "balanced" || o.profile === "responsive" || o.profile === "custom" ? o.profile : "balanced",
+    minChange: num(o.minChange, 0, 0, 30), holdMs: num(o.holdMs, 0, 0, 3000),
   };
+}
+/** The profile whose values the config currently matches exactly, else "custom". */
+export function profileOf(c: SyncConfig): SyncProfileId {
+  for (const [id, p] of Object.entries(SYNC_PROFILES)) { const v = p.values; if (c.responseHz === v.responseHz && c.attackMs === v.attackMs && c.releaseMs === v.releaseMs && c.minChange === v.minChange && c.holdMs === v.holdMs && c.gentle === v.gentle) return id as SyncProfileId; }
+  return "custom";
 }
 
 /** The slice of LightingPerformance this module needs (keeps it testable and keeps the coupling narrow). */
@@ -76,6 +96,9 @@ export class ColourSync extends Emitter<{ change: void }> {
   private msg = "Off";
   /** Per-fixture lightness history for the flash budget: [time, L, direction]. */
   private hist = new Map<string, { t: number; dir: number }[]>();
+  /** Last accepted target per fixture, for the minimum-change and hold controls. */
+  private tgt = new Map<string, { lab: Lab; at: number }>();
+  private procMs = 0; private lastIntervalMs = 0;
   private tightUntil = 0; private failures = 0; private isStale = false;
   private skipped: SyncStatus["skipped"] = [];
   regionColours: RegionLive[] = [];
@@ -85,7 +108,11 @@ export class ColourSync extends Emitter<{ change: void }> {
 
   setConfig(patch: Partial<SyncConfig>): void {
     const was = this.config.enabled;
-    this.config = { ...this.config, ...sanitiseSync({ ...this.config, ...patch, enabled: false }), enabled: patch.enabled ?? this.config.enabled };
+    // Choosing a named profile applies its values; editing any of those values by hand makes it "custom".
+    const prof = patch.profile && patch.profile !== "custom" ? SYNC_PROFILES[patch.profile as Exclude<SyncProfileId, "custom">]?.values : null;
+    const merged = { ...this.config, ...(prof ?? {}), ...patch, enabled: false };
+    this.config = { ...this.config, ...sanitiseSync(merged), enabled: patch.enabled ?? this.config.enabled };
+    if (!patch.profile || patch.profile === "custom") this.config.profile = profileOf(this.config);
     if (was && !this.config.enabled) this.release();
     if (!was && this.config.enabled) { this.state.clear(); this.sent.clear(); this.last = 0; this.msg = "Waiting for the picture…"; }
     this.emit("change", undefined);
@@ -94,6 +121,16 @@ export class ColourSync extends Emitter<{ change: void }> {
 
   status(): SyncStatus {
     return { tightened: this.now() < this.tightUntil, failures: this.failures, stale: this.isStale, running: this.config.enabled, message: this.msg, driven: this.driven.size, skipped: this.skipped, armed: this.host.isArmed(), blackout: this.host.isBlackout(), appliedHz: Math.round(this.rate * 10) / 10, frames: this.frames };
+  }
+
+  /**
+   * Measured software timing of the colour pathway (IHA-07). `sampleAgeMs` and `processMs` are measured; `estimatedMs` is a MODEL
+   * (sampling interval + the smoothing time to reach ~63% of a step), not a measurement of the lights.
+   */
+  timing(t: number = this.now()): { sampleAgeMs: number | null; intervalMs: number; processMs: number; smoothingMs: number; estimatedMs: number; hz: number } {
+    const smoothingMs = Math.max(this.config.gentle ? GENTLE_FLOOR_MS : 20, Math.min(this.config.attackMs, this.config.releaseMs));
+    const intervalMs = this.lastIntervalMs > 0 ? this.lastIntervalMs : 1000 / this.config.responseHz;
+    return { sampleAgeMs: this.last ? Math.round(t - this.last) : null, intervalMs: Math.round(intervalMs), processMs: this.procMs, smoothingMs, estimatedMs: Math.round(intervalMs / 2 + smoothingMs + this.procMs), hz: this.config.responseHz };
   }
 
   /** Count lightness reversals per fixture; too many in one second tightens the slew floor for a while. Only ever slows things down. */
@@ -118,7 +155,7 @@ export class ColourSync extends Emitter<{ change: void }> {
   /** Give back every fixture this module is driving (colours go back to the desk / other layers). */
   release(fadeMs = 0): void {
     if (this.driven.size) this.host.releaseFixtures([...this.driven], fadeMs);
-    this.driven.clear(); this.sent.clear(); this.state.clear(); this.fixtureColours.clear(); this.hist.clear(); this.msg = "Off"; this.emit("change", undefined);
+    this.driven.clear(); this.sent.clear(); this.state.clear(); this.fixtureColours.clear(); this.hist.clear(); this.tgt.clear(); this.msg = "Off"; this.emit("change", undefined);
   }
 
   private target(c: Rgb): Rgb {
@@ -135,7 +172,8 @@ export class ColourSync extends Emitter<{ change: void }> {
     const period = 1000 / this.config.responseHz;
     if (this.last && t - this.last < period - 1) return;
     if (this.host.isBlackout()) { this.msg = "Blackout — holding"; this.last = t; this.emit("change", undefined); return; }
-    const dt = this.last ? Math.min(1000, t - this.last) : 0; this.last = t; this.frames++; this.isStale = false;
+    const p0 = typeof performance !== "undefined" ? performance.now() : 0;
+    const dt = this.last ? Math.min(1000, t - this.last) : 0; this.lastIntervalMs = dt; this.last = t; this.frames++; this.isStale = false;
     const known = new Set(this.host.fixtures().map((f) => f.id)); const groups = this.host.groups(); const fx = new Map(this.host.fixtures().map((f) => [f.id, f]));
     const gentle = this.config.gentle ? GENTLE_FLOOR_MS : 20;
     const floor = t < this.tightUntil ? TIGHT_FLOOR_MS : gentle;
@@ -149,7 +187,10 @@ export class ColourSync extends Emitter<{ change: void }> {
         const f = fx.get(id); if (!f) continue;
         if (f.type === "laser") { this.skipped.push({ id, name: f.name, reason: "Laser fixtures are never driven by colour sync" }); continue; }
         const owner = this.host.ownedBy(id); if (owner) { this.skipped.push({ id, name: f.name, reason: `Owned by ${owner}` }); continue; }
-        const next = smoothLab(this.state.get(id) ?? null, rgbToLab(wanted), dt, attack, release);
+        let want = rgbToLab(wanted); const held = this.tgt.get(id);
+        if (held && ((this.config.holdMs > 0 && t - held.at < this.config.holdMs) || (this.config.minChange > 0 && Math.hypot(want.L * 100 - held.lab.L * 100, (want.a - held.lab.a) * 100, (want.b - held.lab.b) * 100) < this.config.minChange))) want = held.lab;
+        else this.tgt.set(id, { lab: want, at: t });
+        const next = smoothLab(this.state.get(id) ?? null, want, dt, attack, release);
         this.budget(id, this.state.get(id)?.L, next.L, t);
         this.state.set(id, next); colours[id] = rgbToHex(labToRgb(next));
       }
@@ -166,6 +207,7 @@ export class ColourSync extends Emitter<{ change: void }> {
         this.failures = 0; for (const [id, hex] of changed) this.sent.set(id, hex); for (const id of Object.keys(colours)) this.driven.add(id); this.fixtureColours = new Map(Object.entries(colours)); this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)"; this.rateN++; }
     } else if (Object.keys(colours).length) this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)";
     else this.msg = this.map.regions.some((r) => r.targets.length) ? "No usable fixtures (see the list below)" : "Assign fixtures or groups to the regions";
+    if (typeof performance !== "undefined") this.procMs = Math.round((this.procMs * 0.8 + (performance.now() - p0) * 0.2) * 100) / 100;
     if (t - this.rateAt >= 1000) { this.rate = (this.rateN * 1000) / Math.max(1, t - this.rateAt); this.rateN = 0; this.rateAt = t; }
     this.emit("change", undefined);
   }

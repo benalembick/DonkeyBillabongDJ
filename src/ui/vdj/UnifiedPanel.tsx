@@ -6,7 +6,7 @@ import { AcceptanceRegisterPanel } from "./AcceptanceRegisterPanel";
 import type { UnifiedControl } from "../../unified/UnifiedControl";
 import type { Region } from "../../unified/regions";
 import { MAP_PRESETS } from "../../unified/regions";
-import type { SyncConfig, SyncMode } from "../../unified/colourSync";
+import { SYNC_PROFILES, type SyncConfig, type SyncMode, type SyncProfileId } from "../../unified/colourSync";
 import { hexToRgb } from "../../unified/colour";
 
 const MODES: { id: SyncMode; label: string; hint: string }[] = [
@@ -60,9 +60,14 @@ export function UnifiedPanel() {
         <label className="vml-sel"><span>Mode</span><select value={cfg.mode} onChange={(e) => set({ mode: e.target.value as SyncMode })} data-testid="un-mode">{MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
         <p className="vml-hint">{MODES.find((m) => m.id === cfg.mode)?.hint}</p>
         <label className="vml-sel"><span>Sampling</span><select value={cfg.sampling} onChange={(e) => set({ sampling: e.target.value as SyncConfig["sampling"] })} data-testid="un-sampling"><option value="average">Average colour</option><option value="dominant">Dominant colour</option><option value="vibrant">Most colourful</option></select></label>
+        <label className="vml-sel"><span>Response profile</span><select value={cfg.profile} onChange={(e) => set({ profile: e.target.value as SyncProfileId })} data-testid="un-profile">{(Object.keys(SYNC_PROFILES) as (keyof typeof SYNC_PROFILES)[]).map((k) => <option key={k} value={k}>{SYNC_PROFILES[k].label}</option>)}<option value="custom">Custom</option></select></label>
+        <p className="vml-hint">{cfg.profile === "custom" ? "Custom: you changed one of the response values below." : SYNC_PROFILES[cfg.profile as keyof typeof SYNC_PROFILES]?.hint}</p>
+        <p className="vml-hint" data-testid="un-timing">{(() => { const tm = u.sync.timing(); return `Measured: sample age ${tm.sampleAgeMs ?? "—"} ms · interval ${tm.intervalMs} ms · processing ${tm.processMs} ms. Estimated software response (model, not the lights): ~${tm.estimatedMs} ms. Beat and bar triggers use the musical event bus, not these samples.`; })()}</p>
         <Slider label="Response" value={cfg.responseHz} min={1} max={20} step={1} unit=" Hz" onChange={(v) => set({ responseHz: v })} testid="un-hz" />
         <Slider label="Attack" value={cfg.attackMs} min={20} max={2000} step={10} unit=" ms" onChange={(v) => set({ attackMs: v })} testid="un-attack" />
         <Slider label="Release" value={cfg.releaseMs} min={20} max={4000} step={10} unit=" ms" onChange={(v) => set({ releaseMs: v })} testid="un-release" />
+        <Slider label="Ignore changes smaller than" value={cfg.minChange} min={0} max={30} step={1} onChange={(v) => set({ minChange: v })} testid="un-minchange" />
+        <Slider label="Hold each colour for" value={cfg.holdMs} min={0} max={3000} step={50} unit=" ms" onChange={(v) => set({ holdMs: v })} testid="un-hold" />
         <Slider label="Intensity" value={cfg.intensity} min={0} max={1} step={0.01} onChange={(v) => set({ intensity: v })} testid="un-intensity" />
         <Slider label="Saturation" value={cfg.saturation} min={0} max={2} step={0.05} onChange={(v) => set({ saturation: v })} testid="un-sat" />
         <Slider label="Minimum level" value={cfg.minLevel} min={0} max={1} step={0.01} onChange={(v) => set({ minLevel: v })} />
