@@ -35,6 +35,9 @@
 .vdj-tabs { display: flex; border-bottom: 1px solid var(--line); }
 .vdj-tabs button { flex: 1; padding: 8px; background: none; border: 0; color: var(--muted); cursor: pointer; }
 .vdj-tabs button.on { color: var(--text); border-bottom: 2px solid var(--accent); }
+.vdj-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.vdj-tabico { flex: none; opacity: .75; }
+.vdj-tabs button.on .vdj-tabico { opacity: 1; color: var(--accent); }
 .vdj-pane { min-width: 0; padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .vdj-pane h3 { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .06em; }
 .vdj-pane h3.vdj-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 2px; padding: 8px 0 4px; border-top: 1px solid var(--line); color: var(--text); scroll-margin-top: 44px; }

@@ -35,6 +35,7 @@ import { PROFILE_LABELS, SAFETY_PROFILE_IDS, type SafetyProfileId } from "../../
 import { SOURCE_LABELS, VISUAL_AUDIO_SOURCES, type VisualAudioSource } from "../../vdj/contracts/audioFrame";
 import type { QualityChoice, VdjStudio } from "../../vdj/studio/VdjStudio";
 import { useConsolePrefs } from "../minidj/MiniConsole";
+import { TabIcon } from "./TabIcons";
 import "./vdj.css";
 
 /** Controls tab navigation (UX-1): an icon for each group and section so a long list of controls can be scanned and jumped through. Glyphs, not emoji, so they take the theme colour. */
@@ -373,7 +374,7 @@ export function VdjStudioWorkspace() {
         <ResizeHandle label="Resize the Studio panel" value={panelW} min={300} max={1200} grow="left" onChange={setPanelWidth} onDoubleClick={() => setPanelWidth(380)} />
         <aside className="vdj-right" style={{ flexBasis: panelW, maxWidth: "75%" }}>
           <nav className="vdj-tabs" role="tablist">
-            {(["visuals", "controls", "library", "layers", "show", "unified", "perform", "media", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Creative Studio" : t === "show" ? "Show Designer" : t === "unified" ? "Unified" : t === "perform" ? "Perform" : t === "media" ? "Media" : "Output"}</button>)}
+            {(["visuals", "controls", "library", "layers", "show", "unified", "perform", "media", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}><TabIcon id={t} />{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Creative Studio" : t === "show" ? "Show Designer" : t === "unified" ? "Unified" : t === "perform" ? "Perform" : t === "media" ? "Media" : "Output"}</button>)}
           </nav>
 
           {tab === "visuals" && (
