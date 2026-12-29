@@ -550,3 +550,34 @@ describe("catalogue actions", () => {
     expect(r.svc.engine.getLayerValue(LAYER_DESK, 1, 40)).toBe(77);
   });
 });
+
+describe("colour-only takeover of sound-to-light fixtures", () => {
+  beforeEach(() => r.svc.setSound({ enabled: true, fixtures: ["par1"] }));
+  it("without the option an owned fixture is refused (unchanged)", () => {
+    expect(r.lx.automate({ fixtureIds: ["par1"], colours: { par1: "#ff0000" }, dimmer: 1, fadeMs: 0 })).toMatch(/No fixtures/);
+    expect(r.svc.engine.claimedChannels("perform", 1)).not.toContain(1);
+  });
+  it("colourOnly writes R/G/B only: the dimmer (4) and strobe (5) stay unclaimed for sound-to-light", () => {
+    expect(r.lx.automate({ fixtureIds: ["par1"], colours: { par1: "#ff0000" }, dimmer: 1, fadeMs: 0, colourOnly: true })).toBeNull();
+    const ch = r.svc.engine.claimedChannels("perform", 1);
+    expect(ch).toEqual(expect.arrayContaining([1, 2, 3])); expect(ch).not.toContain(4); expect(ch).not.toContain(5);
+    expect(r.out(1)).toBe(255);
+  });
+  it("a dimmer written earlier (before sound took the fixture) is dropped, not left fighting sound-to-light", () => {
+    r.svc.setSound({ enabled: false, fixtures: ["par1"] });
+    expect(r.lx.automate({ fixtureIds: ["par1"], colours: { par1: "#ff0000" }, dimmer: 1, fadeMs: 0 })).toBeNull();
+    expect(r.svc.engine.claimedChannels("perform", 1)).toContain(4);
+    r.svc.setSound({ enabled: true, fixtures: ["par1"] });
+    expect(r.lx.automate({ fixtureIds: ["par1"], colours: { par1: "#00ff00" }, dimmer: 1, fadeMs: 0, colourOnly: true })).toBeNull();
+    expect(r.svc.engine.claimedChannels("perform", 1)).not.toContain(4);
+  });
+  it("releasing hands the fixture fully back to sound-to-light", () => {
+    r.lx.automate({ fixtureIds: ["par1"], colours: { par1: "#ff0000" }, dimmer: 1, fadeMs: 0, colourOnly: true });
+    r.lx.releaseAutomationFor(["par1"], 0);
+    expect(r.svc.engine.claimedChannels("perform", 1)).not.toContain(1);
+  });
+  it("a fixture with no dimmer of its own cannot be split, so it is refused", () => {
+    r.svc.setSound({ enabled: true, fixtures: ["bar1"] });
+    expect(r.lx.automate({ fixtureIds: ["bar1"], colours: { bar1: "#ff0000" }, dimmer: 1, fadeMs: 0, colourOnly: true })).toMatch(/No fixtures/);
+  });
+});

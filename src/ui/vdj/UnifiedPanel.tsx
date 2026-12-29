@@ -73,6 +73,7 @@ export function UnifiedPanel() {
         <Slider label="Saturation" value={cfg.saturation} min={0} max={2} step={0.05} onChange={(v) => set({ saturation: v })} testid="un-sat" />
         <Slider label="Minimum level" value={cfg.minLevel} min={0} max={1} step={0.01} onChange={(v) => set({ minLevel: v })} />
         <Slider label="Maximum level" value={cfg.maxLevel} min={0} max={1} step={0.01} onChange={(v) => set({ maxLevel: v })} />
+        <label className="vml-chk" title="Lights under sound-to-light normally ignore the picture. Tick this to take only their colour from the VDJ picture; sound-to-light keeps their intensity, strobe and on/off. Works for lights that have their own dimmer channel."><input type="checkbox" checked={cfg.colourOnSound} onChange={(e) => set({ colourOnSound: e.target.checked })} data-testid="un-colour-on-sound" /> VDJ controls colour only on sound-to-light lights (sound keeps intensity, strobe and on/off)</label>
         <label className="vml-chk"><input type="checkbox" checked={cfg.gentle} onChange={(e) => set({ gentle: e.target.checked })} data-testid="un-gentle" /> Gentle (never faster than ~120 ms, so lights can’t flash with a hard cut)</label>
         <PaletteBox u={u} st={st} />
       </Sec>
@@ -95,7 +96,7 @@ export function UnifiedPanel() {
         <table className="un-table"><tbody>
           {fixtures.map((f) => {
             const hex = st.fixtureColours[f.id]; const skipped = s.skipped.find((x) => x.id === f.id);
-            return (<tr key={f.id} data-testid="un-fixture"><td><span className="un-sw" style={{ background: hex ?? "#1b2330" }} /></td><td>{f.name}<small> {f.type} · U{f.universe}.{f.address}</small></td><td>{regionOf.get(f.id) ?? <em>—</em>}</td><td>{f.type === "laser" ? "never driven" : skipped ? skipped.reason : !f.canColour ? "no colour channels" : hex ? "synced" : ""}</td></tr>);
+            return (<tr key={f.id} data-testid="un-fixture"><td><span className="un-sw" style={{ background: hex ?? "#1b2330" }} /></td><td>{f.name}<small> {f.type} · U{f.universe}.{f.address}</small></td><td>{regionOf.get(f.id) ?? <em>—</em>}</td><td>{f.type === "laser" ? "never driven" : skipped ? skipped.reason : !f.canColour ? "no colour channels" : hex ? (s.soundColour.includes(f.id) ? "colour from VDJ · intensity from sound" : "synced") : ""}</td></tr>);
           })}
           {fixtures.length === 0 && <tr><td className="vml-hint">No fixtures patched. Open Lighting → Fixtures to patch your lights.</td></tr>}
         </tbody></table>

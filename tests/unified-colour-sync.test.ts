@@ -169,3 +169,32 @@ describe("ColourSync combined safety", () => {
     s.feed(split, 100); expect(hh.calls.length).toBe(0); bo = false; s.feed(split, 300); expect(Object.keys(hh.calls[0].colours)).toEqual(["R"]);
   });
 });
+
+describe("colour on sound-to-light fixtures", () => {
+  const own = (id: string) => (id === "L" ? "Sound-to-light is controlling this fixture" : null);
+  const fx = () => [{ id: "L", name: "Left", universe: 1, address: 1, type: "par", canColour: true, hasDimmer: true }, { id: "R", name: "Right", universe: 1, address: 10, type: "par", canColour: true, hasDimmer: true }];
+  it("off by default: an owned fixture is skipped and listed", () => {
+    const { h, calls } = host({ ownedBy: own, fixtures: fx }); const s = new ColourSync(h, () => 0); s.setMap(lr()); s.setConfig({ enabled: true });
+    s.feed(split, 100); expect(Object.keys(calls[0].colours)).toEqual(["R"]); expect(s.status().skipped[0].reason).toMatch(/Owned by/); expect(s.status().soundColour).toEqual([]);
+  });
+  it("on: the owned fixture gets a colour-only write, everyone else the normal one", () => {
+    const plans: { ids: string[]; colourOnly?: boolean }[] = []; const { h } = host({ ownedBy: own, fixtures: fx, automate: (p) => { plans.push({ ids: p.fixtureIds, colourOnly: p.colourOnly }); return null; } });
+    const s = new ColourSync(h, () => 0); s.setMap(lr()); s.setConfig({ enabled: true, colourOnSound: true }); s.feed(split, 100);
+    expect(plans).toEqual([{ ids: ["R"], colourOnly: undefined }, { ids: ["L"], colourOnly: true }]); expect(s.status().soundColour).toEqual(["L"]);
+  });
+  it("a fixture with no dimmer of its own is refused with a clear reason", () => {
+    const { h, calls } = host({ ownedBy: own, fixtures: () => fx().map((f) => (f.id === "L" ? { ...f, hasDimmer: false } : f)) });
+    const s = new ColourSync(h, () => 0); s.setMap(lr()); s.setConfig({ enabled: true, colourOnSound: true }); s.feed(split, 100);
+    expect(Object.keys(calls[0].colours)).toEqual(["R"]); expect(s.status().skipped[0].reason).toMatch(/no separate dimmer/);
+  });
+  it("when sound-to-light lets go, the next write is a normal one (dimmer restored) even if the colour is unchanged", () => {
+    let owned = true; const plans: (boolean | undefined)[] = [];
+    const { h } = host({ ownedBy: (id) => (owned && id === "L" ? "Sound" : null), fixtures: fx, automate: (p) => { if (p.fixtureIds.includes("L")) plans.push(p.colourOnly); return null; } });
+    const s = new ColourSync(h, () => 0); s.setMap(lr()); s.setConfig({ enabled: true, colourOnSound: true, gentle: false, attackMs: 20, releaseMs: 20 });
+    for (let t = 100; t < 2000; t += 100) s.feed(split, t); owned = false; for (let t = 2000; t < 4000; t += 100) s.feed(split, t);
+    expect(plans[0]).toBe(true); expect(plans.at(-1)).toBeUndefined();
+  });
+  it("sanitises: only a real true is accepted and imports default to off", () => {
+    expect(sanitiseSync({ colourOnSound: "yes" }).colourOnSound).toBe(false); expect(sanitiseSync({ colourOnSound: true }).colourOnSound).toBe(true);
+  });
+});

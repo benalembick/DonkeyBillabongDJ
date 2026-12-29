@@ -35,6 +35,8 @@ export interface SyncConfig {
   minChange: number;
   /** A fixture's target colour is held at least this long before it may change again (ms, 0 = no hold). Only ever slows things down. */
   holdMs: number;
+  /** Fixtures sound-to-light controls: take only their COLOUR from the picture (needs a fixture with its own dimmer); intensity, strobe and on/off stay with sound-to-light. */
+  colourOnSound: boolean;
 }
 export type SyncProfileId = "ambient" | "balanced" | "responsive" | "custom";
 /** Response profiles. Every value stays inside the sanitised ranges, and the combined flash budget and gentle floor apply on top of any of them. */
@@ -43,7 +45,7 @@ export const SYNC_PROFILES: Record<Exclude<SyncProfileId, "custom">, { label: st
   balanced: { label: "Balanced", hint: "The default: follows the picture smoothly.", values: { responseHz: 12, attackMs: 140, releaseMs: 420, minChange: 0, holdMs: 0, gentle: true } },
   responsive: { label: "Responsive", hint: "Quicker following. The flash budget still slows the lights if they reverse too often.", values: { responseHz: 20, attackMs: 60, releaseMs: 220, minChange: 0, holdMs: 0, gentle: true } },
 };
-export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true, profile: "balanced", minChange: 0, holdMs: 0 };
+export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true, profile: "balanced", minChange: 0, holdMs: 0, colourOnSound: false };
 export const GENTLE_FLOOR_MS = 120;
 /** Combined flash budget: a fixture whose lightness reverses by more than REVERSAL_L this many times in one second is slowed (never sped up). */
 export const REVERSAL_L = 0.18, MAX_REVERSALS_PER_S = 3, TIGHTEN_MS = 2500, TIGHT_FLOOR_MS = 450;
@@ -62,7 +64,7 @@ export function sanitiseSync(x: unknown): SyncConfig {
     responseHz: num(o.responseHz, DEFAULT_SYNC.responseHz, 1, 20), attackMs: num(o.attackMs, DEFAULT_SYNC.attackMs, 20, 5000), releaseMs: num(o.releaseMs, DEFAULT_SYNC.releaseMs, 20, 8000),
     intensity: num(o.intensity, 1, 0, 1), saturation: num(o.saturation, DEFAULT_SYNC.saturation, 0, 2), minLevel: Math.min(minLevel, maxLevel), maxLevel, palette, gentle: o.gentle !== false,
     profile: o.profile === "ambient" || o.profile === "balanced" || o.profile === "responsive" || o.profile === "custom" ? o.profile : "balanced",
-    minChange: num(o.minChange, 0, 0, 30), holdMs: num(o.holdMs, 0, 0, 3000),
+    minChange: num(o.minChange, 0, 0, 30), holdMs: num(o.holdMs, 0, 0, 3000), colourOnSound: o.colourOnSound === true,
   };
 }
 /** The profile whose values the config currently matches exactly, else "custom". */
@@ -73,15 +75,15 @@ export function profileOf(c: SyncConfig): SyncProfileId {
 
 /** The slice of LightingPerformance this module needs (keeps it testable and keeps the coupling narrow). */
 export interface SyncHost {
-  fixtures(): { id: string; name: string; universe: number; address: number; type: string; canColour: boolean }[];
+  fixtures(): { id: string; name: string; universe: number; address: number; type: string; canColour: boolean; hasDimmer?: boolean }[];
   groups(): { id: string; name: string; fixtureIds: string[] }[];
-  automate(plan: { fixtureIds: string[]; colours: Record<string, string>; dimmer: number; fadeMs: number }): string | null;
+  automate(plan: { fixtureIds: string[]; colours: Record<string, string>; dimmer: number; fadeMs: number; colourOnly?: boolean }): string | null;
   releaseFixtures(ids: string[], fadeMs: number): void;
   ownedBy(fixtureId: string): string | null;
   isBlackout(): boolean;
   isArmed(): boolean;
 }
-export interface SyncStatus { tightened: boolean; failures: number; stale: boolean; running: boolean; message: string; driven: number; skipped: { id: string; name: string; reason: string }[]; armed: boolean; blackout: boolean; appliedHz: number; frames: number }
+export interface SyncStatus { /** Fixtures whose colour (only) is taken from the picture while sound-to-light keeps their intensity / strobe. */ soundColour: string[]; tightened: boolean; failures: number; stale: boolean; running: boolean; message: string; driven: number; skipped: { id: string; name: string; reason: string }[]; armed: boolean; blackout: boolean; appliedHz: number; frames: number }
 export interface RegionLive { regionId: string; hex: string }
 
 export class ColourSync extends Emitter<{ change: void }> {
@@ -100,7 +102,7 @@ export class ColourSync extends Emitter<{ change: void }> {
   private tgt = new Map<string, { lab: Lab; at: number }>();
   private procMs = 0; private lastIntervalMs = 0;
   private tightUntil = 0; private failures = 0; private isStale = false;
-  private skipped: SyncStatus["skipped"] = [];
+  private skipped: SyncStatus["skipped"] = []; private soundColour: string[] = [];
   regionColours: RegionLive[] = [];
   fixtureColours = new Map<string, string>();
 
@@ -120,7 +122,7 @@ export class ColourSync extends Emitter<{ change: void }> {
   setMap(map: RegionMap | null): void { this.map = map; this.sent.clear(); this.emit("change", undefined); }
 
   status(): SyncStatus {
-    return { tightened: this.now() < this.tightUntil, failures: this.failures, stale: this.isStale, running: this.config.enabled, message: this.msg, driven: this.driven.size, skipped: this.skipped, armed: this.host.isArmed(), blackout: this.host.isBlackout(), appliedHz: Math.round(this.rate * 10) / 10, frames: this.frames };
+    return { soundColour: this.soundColour, tightened: this.now() < this.tightUntil, failures: this.failures, stale: this.isStale, running: this.config.enabled, message: this.msg, driven: this.driven.size, skipped: this.skipped, armed: this.host.isArmed(), blackout: this.host.isBlackout(), appliedHz: Math.round(this.rate * 10) / 10, frames: this.frames };
   }
 
   /**
@@ -178,7 +180,7 @@ export class ColourSync extends Emitter<{ change: void }> {
     const gentle = this.config.gentle ? GENTLE_FLOOR_MS : 20;
     const floor = t < this.tightUntil ? TIGHT_FLOOR_MS : gentle;
     const attack = Math.max(floor, this.config.attackMs), release = Math.max(floor, this.config.releaseMs);
-    const colours: Record<string, string> = {}; const live: RegionLive[] = []; this.skipped = [];
+    const colours: Record<string, string> = {}; const live: RegionLive[] = []; this.skipped = []; const soundIds = new Set<string>();
     for (const r of this.map.regions) {
       const raw = sampleRegion(frame, r, this.config.sampling);
       const wanted = adjustColour(this.target(raw), { saturation: this.config.saturation, intensity: this.config.intensity, minLevel: this.config.minLevel, maxLevel: this.config.maxLevel });
@@ -186,7 +188,12 @@ export class ColourSync extends Emitter<{ change: void }> {
       for (const id of resolveTargets(r, groups, known)) {
         const f = fx.get(id); if (!f) continue;
         if (f.type === "laser") { this.skipped.push({ id, name: f.name, reason: "Laser fixtures are never driven by colour sync" }); continue; }
-        const owner = this.host.ownedBy(id); if (owner) { this.skipped.push({ id, name: f.name, reason: `Owned by ${owner}` }); continue; }
+        const owner = this.host.ownedBy(id);
+        if (owner) {
+          if (!this.config.colourOnSound) { this.skipped.push({ id, name: f.name, reason: `Owned by ${owner}` }); continue; }
+          if (!f.hasDimmer) { this.skipped.push({ id, name: f.name, reason: "Sound-to-light controls this fixture and it has no separate dimmer, so its colour cannot be taken without its intensity" }); continue; }
+          soundIds.add(id);
+        }
         let want = rgbToLab(wanted); const held = this.tgt.get(id);
         if (held && ((this.config.holdMs > 0 && t - held.at < this.config.holdMs) || (this.config.minChange > 0 && Math.hypot(want.L * 100 - held.lab.L * 100, (want.a - held.lab.a) * 100, (want.b - held.lab.b) * 100) < this.config.minChange))) want = held.lab;
         else this.tgt.set(id, { lab: want, at: t });
@@ -195,16 +202,21 @@ export class ColourSync extends Emitter<{ change: void }> {
         this.state.set(id, next); colours[id] = rgbToHex(labToRgb(next));
       }
     }
-    this.regionColours = live;
-    const changed = Object.entries(colours).filter(([id, hex]) => this.sent.get(id) !== hex);
+    this.regionColours = live; this.soundColour = [...soundIds];
+    const tag = (id: string, hex: string) => (soundIds.has(id) ? hex + "|c" : hex);
+    const changed = Object.entries(colours).filter(([id, hex]) => this.sent.get(id) !== tag(id, hex));
     if (changed.length) {
       let err: string | null = null;
-      try { err = this.host.automate({ fixtureIds: Object.keys(colours), colours, dimmer: 1, fadeMs: 0 }); } catch (e) { err = e instanceof Error ? e.message : "lighting write failed"; }
+      try {
+        const all = Object.keys(colours); const own = all.filter((id) => soundIds.has(id)); const rest = all.filter((id) => !soundIds.has(id));
+        if (rest.length) err = this.host.automate({ fixtureIds: rest, colours, dimmer: 1, fadeMs: 0 });
+        if (!err && own.length) err = this.host.automate({ fixtureIds: own, colours, dimmer: 1, fadeMs: 0, colourOnly: true });
+      } catch (e) { err = e instanceof Error ? e.message : "lighting write failed"; }
       if (err) {
         this.failures++; this.msg = err;
         if (this.failures >= MAX_TRANSPORT_FAILURES) { this.config = { ...this.config, enabled: false }; this.release(); this.msg = `Colour sync stopped after ${this.failures} failed lighting writes: ${err}`; return; }
       } else {
-        this.failures = 0; for (const [id, hex] of changed) this.sent.set(id, hex); for (const id of Object.keys(colours)) this.driven.add(id); this.fixtureColours = new Map(Object.entries(colours)); this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)"; this.rateN++; }
+        this.failures = 0; for (const [id, hex] of changed) this.sent.set(id, tag(id, hex)); for (const id of Object.keys(colours)) this.driven.add(id); this.fixtureColours = new Map(Object.entries(colours)); this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)"; this.rateN++; }
     } else if (Object.keys(colours).length) this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)";
     else this.msg = this.map.regions.some((r) => r.targets.length) ? "No usable fixtures (see the list below)" : "Assign fixtures or groups to the regions";
     if (typeof performance !== "undefined") this.procMs = Math.round((this.procMs * 0.8 + (performance.now() - p0) * 0.2) * 100) / 100;

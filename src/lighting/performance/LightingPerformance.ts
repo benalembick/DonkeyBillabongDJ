@@ -291,6 +291,8 @@ export interface AutomationPlan {
   /** Per-fixture colour (#rrggbb) — e.g. a palette spread. */
   colours?: Record<string, string> | null;
   dimmer?: number | null;
+  /** Colour only: on fixtures sound-to-light owns that have their own dimmer, write the colour and leave intensity, strobe and on/off to sound-to-light. Other fixtures are unaffected. */
+  colourOnly?: boolean;
   /** Replaces the Director's running effects (null / undefined = keep them). */
   effects?: { type: EffectType; settings: Partial<EffectSettings> }[] | null;
   /** Scene id: its looks / effects on the allowed fixtures (partial semantics). */
@@ -421,6 +423,8 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   private overrideVersion = 0;
   /** Fixtures the Director last set a look on. */
   private automatedIds = new Set<string>();
+  /** Fixtures sound-to-light owns where the Director currently writes colour only (intensity / strobe stay with sound-to-light). */
+  private colourOnlyIds = new Set<string>();
   /** True while the Director's own changes are being applied (no overrides recorded). */
   private automating = false;
   // Phase L4C: the lighting recorder's tap (semantic actions only)
@@ -992,7 +996,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       const look = this.resolve(f, this.renderedLook(f.id), this.live, now, smoothing);
       const mute = mutedFixtures.has(f.id);
       if (!look && !mute) continue;
-      if (!this.manual && this.ownedBy(f.id)) continue;
+      if (!this.manual && this.ownedBy(f.id) && !this.colourOnlyIds.has(f.id)) continue;
       let frame = frames.get(f.universe);
       if (!frame) frames.set(f.universe, (frame = new Uint8Array(DMX_SLOTS)));
       let list = claims.get(f.universe);
@@ -1215,7 +1219,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
    * on fixtures sound-to-light owns (unless MANUAL), and never over your own latched effects. Never arms anything.
    */
   automate(plan: AutomationPlan): string | null {
-    const fixtures = plan.fixtureIds.map((id) => this.fixture(id)).filter((f): f is FixtureInfo => !!f && !f.excluded && (this.manual || !this.ownedBy(f.id)));
+    const fixtures = plan.fixtureIds.map((id) => this.fixture(id)).filter((f): f is FixtureInfo => !!f && !f.excluded && (this.manual || !this.ownedBy(f.id) || this.colourOnlyOk(f, plan)));
     if (!fixtures.length) return "No fixtures the Director may use";
     const allowed = new Set(fixtures.map((f) => f.id));
     const st = cloneState(this.live);
@@ -1246,11 +1250,14 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       for (const f of fixtures) {
         let look: FixtureLook | null = null;
         const hex = plan.colours?.[f.id];
+        const colourOnly = !this.manual && this.colourOnlyOk(f, plan) && !!this.ownedBy(f.id);
+        if (colourOnly) this.colourOnlyIds.add(f.id); else this.colourOnlyIds.delete(f.id);
         if (hex && !this.hasOverride(f.id, "colour")) {
           const base = cloneLook(st.looks[f.id] ?? {});
+          if (colourOnly) delete base.dimmer;
           look = f.canColour ? { ...base, colour: hexToRgb(hex) } : this.wheelLook(base, f, hex, { n: 0 }) ?? null;
         }
-        if (plan.dimmer !== undefined && plan.dimmer !== null && !this.hasOverride(f.id, "dimmer")) {
+        if (!colourOnly && plan.dimmer !== undefined && plan.dimmer !== null && !this.hasOverride(f.id, "dimmer")) {
           const base = look ?? cloneLook(st.looks[f.id] ?? {});
           if (f.hasDimmer || base.colour || f.capabilities.includes("generic")) look = { ...base, dimmer: clamp01(plan.dimmer) };
         }
@@ -1270,6 +1277,11 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       this.automating = false;
     }
     return null;
+  }
+
+  /** Colour-only takeover is allowed for a colour-capable, non-laser fixture with its own dimmer (so intensity can stay with sound-to-light). */
+  private colourOnlyOk(f: FixtureInfo, plan: AutomationPlan): boolean {
+    return !!plan.colourOnly && f.type !== "laser" && f.canColour && f.hasDimmer;
   }
 
   /** Continuous tuning of the Director's effects (intensity follows the music) — no fade, no new state. */
@@ -1293,7 +1305,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         changed = true;
       }
     }
-    this.automatedIds.clear();
+    this.automatedIds.clear(); this.colourOnlyIds.clear();
     if (changed) {
       this.automating = true;
       try {
@@ -1311,7 +1323,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
     let changed = false;
     for (const id of ids) {
       if (!this.automatedIds.has(id)) continue;
-      this.automatedIds.delete(id);
+      this.automatedIds.delete(id); this.colourOnlyIds.delete(id);
       const ov = this.overrides.get(id);
       if (ov?.has("colour") || ov?.has("dimmer") || ov?.has("param")) continue;
       if (st.looks[id]) { delete st.looks[id]; changed = true; }
