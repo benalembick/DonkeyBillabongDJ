@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.83 — 2026-12-29
+
+- **Much smaller app package.** The `docs`, `tests`, `src`, `scripts`, `.tmp` folders and source maps were being packed into the app archive on every build. They are now excluded (Windows archive measured 1,718 MB → 44 MB; macOS not yet measured). A release size report script (`scripts/release-size-report.mjs`) fails if development files are packed and warns on growth.
+- **Colour accuracy:** an accurate colour-following mode (per-channel smoothing, no off-target colours between regions), a colour test source, a direct fixture colour test, and a pipeline/DMX trace panel.
+- **Colour only from VDJ:** an option for the VDJ to control colour on sound-responsive fixtures while sound-to-light keeps intensity, strobe and on/off.
+- **Fixes:** the saturation slider no longer produces paler colours at some higher settings (e.g. 2.0 vs 1.9); choosing the active region layout again resets the areas but keeps the assigned lights.
+- **Known limitations:** all physical and macOS verification remains NOT RUN.
+
 ## 0.1.82 — 2026-12-29
 
 - **Unified Show Control: integration and hardware-acceptance tooling.**
