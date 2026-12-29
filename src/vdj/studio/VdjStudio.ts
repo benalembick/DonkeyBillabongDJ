@@ -25,7 +25,7 @@ import { BOOSTABLE_PARAM_IDS, ALL_GLOBAL_SPECS, FACTORY_PRESETS, effectiveMax, p
 import { CLASSIC_DEMOS, DEMO_CONFIGS } from "../presets/creative";
 import { deleteVariant, factoryLook, renameVariant, saveAsNew, type UserVariant } from "../presets/library";
 import type { ParamSpec, ParamValues, PresetDef } from "../presets/types";
-import { allowedBoost, boostLimits, describeAdjustment, firstAvailableVariation, validateConfig, variationAvailability, variationForVariant, type Adjustment, type Availability } from "../safety/configGuard";
+import { allowedBoost, boostLimits, describeAdjustment, firstAvailableVariation, setAllowFlashRestricted, validateConfig, variationAvailability, variationForVariant, type Adjustment, type Availability } from "../safety/configGuard";
 import { cameraCapabilities, CAMERA_MODES, CAMERA_MODE_LABELS, type CameraCapabilities } from "../camera/cameraService";
 import { FRAMING_PARAM_IDS, FRAMING_STYLES, FRAMING_STYLE_FIELDS } from "../camera/framing";
 import { SAFETY_PROFILE_IDS, type SafetyProfileId } from "../safety/policy";
@@ -116,6 +116,8 @@ export interface StudioState {
   customPalettes: Palette[];
   /** True while the opt-in unassessed range is on (Performance profile only; session-only). */
   extendedRange: boolean;
+  /** Persisted: flash-check-failed looks are selectable under Performance. */
+  allowLockedLooks: boolean;
   notice: string | null;
   timingFallback: boolean;
   timing: "free" | "beat" | "bar";
@@ -208,6 +210,7 @@ export class VdjStudio {
 
   constructor(private readonly d: StudioDeps) {
     this.settings = this.load();
+    setAllowFlashRestricted(this.settings.allowLockedLooks);
     // Owner decision (S01 follow-up): a studio session opens in the Performance profile with the unassessed range on. A deliberate
     // choice of Standard or Custom is kept; the old "Family & Scouts" default (which nobody chose explicitly) is replaced. The flash /
     // luminance limits, blackout and the audio-protection ladder are not affected by either setting.
@@ -319,7 +322,7 @@ export class VdjStudio {
       params: cfg?.params ?? {}, adjustments: cfg?.adjustments ?? this.adjustments, adjustmentText: (cfg?.adjustments ?? []).map((a) => describeAdjustment(a, labelOf(a.param))),
       appliedBrightness: appliedB, appliedIntensity: appliedI, requestedBrightness: this.vis.brightness, requestedIntensity: this.vis.intensity,
       audio: this.monitor(cfg?.params ?? {}), responseCustom: this.settings.responseCustom, favourites: this.vis.favourites, userVariants: this.vis.userVariants, storage: { usedBytes: this.storedBytes, limitBytes: MAX_SETTINGS_BYTES, blocked: this.protectedStore ?? this.storageBlock }, customPalettes: this.vis.customPalettes,
-      extendedRange: this.extendedRange(), notice: this.notice, timingFallback: rt?.status.timingFallback ?? false, timing: this.vis.timing, rev: ++this.rev,
+      extendedRange: this.extendedRange(), allowLockedLooks: this.settings.allowLockedLooks, notice: this.notice, timingFallback: rt?.status.timingFallback ?? false, timing: this.vis.timing, rev: ++this.rev,
     };
   }
   private rendererLabel(): string {
@@ -668,6 +671,14 @@ export class VdjStudio {
     this.extended = next;
     this.engine?.setExtendedRange(next);
     this.applyConfig(false); this.emit();
+  }
+
+  flashRestrictedAllowed(): boolean { return this.settings.allowLockedLooks; }
+  /** Persisted opt-in: let Performance-profile looks that failed the flash-rate checks be selected. Runtime protection is unchanged. */
+  setAllowLockedLooks(on: boolean): void {
+    if (typeof on !== "boolean" || on === this.settings.allowLockedLooks) return;
+    this.settings.allowLockedLooks = on; setAllowFlashRestricted(on);
+    this.applyConfig(false); this.persist(); this.emit();
   }
 
   setProfile(profile: SafetyProfileId): void {

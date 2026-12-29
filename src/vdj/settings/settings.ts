@@ -61,6 +61,8 @@ export interface VdjSettings {
   responseCustom: ResponseWeights | null;
   /** Audience output preferences (S01): preferred display, mode, fit, aspect, quality profile. Never contains a running state: output never starts by itself. */
   audience: OutputSettings;
+  /** Owner decision: under the Performance profile, looks whose recorded flash-rate assessment failed stay selectable. The runtime flash governor, brightness cap and Blackout still apply. Default on. */
+  allowLockedLooks: boolean;
 }
 
 export const DEFAULT_VDJ_SETTINGS: Readonly<VdjSettings> = Object.freeze({
@@ -75,6 +77,7 @@ export const DEFAULT_VDJ_SETTINGS: Readonly<VdjSettings> = Object.freeze({
   visuals: DEFAULT_VISUALS,
   responseCustom: null as ResponseWeights | null,
   audience: DEFAULT_OUTPUT,
+  allowLockedLooks: true,
 });
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -154,6 +157,7 @@ export function parseVdjSettings(raw: unknown): SettingsParse {
       visuals: parseVisuals(x.visuals, warnings),
       responseCustom: parseResponseCustom(x.responseCustom),
       audience: parseOutputSettings(x.audience),
+      allowLockedLooks: typeof x.allowLockedLooks === "boolean" ? x.allowLockedLooks : d.allowLockedLooks,
       safetyNoticeAck: typeof x.safetyNoticeAck === "number" && Number.isInteger(x.safetyNoticeAck) && x.safetyNoticeAck >= 0 ? x.safetyNoticeAck : 0,
     },
     warnings,

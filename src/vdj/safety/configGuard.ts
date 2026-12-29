@@ -24,6 +24,13 @@ export interface GuardDeps {
   fingerprint?: (variationId: string) => string | null;
 }
 const PROFILE_LABEL: Record<SafetyProfileId, string> = { standard: "Standard", family: "Family & Scouts", reducedMotion: "Reduced Motion", ambient: "Ambient", performance: "Performance", custom: "Custom" };
+/**
+ * Owner opt-in: under the Performance profile only, a visual whose recorded assessment FAILED is treated as "caution" instead of "restricted".
+ * It relaxes no limit: the flash governor, brightness cap, smoothing and Blackout are applied by the engine to every visual regardless.
+ */
+let allowFlashRestricted = false;
+export function setAllowFlashRestricted(on: boolean): void { allowFlashRestricted = on === true; }
+export const flashRestrictedAllowed = (): boolean => allowFlashRestricted;
 export const profileLabel = (p: SafetyProfileId) => PROFILE_LABEL[p] ?? p;
 
 /** The factory variation whose look a shader variant index selects (variations have unique variant indices within a preset). */
@@ -47,6 +54,7 @@ export function variationAvailability(variationId: string, profile: SafetyProfil
   if (out === undefined) return { state: "caution", reason: `Not assessed under ${profileLabel(profile)}; runtime protection still applies.` };
   if (out === "pass") return { state: "available", reason: null };
   const why = rec.reasons.find((r) => r.startsWith(profile + ":"))?.slice(profile.length + 2);
+  if (out === "fail" && allowFlashRestricted && profile === "performance") return { state: "caution", reason: `Failed the automated flash-rate checks under Performance${why ? ` (${why})` : ""}; allowed because you chose to allow these looks. The runtime flash governor, brightness cap and Blackout still apply.` };
   if (out === "fail") return { state: "restricted", reason: `Failed the implemented checks under ${profileLabel(profile)}${why ? ` (${why})` : ""}. Use a more conservative profile.` };
   return { state: "caution", reason: `Engineering review pending under ${profileLabel(profile)}${why ? ` (${why})` : ""}; runtime protection still applies.` };
 }

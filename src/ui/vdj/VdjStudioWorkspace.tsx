@@ -484,6 +484,10 @@ export function VdjStudioWorkspace() {
                     {" "}Unassessed range (more movement){st.profile !== "performance" ? " — needs the Performance profile" : ""}
                   </label>
                 )}
+                <label className="vdj-ext" title="Performance profile only. Lets looks that failed the automated flash-rate checks (shown with a padlock) be used. The runtime flash governor, brightness cap and Blackout still apply to every look.">
+                  <input type="checkbox" checked={st.allowLockedLooks} onChange={(e) => studio.setAllowLockedLooks(e.target.checked)} aria-label="Allow locked looks" data-testid="vdj-allow-locked" />
+                  {" "}Allow locked looks (Performance){st.profile !== "performance" ? " — takes effect in the Performance profile" : ""}
+                </label>
                 {sceneParams.filter((s) => !s.group).map((s) => slider(s, studio.paramLimit(s)))}
                 {[...new Set(sceneParams.map((s) => s.group).filter((g): g is string => !!g))].map((g) => g === "Camera" ? (
                   <details key={g} className="vdj-group" {...groupProps(g, true)}>
