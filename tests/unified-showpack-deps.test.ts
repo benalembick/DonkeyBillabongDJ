@@ -72,3 +72,11 @@ describe("portable package dependency remapping (IHA-04)", () => {
     void sanitiseDoc;
   });
 });
+
+import { sanitiseShow } from "../src/vdj/show/visualShow";
+describe("Show Designer track lock (IHA-05)", () => {
+  it("is kept through sanitising and only when true", () => {
+    const s = emptyShow("x"); (s.tracks[0] as { locked?: boolean }).locked = true; const t = sanitiseShow(JSON.parse(JSON.stringify(s)))!;
+    expect(t.tracks[0]!.locked).toBe(true); (s.tracks[0] as { locked?: unknown }).locked = "yes"; expect(sanitiseShow(JSON.parse(JSON.stringify(s)))!.tracks[0]!.locked).toBeUndefined();
+  });
+});

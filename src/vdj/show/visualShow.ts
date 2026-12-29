@@ -30,7 +30,7 @@ const TR_KINDS = ["cut", "fade", "dissolve", "wipe", "slide", "zoom"];
 export type TriggerName = "cue" | "stage" | "manual" | "clip";
 export const TRIGGERS: readonly TriggerName[] = ["cue", "stage", "manual", "clip"];
 export interface ShowClip { id: string; kind: ClipKind; t: number; dur: number; label: string; /** 0..1: intensity level */ value?: number; /** per-clip transition (scene / combined scene) */ tr?: ClipTransition; /** scene id (kind scene) or trigger name (kind trigger) — null = unassigned */ ref: string | null }
-export interface ShowTrack { id: string; name: string; clips: ShowClip[] }
+export interface ShowTrack { id: string; name: string; clips: ShowClip[]; /** Editing aid: a locked track's clips cannot be moved, resized, split, deleted or added to. Does not affect playback. */ locked?: boolean }
 export interface ShowMarker { id: string; t: number; name: string; /** the runner pauses here until the operator presses Go */ hold: boolean }
 export interface VisualShow { v: 1; id: string; name: string; durMs: number; tracks: ShowTrack[]; markers: ShowMarker[]; template: string | null; updated: number }
 
@@ -58,7 +58,7 @@ export function sanitiseShow(x: unknown): VisualShow | null {
       out.push({ id, kind, t: Math.round(clamp(k.t, 0, durMs, 0)), dur: Math.round(clamp(k.dur, 100, durMs, 5000)), label: str(k.label, 60, kind === "trigger" ? "Trigger" : CLIP_KIND_LABEL[kind]), ref: kind === "trigger" ? (TRIGGERS as readonly string[]).includes(String(k.ref)) ? ref : "cue" : ref, ...(typeof k.value === "number" && Number.isFinite(k.value) ? { value: Math.max(0, Math.min(1, k.value)) } : {}), ...trOf(k.tr) }); clips++;
     }
     out.sort((a, b) => a.t - b.t);
-    tracks.push({ id: idOr(t.id, "t"), name: str(t.name, 40, "Track"), clips: out });
+    tracks.push({ id: idOr(t.id, "t"), name: str(t.name, 40, "Track"), clips: out, ...(t.locked === true ? { locked: true } : {}) });
   }
   const markers: ShowMarker[] = [];
   for (const m of (Array.isArray(o.markers) ? o.markers : []).slice(0, MAX_MARKERS)) { const k = m as Record<string, unknown>; if (!k || typeof k !== "object") continue; markers.push({ id: idOr(k.id, "m"), t: Math.round(clamp(k.t, 0, durMs, 0)), name: str(k.name, 40, "Marker"), hold: k.hold === true }); }

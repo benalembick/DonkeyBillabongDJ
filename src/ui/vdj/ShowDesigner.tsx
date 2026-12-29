@@ -34,7 +34,7 @@ function ctxFor(studio: LayerStudio, vdj: VdjStudio, app: App): Ctx {
   return c;
 }
 const fmt = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-const LABEL_W = 110, ROW_H = 30, RULER_H = 22;
+const LABEL_W = 176, ROW_H = 30, RULER_H = 22;
 type Drag = { clipId: string; track: number; startX: number; t0: number; moved: boolean } | { resize: "start" | "end"; clipId: string; startX: number; t0: number; d0: number } | { marker: string; startX: number; t0: number } | { scrub: true } | null;
 
 export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStudio }) {
@@ -62,9 +62,41 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
   useEffect(() => { setIssues(validateShow(show, { live: true, hasScene, has: (k, r) => lxHas(dep, k, r) })); }, [show, ls.scenes, app.unified.getState().rev]);   // eslint-disable-line react-hooks/exhaustive-deps
   void saved;
 
-  const edit = (f: (s: VisualShow) => VisualShow) => { if (running) { setMsg("Stop the show to edit it (a running show uses a frozen snapshot)."); return; } setShow((s) => f(JSON.parse(JSON.stringify(s)))); };
+  // Undo / redo: every edit records the previous document once (a whole drag is ONE step).
+  const hist = useRef<{ past: string[]; future: string[]; dragRecorded: boolean }>({ past: [], future: [], dragRecorded: false });
+  const clip = useRef<{ clip: ShowClip; kind: ClipKind } | null>(null);
+  const showRef = useRef(show); showRef.current = show;
+  const lockedClip = (id: string) => show.tracks.some((t) => t.locked && t.clips.some((c) => c.id === id));
+  const edit = (f: (s: VisualShow) => VisualShow) => {
+    if (running) { setMsg("Stop the show to edit it (a running show uses a frozen snapshot)."); return; }
+    const h = hist.current; if (!(drag.current && h.dragRecorded)) { h.past.push(JSON.stringify(showRef.current)); if (h.past.length > 100) h.past.shift(); h.future = []; if (drag.current) h.dragRecorded = true; }
+    setShow((s) => f(JSON.parse(JSON.stringify(s))));
+  };
+  const undo = () => { if (running) return; const h = hist.current; const p = h.past.pop(); if (!p) return; h.future.push(JSON.stringify(showRef.current)); setShow(JSON.parse(p)); setSel(null); setMsg("Undone."); };
+  const redo = () => { if (running) return; const h = hist.current; const p = h.future.pop(); if (!p) return; h.past.push(JSON.stringify(showRef.current)); setShow(JSON.parse(p)); setSel(null); setMsg("Redone."); };
+  const duplicateClip = (id: string) => { const tr = show.tracks.find((t) => t.clips.some((c) => c.id === id)); const c = tr?.clips.find((x) => x.id === id); if (!tr || !c) return; if (tr.locked) { setMsg("That track is locked."); return; }
+    const nid = newShowId("c"); edit((s) => { if (s.tracks.flatMap((t) => t.clips).length >= MAX_CLIPS) return s; const t2 = s.tracks.find((t) => t.id === tr.id)!; const at = Math.min(s.durMs - 100, c.t + c.dur); t2.clips.push({ ...JSON.parse(JSON.stringify(c)), id: nid, t: at }); t2.clips.sort((a, b) => a.t - b.t); return s; }); setSel(nid); setMsg("Duplicated the clip after the original."); };
+  const copyClip = (id: string) => { for (const t of show.tracks) { const c = t.clips.find((x) => x.id === id); if (c) { clip.current = { clip: JSON.parse(JSON.stringify(c)), kind: c.kind }; setMsg("Clip copied."); } } };
+  const pasteClip = () => { const cb = clip.current; if (!cb) { setMsg("Nothing copied."); return; }
+    const ti = show.tracks.findIndex((t) => !t.locked && t.clips.length > 0 && t.clips.every((c) => c.kind === cb.kind)); const ti2 = ti >= 0 ? ti : show.tracks.findIndex((t) => !t.locked); if (ti2 < 0) { setMsg("Every track is locked."); return; }
+    const nid = newShowId("c"); edit((s) => { if (s.tracks.flatMap((t) => t.clips).length >= MAX_CLIPS) return s; const t = s.tracks[ti2]!; const at = sn(Math.min(s.durMs - 100, state.pos || 0)); t.clips.push({ ...JSON.parse(JSON.stringify(cb.clip)), id: nid, t: at }); t.clips.sort((a, b) => a.t - b.t); return s; }); setSel(nid); setMsg("Pasted at the playhead."); };
+  const lockTrack = (ti: number) => edit((s) => { const t = s.tracks[ti]; if (t) { if (t.locked) delete t.locked; else t.locked = true; } return s; });
+  const moveTrack = (ti: number, dir: -1 | 1) => edit((s) => { const j = ti + dir; if (j < 0 || j >= s.tracks.length) return s; const [t] = s.tracks.splice(ti, 1); s.tracks.splice(j, 0, t!); return s; });
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = document.querySelector('[data-testid="show-designer"]'); const t = e.target as HTMLElement | null;
+      if (!el || !t || !el.contains(t) || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
+      const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
+      if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); undoRef.current(); } else if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redoRef.current(); }
+      else if (mod && k === "d" && selRef.current) { e.preventDefault(); dupRef.current(selRef.current); } else if (mod && k === "c" && selRef.current) { copyRef.current(selRef.current); } else if (mod && k === "v") { e.preventDefault(); pasteRef.current(); }
+    };
+    document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key);
+  }, []);
+  const undoRef = useRef(undo), redoRef = useRef(redo), dupRef = useRef(duplicateClip), copyRef = useRef(copyClip), pasteRef = useRef(pasteClip), selRef = useRef(sel);
+  undoRef.current = undo; redoRef.current = redo; dupRef.current = duplicateClip; copyRef.current = copyClip; pasteRef.current = pasteClip; selRef.current = sel;
   const selClip = useMemo(() => { for (const t of show.tracks) { const c = t.clips.find((x) => x.id === sel); if (c) return c; } return null; }, [show, sel]);
-  const patchClip = (id: string, p: Partial<ShowClip>) => edit((s) => { for (const t of s.tracks) { const c = t.clips.find((x) => x.id === id); if (c) { Object.assign(c, p); t.clips.sort((a, b) => a.t - b.t); } } return s; });
+  const patchClip = (id: string, p: Partial<ShowClip>) => { if (lockedClip(id)) { setMsg("That track is locked."); return; } patchClipUnlocked(id, p); };
+  const patchClipUnlocked = (id: string, p: Partial<ShowClip>) => edit((s) => { for (const t of s.tracks) { const c = t.clips.find((x) => x.id === id); if (c) { Object.assign(c, p); t.clips.sort((a, b) => a.t - b.t); } } return s; });
   const addClip = (ti: number, kind: ClipKind) => edit((s) => {
     if (s.tracks.flatMap((t) => t.clips).length >= MAX_CLIPS) return s;
     const t = sn(Math.min(s.durMs - 1000, state.pos || 0));
@@ -154,6 +186,7 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         <label><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} data-testid="show-snap" /> Snap to beat</label>
         <select value={snapBeats} onChange={(e) => setSnapBeats(+e.target.value)} aria-label="Snap size" title="Snap size (needs a tempo from a deck or a manual tempo)"><option value={0.5}>½ beat</option><option value={1}>beat</option><option value={4}>bar</option><option value={16}>4 bars</option></select>
         <select value={addKind} onChange={(e) => setAddKind(e.target.value as ClipKind)} aria-label="New clip type" data-testid="show-addkind">{LX_KINDS.map((k) => <option key={k} value={k}>{CLIP_KIND_LABEL[k]}</option>)}</select>
+        <button disabled={running} data-testid="show-undo" title="Undo (Ctrl+Z)" onClick={undo}>↶ Undo</button><button disabled={running} data-testid="show-redo" title="Redo (Ctrl+Y)" onClick={redo}>↷ Redo</button>
         <button disabled={running} data-testid="show-addclip" onClick={() => { const ti = Math.max(0, show.tracks.findIndex((t) => t.clips.length && t.clips.every((c) => c.kind === addKind))); addClip(ti >= 0 && show.tracks[ti].clips.length ? ti : Math.min(show.tracks.length - 1, 2), addKind); }}>＋ Add clip</button>
         <button disabled={running || show.tracks.length >= MAX_TRACKS} data-testid="show-addtracks" title="Add Combined / Lighting / Palette / Intensity / Movement tracks" onClick={() => edit((s) => { for (const n of ["Combined", "Lighting", "Palettes", "Intensity", "Movement"]) if (s.tracks.length < MAX_TRACKS && !s.tracks.some((t) => t.name === n)) s.tracks.push({ id: newShowId("t"), name: n, clips: [] }); return s; })}>＋ Unified tracks</button>
       </div>
@@ -164,15 +197,15 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
             {show.markers.map((m) => <span key={m.id} className={`cs-show-marker ${m.hold ? "hold" : ""}`} title={`${m.name}${m.hold ? " (holds until Go)" : ""}`} style={{ left: LABEL_W + (m.t / 1000) * pxs }} onPointerDown={(e) => { e.stopPropagation(); if (!running) { drag.current = { marker: m.id, startX: e.clientX, t0: m.t }; } setSel(null); }} onDoubleClick={() => edit((s) => { const k = s.markers.find((x) => x.id === m.id); if (k) k.hold = !k.hold; return s; })} onContextMenu={(e) => { e.preventDefault(); edit((s) => { s.markers = s.markers.filter((x) => x.id !== m.id); return s; }); }}>◆</span>)}
           </div>
           {show.tracks.map((tr, ti) => (
-            <div key={tr.id} className="cs-show-track" style={{ height: ROW_H }}>
-              <span className="cs-show-tname" style={{ width: LABEL_W }}>{tr.name}<button title="Add clip at playhead" disabled={running} onClick={() => addClip(ti, tr.clips[0]?.kind ?? (ti === 0 ? "scene" : ti === 1 ? "trigger" : addKind))}>＋</button></span>
+            <div key={tr.id} className={`cs-show-track ${tr.locked ? "locked" : ""}`} style={{ height: ROW_H }} data-testid="show-track">
+              <span className="cs-show-tname" style={{ width: LABEL_W }}>{tr.name}<button data-testid="show-track-lock" aria-pressed={!!tr.locked} title={tr.locked ? "Unlock this track" : "Lock this track (no moving, resizing, adding or deleting)"} disabled={running} onClick={() => lockTrack(ti)}>{tr.locked ? "🔒" : "🔓"}</button><button data-testid="show-track-up" title="Move track up" disabled={running || ti === 0} onClick={() => moveTrack(ti, -1)}>▲</button><button data-testid="show-track-down" title="Move track down" disabled={running || ti === show.tracks.length - 1} onClick={() => moveTrack(ti, 1)}>▼</button><button title="Add clip at playhead" disabled={running || !!tr.locked} onClick={() => addClip(ti, tr.clips[0]?.kind ?? (ti === 0 ? "scene" : ti === 1 ? "trigger" : addKind))}>＋</button></span>
               {tr.clips.map((c) => {
                 const bad = issues.some((i) => i.clipId === c.id && i.level === "error"); const warn = issues.some((i) => i.clipId === c.id && i.level === "warning");
                 return <div key={c.id} data-testid="show-clip" className={`cs-show-clip ${c.kind} ${sel === c.id ? "on" : ""} ${bad ? "bad" : warn ? "warn" : ""}`} style={{ left: LABEL_W + (c.t / 1000) * pxs, width: Math.max(14, (c.dur / 1000) * pxs) }} title={`${c.label} — ${fmt(c.t)}`}
-                  onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); if (!running) drag.current = { clipId: c.id, track: ti, startX: e.clientX, t0: c.t, moved: false }; }}>
-                  <span className="cs-show-h l" data-testid="show-clip-trim-start" onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); if (!running) drag.current = { resize: "start", clipId: c.id, startX: e.clientX, t0: c.t, d0: c.dur }; }} />
+                  onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); hist.current.dragRecorded = false; if (!running && !tr.locked) drag.current = { clipId: c.id, track: ti, startX: e.clientX, t0: c.t, moved: false }; }} tabIndex={0}>
+                  <span className="cs-show-h l" data-testid="show-clip-trim-start" onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); hist.current.dragRecorded = false; if (!running && !tr.locked) drag.current = { resize: "start", clipId: c.id, startX: e.clientX, t0: c.t, d0: c.dur }; }} />
                   {c.label}{c.tr ? " ⇄" : ""}
-                  <span className="cs-show-h r" data-testid="show-clip-trim-end" onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); if (!running) drag.current = { resize: "end", clipId: c.id, startX: e.clientX, t0: c.t, d0: c.dur }; }} /></div>;
+                  <span className="cs-show-h r" data-testid="show-clip-trim-end" onPointerDown={(e) => { e.stopPropagation(); setSel(c.id); hist.current.dragRecorded = false; if (!running && !tr.locked) drag.current = { resize: "end", clipId: c.id, startX: e.clientX, t0: c.t, d0: c.dur }; }} /></div>;
               })}
             </div>
           ))}
@@ -193,8 +226,10 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
             {(selClip.kind === "scene" || selClip.kind === "uscene") && <label>Transition <select data-testid="show-clip-tr" value={selClip.tr?.kind ?? ""} disabled={running} onChange={(e) => patchClip(selClip.id, { tr: e.target.value ? { kind: e.target.value as "cut", ms: selClip.tr?.ms ?? 600 } : undefined })}><option value="">default</option>{["cut", "fade", "dissolve", "wipe", "slide", "zoom"].map((k) => <option key={k} value={k}>{k}</option>)}</select>{selClip.tr && selClip.tr.kind !== "cut" && <input type="number" min={0} max={3000} step={100} value={selClip.tr.ms} disabled={running} onChange={(e) => patchClip(selClip.id, { tr: { kind: selClip.tr!.kind, ms: Math.max(0, Math.min(3000, +e.target.value || 0)) } })} style={{ width: 64 }} aria-label="Transition ms" />}</label>}
             <label>Start (s) <input type="number" step={0.1} min={0} value={selClip.t / 1000} disabled={running} onChange={(e) => patchClip(selClip.id, { t: Math.max(0, Math.round((+e.target.value || 0) * 1000)) })} style={{ width: 70 }} /></label>
             <label>Length (s) <input type="number" step={0.5} min={0.1} value={selClip.dur / 1000} disabled={running} onChange={(e) => patchClip(selClip.id, { dur: Math.max(100, Math.round((+e.target.value || 1) * 1000)) })} style={{ width: 70 }} /></label>
-            <button disabled={running} data-testid="show-split" title="Split at the playhead (or the middle of the clip)" onClick={() => edit((s) => { const at = state.pos > selClip.t + 100 && state.pos < selClip.t + selClip.dur - 100 ? state.pos : selClip.t + selClip.dur / 2; const id = splitClip(s, selClip.id, sn(at)); if (id) setSel(id); return s; })}>Split</button>
-            <button disabled={running} onClick={() => { edit((s) => { s.tracks.forEach((t) => { t.clips = t.clips.filter((c) => c.id !== selClip.id); }); return s; }); setSel(null); }}>Delete clip</button>
+            <button disabled={running || lockedClip(selClip.id)} data-testid="show-split" title="Split at the playhead (or the middle of the clip)" onClick={() => edit((s) => { const at = state.pos > selClip.t + 100 && state.pos < selClip.t + selClip.dur - 100 ? state.pos : selClip.t + selClip.dur / 2; const id = splitClip(s, selClip.id, sn(at)); if (id) setSel(id); return s; })}>Split</button>
+            <button disabled={running || lockedClip(selClip.id)} data-testid="show-duplicate" title="Duplicate after this clip (Ctrl+D)" onClick={() => duplicateClip(selClip.id)}>Duplicate</button>
+            <button disabled={running} data-testid="show-copy" title="Copy (Ctrl+C)" onClick={() => copyClip(selClip.id)}>Copy</button><button disabled={running} data-testid="show-paste" title="Paste at the playhead (Ctrl+V)" onClick={pasteClip}>Paste</button>
+            <button disabled={running || lockedClip(selClip.id)} data-testid="show-delete" onClick={() => { edit((s) => { s.tracks.forEach((t) => { t.clips = t.clips.filter((c) => c.id !== selClip.id); }); return s; }); setSel(null); }}>Delete clip</button>
           </> : <span className="cs-show-hint">Select a clip to edit it, or press ＋ on a track to add one at the playhead. Double-click a marker to make it hold until Go; right-click removes it.</span>}
         </div>
         </Sec>
