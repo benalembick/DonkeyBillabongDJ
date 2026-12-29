@@ -163,6 +163,22 @@
 .vml-insp { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #2a3340; border-radius: 4px; }
 .vml-num { display: grid; grid-template-columns: 78px 1fr 52px; align-items: center; gap: 6px; }
 .vml-num output { text-align: right; opacity: .8; }
+.un-sync-btn { font-weight: 700; padding: 8px 16px; border-radius: 8px; border: 2px solid #2f9e5b; background: #1f7a45; color: #fff; cursor: pointer; }
+.un-sync-btn:hover { background: #26935a; }
+.un-sync-btn.on { background: #7a2430; border-color: #d4495b; }
+.un-sync-btn.on:hover { background: #912c3a; }
+.un-sync-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.un-sync-state i { width: 9px; height: 9px; border-radius: 50%; background: #6b7280; }
+.un-sync-state.on { color: #86efac; border-color: #2f9e5b; background: #10301f; }
+.un-sync-state.on i { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.un-sync-state.off { color: var(--muted); }
+.vml-picker { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #3b82f6; border-radius: 8px; background: color-mix(in srgb, #3b82f6 8%, transparent); }
+.vml-picker-head { display: flex; flex-direction: column; gap: 1px; } .vml-picker-head span { opacity: .7; font-size: 11px; }
+.vml-picker-prev { display: flex; gap: 8px; align-items: center; }
+.vml-picker-thumb { width: 96px; height: 54px; flex: none; border-radius: 6px; background: #0b0f17 repeating-conic-gradient(#1b2230 0 25%, #0f141d 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); }
+.vml-picker-thumb img { width: 100%; height: 100%; object-fit: contain; } .vml-picker-thumb .ph { font-size: 22px; opacity: .5; }
+.vml-picker-prev.empty .vml-picker-thumb { border-style: dashed; }
+.vml-picker-info { min-width: 0; } .vml-picker-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vml-sel { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 6px; }
 .vml-chk { display: inline-flex; gap: 4px; align-items: center; }
 .vml-place { display: flex; flex-wrap: wrap; gap: 3px; }

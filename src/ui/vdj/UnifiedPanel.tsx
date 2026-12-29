@@ -56,7 +56,8 @@ export function UnifiedPanel() {
 
       <Sec id="u-sync" icon="◐" title="Automatic colour matching" hint={live.enabled ? s.message : "visual → lighting"} testid="un-sync">
         <div className="row">
-          <button className={live.enabled ? "on live" : ""} onClick={() => set({ enabled: !live.enabled })} aria-pressed={live.enabled} data-testid="un-sync-toggle">{live.enabled ? "■ Stop colour sync" : "▶ Start colour sync"}</button>
+          <button className={`un-sync-btn ${live.enabled ? "on live" : "off"}`} onClick={() => set({ enabled: !live.enabled })} aria-pressed={live.enabled} data-testid="un-sync-toggle">{live.enabled ? "■ Stop colour sync" : "▶ Start colour sync"}</button>
+          <span className={`un-sync-state ${live.enabled ? "on" : "off"}`} role="status" data-testid="un-sync-state"><i aria-hidden />{live.enabled ? "SYNC ON" : "SYNC OFF"}</span>
           <span className="vml-hint" data-testid="un-sync-msg">{s.message}</span>
         </div>
         <label className="vml-sel"><span>Mode</span><select value={cfg.mode} onChange={(e) => set({ mode: e.target.value as SyncMode })} data-testid="un-mode">{MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>

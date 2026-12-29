@@ -152,10 +152,7 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
             <Num label="Intensity" value={l.intensity} min={0} max={1} step={0.01} onChange={(v) => u({ intensity: v })} />
           </>)}
           {(l.kind === "image" || l.kind === "video") && (<>
-            <label className="vml-sel"><span>Media</span>
-              <select value={l.assetId ?? ""} onChange={(e) => studio.assignAsset(l.id, e.target.value || null)} data-testid="vml-asset">
-                <option value="">— none —</option>{assets.map((a) => <option key={a.id} value={a.id}>{a.name}{a.missing ? " (missing)" : ""}</option>)}
-              </select></label>
+            <MediaPicker studio={studio} layerId={l.id} kind={l.kind} assetId={l.assetId ?? null} assets={assets} />
             <label className="vml-sel"><span>Fit</span><select value={l.fit} onChange={(e) => u({ fit: e.target.value })}>{FITS.map((f) => <option key={f}>{f}</option>)}</select></label>
             {(["l", "t", "r", "b"] as const).map((k) => <Num key={k} label={`Crop ${k.toUpperCase()}`} value={l.crop[k]} min={0} max={0.9} step={0.01} onChange={(v) => u({ crop: { ...l.crop, [k]: v } })} />)}
           </>)}
@@ -252,6 +249,39 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
         {l.reactive.length < 4 && <button onClick={() => u({ reactive: [...l.reactive, { source: "bass", target: "scale", amount: 0.5, smoothing: 0.6, sensitivity: 1, min: TARGET_RANGE.scale.min, max: TARGET_RANGE.scale.max }] })} data-testid="vml-add-map">+ Add mapping</button>}
         <p className="vml-hint">Opacity changes are rate-limited by the flash/brightness safety limits.</p>
       </Sec>
+    </div>
+  );
+}
+
+/** Where an image / video layer gets its picture: shows the chosen file (thumbnail + name), a list of files already in the Media library, and an Import button that adds a file to the library and uses it. */
+function MediaPicker({ studio, layerId, kind, assetId, assets }: { studio: LayerStudio; layerId: string; kind: "image" | "video"; assetId: string | null; assets: MediaAsset[] }) {
+  const lib = useLib(studio);
+  const cur = assets.find((a) => a.id === assetId) ?? null;
+  const word = kind === "image" ? "image" : "video";
+  const importIt = async () => {
+    const r = await studio.media.import("files", false);
+    const hit = r?.added.find((a) => a.kind === kind) ?? r?.duplicates.find((a) => a.kind === kind);
+    if (hit) studio.assignAsset(layerId, hit.id);
+  };
+  return (
+    <div className="vml-picker" data-testid="vml-picker">
+      <div className="vml-picker-head"><b>{kind === "image" ? "Image" : "Video"} file</b><span>Choose one from your Media library, or import a new one.</span></div>
+      <div className={`vml-picker-prev ${cur ? "" : "empty"}`}>
+        <div className="vml-picker-thumb">{cur ? (cur.hasThumb ? <img src={thumbUrl(cur.id)} alt="" draggable={false} /> : <span className="ph">{kind === "video" ? "▶" : "▣"}</span>) : <span className="ph">{kind === "video" ? "▶" : "▣"}</span>}</div>
+        <div className="vml-picker-info">
+          {cur ? (<><div className="vml-picker-name" title={cur.name}>{cur.name}</div><div className="vml-hint">{cur.missing ? "File is missing — relink it in the Media tab." : `Using this ${word}.`}</div></>) : (<><div className="vml-picker-name">No {word} chosen</div><div className="vml-hint">This layer is empty until you pick a {word}.</div></>)}
+        </div>
+      </div>
+      <label className="vml-sel"><span>Choose</span>
+        <select value={assetId ?? ""} onChange={(e) => studio.assignAsset(layerId, e.target.value || null)} data-testid="vml-asset" aria-label={`Choose ${word} from the Media library`}>
+          <option value="">{assets.length ? `— pick a ${word} from the library —` : `— no ${word}s in the library yet —`}</option>{assets.map((a) => <option key={a.id} value={a.id}>{a.name}{a.missing ? " (missing)" : ""}</option>)}
+        </select></label>
+      <div className="row">
+        <button onClick={() => void importIt()} disabled={!lib.available || !!lib.busy} data-testid="vml-pick-import" title={`Add a ${word} file from your computer to the Media library and use it on this layer. The original file is not changed.`}>⤓ Import a {word} file…</button>
+        {lib.busy && <span className="vml-hint">{lib.busy}</span>}
+      </div>
+      {!lib.available && <p className="vml-msg warn">The media library needs the desktop app.</p>}
+      {lib.message && <p className="vml-msg" role="status">{lib.message}</p>}
     </div>
   );
 }
