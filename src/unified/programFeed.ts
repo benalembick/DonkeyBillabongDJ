@@ -9,7 +9,11 @@ export class ProgramFeed {
   constructor(private maxFps = 15, private maxW = 480, private now: () => number = () => performance.now()) { this.canvas = typeof document !== "undefined" ? document.createElement("canvas") : null; }
   /** Called once from the app: `addTap` registers a callback with the final Program picture. */
   attach(addTap: (fn: (final: CanvasImageSource | null) => void) => () => void): void { this.off?.(); this.off = addTap((f) => this.onFrame(f)); }
-  retain(): () => void { this.users++; let done = false; return () => { if (!done) { done = true; this.users = Math.max(0, this.users - 1); } }; }
+  private listeners = new Set<(users: number) => void>();
+  /** Notified when the number of retaining consumers changes (the app keeps the Program engine alive while any exist). */
+  onUsers(fn: (users: number) => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
+  private notify(): void { for (const l of [...this.listeners]) { try { l(this.users); } catch { /* a listener never affects the feed */ } } }
+  retain(): () => void { this.users++; this.notify(); let done = false; return () => { if (!done) { done = true; this.users = Math.max(0, this.users - 1); this.notify(); } }; }
   /** ms since the last picture was captured (Infinity if none): lets the UI say when the Program is not being rendered. */
   ageMs(): number { return this.w > 0 ? this.now() - this.last : Infinity; }
   get active(): boolean { return this.users > 0; }

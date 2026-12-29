@@ -318,6 +318,7 @@ export function VdjStudioWorkspace() {
             {st.feedback && <span title="Measured from the renderer: feedback buffer size and format, render targets in use and passes per frame">Feedback: {st.feedback.width}×{st.feedback.height} {st.feedback.float ? "half-float" : "8-bit"} · {st.feedback.renderTargets} targets · {st.feedback.passesPerFrame} passes</span>}
           </div>
           <div className="vdj-transport">
+            <label className="vdj-keep" title="Keep the visual show (and colour sync, Virtual Stage and audience feed) running when you leave this workspace. Blackout still wins."><input type="checkbox" data-testid="vdj-keep-running" checked={st.retainedBy.includes("operator")} onChange={(e) => (e.target.checked ? studio.retain("operator") : studio.release("operator"))} /> Keep running when I leave{st.retainedBy.filter((r) => r !== "operator").length ? ` (also: ${st.retainedBy.filter((r) => r !== "operator").join(", ")})` : ""}</label>
             <button onClick={() => (st.lifecycle === "stopped" ? studio.start() : studio.resume())} disabled={!(st.lifecycle === "stopped" || st.lifecycle === "paused" || st.lifecycle === "frozen")}>{st.lifecycle === "stopped" ? "Start" : "Resume"}</button>
             <button onClick={() => studio.pause()} disabled={st.lifecycle !== "running"}>Pause</button>
             <button onClick={() => studio.freeze()} disabled={st.lifecycle !== "running"} title="Hold the picture still; blackout stays instant">Freeze</button>

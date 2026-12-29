@@ -67,6 +67,9 @@ export interface AudioMonitor {
 
 export interface StudioState {
   lifecycle: StudioLifecycle;
+  /** IHA-01: the engine keeps rendering into a detached canvas while the workspace is closed (true) and who is keeping it alive. */
+  background: boolean;
+  retainedBy: string[];
   engineState: EngineState | "none";
   rendererLabel: string;
   blackout: boolean;
@@ -181,6 +184,27 @@ export class VdjStudio {
   private audioDegraded = false;
   /** Engine running without the preview canvas because the audience output is live (S01). */
   private headless = false;
+  /** IHA-01: persistent Program. The workspace is mounted (a preview canvas is on screen). */
+  private viewing = false;
+  /** True while the engine renders into a canvas that is no longer on screen because something still needs the Program. */
+  private background = false;
+  private retainers = new Set<string>();
+  /** Keep the Program engine alive (rendering to a detached canvas) after the workspace closes. Idempotent per id. */
+  retain(id: string): () => void { if (!this.retainers.has(id)) { this.retainers.add(id); this.emit(); } return () => this.release(id); }
+  release(id: string): void { if (this.retainers.delete(id)) { this.reconcile(); this.emit(); } }
+  /** Release everything kept only for background use once nothing needs it. */
+  private reconcile(): void {
+    if (this.viewing || this.retainers.size > 0 || this.output?.isLive()) return;
+    if (this.background || this.headless) { this.background = false; this.headless = false; this.teardown(); this.life = "closed"; this.notice = null; }
+  }
+  /** Start the Program engine without the workspace (detached canvas); only meaningful while something retains it. */
+  async startBackground(): Promise<boolean> {
+    if (this.engine) return true;
+    if (typeof document === "undefined") return false;
+    const ok = await this.attach(document.createElement("canvas"));
+    if (ok) { this.background = true; this.viewing = false; this.emit(); }
+    return ok;
+  }
 
   constructor(private readonly d: StudioDeps) {
     this.settings = this.load();
@@ -196,7 +220,7 @@ export class VdjStudio {
     this.output?.subscribe(() => {
       this.applyPreviewCap();
       // The output ended while nobody is looking at the preview: release everything that was only kept for it.
-      if (this.headless && !this.output?.isLive()) { this.headless = false; this.teardown(); this.life = "closed"; this.notice = null; this.emit(); }
+      if (this.headless && !this.output?.isLive() && this.retainers.size === 0) { this.headless = false; this.teardown(); this.life = "closed"; this.notice = null; this.emit(); }
     });
     this.snap = this.build();
   }
@@ -282,7 +306,7 @@ export class VdjStudio {
     const pal = this.paletteById(this.vis.paletteId);
     const rt = e?.runtime ?? null;
     return {
-      lifecycle: this.life, engineState: e ? e.state : "none", rendererLabel: this.rendererLabel(),
+      lifecycle: this.life, background: this.background, retainedBy: [...this.retainers].sort(), engineState: e ? e.state : "none", rendererLabel: this.rendererLabel(),
       blackout: e ? e.blackout.active || e.restrictedReason !== null : true, blackoutReason: e ? (e.restrictedReason ? "restricted configuration" : e.blackout.snapshot().reason) : null,
       restricted: e?.restrictedReason ?? null,
       presetId: p?.id ?? null, presetName: p?.name ?? null, variationId: v?.id ?? null, variationName: v?.name ?? null,
@@ -321,6 +345,11 @@ export class VdjStudio {
   // ───────────────────────── lifecycle ─────────────────────────
   /** Open the workspace: create the renderer and engine for this canvas (lazily) and start. Always starts blacked out. */
   async attach(canvas: HTMLCanvasElement): Promise<boolean> {
+    this.viewing = true;
+    if (this.engine && this.background && this.canvas !== canvas) {
+      // The Program kept running off-screen: move it onto the new preview canvas, keeping every piece of state (no restart).
+      this.engine.detachRenderer(); this.headless = true; this.background = false;
+    } else if (this.engine && this.background) { this.background = false; this.emit(); return true; }
     if (this.engine && this.headless) {
       // The preview was closed while the audience output kept running: give the engine a renderer for the new canvas, keeping all state.
       this.canvas = canvas;
@@ -364,7 +393,9 @@ export class VdjStudio {
 
   /** Close the workspace: stop everything that was started and release the renderer. Safe to call repeatedly. */
   detach(): void {
-    this.attachToken++;
+    this.attachToken++; this.viewing = false;
+    // IHA-01: something still needs the Program (colour sync, Virtual Stage, an operator "keep running"): keep rendering to the detached canvas.
+    if (this.engine && !this.headless && this.retainers.size > 0) { this.background = true; this.emit(); return; }
     // S01: while the audience output is live the engine keeps running without the preview, so leaving this page does not blank the audience.
     if (this.engine && this.output?.isLive() && !this.headless) { this.engine.detachRenderer(); this.headless = true; this.canvas = null; this.fps = 0; this.frameMs = 0; this.emit(); return; }
     this.teardown();
@@ -375,7 +406,7 @@ export class VdjStudio {
     this.offAudio?.(); this.offAudio = null;
     try { this.d.audio.stop(); } catch { /* releasing a lease must not throw into the UI */ }
     try { this.engine?.dispose(keepContext); } catch { /* disposal is best effort */ }
-    this.extended = false; this.engine = null; this.canvas = null; this.frame = null; this.frozenAt = null; this.fps = 0; this.frameMs = 0;
+    this.extended = false; this.background = false; this.engine = null; this.canvas = null; this.frame = null; this.frozenAt = null; this.fps = 0; this.frameMs = 0;
   }
 
   private clock(): number { return this.frozenAt ?? this.d.now(); }

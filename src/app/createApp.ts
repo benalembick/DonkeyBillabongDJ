@@ -1019,6 +1019,13 @@ export function createApp(): App {
   });
   unified.start();
   programFeed.attach((fn) => layerStudio.addTap((_st, final) => fn(final)));
+  // IHA-01 persistent Program: the visual engine stays alive after VDJ Studio closes while colour sync is on or a Virtual Stage screen shows the Program.
+  {
+    let relSync: (() => void) | null = null, relStage: (() => void) | null = null;
+    const syncWant = () => { const on = unified.sync.config.enabled; if (on && !relSync) relSync = vdjStudio.retain("unified-sync"); else if (!on && relSync) { relSync(); relSync = null; } };
+    unified.subscribe(syncWant); syncWant();
+    programFeed.onUsers((n) => { if (n > 0 && !relStage) relStage = vdjStudio.retain("virtual-stage"); else if (n === 0 && relStage) { relStage(); relStage = null; } });
+  }
   const midiHost = new RemoteMidiHost({ log });
   const desktopHost = createDesktopExecutor({
     midiHost,

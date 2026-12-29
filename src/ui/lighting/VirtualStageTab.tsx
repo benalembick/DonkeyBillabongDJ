@@ -186,9 +186,10 @@ function AddFixtureWizard({ close, onSelect }: { close: () => void; onSelect: (i
 }
 
 function ProgramAge() {
+  const { vdjStudio } = useApp();
   const [age, setAge] = useState(Infinity);
   useEffect(() => { const release = programFeed.retain(); const t = setInterval(() => setAge(programFeed.ageMs()), 500); return () => { clearInterval(t); release(); }; }, []);
-  return age < 1500 ? <small className="hint" data-testid="screen-live">Program picture: live.</small> : <small className="hint warn" data-testid="screen-stale">{Number.isFinite(age) ? "The Program picture has paused" : "No Program picture yet"}: the picture is only rendered while VDJ Studio is open. Open VDJ Studio (its preview can stay on another tab) and it will appear here.</small>;
+  return age < 1500 ? <small className="hint" data-testid="screen-live">Program picture: live.</small> : <small className="hint warn" data-testid="screen-stale">{Number.isFinite(age) ? "The Program picture has paused" : "No Program picture yet"}: the Program is not being rendered. <button data-testid="screen-start-program" onClick={() => void vdjStudio.startBackground()}>Start Program in background</button> (it starts blacked out; restore it from VDJ Studio) or open VDJ Studio.</small>;
 }
 function ScreenSettings({ object, update }: { object: StageObject; update: (patch: Partial<StageObject>) => void }) {
   const s = sanitiseScreen(object.screen); const set = (p: Partial<StageScreen>) => update({ screen: sanitiseScreen({ ...s, ...p }) });
