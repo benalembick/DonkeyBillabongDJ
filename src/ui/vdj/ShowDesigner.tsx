@@ -5,6 +5,7 @@ import type { VdjStudio } from "../../vdj/studio/VdjStudio";
 import { Sec, SecNav } from "./StudioSection";
 import { buildPack, readPack } from "../../vdj/show/showPack";
 import { applyPackage, exportPackage, showPackBridge, type PackHost } from "../../unified/showPackageIO";
+import type { ImportSummary } from "../../unified/showPackageApply";
 import { CLIP_KIND_LABEL, LX_KINDS, MAX_CLIPS, MAX_TRACKS, SHOW_TEMPLATES, ShowRunner, ShowStore, TRIGGERS, isLx, newShowId, prepareShow, resizeClip, snapMs, splitClip, validateShow, type ClipKind, type ShowClip, type ShowIssue, type TriggerName, type VisualShow } from "../../vdj/show/visualShow";
 import { useApp } from "../context";
 import { applyLx, lxHas, type ShowLxDeps } from "../../unified/showHost";
@@ -48,6 +49,7 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
   const [sel, setSel] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);         // px per second
   const [msg, setMsg] = useState("");
+  const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [issues, setIssues] = useState<ShowIssue[]>([]);
   const [saved, setSaved] = useState(0);
   const wrap = useRef<HTMLDivElement>(null); const drag = useRef<Drag>(null);
@@ -99,7 +101,7 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
     const b = showPackBridge(); if (!b) { setMsg("Portable packages need the desktop app."); return; }
     setMsg("Reading the package…"); const r = await applyPackage(packHost(), await b.import());
     if (r.show) { if (runner.state().mode !== "edit") runner.stop(); setShow(r.show); setSel(null); }
-    setMsg(r.message);
+    setSummary(r.summary ?? null); setMsg(r.message);
   };
   const importPack = async (f: File) => {
     if (f.size > 8 * 1024 * 1024) { setMsg("That file is too large to be a show package."); return; }
@@ -204,6 +206,12 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         </Sec>
       </div>
       {msg && <div className="cs-show-msg" role="status">{msg}</div>}
+      {summary && <details open className="cs-show-msg" data-testid="import-summary"><summary>Import summary <button onClick={() => setSummary(null)}>Dismiss</button></summary>
+        <div>Imported: {summary.imported.pictureScenes} picture scene(s), {summary.imported.combinedScenes} combined, {summary.imported.lightingScenes} lighting scene(s), {summary.imported.effectPresets} effect preset(s), {summary.imported.palettes} palette(s), {summary.imported.maps} region map(s), {summary.imported.rules} musical rule(s) (all OFF), media {summary.imported.mediaAdded} new / {summary.imported.mediaReused} already here.</div>
+        <div>References re-pointed automatically: {summary.remapped.length}.</div>
+        {summary.unresolved.length > 0 && <div data-testid="import-unresolved"><b>Needs your review:</b><ul>{summary.unresolved.map((u, i) => <li key={i}>{u}</li>)}</ul></div>}
+        {summary.conflicts.length > 0 && <div><b>Rejected files:</b> {summary.conflicts.join("; ")}</div>}
+        <div><b>Next:</b> {summary.actions.join(" ")}</div></details>}
     </div>
   );
 }

@@ -1707,16 +1707,17 @@ export class LightingPerformance extends Emitter<{ change: void }> {
    * Import scenes. Invalid scenes are rejected; references to fixtures that aren't patched are dropped (and
    * reported); imported scenes go to free pads. Importing never changes the lights.
    */
-  importScenes(text: string): { added: number; errors: string[] } {
+  importScenes(text: string): { added: number; errors: string[]; idMap: Record<string, string> } {
+    const idMap: Record<string, string> = {};
     const errors: string[] = [];
     let raw: unknown;
     try {
       raw = JSON.parse(text);
     } catch (err) {
-      return { added: 0, errors: [`Not valid JSON: ${String(err)}`] };
+      return { added: 0, errors: [`Not valid JSON: ${String(err)}`], idMap };
     }
     const list = (raw as { schema?: unknown; scenes?: unknown })?.scenes;
-    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-scenes/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong lighting scenes file"] };
+    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-scenes/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong lighting scenes file"], idMap };
     const known = new Set(this.fixtures().map((f) => f.id));
     const scenes = [...this.config.scenes];
     let added = 0;
@@ -1741,8 +1742,9 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         errors.push(`${s.name}: no free scene pad`);
         continue;
       }
+      const nid = newId("scene"); if (typeof s.id === "string") idMap[s.id] = nid;
       scenes.push({
-        id: newId("scene"),
+        id: nid,
         slot,
         name: s.name,
         category: SCENE_CATEGORIES.includes(s.category as SceneCategory) ? (s.category as SceneCategory) : "Custom",
@@ -1757,7 +1759,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       added++;
     }
     if (added) this.host.patchPerformance({ scenes });
-    return { added, errors };
+    return { added, errors, idMap };
   }
 
   // ───────────── groups, colours, palettes (configuration) ─────────────
@@ -2484,15 +2486,16 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   }
 
   /** Import effect presets into free pads. Importing never starts an effect. */
-  importEffectPresets(text: string): { added: number; errors: string[] } {
+  importEffectPresets(text: string): { added: number; errors: string[]; idMap: Record<string, string> } {
+    const idMap: Record<string, string> = {};
     let raw: unknown;
     try {
       raw = JSON.parse(text);
     } catch (err) {
-      return { added: 0, errors: [`Not valid JSON: ${String(err)}`] };
+      return { added: 0, errors: [`Not valid JSON: ${String(err)}`], idMap };
     }
     const list = (raw as { presets?: unknown })?.presets;
-    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-effect-presets/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong effect presets file"] };
+    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-effect-presets/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong effect presets file"], idMap };
     const errors: string[] = [];
     const presets = [...this.config.effectPresets];
     let added = 0;
@@ -2506,11 +2509,12 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         errors.push(`${p.name}: no free preset pad`);
         continue;
       }
-      presets.push({ id: newId("fxp"), name: p.name, slot, colour: isHex(p.colour) ? p.colour : "#ffffff", type: p.type, settings: effectSettings(p.type, p.settings) });
+      const pid = newId("fxp"); if (typeof p.id === "string") idMap[p.id] = pid;
+      presets.push({ id: pid, name: p.name, slot, colour: isHex(p.colour) ? p.colour : "#ffffff", type: p.type, settings: effectSettings(p.type, p.settings) });
       added++;
     }
     if (added) this.host.patchPerformance({ effectPresets: presets });
-    return { added, errors };
+    return { added, errors, idMap };
   }
 
   positionPresets(): PositionPreset[] {

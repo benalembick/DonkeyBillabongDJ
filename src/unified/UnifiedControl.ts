@@ -465,11 +465,12 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   /** Portable-package export view: the document with nothing that could arm, transmit or auto-run (see neutraliseUnified). */
   exportDoc(): UnifiedDoc { return JSON.parse(JSON.stringify({ ...this.doc, sync: { ...this.doc.sync, enabled: false } })); }
   /** Adds imported items (already given fresh ids). Never replaces anything and never switches anything on. */
-  mergeImported(parts: { scenes: UnifiedScene[]; palettes: SharedPalette[]; maps: RegionMap[] }): { scenes: number; palettes: number; maps: number } {
+  mergeImported(parts: { scenes: UnifiedScene[]; palettes: SharedPalette[]; maps: RegionMap[]; rules?: EventRule[] }): { scenes: number; palettes: number; maps: number; rules: number } {
     const sc = parts.scenes.slice(0, Math.max(0, MAX_SCENES - this.doc.scenes.length)), pa = parts.palettes.slice(0, Math.max(0, MAX_PALETTES - this.doc.palettes.length)), ma = parts.maps.slice(0, Math.max(0, MAX_MAPS - this.doc.maps.length));
     this.doc.scenes.push(...sc); this.doc.palettes.push(...pa); this.doc.maps.push(...ma);
+    const keep = new Set(sc.map((s) => s.id)); const ru = sanitiseRules((parts.rules ?? []).filter((r) => keep.has(r.sceneId)).map((r) => ({ ...r, enabled: false }))).slice(0, Math.max(0, MAX_RULES - this.doc.rules.length)); this.doc.rules.push(...ru);
     this.message = `Imported ${sc.length} combined scene(s), ${pa.length} palette(s), ${ma.length} region map(s). Nothing was switched on.`; this.save();
-    return { scenes: sc.length, palettes: pa.length, maps: ma.length };
+    return { scenes: sc.length, palettes: pa.length, maps: ma.length, rules: ru.length };
   }
   private save(): void { try { this.d.storage?.setItem(UNIFIED_KEY, JSON.stringify({ ...this.doc, sync: { ...this.doc.sync, enabled: false } })); } catch { /* storage full: the document is still live */ } this.touch(); }
   presets = MAP_PRESETS;
