@@ -107,6 +107,8 @@ export function UnifiedPanel() {
 
       <Sec id="u-rules" icon="♪" title="Musical rules" count={st.doc.rules.length} defaultOpen={false} testid="un-rules-sec"><Rules u={u} /></Sec>
 
+      <Sec id="u-ready" icon="✔" title="Setup wizard & readiness" count={u.readinessChecks().filter((c) => c.level !== "ok").length} defaultOpen={false} testid="un-ready-sec"><Readiness u={u} /></Sec>
+
       <Sec id="u-hw" icon="⚡" title="Physical output readiness" defaultOpen={false} testid="un-hw"><Hardware u={u} /></Sec>
     </div>
   );
@@ -240,6 +242,27 @@ function Scenes({ u }: { u: UnifiedControl }) {
         ))}
         {st.doc.scenes.length === 0 && <li className="empty">No combined scenes yet.</li>}
       </ul>
+    </div>
+  );
+}
+
+function Readiness({ u }: { u: UnifiedControl }) {
+  const st = useU(u); const [msg, setMsg] = useState("");
+  const checks = u.readinessChecks(); const f = checks.filter((c) => c.level === "fail").length, w = checks.filter((c) => c.level === "warn").length; const lat = u.latencyReport();
+  const L = u.d_latency();
+  return (
+    <div className="un-ready" data-testid="un-ready">
+      <p className="vml-hint">Setup wizard: 1 patch your lights, 2 choose an output, 3 map screen regions (quick start), 4 build the Virtual Stage, 5 run the test pattern, 6 enter your measured latency, 7 follow the supervised checklist. This list reads your setup and never changes it.</p>
+      <div className="row"><span className={"un-chip " + (f ? "bad" : w ? "warn" : "ok")} data-testid="un-ready-summary">{f ? `${f} problem(s) to fix` : w ? `Ready with ${w} warning(s)` : "Ready for a supervised test"}</span><span className="un-chip">{st.armed ? "ARMED" : "DISARMED"}</span></div>
+      <ul className="un-checks-list" data-testid="un-ready-list">{checks.map((c) => <li key={c.id} className={"un-ck " + c.level}><b>{c.level === "ok" ? "✔" : c.level === "warn" ? "⚠" : "✖"}</b> {c.message}{c.fix ? <small> → {c.fix}</small> : null}</li>)}</ul>
+      <h4>Region test pattern</h4>
+      <div className="row"><button onClick={() => setMsg(u.testPattern())} data-testid="un-test-pattern" title="Gives each region's lights a different colour for 8 seconds so you can see the assignment (Virtual Stage; real lights only if YOU armed output)">Show region test pattern (8 s)</button><button onClick={() => { u.endTestPattern(); setMsg("Test pattern ended."); }} disabled={!u.testActive}>End now</button><small>{msg}</small></div>
+      <h4>Latency</h4>
+      <div className="row">{(["artnet", "sacn", "usb"] as const).map((k) => <label key={k} className="vml-sel"><span>{k === "artnet" ? "Art-Net" : k === "sacn" ? "sACN" : "USB"} ms</span><input type="number" min={0} max={250} value={L?.[k] ?? 0} onChange={(e) => u.setOutputLatency({ [k]: Number(e.target.value) })} style={{ width: 64 }} data-testid={`un-lat-${k}`} /></label>)}<small>Measured with a camera or light sensor against the audio (checklist §F). Bounded to 250 ms.</small></div>
+      <table className="un-table" data-testid="un-lat-report"><tbody>
+        <tr><td>Colour sync sampling</td><td>{lat.sampleMs} ms</td></tr><tr><td>Colour smoothing</td><td>{lat.smoothingMs} ms</td></tr><tr><td>Lighting engine</td><td>~{lat.engineMs} ms</td></tr><tr><td>Your lighting output latency</td><td>{lat.outputMs} ms</td></tr>
+        <tr><td><b>Picture → light, estimated</b></td><td><b>{lat.totalMs} ms</b></td></tr><tr><td>Combined take: lights lead the picture by</td><td>{lat.leadMs} ms (max {lat.capMs})</td></tr>
+      </tbody></table>
     </div>
   );
 }

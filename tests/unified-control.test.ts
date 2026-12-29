@@ -148,3 +148,19 @@ describe("musical events", () => {
     const p = rig({ extra: { leadMs: () => 0 } }); const s2 = await p.u.captureScene("S", { visualSceneId: "s1", lightingSceneId: "ls1" }); p.u.takeCoordinated(s2!.id); expect(p.vis.calls).toEqual(["recall:s1"]);
   });
 });
+
+describe("test pattern and latency report", () => {
+  it("the region test pattern colours regions distinctly, ends by itself, never runs during blackout and never arms", () => {
+    let timer: (() => void) | null = null; const realSet = globalThis.setTimeout; (globalThis as { setTimeout: unknown }).setTimeout = ((fn: () => void) => { timer = fn; return 1; }) as never;
+    try {
+      const r = rig(); r.u.quickStart("left-right"); expect(r.u.testPattern()).toMatch(/disarmed/); const used = r.colours[r.colours.length - 1].colours; expect(new Set(Object.values(used)).size).toBeGreaterThan(1);
+      expect(r.lit.armed).toBe(false); timer!(); expect(r.u.testActive).toBe(false);
+      r.vis.any = r.vis.op = true; r.notify(r.vis.listeners); expect(r.u.testPattern()).toMatch(/Blackout/);
+    } finally { (globalThis as { setTimeout: unknown }).setTimeout = realSet; }
+  });
+  it("latency inputs are bounded to 250 ms and the report adds the pieces up", () => {
+    let lat = { artnet: 0, sacn: 0, usb: 0 }; const r = rig({ extra: { latency: { get: () => lat, set: (p) => { lat = { ...lat, ...p }; } }, leadMs: () => lat.artnet } });
+    r.u.setOutputLatency({ artnet: 9999, sacn: -5 }); expect(lat).toEqual({ artnet: 250, sacn: 0, usb: 0 });
+    const rep = r.u.latencyReport(); expect(rep.leadMs).toBe(250); expect(rep.totalMs).toBe(rep.sampleMs + rep.smoothingMs + rep.engineMs + 250);
+  });
+});

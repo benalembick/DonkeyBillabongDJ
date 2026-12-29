@@ -974,6 +974,14 @@ export function createApp(): App {
     addFrameTap: (fn) => layerStudio.addTap((_st, final) => fn(final)),
     clock: () => { const v = layerStudio.clock.view(); return { pos: v.pos, run: v.run, bpm: v.bpm, bt: v.bt }; },
     leadMs: () => djLighting.compensation().ms,
+    latency: { get: () => { const l = djLighting.config().latency; return { artnet: l.artnet, sacn: l.sacn, usb: l.usb }; }, set: (p) => djLighting.setLatency(p) },
+    readiness: () => { const c = lighting.getConfig(); return {
+      universes: (c.universes ?? []).map((u) => ({ universe: u.universe, output: u.output, host: u.output === "artnet" ? u.artnet?.host : u.output === "sacn" ? u.sacn?.host ?? "multicast" : undefined })),
+      noRapidFlashing: c.safety?.noRapidFlashing === true, maxOutput: c.safety?.maxOutput ?? 1, latency: (() => { const l = djLighting.config().latency; return { artnet: l.artnet, sacn: l.sacn, usb: l.usb }; })(),
+      stageFixtureIds: virtualStage.active().fixtures.map((f) => f.fixtureId).filter((x): x is string => !!x),
+      moveReason: (id: string) => { const f = lightingPerformance.fixtures().find((x) => x.id === id); return f && f.type === "moving-head" ? lightingPerformance.moveReason(f) : null; },
+      channelCount: (id: string) => c.fixtures.find((x) => x.id === id)?.channelCount ?? 1,
+    }; },
     follow: {
       sources: (ids) => {
         const all = lightingPerformance.fixtures().filter((f) => f.type !== "laser" && f.canColour && (!ids.length || ids.includes(f.id)));

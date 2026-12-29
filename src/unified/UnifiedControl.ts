@@ -7,8 +7,9 @@
  */
 import { Emitter } from "../core/events";
 import { ColourSync, DEFAULT_SYNC, sanitiseSync, type SyncConfig, type SyncHost } from "./colourSync";
-import { autoAssign, MAP_PRESETS, presetMap, sanitiseMap, sanitiseRegion, type Frame, type MapPresetId, type Region, type RegionMap } from "./regions";
+import { autoAssign, resolveTargets, MAP_PRESETS, presetMap, sanitiseMap, sanitiseRegion, type Frame, type MapPresetId, type Region, type RegionMap } from "./regions";
 import { explain, rank, sanitiseAutomation, type AutomationConfig, type Candidate, type MusicContext, type Ranked } from "./automation";
+import { checkReadiness, TEST_COLOURS, type Check, type ReadinessInput } from "./readiness";
 import { LightingFollow, sanitiseFollow, type FollowConfig, type FollowSource } from "./lightingToVisual";
 import { ActionLimiter, BeatTracker, matchRules, sanitiseGrid, sanitiseRules, MAX_RULES, type ClockLike, type EventRule, type Grid, type MusicalEvent } from "./musicalEvents";
 import { fromLch, chromaOf, hexToRgb, hueOf, labToRgb, rgbToHex, rgbToLab } from "./colour";
@@ -48,6 +49,10 @@ export interface UnifiedDeps {
   /** Output latency (ms) the lighting path adds; a coordinated take launches lighting this much earlier than the picture (capped 250). */
   leadMs?(): number;
   noTimers?: boolean;
+  /** What the readiness checks may read (never written). */
+  readiness?(): Omit<ReadinessInput, "fixtures" | "mappedFixtureIds" | "hasMap" | "armed" | "blackout"> & { moveReason(id: string): string | null; channelCount(id: string): number };
+  /** Lighting output latency (ms) per protocol: read and set (bounded 0..250 by the lighting side). */
+  latency?: { get(): { artnet: number; sacn: number; usb: number }; set(p: Partial<{ artnet: number; sacn: number; usb: number }>): void };
   /** Lighting → visual: what the lights are showing, and the few visual layer operations it may use. */
   follow?: {
     sources(ids: string[]): FollowSource[];
@@ -370,6 +375,35 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     const p = { id: rid("p"), name: name.trim().slice(0, 40) || "Palette", colours: cs }; this.doc.palettes.push(p); this.save(); return p;
   }
   deletePalette(id: string): void { this.doc.palettes = this.doc.palettes.filter((p) => p.id !== id); this.save(); }
+  // ───────────── physical-output readiness, test pattern, latency ─────────────
+  readinessChecks(): Check[] {
+    const r = this.d.readiness?.(); if (!r) return [];
+    const fixtures = this.d.lx.fixtures().map((f) => ({ id: f.id, name: f.name, type: f.type, universe: f.universe, address: f.address, channelCount: r.channelCount(f.id), canColour: f.canColour, moveReason: r.moveReason(f.id) }));
+    const mapped = new Set<string>(); const groups = this.d.lx.groups(); for (const m of this.doc.maps.filter((x) => x.id === this.doc.activeMapId)) for (const g of m.regions) for (const id of resolveTargets(g, groups, new Set(fixtures.map((f) => f.id)))) mapped.add(id);
+    return checkReadiness({ ...r, fixtures, mappedFixtureIds: [...mapped], hasMap: !!this.activeMap(), armed: this.d.lighting.isArmed(), blackout: this.d.lighting.isBlackout() });
+  }
+  /** Measured pipeline pieces (ms): how long colour sync takes from picture to the lighting engine, and how far the lights are led on takes. */
+  latencyReport(): { sampleMs: number; smoothingMs: number; engineMs: number; outputMs: number; leadMs: number; totalMs: number; capMs: number } {
+    const c = this.sync.config; const sampleMs = Math.round(1000 / c.responseHz), smoothingMs = Math.round(Math.max(c.gentle ? 120 : 20, c.attackMs)), engineMs = 25;
+    const lat = this.d.latency?.get(); const outputMs = lat ? Math.max(lat.artnet, lat.sacn, lat.usb) : 0; const leadMs = Math.max(0, Math.min(250, Math.round(this.d.leadMs?.() ?? 0)));
+    return { sampleMs, smoothingMs, engineMs, outputMs, leadMs, totalMs: sampleMs + smoothingMs + engineMs + outputMs, capMs: 250 };
+  }
+  d_latency(): { artnet: number; sacn: number; usb: number } | null { return this.d.latency?.get() ?? null; }
+  setOutputLatency(p: Partial<{ artnet: number; sacn: number; usb: number }>): void { const q: Partial<{ artnet: number; sacn: number; usb: number }> = {}; for (const k of ["artnet", "sacn", "usb"] as const) if (typeof p[k] === "number" && Number.isFinite(p[k])) q[k] = Math.max(0, Math.min(250, Math.round(p[k]!))); this.d.latency?.set(q); this.touch(); }
+  private testTimer: ReturnType<typeof setTimeout> | null = null; testActive = false;
+  /** Colour each region's fixtures with a different colour for a few seconds so the assignment can be seen (Virtual Stage always; real lights only if YOU armed output). Never arms. */
+  testPattern(ms = 8000): string {
+    const m = this.activeMap(); if (!m) return "Create a region map first."; if (this.d.lighting.isBlackout() || this.d.visual.blackoutActive()) return "Blackout is on: the test pattern was not run.";
+    if (this.sync.config.enabled) this.setSync({ enabled: false });
+    const groups = this.d.lx.groups(); const known = new Set(this.d.lx.fixtures().filter((f) => f.type !== "laser").map((f) => f.id)); const colours: Record<string, string> = {};
+    m.regions.forEach((r, i) => { for (const id of resolveTargets(r, groups, known)) if (!this.d.lx.ownedBy(id)) colours[id] = TEST_COLOURS[i % TEST_COLOURS.length]; });
+    if (!Object.keys(colours).length) return "No usable lights are assigned to regions.";
+    const err = this.d.lx.automate({ fixtureIds: Object.keys(colours), colours, dimmer: 1, fadeMs: 0 }); if (err) return err;
+    this.testActive = true; this.testIds = Object.keys(colours); if (this.testTimer) clearTimeout(this.testTimer); this.testTimer = setTimeout(() => this.endTestPattern(), Math.max(1000, Math.min(30000, ms))); this.touch();
+    return this.d.lighting.isArmed() ? `Test pattern is on for ${Math.round(ms / 1000)} s. OUTPUT IS ARMED: the real lights show it.` : `Test pattern is on for ${Math.round(ms / 1000)} s (output disarmed: Virtual Stage only).`;
+  }
+  private testIds: string[] = [];
+  endTestPattern(): void { if (this.testTimer) { clearTimeout(this.testTimer); this.testTimer = null; } if (this.testActive) { this.d.lx.releaseFixtures(this.testIds, 0); this.testActive = false; this.testIds = []; this.touch(); } }
   /** Movement presets the rig can run (for the UI). */
   d_movePresets(): { id: string; name: string }[] { return this.d.movement?.presets() ?? []; }
   hasScene(id: string): boolean { return this.doc.scenes.some((x) => x.id === id); }
