@@ -341,6 +341,8 @@ export class LayerStudio {
     const p = this.playlists.find((x) => x.id === id); if (!p || p.items.length === 0) { this.say("That playlist is empty or missing."); return; }
     const c = addLayer(this.comp, playlistLayer(p)); this.setNext({ name: p.name, comp: { ...c, id: newId("c") }, sceneId: null });
   }
+  /** The saved scene currently on the program (null when the program was edited or never recalled). */
+  programSceneId(): string | null { return this.progScene; }
   hasScene(id: string): boolean { return this.scenes.some((x) => x.id === id); }
   hasPlaylist(id: string): boolean { return this.playlists.some((x) => x.id === id); }
   slideCommand(id: string, c: "next" | "prev" | "restart" | "play" | "pause"): void {

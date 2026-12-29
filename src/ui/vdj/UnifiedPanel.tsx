@@ -1,0 +1,249 @@
+/** Unified Show Control: link the VDJ Program picture to the physical DMX lights (colour sync, regions, combined scenes). Never arms output. */
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useApp } from "../context";
+import { Sec, SecNav } from "./StudioSection";
+import type { UnifiedControl } from "../../unified/UnifiedControl";
+import type { Region } from "../../unified/regions";
+import { MAP_PRESETS } from "../../unified/regions";
+import type { SyncConfig, SyncMode } from "../../unified/colourSync";
+import { hexToRgb } from "../../unified/colour";
+
+const MODES: { id: SyncMode; label: string; hint: string }[] = [
+  { id: "follow", label: "Follow the picture", hint: "Each lamp shows the colour of its screen region." },
+  { id: "palette", label: "Snap to a palette", hint: "The picture's brightness and hue pick the nearest colour of your palette." },
+  { id: "complement", label: "Complementary", hint: "The opposite hue to the picture." },
+  { id: "analogous", label: "Analogous", hint: "A neighbouring hue (+30°)." },
+  { id: "triad", label: "Triad", hint: "Hue +120°." },
+];
+
+function useU(u: UnifiedControl) { return useSyncExternalStore(u.subscribe, u.getState); }
+const Slider = ({ label, value, min, max, step, unit, onChange, testid }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void; testid?: string }) => (
+  <label className="vml-num"><span>{label}</span><input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} data-testid={testid} /><output>{Number.isInteger(step) ? value : value.toFixed(2)}{unit ?? ""}</output></label>
+);
+
+export function UnifiedPanel() {
+  const app = useApp(); const u = app.unified; const st = useU(u);
+  const lx = app.lightingPerformance;
+  const fixtures = lx.fixtures(); const groups = lx.groups();
+  const colourFx = fixtures.filter((f) => f.canColour && f.type !== "laser");
+  const cfg = st.doc.sync; const live = u.sync.config;
+  const set = (p: Partial<SyncConfig>) => u.setSync(p);
+  const map = st.activeMap;
+  const regionOf = useMemo(() => { const m = new Map<string, string>(); for (const r of map?.regions ?? []) for (const t of r.targets) { if (t.kind === "fixture") m.set(t.id, r.name); else for (const id of groups.find((g) => g.id === t.id)?.fixtureIds ?? []) if (!m.has(id)) m.set(id, r.name); } return m; }, [map, groups]);
+  const s = st.status;
+  const chip = (cls: string, text: string, title?: string) => <span className={`un-chip ${cls}`} title={title}>{text}</span>;
+  return (
+    <div className="un" data-testid="unified-root">
+      <SecNav items={[{ id: "u-status", icon: "⛨", label: "Status" }, { id: "u-sync", icon: "◐", label: "Colour sync" }, { id: "u-regions", icon: "▦", label: "Regions" }, { id: "u-fixtures", icon: "◉", label: "Fixtures" }, { id: "u-stage", icon: "⌂", label: "Stage preview" }, { id: "u-scenes", icon: "★", label: "Scenes" }, { id: "u-hw", icon: "⚡", label: "Hardware" }]} />
+
+      <Sec id="u-status" icon="⛨" title="Status & safety" hint={st.armed ? "output ARMED" : "simulation only"} testid="un-status">
+        <div className="un-chips">
+          {st.armed ? chip("warn", "DMX output ARMED", "Lighting is transmitting to your interfaces. Arming is done in Lighting → Inputs / Outputs, never here.") : chip("ok", "DMX output DISARMED — simulation", "Nothing is transmitted. The Virtual Stage and fixtures below show what would be sent.")}
+          {st.visualBlackout || st.lightingBlackout ? chip("bad", `BLACKOUT${st.visualBlackout ? " visuals" : ""}${st.lightingBlackout ? " lighting" : ""}`) : chip("ok", "No blackout")}
+          {chip(live.enabled ? "on" : "off", live.enabled ? "Colour sync ON" : "Colour sync off")}
+        </div>
+        <div className="row">
+          <button className="vdj-blackout" onClick={() => u.blackoutAll()} data-testid="un-blackout" title="Blackout visuals and lighting together. Always wins over colour sync.">BLACKOUT ALL</button>
+          <button onClick={() => { const r = u.restoreAll(); if (!r.ok && r.reason) alert(r.reason); }} disabled={!st.visualBlackout && !st.lightingBlackout} data-testid="un-restore" title="Restore visuals. Lighting is restored only if this link blacked it out.">Restore</button>
+          <label className="vml-chk"><input type="checkbox" checked={st.doc.linkBlackout} onChange={(e) => u.setLinkBlackout(e.target.checked)} data-testid="un-link-bo" /> Link blackout (either side blacks out both)</label>
+        </div>
+        <p className="vml-hint">Colour sync only changes lighting <b>looks</b>. It never arms the output, never clears a blackout, and every lighting guard (rapid-flash limit, maximum output, grand master) still applies. Lasers are never driven.</p>
+        {st.message && <p className="vml-msg" role="status" data-testid="un-message">{st.message}</p>}
+      </Sec>
+
+      <Sec id="u-sync" icon="◐" title="Automatic colour matching" hint={live.enabled ? s.message : "visual → lighting"} testid="un-sync">
+        <div className="row">
+          <button className={live.enabled ? "on live" : ""} onClick={() => set({ enabled: !live.enabled })} aria-pressed={live.enabled} data-testid="un-sync-toggle">{live.enabled ? "■ Stop colour sync" : "▶ Start colour sync"}</button>
+          <span className="vml-hint" data-testid="un-sync-msg">{s.message}</span>
+        </div>
+        <label className="vml-sel"><span>Mode</span><select value={cfg.mode} onChange={(e) => set({ mode: e.target.value as SyncMode })} data-testid="un-mode">{MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
+        <p className="vml-hint">{MODES.find((m) => m.id === cfg.mode)?.hint}</p>
+        <label className="vml-sel"><span>Sampling</span><select value={cfg.sampling} onChange={(e) => set({ sampling: e.target.value as SyncConfig["sampling"] })} data-testid="un-sampling"><option value="average">Average colour</option><option value="dominant">Dominant colour</option><option value="vibrant">Most colourful</option></select></label>
+        <Slider label="Response" value={cfg.responseHz} min={1} max={20} step={1} unit=" Hz" onChange={(v) => set({ responseHz: v })} testid="un-hz" />
+        <Slider label="Attack" value={cfg.attackMs} min={20} max={2000} step={10} unit=" ms" onChange={(v) => set({ attackMs: v })} testid="un-attack" />
+        <Slider label="Release" value={cfg.releaseMs} min={20} max={4000} step={10} unit=" ms" onChange={(v) => set({ releaseMs: v })} testid="un-release" />
+        <Slider label="Intensity" value={cfg.intensity} min={0} max={1} step={0.01} onChange={(v) => set({ intensity: v })} testid="un-intensity" />
+        <Slider label="Saturation" value={cfg.saturation} min={0} max={2} step={0.05} onChange={(v) => set({ saturation: v })} testid="un-sat" />
+        <Slider label="Minimum level" value={cfg.minLevel} min={0} max={1} step={0.01} onChange={(v) => set({ minLevel: v })} />
+        <Slider label="Maximum level" value={cfg.maxLevel} min={0} max={1} step={0.01} onChange={(v) => set({ maxLevel: v })} />
+        <label className="vml-chk"><input type="checkbox" checked={cfg.gentle} onChange={(e) => set({ gentle: e.target.checked })} data-testid="un-gentle" /> Gentle (never faster than ~120 ms, so lights can’t flash with a hard cut)</label>
+        <PaletteBox u={u} st={st} />
+      </Sec>
+
+      <Sec id="u-regions" icon="▦" title="Screen regions → fixtures" hint={map ? `${map.name} · ${map.regions.length}` : "none yet"} testid="un-regions">
+        <div className="row un-presets">
+          {MAP_PRESETS.map((p) => <button key={p.id} onClick={() => u.addPreset(p.id, true)} title={`New map: ${p.label}, fixtures spread in rig order`} data-testid={`un-preset-${p.id}`}>{p.label}</button>)}
+        </div>
+        {st.doc.maps.length > 0 && (
+          <div className="row">
+            <select value={st.doc.activeMapId ?? ""} onChange={(e) => u.selectMap(e.target.value || null)} aria-label="Region map" data-testid="un-map-select">{st.doc.maps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+            {map && <><button onClick={() => u.reassignMap(map.id)} title="Spread all colour fixtures over the regions again, in rig order">Auto-assign</button><button onClick={() => u.addRegion(map.id)}>+ Region</button><button onClick={() => u.deleteMap(map.id)}>Delete map</button></>}
+          </div>
+        )}
+        {colourFx.length === 0 && <p className="vml-msg warn">No colour-capable fixtures are patched yet. Patch fixtures in Lighting → Fixtures.</p>}
+        {map ? <RegionEditor u={u} /> : <p className="vml-hint">Pick a layout above. Fixtures are spread over the regions in rig order (universe, address); then drag the boxes over the picture and tick which lights each region drives.</p>}
+      </Sec>
+
+      <Sec id="u-fixtures" icon="◉" title="Fixtures" count={colourFx.length} hint={`${s.driven} driven`} testid="un-fixtures">
+        <table className="un-table"><tbody>
+          {fixtures.map((f) => {
+            const hex = st.fixtureColours[f.id]; const skipped = s.skipped.find((x) => x.id === f.id);
+            return (<tr key={f.id} data-testid="un-fixture"><td><span className="un-sw" style={{ background: hex ?? "#1b2330" }} /></td><td>{f.name}<small> {f.type} · U{f.universe}.{f.address}</small></td><td>{regionOf.get(f.id) ?? <em>—</em>}</td><td>{f.type === "laser" ? "never driven" : skipped ? skipped.reason : !f.canColour ? "no colour channels" : hex ? "synced" : ""}</td></tr>);
+          })}
+          {fixtures.length === 0 && <tr><td className="vml-hint">No fixtures patched. Open Lighting → Fixtures to patch your lights.</td></tr>}
+        </tbody></table>
+      </Sec>
+
+      <Sec id="u-stage" icon="⌂" title="Combined preview (Virtual Stage)" hint="what would be sent" testid="un-stage">
+        <StagePreview u={u} />
+        <p className="vml-hint">The same colours appear on the 3D Virtual Stage (Lighting → Virtual Stage), because it reads the lighting engine’s output. This works with the output disarmed.</p>
+      </Sec>
+
+      <Sec id="u-scenes" icon="★" title="Combined scenes" count={st.doc.scenes.length} testid="un-scenes"><Scenes u={u} /></Sec>
+
+      <Sec id="u-hw" icon="⚡" title="Physical output readiness" defaultOpen={false} testid="un-hw"><Hardware u={u} /></Sec>
+    </div>
+  );
+}
+
+function PaletteBox({ u, st }: { u: UnifiedControl; st: ReturnType<UnifiedControl["getState"]> }) {
+  const [name, setName] = useState("");
+  useEffect(() => u.watch(true), [u]);
+  return (
+    <div className="un-pal" data-testid="un-palettes">
+      <div className="un-sws">{st.doc.sync.palette.map((h, i) => <span key={i} className="un-sw" style={{ background: h }} title={h} />)}{!st.doc.sync.palette.length && <small className="vml-hint">No palette set (used by “Snap to a palette”).</small>}</div>
+      <div className="row">
+        <button onClick={() => u.setSync({ palette: u.paletteFromPicture(5) })} title="Take the dominant colours of the current Program picture" data-testid="un-pal-capture">Palette from picture</button>
+        <input placeholder="Palette name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Palette name" />
+        <button disabled={!st.doc.sync.palette.length} onClick={() => { u.savePalette(name || "Palette", st.doc.sync.palette); setName(""); }} data-testid="un-pal-save">Save</button>
+        {st.doc.palettes.length > 0 && <select value="" onChange={(e) => e.target.value && u.usePalette(e.target.value)} aria-label="Shared palettes" data-testid="un-pal-use"><option value="">Shared palettes…</option>{st.doc.palettes.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.colours.length})</option>)}</select>}
+      </div>
+    </div>
+  );
+}
+
+type Drag = { id: string; kind: "move" | "size"; sx: number; sy: number; r0: Region };
+function RegionEditor({ u }: { u: UnifiedControl }) {
+  const app = useApp(); const st = useU(u); const map = st.activeMap!;
+  const cv = useRef<HTMLCanvasElement>(null); const box = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<Drag | null>(null); const [local, setLocal] = useState<Record<string, Region>>({});
+  const lx = app.lightingPerformance; const groups = lx.groups(); const fixtures = lx.fixtures().filter((f) => f.canColour && f.type !== "laser");
+  useEffect(() => u.watch(true), [u]);
+  useEffect(() => { const f = u.lastFrame, c = cv.current; if (!f || !c) return; const g = c.getContext("2d"); if (!g) return; const img = g.createImageData(f.w, f.h); img.data.set(f.data); g.putImageData(img, 0, 0); });
+  const live = new Map(st.regionColours.map((r) => [r.regionId, r.hex]));
+  const regions = map.regions.map((r) => local[r.id] ?? r);
+  const move = (e: React.PointerEvent) => { if (!drag || !box.current) return; const b = box.current.getBoundingClientRect(); const dx = (e.clientX - drag.sx) / b.width, dy = (e.clientY - drag.sy) / b.height; const r0 = drag.r0; const next = drag.kind === "move" ? { ...r0, x: Math.max(0, Math.min(1 - r0.w, r0.x + dx)), y: Math.max(0, Math.min(1 - r0.h, r0.y + dy)) } : { ...r0, w: Math.max(0.05, Math.min(1 - r0.x, r0.w + dx)), h: Math.max(0.05, Math.min(1 - r0.y, r0.h + dy)) }; setLocal({ ...local, [drag.id]: next }); };
+  const up = () => { if (drag) { const r = local[drag.id]; if (r) u.updateRegion(map.id, drag.id, { x: r.x, y: r.y, w: r.w, h: r.h }); } setDrag(null); setLocal({}); };
+  const toggle = (r: Region, kind: "fixture" | "group", id: string) => {
+    const has = r.targets.some((t) => t.kind === kind && t.id === id);
+    if (!has) for (const o of map.regions) if (o.id !== r.id && o.targets.some((t) => t.kind === kind && t.id === id)) u.updateRegion(map.id, o.id, { targets: o.targets.filter((t) => !(t.kind === kind && t.id === id)) });
+    u.updateRegion(map.id, r.id, { targets: has ? r.targets.filter((t) => !(t.kind === kind && t.id === id)) : [...r.targets, { kind, id }] });
+  };
+  return (
+    <div className="un-regions">
+      <div className="un-pic" ref={box} onPointerMove={move} onPointerUp={up} onPointerLeave={up} data-testid="un-pic">
+        <canvas ref={cv} width={64} height={36} aria-label="Program picture used for colour sampling" />
+        {regions.map((r) => (
+          <div key={r.id} className="un-rg" data-testid="un-region" style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`, borderColor: live.get(r.id) ?? "#5aa9ff" }}
+            onPointerDown={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); setDrag({ id: r.id, kind: "move", sx: e.clientX, sy: e.clientY, r0: r }); }}>
+            <span className="un-rg-l">{r.name}</span><span className="un-sw un-rg-c" style={{ background: live.get(r.id) ?? "#000" }} />
+            <i className="un-rg-h" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); setDrag({ id: r.id, kind: "size", sx: e.clientX, sy: e.clientY, r0: r }); }} />
+          </div>
+        ))}
+      </div>
+      <ul className="un-rlist">
+        {map.regions.map((r) => (
+          <li key={r.id} data-testid="un-region-row">
+            <div className="row"><span className="un-sw" style={{ background: live.get(r.id) ?? "#000" }} /><input value={r.name} onChange={(e) => u.updateRegion(map.id, r.id, { name: e.target.value })} aria-label="Region name" />
+              <small>{r.targets.length} target(s)</small>{map.regions.length > 1 && <button onClick={() => u.removeRegion(map.id, r.id)} title="Remove region">×</button>}</div>
+            <details><summary>Lights for this region</summary>
+              <div className="un-targets">
+                {groups.map((g) => <label key={g.id} className="vml-chk"><input type="checkbox" checked={r.targets.some((t) => t.kind === "group" && t.id === g.id)} onChange={() => toggle(r, "group", g.id)} data-testid={`un-tg-${g.id}`} /> ▦ {g.name}</label>)}
+                {fixtures.map((f) => <label key={f.id} className="vml-chk"><input type="checkbox" checked={r.targets.some((t) => t.kind === "fixture" && t.id === f.id)} onChange={() => toggle(r, "fixture", f.id)} data-testid={`un-tf-${f.id}`} /> {f.name}</label>)}
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function StagePreview({ u }: { u: UnifiedControl }) {
+  const app = useApp(); const st = useU(u); const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => u.watch(true), [u]);
+  useEffect(() => {
+    const c = cv.current; const g = c?.getContext("2d"); if (!c || !g) return;
+    const W = c.width, H = c.height; g.fillStyle = "#0b0f16"; g.fillRect(0, 0, W, H);
+    const f = u.lastFrame; const sw = Math.round(W * 0.5), sh = Math.round(sw * 9 / 16), sx = (W - sw) / 2;
+    if (f) { const t = document.createElement("canvas"); t.width = f.w; t.height = f.h; const tg = t.getContext("2d"); if (tg) { const img = tg.createImageData(f.w, f.h); img.data.set(f.data); tg.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(t, sx, 6, sw, sh); } }
+    g.strokeStyle = "#3a4a63"; g.strokeRect(sx, 6, sw, sh);
+    const fx = app.virtualStage.renderState();
+    const items: { name: string; x: number; y: number; colour: string; level: number }[] = [];
+    if (fx.length) { const xs = fx.map((x) => x.position.x), zs = fx.map((x) => x.position.z); const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); for (const x of fx) items.push({ name: x.name, colour: x.colour, level: x.brightness, x: 30 + ((x.position.x - x0) / Math.max(0.001, x1 - x0)) * (W - 60), y: sh + 44 + ((x.position.z - z0) / Math.max(0.001, z1 - z0)) * (H - sh - 74) }); }
+    for (const it of items) {
+      const c = hexToRgb(it.colour) ?? { r: 1, g: 1, b: 1 }; const k = Math.max(0.08, Math.min(1, it.level));
+      const hex = `rgb(${Math.round(c.r * 255 * k)},${Math.round(c.g * 255 * k)},${Math.round(c.b * 255 * k)})`;
+      const grad = g.createRadialGradient(it.x, it.y, 2, it.x, it.y, 26); grad.addColorStop(0, hex); grad.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = grad; g.beginPath(); g.arc(it.x, it.y, 26, 0, Math.PI * 2); g.fill();
+      g.fillStyle = hex; g.strokeStyle = "#8aa0c0"; g.beginPath(); g.arc(it.x, it.y, 7, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#9fb2cc"; g.font = "10px sans-serif"; g.textAlign = "center"; g.fillText(it.name.slice(0, 14), it.x, it.y + 20);
+    }
+    if (!items.length) { g.fillStyle = "#6f819c"; g.font = "12px sans-serif"; g.textAlign = "center"; g.fillText("No stage fixtures yet — build the stage from your patched lights below.", W / 2, sh + 80); }
+    if (st.lightingBlackout || st.visualBlackout) { g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(0, 0, W, H); g.fillStyle = "#ff6b6b"; g.font = "bold 14px sans-serif"; g.textAlign = "center"; g.fillText("BLACKOUT", W / 2, H / 2); }
+  });
+  const patched = app.lightingPerformance.fixtures().filter((f) => f.type !== "laser").map((f) => f.id);
+  const linked = new Set(app.virtualStage.active().fixtures.map((x) => x.fixtureId));
+  const missing = patched.filter((id) => !linked.has(id));
+  return (<>
+    <canvas ref={cv} width={520} height={300} className="un-stage" aria-label="Combined visual and lighting preview" data-testid="un-stage-canvas" />
+    {missing.length > 0 && <div className="row"><button onClick={() => { app.virtualStage.createFromPatched(patched, "Unified rig"); }} data-testid="un-stage-build" title="Creates a Virtual Stage layout containing every patched light (laser fixtures are left out)">Build Virtual Stage from my {missing.length} patched light(s)</button></div>}
+  </>);
+}
+
+function Scenes({ u }: { u: UnifiedControl }) {
+  const app = useApp(); const st = useU(u); const [name, setName] = useState(""); const [vis, setVis] = useState<string>("__current"); const [lit, setLit] = useState<string>("__active");
+  const ls = app.layerStudio.getState(); const scenes = app.lightingPerformance.scenes();
+  const nameOf = (id: string | null, list: { id: string; name: string }[]) => (id ? list.find((x) => x.id === id)?.name ?? "missing" : "—");
+  return (
+    <div className="un-scenes">
+      <div className="row">
+        <input placeholder="Combined scene name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Combined scene name" data-testid="un-scene-name" />
+      </div>
+      <label className="vml-sel"><span>Visual</span><select value={vis} onChange={(e) => setVis(e.target.value)} data-testid="un-scene-vis"><option value="__current">Current program (save as scene)</option><option value="">None</option>{ls.scenes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <label className="vml-sel"><span>Lighting</span><select value={lit} onChange={(e) => setLit(e.target.value)} data-testid="un-scene-lit"><option value="__active">Active lighting scene</option><option value="">None</option>{scenes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <div className="row"><button onClick={async () => { await u.captureScene(name, { visualSceneId: vis === "__current" ? undefined : vis || null, lightingSceneId: lit === "__active" ? undefined : lit || null, saveVisual: vis === "__current" }); setName(""); }} data-testid="un-scene-save">Save combined scene</button></div>
+      <p className="vml-hint">A combined scene stores a visual scene, a lighting scene, the region map and the colour-sync settings. Colour sync is stored as a setting, not as frozen colours.</p>
+      <ul className="vml-scenelist" data-testid="un-scene-list">
+        {st.doc.scenes.map((s) => (
+          <li key={s.id} data-testid="un-scene">
+            <span className="nm">{s.name}<small> · visual {nameOf(s.visualSceneId, ls.scenes)} · lighting {nameOf(s.lightingSceneId, scenes)} · sync {s.syncOn ? "on" : "off"}</small></span>
+            <button onClick={() => u.recallScene(s.id, "take")} data-testid="un-scene-take">Take</button>
+            <button onClick={() => u.recallScene(s.id, "prepare")} title="Visual to Next only; lighting and sync unchanged" data-testid="un-scene-prepare">Prepare</button>
+            <button onClick={() => u.favouriteScene(s.id)} aria-pressed={s.favourite}>{s.favourite ? "★" : "☆"}</button>
+            <button onClick={() => { const n = prompt("Rename combined scene", s.name); if (n) u.renameScene(s.id, n); }}>Rename</button>
+            <button onClick={() => u.duplicateScene(s.id)}>Duplicate</button>
+            <button onClick={() => { if (confirm(`Delete “${s.name}”? The visual and lighting scenes it refers to are not deleted.`)) u.deleteScene(s.id); }}>Delete</button>
+          </li>
+        ))}
+        {st.doc.scenes.length === 0 && <li className="empty">No combined scenes yet.</li>}
+      </ul>
+    </div>
+  );
+}
+
+function Hardware({ u }: { u: UnifiedControl }) {
+  const app = useApp(); const st = useU(u); const l = app.lighting;
+  const cfg = l.getConfig();
+  return (
+    <div className="un-hw">
+      <p className="vml-hint">Unified Show Control reuses the existing DMX output. To test real lights, patch them in Lighting → Fixtures, configure the universe output in Lighting → Inputs / Outputs, and then — with you present — press <b>Arm</b> there. This panel can never arm output.</p>
+      <table className="un-table"><tbody>
+        <tr><td>Output state</td><td>{st.armed ? "ARMED (transmitting)" : "DISARMED (nothing is sent)"}</td></tr>
+        {l.engine.getUniverses().map((n) => { const io = cfg.universes?.find?.((x: { universe: number }) => x.universe === n); const s = l.statusOf(n); return (<tr key={n}><td>Universe {n}</td><td>{io?.output ?? "none"} · {s.output}{s.detail ? ` — ${s.detail}` : ""}</td></tr>); })}
+      </tbody></table>
+      <p className="vml-hint">Supervised test procedure: docs/testing/usc/HARDWARE_VALIDATION_CHECKLIST.md (every step needs you present; not performed by the software).</p>
+    </div>
+  );
+}
+
+void hexToRgb;

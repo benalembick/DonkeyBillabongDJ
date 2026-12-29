@@ -1305,6 +1305,23 @@ export class LightingPerformance extends Emitter<{ change: void }> {
     }
   }
 
+  /** Unified Show Control: give back only these automated fixtures (their looks go back to the desk / other layers). Overridden parameters keep yours. */
+  releaseAutomationFor(ids: readonly string[], fadeMs = 0): void {
+    const st = cloneState(this.live);
+    let changed = false;
+    for (const id of ids) {
+      if (!this.automatedIds.has(id)) continue;
+      this.automatedIds.delete(id);
+      const ov = this.overrides.get(id);
+      if (ov?.has("colour") || ov?.has("dimmer") || ov?.has("param")) continue;
+      if (st.looks[id]) { delete st.looks[id]; changed = true; }
+    }
+    if (!changed) return;
+    this.automating = true;
+    try { this.commit(st, fadeMs, true); } finally { this.automating = false; }
+    this.prunePhases();
+  }
+
   // ───────────── launch timing ─────────────
 
   quantize(): Quantize {

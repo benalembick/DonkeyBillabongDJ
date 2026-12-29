@@ -60,6 +60,7 @@ import { DjLightingIntegration } from "../lighting/integration/DjLightingIntegra
 import { CombinedRecorder } from "../lighting/integration/CombinedRecorder";
 import { MasterRecorder } from "../recording/MasterRecorder";
 import { VirtualStage } from "../lighting/stage/VirtualStage";
+import { UnifiedControl } from "../unified/UnifiedControl";
 import { PixelStudio } from "../lighting/pixel/PixelStudio";
 import { LightingAcademy } from "../lighting/training/LightingAcademy";
 import { groupTransitionLighting } from "../lighting/integration/config";
@@ -219,6 +220,8 @@ export interface App {
   combinedRecorder: CombinedRecorder;
   mixRecorder: MasterRecorder;
   virtualStage: VirtualStage;
+  /** Unified Show Control: links VDJ visuals and DMX lighting (colour sync, region maps, combined scenes, linked blackout). Never arms output. */
+  unified: UnifiedControl;
   pixelStudio: PixelStudio;
   lightingAcademy: LightingAcademy;
   transitions: TransitionService;
@@ -962,6 +965,23 @@ export function createApp(): App {
   const distBridgeForImport = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
   const importer = distBridgeForImport?.importConfig ? new ImportService({ bridge: distBridgeForImport, addFiles: (refs) => addFiles(refs), library, ids: distIds, log }) : undefined;
   const virtualStage = new VirtualStage(lighting);
+  const unified = new UnifiedControl({
+    storage: (() => { try { return localStorage; } catch { return null; } })(),
+    addFrameTap: (fn) => layerStudio.addTap((_st, final) => fn(final)),
+    lx: {
+      fixtures: () => lightingPerformance.fixtures(), groups: () => lightingPerformance.groups(),
+      automate: (p) => lightingPerformance.automate(p), releaseFixtures: (ids, fadeMs) => lightingPerformance.releaseAutomationFor(ids, fadeMs),
+      ownedBy: (id) => lightingPerformance.ownedBy(id), isBlackout: () => lighting.engine.isBlackout(), isArmed: () => lighting.isArmed(),
+      scenes: () => lightingPerformance.scenes(), launchScene: (slot) => lightingPerformance.launchScene(slot), activeSceneId: () => lightingPerformance.activeSceneId(),
+    },
+    lighting: { isBlackout: () => lighting.engine.isBlackout(), setBlackout: (on) => lighting.setBlackout(on), isArmed: () => lighting.isArmed(), onBlackoutChange: (fn) => lighting.engine.on("change", fn) },
+    visual: {
+      blackoutActive: () => { const s = vdjStudio.getState(); return s.engineState !== "none" && s.blackout; }, operatorBlackout: () => { const s = vdjStudio.getState(); return s.engineState !== "none" && s.blackoutReason === "operator"; }, blackout: () => vdjStudio.blackout(), restore: () => vdjStudio.restore(), onChange: (fn) => vdjStudio.subscribe(fn),
+      saveScene: (name) => layerStudio.saveScene(name), recall: (id) => layerStudio.recall(id), prepare: (id) => layerStudio.prepare(id), hasScene: (id) => layerStudio.hasScene(id),
+      sceneName: (id) => layerStudio.getState().scenes.find((x) => x.id === id)?.name ?? null, programSceneId: () => layerStudio.programSceneId(),
+    },
+  });
+  unified.start();
   const midiHost = new RemoteMidiHost({ log });
   const desktopHost = createDesktopExecutor({
     midiHost,
@@ -1341,6 +1361,7 @@ export function createApp(): App {
     vdjStudio,
     layerStudio,
     eventVisuals,
+    unified,
     showStudio,
     djLighting,
     resetLighting,

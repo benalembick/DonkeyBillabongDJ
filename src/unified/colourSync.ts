@@ -1,0 +1,142 @@
+/**
+ * Automatic visual → lighting colour matching.
+ *
+ * Takes the sampled Program picture (what the audience sees, after visual safety), averages each mapped screen
+ * region, smooths it in OKLab, applies intensity / saturation / level limits and hands per-fixture colours to the
+ * existing lighting performance layer (`LightingPerformance.automate`) — the same path the Lighting Director uses,
+ * so ownership, overrides, colour wheels, the DMX engine layers, the rapid-flash guard, the output limit, blackout
+ * and the ARM gate all still apply. This module never arms output, never clears blackout and never writes DMX.
+ */
+import { Emitter } from "../core/events";
+import { adjustColour, harmony, hexToRgb, nearestInPalette, rgbToHex, rgbToLab, labToRgb, smoothLab, type HarmonyMode, type Lab, type Rgb } from "./colour";
+import { resolveTargets, sampleRegion, type Frame, type RegionMap, type SampleMode } from "./regions";
+
+export type SyncMode = "follow" | "palette" | "complement" | "analogous" | "triad";
+export interface SyncConfig {
+  enabled: boolean;
+  mode: SyncMode;
+  sampling: SampleMode;
+  /** Applications per second (1..20). */
+  responseHz: number;
+  attackMs: number;
+  releaseMs: number;
+  /** Overall brightness of the lights relative to the picture, 0..1. */
+  intensity: number;
+  saturation: number;
+  minLevel: number;
+  maxLevel: number;
+  /** Colours used by "palette" mode (#rrggbb). */
+  palette: string[];
+  /** Keep every change slow enough that the lights cannot flash (floors the smoothing time). */
+  gentle: boolean;
+}
+export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true };
+export const GENTLE_FLOOR_MS = 120;
+
+const num = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+export function sanitiseSync(x: unknown): SyncConfig {
+  const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+  const modes: SyncMode[] = ["follow", "palette", "complement", "analogous", "triad"]; const samp: SampleMode[] = ["average", "dominant", "vibrant"];
+  const palette = Array.isArray(o.palette) ? o.palette.filter((h): h is string => typeof h === "string" && !!hexToRgb(h)).slice(0, 16) : [];
+  const minLevel = num(o.minLevel, DEFAULT_SYNC.minLevel, 0, 1), maxLevel = num(o.maxLevel, DEFAULT_SYNC.maxLevel, 0, 1);
+  return {
+    enabled: false,    // never persisted as ON: nothing automatic runs at start-up
+    mode: modes.includes(o.mode as SyncMode) ? (o.mode as SyncMode) : DEFAULT_SYNC.mode, sampling: samp.includes(o.sampling as SampleMode) ? (o.sampling as SampleMode) : DEFAULT_SYNC.sampling,
+    responseHz: num(o.responseHz, DEFAULT_SYNC.responseHz, 1, 20), attackMs: num(o.attackMs, DEFAULT_SYNC.attackMs, 20, 5000), releaseMs: num(o.releaseMs, DEFAULT_SYNC.releaseMs, 20, 8000),
+    intensity: num(o.intensity, 1, 0, 1), saturation: num(o.saturation, DEFAULT_SYNC.saturation, 0, 2), minLevel: Math.min(minLevel, maxLevel), maxLevel, palette, gentle: o.gentle !== false,
+  };
+}
+
+/** The slice of LightingPerformance this module needs (keeps it testable and keeps the coupling narrow). */
+export interface SyncHost {
+  fixtures(): { id: string; name: string; universe: number; address: number; type: string; canColour: boolean }[];
+  groups(): { id: string; name: string; fixtureIds: string[] }[];
+  automate(plan: { fixtureIds: string[]; colours: Record<string, string>; dimmer: number; fadeMs: number }): string | null;
+  releaseFixtures(ids: string[], fadeMs: number): void;
+  ownedBy(fixtureId: string): string | null;
+  isBlackout(): boolean;
+  isArmed(): boolean;
+}
+export interface SyncStatus { running: boolean; message: string; driven: number; skipped: { id: string; name: string; reason: string }[]; armed: boolean; blackout: boolean; appliedHz: number; frames: number }
+export interface RegionLive { regionId: string; hex: string }
+
+export class ColourSync extends Emitter<{ change: void }> {
+  config: SyncConfig = { ...DEFAULT_SYNC };
+  map: RegionMap | null = null;
+  private state = new Map<string, Lab>();
+  private sent = new Map<string, string>();
+  private driven = new Set<string>();
+  private last = 0;
+  private frames = 0;
+  private rate = 0; private rateAt = 0; private rateN = 0;
+  private msg = "Off";
+  private skipped: SyncStatus["skipped"] = [];
+  regionColours: RegionLive[] = [];
+  fixtureColours = new Map<string, string>();
+
+  constructor(private host: SyncHost, private now: () => number = () => performance.now()) { super(); }
+
+  setConfig(patch: Partial<SyncConfig>): void {
+    const was = this.config.enabled;
+    this.config = { ...this.config, ...sanitiseSync({ ...this.config, ...patch, enabled: false }), enabled: patch.enabled ?? this.config.enabled };
+    if (was && !this.config.enabled) this.release();
+    if (!was && this.config.enabled) { this.state.clear(); this.sent.clear(); this.last = 0; this.msg = "Waiting for the picture…"; }
+    this.emit("change", undefined);
+  }
+  setMap(map: RegionMap | null): void { this.map = map; this.sent.clear(); this.emit("change", undefined); }
+
+  status(): SyncStatus {
+    return { running: this.config.enabled, message: this.msg, driven: this.driven.size, skipped: this.skipped, armed: this.host.isArmed(), blackout: this.host.isBlackout(), appliedHz: Math.round(this.rate * 10) / 10, frames: this.frames };
+  }
+
+  /** Give back every fixture this module is driving (colours go back to the desk / other layers). */
+  release(fadeMs = 0): void {
+    if (this.driven.size) this.host.releaseFixtures([...this.driven], fadeMs);
+    this.driven.clear(); this.sent.clear(); this.state.clear(); this.fixtureColours.clear(); this.msg = "Off"; this.emit("change", undefined);
+  }
+
+  private target(c: Rgb): Rgb {
+    const m = this.config.mode;
+    let t = c;
+    if (m === "complement") t = harmony(c, "complement"); else if (m === "analogous") t = harmony(c, "analogous+"); else if (m === "triad") t = harmony(c, "triad+");
+    if (m === "palette" && this.config.palette.length) { const n = nearestInPalette(c, this.config.palette); const p = n && hexToRgb(n.hex); if (p) { const lab = rgbToLab(p), src = rgbToLab(c); t = labToRgb({ L: src.L, a: lab.a, b: lab.b }); } }
+    return t;
+  }
+
+  /** Feed one sampled picture. Cheap when throttled; call it from the visual frame tap. */
+  feed(frame: Frame, t: number = this.now()): void {
+    if (!this.config.enabled || !this.map) return;
+    const period = 1000 / this.config.responseHz;
+    if (this.last && t - this.last < period - 1) return;
+    if (this.host.isBlackout()) { this.msg = "Blackout — holding"; this.last = t; this.emit("change", undefined); return; }
+    const dt = this.last ? Math.min(1000, t - this.last) : 0; this.last = t; this.frames++;
+    const known = new Set(this.host.fixtures().map((f) => f.id)); const groups = this.host.groups(); const fx = new Map(this.host.fixtures().map((f) => [f.id, f]));
+    const gentle = this.config.gentle ? GENTLE_FLOOR_MS : 20;
+    const attack = Math.max(gentle, this.config.attackMs), release = Math.max(gentle, this.config.releaseMs);
+    const colours: Record<string, string> = {}; const live: RegionLive[] = []; this.skipped = [];
+    for (const r of this.map.regions) {
+      const raw = sampleRegion(frame, r, this.config.sampling);
+      const wanted = adjustColour(this.target(raw), { saturation: this.config.saturation, intensity: this.config.intensity, minLevel: this.config.minLevel, maxLevel: this.config.maxLevel });
+      live.push({ regionId: r.id, hex: rgbToHex(wanted) });
+      for (const id of resolveTargets(r, groups, known)) {
+        const f = fx.get(id); if (!f) continue;
+        if (f.type === "laser") { this.skipped.push({ id, name: f.name, reason: "Laser fixtures are never driven by colour sync" }); continue; }
+        const owner = this.host.ownedBy(id); if (owner) { this.skipped.push({ id, name: f.name, reason: `Owned by ${owner}` }); continue; }
+        const next = smoothLab(this.state.get(id) ?? null, rgbToLab(wanted), dt, attack, release);
+        this.state.set(id, next); colours[id] = rgbToHex(labToRgb(next));
+      }
+    }
+    this.regionColours = live;
+    const changed = Object.entries(colours).filter(([id, hex]) => this.sent.get(id) !== hex);
+    if (changed.length) {
+      const err = this.host.automate({ fixtureIds: Object.keys(colours), colours, dimmer: 1, fadeMs: 0 });
+      if (err) this.msg = err;
+      else { for (const [id, hex] of changed) this.sent.set(id, hex); for (const id of Object.keys(colours)) this.driven.add(id); this.fixtureColours = new Map(Object.entries(colours)); this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)"; this.rateN++; }
+    } else if (Object.keys(colours).length) this.msg = this.host.isArmed() ? "Following the picture" : "Following the picture (output not armed — simulation only)";
+    else this.msg = this.map.regions.some((r) => r.targets.length) ? "No usable fixtures (see the list below)" : "Assign fixtures or groups to the regions";
+    if (t - this.rateAt >= 1000) { this.rate = (this.rateN * 1000) / Math.max(1, t - this.rateAt); this.rateN = 0; this.rateAt = t; }
+    this.emit("change", undefined);
+  }
+}
+
+export type { HarmonyMode };
