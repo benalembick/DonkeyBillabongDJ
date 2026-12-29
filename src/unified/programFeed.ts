@@ -10,6 +10,8 @@ export class ProgramFeed {
   /** Called once from the app: `addTap` registers a callback with the final Program picture. */
   attach(addTap: (fn: (final: CanvasImageSource | null) => void) => () => void): void { this.off?.(); this.off = addTap((f) => this.onFrame(f)); }
   retain(): () => void { this.users++; let done = false; return () => { if (!done) { done = true; this.users = Math.max(0, this.users - 1); } }; }
+  /** ms since the last picture was captured (Infinity if none): lets the UI say when the Program is not being rendered. */
+  ageMs(): number { return this.w > 0 ? this.now() - this.last : Infinity; }
   get active(): boolean { return this.users > 0; }
   aspect(): number { return this.w > 0 && this.h > 0 ? this.w / this.h : 16 / 9; }
   private onFrame(f: CanvasImageSource | null): void {
