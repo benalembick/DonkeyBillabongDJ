@@ -101,6 +101,8 @@ export function UnifiedPanel() {
 
       <Sec id="u-scenes" icon="★" title="Combined scenes" count={st.doc.scenes.length} testid="un-scenes"><Scenes u={u} /></Sec>
 
+      <Sec id="u-auto" icon="✦" title="Intelligent automation" defaultOpen={false} testid="un-auto-sec"><Automation u={u} /></Sec>
+
       <Sec id="u-rules" icon="♪" title="Musical rules" count={st.doc.rules.length} defaultOpen={false} testid="un-rules-sec"><Rules u={u} /></Sec>
 
       <Sec id="u-hw" icon="⚡" title="Physical output readiness" defaultOpen={false} testid="un-hw"><Hardware u={u} /></Sec>
@@ -221,6 +223,8 @@ function Scenes({ u }: { u: UnifiedControl }) {
             <span className="nm">{s.name}<small> · visual {nameOf(s.visualSceneId, ls.scenes)} · lighting {nameOf(s.lightingSceneId, scenes)} · sync {s.syncOn ? "on" : "off"}</small></span>
             <button onClick={() => u.takeCoordinated(s.id)} title="Lighting launches slightly before the picture (your measured lighting latency) so both land together" data-testid="un-scene-take">Take</button>
             <button onClick={() => u.recallScene(s.id, "prepare")} title="Visual to Next only; lighting and sync unchanged" data-testid="un-scene-prepare">Prepare</button>
+            <label title="How energetic this look is, so automation can match it to the music"><small>energy</small><input type="range" min={0} max={100} value={s.energy === null ? 50 : Math.round(s.energy * 100)} onChange={(e) => u.setSceneMeta(s.id, { energy: Number(e.target.value) / 100 })} style={{ width: 70 }} data-testid="un-scene-energy" /></label>
+            <input placeholder="tags" defaultValue={s.tags.join(",")} onBlur={(e) => u.setSceneMeta(s.id, { tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} style={{ width: 90 }} aria-label="Tags (drop, build, calm…)" title="Tags such as drop, build, breakdown, calm" />
             <button onClick={() => u.favouriteScene(s.id)} aria-pressed={s.favourite}>{s.favourite ? "★" : "☆"}</button>
             <button onClick={() => { const n = prompt("Rename combined scene", s.name); if (n) u.renameScene(s.id, n); }}>Rename</button>
             <button onClick={() => u.duplicateScene(s.id)}>Duplicate</button>
@@ -251,24 +255,62 @@ function Hardware({ u }: { u: UnifiedControl }) {
 void hexToRgb;
 
 function Rules({ u }: { u: UnifiedControl }) {
-  const st = useU(u); const [sc, setSc] = useState(""); const [on, setOn] = useState<"bar" | "phrase">("phrase"); const [every, setEvery] = useState(1); const [mode, setMode] = useState<"take" | "prepare">("prepare");
+  const st = useU(u); const [sc, setSc] = useState(""); const [on, setOn] = useState<"bar" | "phrase" | "section">("phrase"); const [every, setEvery] = useState(1); const [mode, setMode] = useState<"take" | "prepare">("prepare");
   const nm = (id: string) => st.doc.scenes.find((s) => s.id === id)?.name ?? "missing scene";
   return (
     <div className="un-rules" data-testid="un-rules">
       <p className="vml-hint">Fire a combined scene on the music grid from the visual clock (a bar is 4 beats, a phrase 4 bars). At most one action per second; a blackout always wins. Off every time the app starts.</p>
       <label className="un-check"><input type="checkbox" checked={u.rulesOn} onChange={(e) => u.setRulesOn(e.target.checked)} data-testid="un-rules-on" /> Musical rules active{u.lastFired ? " (last fired: " + (st.doc.rules.find((r) => r.id === u.lastFired) ? "rule " + (st.doc.rules.findIndex((r) => r.id === u.lastFired) + 1) : "—") + ")" : ""}</label>
+      <div className="row" data-testid="un-grid"><span>Counted grid:</span>
+        <label className="vml-sel"><span>beats per bar</span><input type="number" min={2} max={12} value={st.doc.grid.beatsPerBar} onChange={(e) => u.setGrid({ beatsPerBar: Number(e.target.value) })} style={{ width: 52 }} /></label>
+        <label className="vml-sel"><span>bars per phrase</span><input type="number" min={1} max={16} value={st.doc.grid.barsPerPhrase} onChange={(e) => u.setGrid({ barsPerPhrase: Number(e.target.value) })} style={{ width: 52 }} /></label>
+        <small>Bars and phrases are counted from the clock. “Detected section” uses the music analysis instead.</small></div>
+      <p className="vml-hint" data-testid="un-rule-status">{u.ruleStatus}</p>
       <div className="row">
         <select value={sc} onChange={(e) => setSc(e.target.value)} aria-label="Scene" data-testid="un-rule-scene"><option value="">Choose a combined scene…</option>{st.doc.scenes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <span>every</span><input type="number" min={1} max={64} value={every} onChange={(e) => setEvery(Math.max(1, Math.min(64, Number(e.target.value) || 1)))} aria-label="Every" style={{ width: 56 }} />
-        <select value={on} onChange={(e) => setOn(e.target.value as "bar" | "phrase")} aria-label="Grid"><option value="bar">bar(s)</option><option value="phrase">phrase(s)</option></select>
+        <select value={on} onChange={(e) => setOn(e.target.value as "bar" | "phrase" | "section")} aria-label="Grid"><option value="bar">bar(s)</option><option value="phrase">counted phrase(s)</option><option value="section">detected section(s)</option></select>
         <select value={mode} onChange={(e) => setMode(e.target.value as "take" | "prepare")} aria-label="Action" title="Prepare sends the visual to Next only"><option value="prepare">Prepare</option><option value="take">Take</option></select>
         <button disabled={!sc} onClick={() => u.addRule({ sceneId: sc, on, every, mode })} data-testid="un-rule-add">Add rule</button>
       </div>
       <ul className="vml-scenelist">
-        {st.doc.rules.map((r) => (<li key={r.id} data-testid="un-rule"><span className="nm">{mode === r.mode ? "" : ""}{r.mode === "take" ? "Take" : "Prepare"} “{nm(r.sceneId)}” every {r.every} {r.on}{r.every > 1 ? "s" : ""}</span>
+        {st.doc.rules.map((r) => (<li key={r.id} data-testid="un-rule"><span className="nm">{r.mode === "take" ? "Take" : "Prepare"} “{nm(r.sceneId)}” every {r.every} {r.on === "phrase" ? "counted phrase" : r.on === "section" ? "detected section" : "bar"}{r.every > 1 ? "s" : ""}</span>
           <button onClick={() => u.updateRule(r.id, { enabled: !r.enabled })} aria-pressed={r.enabled}>{r.enabled ? "On" : "Off"}</button><button onClick={() => u.removeRule(r.id)}>Delete</button></li>))}
         {st.doc.rules.length === 0 && <li className="empty">No rules yet.</li>}
       </ul>
+    </div>
+  );
+}
+
+function Automation({ u }: { u: UnifiedControl }) {
+  const app = useApp(); const st = useU(u); const a = st.doc.automation; const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const rk = a.mode !== "off" ? u.ranking() : null; const plans = app.eventVisuals.listPlans();
+  const paused = u.automationPaused();
+  return (
+    <div className="un-auto" data-testid="un-auto">
+      <p className="vml-hint">Chooses among YOUR combined scenes using the music&rsquo;s energy, trend and detected section, and explains every choice. Set each scene&rsquo;s energy in Combined scenes. Starts Off every time the app opens; Assisted and Automatic never resume after a restart. Blackout always wins.</p>
+      <div className="row">
+        {(["off", "suggest", "assisted", "automatic"] as const).map((m) => <button key={m} aria-pressed={a.mode === m} onClick={() => u.setAutomation({ mode: m })} data-testid={`un-auto-${m}`}>{m === "off" ? "Off" : m === "suggest" ? "Suggest" : m === "assisted" ? "Assisted (prepare)" : "Automatic (take)"}</button>)}
+      </div>
+      {a.mode !== "off" && (<>
+        <div className="row">
+          <label className="vml-sel"><span>Change on</span><select value={a.boundary} onChange={(e) => u.setAutomation({ boundary: e.target.value as "bar" | "phrase" | "section" })}><option value="bar">every bar (counted)</option><option value="phrase">every counted phrase</option><option value="section">detected section change</option></select></label>
+          <label className="vml-sel"><span>Manual pause (s, 0 = until resumed)</span><input type="number" min={0} max={600} value={a.overrideS} onChange={(e) => u.setAutomation({ overrideS: Number(e.target.value) })} style={{ width: 64 }} /></label>
+          <label className="vml-sel"><span>Avoid repeats of last</span><input type="number" min={0} max={20} value={a.avoid} onChange={(e) => u.setAutomation({ avoid: Number(e.target.value) })} style={{ width: 52 }} /></label>
+          <label className="vml-sel"><span>Minimum score %</span><input type="number" min={0} max={100} value={Math.round(a.minScore * 100)} onChange={(e) => u.setAutomation({ minScore: Number(e.target.value) / 100 })} style={{ width: 56 }} /></label>
+        </div>
+        <div className="row"><span className={"un-chip " + (paused ? "warn" : "ok")} data-testid="un-auto-state">{paused ? "Paused (manual)" : "Running"}</span>
+          <button onClick={() => (paused ? u.resumeAutomation() : u.holdAutomation())} data-testid="un-auto-hold">{paused ? "Resume automation" : "Hold automation"}</button></div>
+        <p className="vml-hint" data-testid="un-auto-decision">{u.autoDecision ?? "Waiting for the next boundary."}</p>
+        <p className="vml-hint">{u.ruleStatus}</p>
+        {rk ? (<ul className="vml-scenelist" data-testid="un-auto-rank">{rk.ranked.map((r) => <li key={r.id}><span className="nm">{r.name}<small> · {r.excluded ? "unusable: " + r.excluded : Math.round(r.score * 100) + "% · " + r.reasons.join("; ")}</small></span></li>)}</ul>) : <p className="vml-hint">No fresh music analysis yet (play a track): nothing will change.</p>}
+      </>)}
+      <h4>Event Set stages</h4>
+      <div className="row">{(["off", "prepare", "take"] as const).map((m) => <button key={m} aria-pressed={st.doc.stageFollow === m} onClick={() => u.setStageFollow(m)} data-testid={`un-stage-${m}`}>{m === "off" ? "Stage follow off" : m === "prepare" ? "Prepare on stage change" : "Take on stage change"}</button>)}</div>
+      {plans.length === 0 ? <p className="vml-hint">No Event Set plans yet. Assign a combined scene per stage once you have one.</p> : plans.slice(0, 8).map((p) => (
+        <div key={p.id} className="un-stagemap"><b>{p.eventName}</b>{p.stages.slice(0, 30).map((s) => { const k = `${p.eventId ?? p.id}:${s.stageId}`; return (
+          <label key={s.stageId} className="vml-sel"><span>{s.name}</span><select value={st.doc.stageMap[k] ?? ""} onChange={(e) => u.setStageScene(p.eventId ?? p.id, s.stageId, e.target.value || null)}><option value="">—</option>{st.doc.scenes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>); })}</div>))}
     </div>
   );
 }

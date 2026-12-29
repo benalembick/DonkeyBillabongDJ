@@ -970,6 +970,11 @@ export function createApp(): App {
     addFrameTap: (fn) => layerStudio.addTap((_st, final) => fn(final)),
     clock: () => { const v = layerStudio.clock.view(); return { pos: v.pos, run: v.run, bpm: v.bpm, bt: v.bt }; },
     leadMs: () => djLighting.compensation().ms,
+    music: () => {
+      const fr = intelligentLighting.analysis.frame; intelligentLighting.touch(); if (!fr) return null;
+      const stale = performance.now() - fr.at > 3000 || !fr.signal;
+      return { energy: fr.energy.smoothed, trend: fr.energy.trend, section: fr.structure.current?.label ?? null, confidence: fr.energy.confidence, events: fr.events.map((e) => e.type), stale };
+    },
     after: (ms, fn) => { setTimeout(fn, ms); },
     lx: {
       fixtures: () => lightingPerformance.fixtures(), groups: () => lightingPerformance.groups(),
@@ -1293,7 +1298,7 @@ export function createApp(): App {
   }, kvOf("dbdj.live.session.v1"), kvOf("dbdj.live.prefs.v1"));
   // WP9: the live session's stage is the authoritative stage clock; EventVisuals follows it only when the operator has switched following on.
   let lastVisualStage: string | null = null;
-  live.on("change", () => { const s = live.session; if (s && s.endedAt == null) { eventVisuals.onStageClock(s.eventId, s.stageId); if (s.stageId !== lastVisualStage) { if (lastVisualStage !== null) layerStudio.triggerAnims("stage"); lastVisualStage = s.stageId; } } });
+  live.on("change", () => { const s = live.session; if (s && s.endedAt == null) { eventVisuals.onStageClock(s.eventId, s.stageId); unified?.onStage(s.eventId, s.stageId); if (s.stageId !== lastVisualStage) { if (lastVisualStage !== null) layerStudio.triggerAnims("stage"); lastVisualStage = s.stageId; } } });
   // The session refers to an event by id, so it can only be validated once the event documents have loaded.
   void eventsLoaded.then(() => live.load()).catch(() => live.load());
   // Library write-behind is lowest priority while anything is playing: smaller batches with pauses between them.

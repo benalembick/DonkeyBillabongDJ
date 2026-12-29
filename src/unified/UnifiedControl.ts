@@ -8,6 +8,7 @@
 import { Emitter } from "../core/events";
 import { ColourSync, DEFAULT_SYNC, sanitiseSync, type SyncConfig, type SyncHost } from "./colourSync";
 import { autoAssign, MAP_PRESETS, presetMap, sanitiseMap, sanitiseRegion, type Frame, type MapPresetId, type Region, type RegionMap } from "./regions";
+import { explain, rank, sanitiseAutomation, type AutomationConfig, type Candidate, type MusicContext, type Ranked } from "./automation";
 import { ActionLimiter, BeatTracker, matchRules, sanitiseGrid, sanitiseRules, MAX_RULES, type ClockLike, type EventRule, type Grid, type MusicalEvent } from "./musicalEvents";
 import { fromLch, chromaOf, hexToRgb, hueOf, labToRgb, rgbToHex, rgbToLab } from "./colour";
 
@@ -20,8 +21,10 @@ export interface UnifiedScene {
   visualSceneId: string | null; lightingSceneId: string | null;
   mapId: string | null; sync: Omit<SyncConfig, "enabled">; syncOn: boolean;
   tags: string[]; favourite: boolean;
+  /** 0..1 how energetic this look is (matches the music's energy); null = not set. */
+  energy: number | null;
 }
-export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean; rules: EventRule[]; grid: Grid }
+export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean; rules: EventRule[]; grid: Grid; automation: AutomationConfig; stageMap: Record<string, string>; stageFollow: "off" | "prepare" | "take" }
 
 /** Narrow views of the collaborating services (real ones satisfy these structurally; tests pass fakes). */
 export interface UnifiedDeps {
@@ -37,6 +40,8 @@ export interface UnifiedDeps {
   };
   /** The authoritative visual clock (tempo grid). */
   clock?(): ClockLike;
+  /** Detected musical state (energy / trend / structure / event types raised right now). Null when no analysis. */
+  music?(): { energy: number; trend: "building" | "steady" | "falling"; section: string | null; confidence: number; events: string[]; stale: boolean } | null;
   /** Output latency (ms) the lighting path adds; a coordinated take launches lighting this much earlier than the picture (capped 250). */
   leadMs?(): number;
   noTimers?: boolean;
@@ -55,6 +60,11 @@ export interface UnifiedDeps {
 const rid = (p: string): string => `${p}${Math.random().toString(36).slice(2, 9)}`;
 const str = (v: unknown, n: number, d = ""): string => (typeof v === "string" ? v.slice(0, n) : d);
 
+function sanitiseStageMap(x: unknown): Record<string, string> {
+  const out: Record<string, string> = {}; if (!x || typeof x !== "object" || Array.isArray(x)) return out;
+  for (const [k, v] of Object.entries(x as Record<string, unknown>).slice(0, 200)) if (/^[\w.:-]{1,90}$/.test(k) && typeof v === "string" && v.length <= 40) out[k] = v;
+  return out;
+}
 export function sanitiseDoc(x: unknown): UnifiedDoc {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const maps = (Array.isArray(o.maps) ? o.maps : []).slice(0, MAX_MAPS).map(sanitiseMap).filter((m): m is RegionMap => !!m);
@@ -64,10 +74,10 @@ export function sanitiseDoc(x: unknown): UnifiedDoc {
   for (const s of (Array.isArray(o.scenes) ? o.scenes : []).slice(0, MAX_SCENES)) {
     const q = s as Record<string, unknown>; if (!q || typeof q !== "object") continue;
     const { enabled: _e, ...sync } = sanitiseSync(q.sync); void _e;
-    scenes.push({ id: /^[\w.-]{1,40}$/.test(String(q.id)) ? String(q.id) : rid("u"), name: str(q.name, 60, "Scene"), created: Number.isFinite(q.created) ? Number(q.created) : 0, visualSceneId: typeof q.visualSceneId === "string" ? q.visualSceneId.slice(0, 80) : null, lightingSceneId: typeof q.lightingSceneId === "string" ? q.lightingSceneId.slice(0, 80) : null, mapId: typeof q.mapId === "string" ? q.mapId.slice(0, 40) : null, sync, syncOn: q.syncOn === true, tags: Array.isArray(q.tags) ? q.tags.filter((t): t is string => typeof t === "string").slice(0, 10).map((t) => t.slice(0, 24)) : [], favourite: q.favourite === true });
+    scenes.push({ id: /^[\w.-]{1,40}$/.test(String(q.id)) ? String(q.id) : rid("u"), name: str(q.name, 60, "Scene"), created: Number.isFinite(q.created) ? Number(q.created) : 0, visualSceneId: typeof q.visualSceneId === "string" ? q.visualSceneId.slice(0, 80) : null, lightingSceneId: typeof q.lightingSceneId === "string" ? q.lightingSceneId.slice(0, 80) : null, mapId: typeof q.mapId === "string" ? q.mapId.slice(0, 40) : null, sync, syncOn: q.syncOn === true, tags: Array.isArray(q.tags) ? q.tags.filter((t): t is string => typeof t === "string").slice(0, 10).map((t) => t.slice(0, 24)) : [], favourite: q.favourite === true, energy: typeof q.energy === "number" && Number.isFinite(q.energy) ? Math.max(0, Math.min(1, q.energy)) : null });
   }
   const activeMapId = typeof o.activeMapId === "string" && maps.some((m) => m.id === o.activeMapId) ? o.activeMapId : maps[0]?.id ?? null;
-  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false, rules: sanitiseRules(o.rules), grid: sanitiseGrid(o.grid) };
+  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false, rules: sanitiseRules(o.rules), grid: sanitiseGrid(o.grid), automation: sanitiseAutomation(o.automation), stageMap: sanitiseStageMap(o.stageMap), stageFollow: o.stageFollow === "prepare" || o.stageFollow === "take" ? o.stageFollow : "off" };
 }
 
 export interface UnifiedState {
@@ -120,25 +130,98 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   /** The UI asks for live frames while a preview is open (they are otherwise only sampled while sync is on). */
   watch(on: boolean): () => void { this.watchers += on ? 1 : 0; let done = !on; return () => { if (!done) { done = true; this.watchers = Math.max(0, this.watchers - 1); } }; }
 
-  /** Drive the musical event bus from the visual clock; at most one scene action per second, never during a blackout. */
+  /** Drive the musical event bus from the visual clock and (optionally) detected structure. Nothing runs unless rules or automation are on. */
   private tickEvents(): void {
-    if (!this.rulesOn || !this.doc.rules.length) return;
+    const autoOn = this.doc.automation.mode !== "off";
+    if (!(this.rulesOn && this.doc.rules.length) && !autoOn) return;
+    const t = this.now();
+    this.pollMusic(t);
     const c = this.d.clock?.(); if (!c) { this.ruleStatus = "No visual clock"; return; }
-    if (!c.run || !(c.bpm > 0)) { this.ruleStatus = !c.run ? "Clock stopped: rules idle" : "No tempo: rules idle (set a manual tempo or load a track)"; this.beats.update(c, this.now()); return; }
+    if (!c.run || !(c.bpm > 0)) { this.ruleStatus = !c.run ? "Clock stopped: rules idle" : "No tempo: rules idle (set a manual tempo or load a track)"; this.beats.update(c, t); return; }
     this.ruleStatus = "Following the music grid";
-    this.fireEvents(this.beats.update(c, this.now()), c.bpm);
+    this.fireEvents(this.beats.update(c, t), c.bpm);
+  }
+  /** Detected musical structure (Intelligent Lighting) at ~4 Hz. Each detected event type is raised once. */
+  private lastMusicPoll = 0; private musicSeen = new Set<string>(); private sectionN = 0;
+  private pollMusic(t: number): void {
+    if (!this.d.music || t - this.lastMusicPoll < 250) return; this.lastMusicPoll = t;
+    const m = this.d.music(); if (!m) return;
+    const now = new Set(m.events); for (const e of now) if (!this.musicSeen.has(e)) this.onSection(e, ++this.sectionN);
+    this.musicSeen = now;
   }
   /** Section events come from detected structure (Intelligent Lighting), not from counting. */
-  onSection(label: string, index: number): void { if (this.rulesOn) this.fireEvents([{ type: "section", index, at: this.now(), label }], this.d.clock?.().bpm ?? 0); }
+  onSection(label: string, index: number): void { if (this.rulesOn || this.doc.automation.mode !== "off") this.fireEvents([{ type: "section", index, at: this.now(), label }], this.d.clock?.().bpm ?? 0); }
   private fireEvents(ev: MusicalEvent[], bpm: number): void {
     if (!ev.length) return;
-    const hit = matchRules(this.doc.rules, ev); if (!hit.length) return;
-    if (this.d.visual.blackoutActive() || this.d.lighting.isBlackout()) { this.ruleStatus = "Blackout: rules held"; return; }
-    if (!this.limiter.allow(this.now(), bpm)) { this.ruleStatus = "Too many scene changes: rule skipped"; return; }
-    for (const r of hit) {
-      if (!this.doc.scenes.some((s) => s.id === r.sceneId)) continue;
-      this.lastFired = r.id; if (r.mode === "take") this.takeCoordinated(r.sceneId); else this.recallScene(r.sceneId, "prepare");
-    }
+    const hit = this.rulesOn ? matchRules(this.doc.rules, ev) : [];
+    const wantAuto = this.doc.automation.mode !== "off" && ev.some((e) => e.type === this.doc.automation.boundary);
+    if (!hit.length && !wantAuto) return;
+    if (this.d.visual.blackoutActive() || this.d.lighting.isBlackout()) { this.ruleStatus = "Blackout: rules and automation held"; return; }
+    if (!this.limiter.allow(this.now(), bpm)) { this.ruleStatus = "Too many scene changes: skipped"; return; }
+    this.autoDepth++;
+    try {
+      for (const r of hit) {
+        if (!this.doc.scenes.some((s) => s.id === r.sceneId)) continue;
+        this.lastFired = r.id; if (r.mode === "take") this.takeCoordinated(r.sceneId); else this.recallScene(r.sceneId, "prepare");
+      }
+      if (wantAuto) this.automate();
+    } finally { this.autoDepth--; }
+  }
+
+  // ───────────── intelligent automation ─────────────
+  private autoDepth = 0; autoPausedUntil = 0; autoDecision: string | null = null; private recent: string[] = [];
+  private candidates(): Candidate[] {
+    return this.doc.scenes.map((s) => ({ id: s.id, name: s.name, energy: s.energy, tags: s.tags, favourite: s.favourite,
+      usable: s.visualSceneId && !this.d.visual.hasScene(s.visualSceneId) ? "its visual scene was deleted" : !s.visualSceneId && !s.lightingSceneId ? "it has neither a visual nor a lighting scene" : null }));
+  }
+  musicContext(): MusicContext | null {
+    const m = this.d.music?.(); if (!m || m.stale) return null;
+    return { energy: m.energy, trend: m.trend, section: m.section, confidence: m.confidence };
+  }
+  /** What automation would choose now and why (also used by the UI in "suggest" mode). */
+  ranking(): { ctx: MusicContext; ranked: Ranked[]; text: string } | null {
+    const ctx = this.musicContext(); if (!ctx) return null;
+    const ranked = rank(this.candidates(), ctx, this.recent, this.doc.automation); return { ctx, ranked, text: explain(ranked.find((r) => !r.excluded), ctx) };
+  }
+  automationPaused(): boolean { return this.now() < this.autoPausedUntil; }
+  private automate(): void {
+    const cfg = this.doc.automation;
+    if (this.automationPaused()) { this.autoDecision = "Automation paused by a manual action."; return; }
+    const r = this.ranking(); if (!r) { this.autoDecision = "No fresh music analysis: automation is idle and nothing changed."; return; }
+    const top = r.ranked.find((x) => !x.excluded);
+    if (!top || top.score < cfg.minScore) { this.autoDecision = `Held the current look: no scene scores above ${Math.round(cfg.minScore * 100)}%. ${r.text}`; return; }
+    this.autoDecision = r.text;
+    if (cfg.mode === "suggest") return;
+    this.recent.push(top.id); this.recent = this.recent.slice(-30);
+    if (cfg.mode === "assisted") this.recallScene(top.id, "prepare"); else this.takeCoordinated(top.id);
+  }
+  setAutomation(p: Partial<AutomationConfig>): void { this.doc.automation = sanitiseAutomation({ ...this.doc.automation, ...p }); if (p.mode !== undefined) { this.limiter.reset(); this.autoPausedUntil = 0; this.autoDecision = null; this.beats.reset(); } this.save(); this.touch(); }
+  /** Any operator action pauses automation for overrideS seconds (0 = until resumed). */
+  private noteManual(): void {
+    if (this.autoDepth > 0 || this.doc.automation.mode === "off") return;
+    const s = this.doc.automation.overrideS; this.autoPausedUntil = s > 0 ? this.now() + s * 1000 : Number.POSITIVE_INFINITY;
+    this.autoDecision = s > 0 ? `Manual action: automation paused for ${s} s, then it returns.` : "Manual action: automation paused until you resume it.";
+  }
+  holdAutomation(): void { this.autoPausedUntil = Number.POSITIVE_INFINITY; this.autoDecision = "Automation held by the operator."; this.touch(); }
+  resumeAutomation(): void { this.autoPausedUntil = 0; this.autoDecision = "Automation resumed."; this.limiter.reset(); this.touch(); }
+
+  // ───────────── Event Set stage clock ─────────────
+  private followedStage: string | null = null;
+  setStageScene(eventId: string, stageId: string, sceneId: string | null): void {
+    const k = `${eventId}:${stageId}`; if (!/^[\w.:-]{1,90}$/.test(k)) return; const m = { ...this.doc.stageMap }; if (sceneId && this.doc.scenes.some((s) => s.id === sceneId)) m[k] = sceneId; else delete m[k];
+    this.doc.stageMap = Object.fromEntries(Object.entries(m).slice(0, 200)); this.save(); this.touch();
+  }
+  setStageFollow(f: "off" | "prepare" | "take"): void { this.doc.stageFollow = f; this.followedStage = null; this.save(); this.touch(); }
+  /** Called when the live session's stage changes. Prepare by default; takes only when the operator chose "take", never under blackout or manual override. */
+  onStage(eventId: string | null, stageId: string | null): boolean {
+    const f = this.doc.stageFollow; if (f === "off" || !eventId || !stageId) return false;
+    const k = `${eventId}:${stageId}`; if (k === this.followedStage) return false; this.followedStage = k;
+    const id = this.doc.stageMap[k]; if (!id || !this.doc.scenes.some((s) => s.id === id)) return false;
+    if (this.automationPaused()) { this.message = "Stage changed, but manual override is on: nothing was changed."; this.touch(); return false; }
+    const bo = this.d.visual.blackoutActive() || this.d.lighting.isBlackout();
+    this.autoDepth++; try { if (f === "take" && !bo) this.takeCoordinated(id); else this.recallScene(id, "prepare"); } finally { this.autoDepth--; }
+    if (f === "take" && bo) { this.message = "Stage changed under blackout: the scene was prepared, not taken."; this.touch(); }
+    return true;
   }
   setGrid(g: Partial<Grid>): void { this.doc.grid = sanitiseGrid({ ...this.doc.grid, ...g }); this.beats.grid = this.doc.grid; this.beats.reset(); this.save(); this.touch(); }
   setRulesOn(on: boolean): void { this.rulesOn = on; this.beats.reset(); this.limiter.reset(); this.ruleStatus = on ? "Waiting for the music grid" : "Rules off"; this.message = on ? "Musical rules ON: scenes fire on the bar/phrase grid." : "Musical rules off."; this.touch(); }
@@ -148,6 +231,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
 
   /** Take a combined scene with the lighting launched leadMs before the picture so both land together. Blackout is never released. */
   takeCoordinated(id: string): string[] {
+    this.noteManual();
     const s = this.doc.scenes.find((x) => x.id === id); if (!s) return ["That combined scene no longer exists."];
     const lead = Math.max(0, Math.min(250, Math.round(this.d.leadMs?.() ?? 0)));
     if (!lead || !this.d.after || !s.visualSceneId || !this.d.visual.hasScene(s.visualSceneId)) return this.recallScene(id, "take");
@@ -177,6 +261,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
 
   // ───────────── blackout linking ─────────────
   blackoutAll(): void {
+    this.noteManual();
     if (!this.d.visual.blackoutActive()) this.d.visual.blackout();
     if (!this.d.lighting.isBlackout()) { this.weSetLightingBlackout = true; this.lastLightingBO = true; this.d.lighting.setBlackout(true); }
     this.touch();
@@ -261,11 +346,12 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     if ((o.saveVisual ?? !visualSceneId) && o.visualSceneId === undefined) visualSceneId = await this.d.visual.saveScene(nm);
     const lightingSceneId = o.lightingSceneId === undefined ? this.d.lx.activeSceneId() : o.lightingSceneId;
     const { enabled: _e, ...sync } = this.sync.config; void _e;
-    const s: UnifiedScene = { id: rid("u"), name: nm, created: Date.now(), visualSceneId: visualSceneId ?? null, lightingSceneId: lightingSceneId ?? null, mapId: this.doc.activeMapId, sync: { ...sync }, syncOn: this.sync.config.enabled, tags: [], favourite: false };
+    const s: UnifiedScene = { id: rid("u"), name: nm, created: Date.now(), visualSceneId: visualSceneId ?? null, lightingSceneId: lightingSceneId ?? null, mapId: this.doc.activeMapId, sync: { ...sync }, syncOn: this.sync.config.enabled, tags: [], favourite: false, energy: null };
     this.doc.scenes.push(s); this.message = `Saved “${nm}”: visual ${s.visualSceneId ? "scene" : "none"}, lighting ${s.lightingSceneId ? "scene" : "none"}, colour sync ${s.syncOn ? "on" : "off"}.`; this.save(); return s;
   }
   /** mode "take": the visual scene goes to the program now; "prepare": it only goes to Next (nothing reaches the audience). Lighting/sync only change on take. */
   recallScene(id: string, mode: "take" | "prepare" = "take"): string[] {
+    this.noteManual();
     const s = this.doc.scenes.find((x) => x.id === id); const notes: string[] = []; if (!s) return ["That combined scene no longer exists."];
     if (s.visualSceneId) { if (this.d.visual.hasScene(s.visualSceneId)) (mode === "take" ? this.d.visual.recall : this.d.visual.prepare)(s.visualSceneId); else notes.push("Its visual scene was deleted — visuals unchanged."); }
     if (mode === "take") {
@@ -276,6 +362,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     } else notes.push("Prepared in Next only — lighting and colour sync change when you take it.");
     this.message = notes.length ? notes.join(" ") : `Recalled “${s.name}”.`; this.touch(); return notes;
   }
+  setSceneMeta(id: string, p: { energy?: number | null; tags?: string[] }): void { const s = this.doc.scenes.find((x) => x.id === id); if (!s) return; if (p.energy !== undefined) s.energy = p.energy === null ? null : Math.max(0, Math.min(1, p.energy)); if (p.tags) s.tags = p.tags.slice(0, 10).map((t) => t.slice(0, 24)); this.save(); this.touch(); }
   renameScene(id: string, name: string): void { const s = this.doc.scenes.find((x) => x.id === id); if (s) { s.name = name.trim().slice(0, 60) || s.name; this.save(); } }
   deleteScene(id: string): void { this.doc.scenes = this.doc.scenes.filter((s) => s.id !== id); this.save(); }
   duplicateScene(id: string): void { const s = this.doc.scenes.find((x) => x.id === id); if (s && this.doc.scenes.length < MAX_SCENES) { this.doc.scenes.push({ ...structuredClone(s), id: rid("u"), name: `${s.name} copy`.slice(0, 60), created: Date.now() }); this.save(); } }
@@ -289,7 +376,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   };
   subscribe = (l: () => void): (() => void) => this.on("change", l);
   private touch(): void { this.rev++; this.cache = null; this.emit("change", undefined); }
-  private load(): UnifiedDoc { try { const raw = this.d.storage?.getItem(UNIFIED_KEY); if (raw) return sanitiseDoc(JSON.parse(raw)); } catch { /* fall through */ } return sanitiseDoc({}); }
+  private load(): UnifiedDoc { try { const raw = this.d.storage?.getItem(UNIFIED_KEY); if (raw) { const d = sanitiseDoc(JSON.parse(raw)); if (d.automation.mode === "automatic" || d.automation.mode === "assisted") d.automation.mode = "off"; return d; } } catch { /* fall through */ } return sanitiseDoc({}); }
   private save(): void { try { this.d.storage?.setItem(UNIFIED_KEY, JSON.stringify({ ...this.doc, sync: { ...this.doc.sync, enabled: false } })); } catch { /* storage full: the document is still live */ } this.touch(); }
   presets = MAP_PRESETS;
 }
