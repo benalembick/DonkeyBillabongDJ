@@ -51,3 +51,22 @@ describe("persistent Program (IHA-01)", () => {
     finally { g.document = had; }
   });
 });
+
+import { makeLayer, defaultTransform } from "../src/vdj/layers/types";
+describe("layer construction", () => {
+  it("a partial transform keeps the default anchor and scale (no layer without an anchor)", () => {
+    const l = makeLayer("shape", { transform: { x: 0.4, y: 0.3 } as never }); expect(l.transform.x).toBe(0.4); expect(l.transform.anchor).toBe(defaultTransform().anchor); expect(l.transform.scale).toBe(defaultTransform().scale);
+  });
+});
+
+describe("failure injection (IHA-13)", () => {
+  it("a renderer failure while the Program is retained stops cleanly: no more frames, no zombie loop, retainers kept for a deliberate restart", async () => {
+    const m = make(); await m.studio.attach(m.canvas()); m.studio.retain("unified-sync"); m.studio.detach();
+    expect(m.studio.getState().background).toBe(true);
+    const eng = (m.studio as never as { engine: { state: string } }).engine; eng.state = "failed";
+    m.raf.cb?.();
+    const s = m.studio.getState(); expect(s.lifecycle).toBe("failed"); expect(s.background).toBe(false);
+    expect(m.raf.cb).toBeNull(); expect(m.stops()).toBeGreaterThanOrEqual(1);
+    expect(s.retainedBy).toEqual(["unified-sync"]);
+  });
+});

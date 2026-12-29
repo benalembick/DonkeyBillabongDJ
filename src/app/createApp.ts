@@ -226,6 +226,8 @@ export interface App {
   virtualStage: VirtualStage;
   /** Unified Show Control: links VDJ visuals and DMX lighting (colour sync, region maps, combined scenes, linked blackout). Never arms output. */
   unified: UnifiedControl;
+  /** The shared, throttled Program picture (Virtual Stage screens); exposed for diagnostics. */
+  programFeed: typeof programFeed;
   pixelStudio: PixelStudio;
   lightingAcademy: LightingAcademy;
   transitions: TransitionService;
@@ -1405,7 +1407,7 @@ export function createApp(): App {
     vdjStudio,
     layerStudio,
     eventVisuals,
-    unified,
+    unified, programFeed,
     showStudio,
     djLighting,
     resetLighting,

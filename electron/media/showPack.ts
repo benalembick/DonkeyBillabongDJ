@@ -28,7 +28,7 @@ export function registerShowPackIpc(getMain: () => BrowserWindow | null): void {
         dest = s.filePath;
       }
       return await exportShowPackage(dest, { name: String(r.name ?? ""), data: String(r.data ?? ""), assetIds: Array.isArray(r.assetIds) ? (r.assetIds as unknown[]).slice(0, 400).map(String) : [] }, deps);
-    } catch (err) { return fail(err instanceof Error ? err.message.replace(/[A-Za-z]:\\[^\s'"]*/g, "…") : "Export failed."); }
+    } catch (err) { return fail(err instanceof Error ? err.message.replace(/(?:[A-Za-z]:\\|\/(?:Users|home|Volumes|private|var|tmp)\/)[^\s'"]*/g, "…") : "Export failed."); }
   });
   ipcMain.handle("dbdj:showpack:import", async (e): Promise<ImportResultPack> => {
     const none = (error: string): ImportResultPack => ({ ok: false, added: 0, reused: 0, missingMedia: [], rejected: [], error });
@@ -42,6 +42,6 @@ export function registerShowPackIpc(getMain: () => BrowserWindow | null): void {
         src = o.filePaths[0];
       }
       return await importShowPackage(src, app.getPath("temp"), deps);
-    } catch (err) { return none(err instanceof Error ? err.message.replace(/[A-Za-z]:\\[^\s'"]*/g, "…") : "Import failed."); }
+    } catch (err) { return none(err instanceof Error ? err.message.replace(/(?:[A-Za-z]:\\|\/(?:Users|home|Volumes|private|var|tmp)\/)[^\s'"]*/g, "…") : "Import failed."); }
   });
 }

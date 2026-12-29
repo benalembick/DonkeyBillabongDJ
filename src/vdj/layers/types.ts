@@ -190,7 +190,10 @@ export function makeLayer(kind: LayerKind, over: Partial<LayerBase> & Record<str
     case "effect": l = { ...base, kind, effect: "vignette", color: "#000000", intensity: 0.6 }; break;
     case "group": l = { ...base, kind, children: [] }; break;
   }
-  return { ...l, ...over, kind } as Layer;
+  // A partial transform override (e.g. only x/y) keeps the defaults for everything it leaves out, so a layer can never be built without an anchor.
+  const t = (over as { transform?: unknown }).transform;
+  const transform = t && typeof t === "object" ? { ...defaultTransform(), ...(t as object) } : undefined;
+  return { ...l, ...over, ...(transform ? { transform } : {}), kind } as Layer;
 }
 
 export function emptyComposition(name = "New composition"): Composition {

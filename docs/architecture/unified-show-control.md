@@ -42,8 +42,17 @@ Main process: `electron/media/showPack.ts` (IPC, dialogs only; smoke-test seam `
 `manifest.json` (format, version, `dataSha256`, media list with sha256/size/kind), `data.json` (show text, Unified document, lighting scenes, effect presets, fixture summary), `media/<20-hex id>.<ext>`.
 Import: reject the whole archive on any entry name outside the allow-list (`media/<20 hex>.<ext>` only; no `..`, drive letters, nested paths); verify the data checksum; extract each media file into a private temp folder, verify its sha256, run the normal import checks (extension + magic bytes) via `importPaths` (dedupes by content, assigns NEW ids), delete the temp folder; remap picture-scene media ids; give every imported item a new id; never touch existing items.
 
+## Persistent Program (0.1.82)
+One authoritative frame source: the `VdjStudio` engine. Consumers (preview canvas, audience output, `programFeed` for Virtual Stage textures, `LayerStudio` taps for colour sync) read from it; none creates a second engine.
+- **Retainers:** `retain(id)` / `release(id)`. Built-in ids: `unified-sync` (colour sync enabled), `virtual-stage` (`programFeed` has users), `operator` ("Keep running when I leave").
+- **Detach with retainers:** the same engine and renderer stay alive on the detached canvas (`background = true`). `attach()` of a new canvas detaches the renderer and re-attaches without restarting the engine.
+- **Release:** the last retainer going while not viewing and with no audience output live tears the engine down.
+- **State:** `StudioState.background`, `StudioState.retainedBy`.
+- **Frames:** `programFeed` copies frames only while it has users, throttled; stale frames are flagged to consumers.
+- **Safety ownership:** output stays gated by DISARMED/ARMED, master and blackout in the lighting engine. Unified only writes the Unified owner layer; stale-Program release (about 2.5 s) returns fixtures to their Lighting state. A restart never arms or releases blackout.
+
 ## Known limits
-- The Program texture only updates while the VDJ Studio preview is running (the engine does not exist while the workspace is closed, by design); the Virtual Stage inspector says when it is paused.
-- Imported combined scenes keep a lighting-scene reference by id; lighting scenes are imported into free pads, so a scene may need its lighting scene re-picked.
-- Musical rules are not packaged (they point at scene ids) and start OFF anyway.
-- Everything is validated against simulation; no physical hardware, macOS or real network was exercised.
+- A renderer failure while retained releases the lights after the stale timeout; the engine is not auto-restarted.
+- Lighting scenes and effect presets are imported into free pads with new ids; combined scenes and timeline clips are re-pointed through the id map. Unresolved references are cleared and reported, never guessed.
+- Musical rules travel in packages but are always imported disabled.
+- Everything is validated against simulation. No physical DMX hardware, real lighting network, physical audience display or macOS machine was exercised.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.82 — 2026-12-29
+
+- **Unified Show Control: integration and hardware-acceptance tooling.**
+- **Persistent Program:** the VDJ picture keeps running (same engine, no copy) while you use other tabs when colour sync, a Virtual Stage screen, or "Keep running when I leave" needs it; it releases when nothing does. "Start Program in background" on a Virtual Stage screen.
+- **Colour sync:** response profiles (Ambient / Balanced / Responsive / Custom), minimum-change and hold controls, and a timing report that separates measured from estimated values.
+- **Packages:** lighting scene / effect references inside combined scenes and timeline clips are re-pointed on import; musical rules travel but arrive disabled; an import summary lists remapped, resolved, unresolved and conflicting items.
+- **Show Designer:** duplicate, copy/paste, undo/redo (a drag is one step), track lock and reorder.
+- **Hardware tools:** 9-stage physical DMX test wizard, fixture diagnostics and one-fixture identify (never arms), latency calibration store, Launchpad diagnostics isolation, and an in-app hardware acceptance register seeded from the checklist (sections J–N and Z added).
+- **Fixes:** a layer created with a partial transform no longer crashes VDJ Studio; package export/import error messages no longer echo macOS/Linux home paths.
+- **Known limitations:** all verification is simulated. No physical DMX hardware, real lighting network, physical audience display or macOS machine has been tested; every physical checklist item is NOT RUN.
+
 ## 0.1.81 — 2026-12-29
 
 - **Creative Studio & Show Designer:** visual transport clock shared by operator and audience (sync median 0.0 ms in simulation), direct canvas editing, chroma key, image masks, video scrub, shapes / SVG / rich text / title templates, keyframe animation with easing and presets, beat-synchronised animation, a multi-track Show Designer (preview / live, hold markers), Event Set stage-clock follow, drag-and-drop media import, bulk relink and portable show packages.

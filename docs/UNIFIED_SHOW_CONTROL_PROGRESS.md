@@ -1,4 +1,4 @@
-# Unified Show Control: progress (branch unified-show-control/usc-1, version 0.1.81)
+# Unified Show Control: progress (branch unified-show-control/usc-1, version 0.1.82)
 
 **Every result below is SIMULATED** (isolated build, simulated fixtures / Virtual Stage / localhost loopback). No physical
 DMX hardware, no macOS and no real network was exercised. Output was never armed by any test.
@@ -44,3 +44,35 @@ See the final report in the conversation and `docs/testing/usc/unified/` for raw
 - Program texture needs the VDJ Studio preview running; the inspector says when it has paused.
 - Imported combined scenes may need their lighting scene re-picked (lighting scenes go into free pads); rules are not packaged.
 - Show Designer has no automated pointer test for trim handles in the live UI (covered by unit tests of `resizeClip`).
+
+## Integration & Hardware Acceptance (IHA-00 to IHA-16), 0.1.82
+
+All results are SIMULATED (simulated fixtures, Art-Net to localhost, never armed, simulated audience display, isolated Electron build). No physical DMX gear, real lighting network or macOS machine was used.
+
+| IHA | Status | Notes |
+|---|---|---|
+| 00 baseline | Complete | 266 files / 3664 tests baseline; 271 files / 3693 tests (+4 skipped) at release |
+| 01 persistent Program | Complete (live-tested) | retainers, same engine across tabs, released when unused; iha1_live 17/17 with and without audience output |
+| 02 Virtual Stage live | Complete (live-tested, simulated display) | real visualiser and real video on the wall while on Lighting; multiple screens share one feed |
+| 03 simultaneous execution | Complete (live-tested) | 15-minute soak: timeline + rules + automation + colour sync + Virtual Stage + audience + 2 decks |
+| 04 package remap | Complete (unit-tested) | fresh-profile import through the real main process not run |
+| 05 Show Designer | Complete (live-tested, real pointer/keyboard) | iha5_live all pass |
+| 06 Event Sets | Complete (live-tested) | iha6_live 13/13 |
+| 07 colour profiles / timing | Complete (unit-tested) | measured vs estimated separated |
+| 08 DMX wizard | Implemented, unit-tested | physical stages NOT RUN |
+| 09 fixture diagnostics / identify | Implemented, unit-tested | physical NOT RUN |
+| 10 latency calibration | Implemented, unit-tested | software method is simulated only |
+| 11 Launchpad diagnostics | Implemented, unit-tested (isolation) | physical NOT RUN |
+| 12 acceptance register | Complete | seeded from checklist; physical statuses need an operator name |
+| 13 safety / failure injection | Partial | unit-tested: stale release, repeated send failure, renderer failure while retained, invalid dependencies, blackout over everything. Live failure injection not run |
+| 14 extended performance | Partial | 15-minute combined soak done; four-deck, key-lock, stems, Mini DJ, detached preview, repeated open/close not measured |
+| 15 platform | Static review + macOS checklist only | macOS NOT tested |
+| 16 docs / release | Complete | user guide (19 topics), architecture, checklist, changelog |
+
+### 15-minute combined soak (docs/testing/usc/iha/iha_soak.json, simulated, this development machine)
+- Loaded minutes (15): CPU median 151 %, p95 160 %, max 160 % of one core (about 122 % baseline with the video visualiser and two decks, Unified idle).
+- Working set 1949 MB first minute, 1980 MB last, max 2057 MB (after rising from about 1630 MB baseline at load; flat afterwards).
+- Audio underruns 0, clock stalls (30 ms) 0. VDJ preview fps min 44.2 in a minute (median phases about 58); audience fps min 27.0 (target 30).
+- Colour sync on in 168 of 168 samples, 78 distinct fixture colour sets, 0 send failures, never stale, never armed. Blackout cycles every ~70 s each set both blackouts and restored.
+- An earlier run (kept as iha_soak_run1_syncoff.json) found colour sync was switched off by recalling combined scenes that had been captured with sync off. That is by design (a scene restores its own sync state); the rerun captured scenes with sync on.
+- Not measured: JS heap (the probe returned a constant), per-rule firing counts.
