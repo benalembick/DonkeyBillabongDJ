@@ -102,6 +102,23 @@ Nothing in the app arms output for you, and nothing here should be done unattend
 - [ ] Extending, skipping, pausing and resuming a stage keep the show and event clocks consistent.
 - [ ] Blackout during an automatic stage change wins; nothing re-arms or un-blackouts by itself.
 
+## O. Regional RGB colour accuracy (Unified > Colour trace & colour tests)
+Four fixtures, Left / Centre / Right map (one Left, two Centre, one Right). Distinguish three things for every line: the **software command** (the Pipeline trace and DMX table), the **observed physical colour** (what you see) and a **calibrated measurement** (a meter or calibrated camera; photographs alone are not a measurement).
+
+> **Recorded observation, 2026-12-29 (operator photographs, not a measurement): FAIL / unresolved.** Colour matching on, Performance profile, intensity 1.00, saturation 1.00, hold 0 ms, Gentle on. Source Left red / Centre green / Right blue with animated visualiser content above and below. Left fixture looked pink/magenta, both Centre fixtures cyan/turquoise, Right blue. Software command accuracy for pure primaries is exact in steady state (see the colour accuracy tests); the cause of the physical tint is not yet established. Hypotheses to test: a fixture colour-channel or profile mismatch (white/UV/extra channels), another layer writing the same fixture, or the creative smoothing passing through in-between colours.
+
+- [ ] Open the Pipeline trace for a Left fixture, start the test source "Left red · Centre green · Right blue": sampled, processed, smoothed and requested are all exactly #ff0000 / #00ff00 / #0000ff, and the DMX table shows red 255, green 0, blue 0 (and no white/amber/UV value) for the Left fixture.
+- [ ] Direct fixture test (bypasses colour extraction) on **each of the four fixtures**: Red, Green, Blue, Cyan, Magenta, Yellow, White, Black. Note what you see for each; Red must show no green or blue tint, Green no red or blue tint, Blue no red or green tint.
+- [ ] If the direct test is wrong but the DMX table is right: the fixture or its profile / mode / address is wrong (check the DMX channel order and mode on the fixture's display), not the colour pipeline.
+- [ ] If the direct test is right but the colour-sync result is wrong: switch on **Accurate colour following** and repeat; note whether the tint goes away.
+- [ ] Transitions: blue → red and blue → green on the test source. No retained blue (creative mode may show in-between colours; accurate mode must not).
+- [ ] Zero-valued channels stay zero in the DMX table for pure red, green and blue; white / amber / UV channels stay 0.
+- [ ] Master dimmer, shutter and strobe channels read as expected in the DMX table (full, open, no strobe).
+- [ ] Blackout clears every colour channel in the DMX table (all final values 0).
+- [ ] Left / Centre / Right mapping: both Centre fixtures show the same colour; Left and Right respond independently.
+- [ ] Repeat with the real Program picture (no test source), full-frame colours with no visualiser behind the test image.
+- [ ] Record fixture-specific calibration (if the fixture's red is genuinely orange, that is the fixture, not a fault).
+
 ## Z. Sign-off
 - [ ] Acceptance register exported (JSON and report) and attached with the sign-off below.
 Tester: ________  Date: ________  Interface/firmware: ________

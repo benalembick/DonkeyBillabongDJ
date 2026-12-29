@@ -152,7 +152,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     this.offs.push(this.d.visual.onChange(() => this.onVisualChange()));
     this.offs.push(this.d.lighting.onBlackoutChange(() => this.onLightingChange()));
   }
-  stop(): void { this.follow.setConfig({ enabled: false }); if (this.wd) { clearInterval(this.wd); this.wd = null; } for (const o of this.offs.splice(0)) o(); this.sync.setConfig({ enabled: false }); }
+  stop(): void { if (this.srcTimer) { clearInterval(this.srcTimer); this.srcTimer = null; } this.sync.setTestSource(null); this.follow.setConfig({ enabled: false }); if (this.wd) { clearInterval(this.wd); this.wd = null; } for (const o of this.offs.splice(0)) o(); this.sync.setConfig({ enabled: false }); }
   /** The UI asks for live frames while a preview is open (they are otherwise only sampled while sync is on). */
   watch(on: boolean): () => void { this.watchers += on ? 1 : 0; let done = !on; return () => { if (!done) { done = true; this.watchers = Math.max(0, this.watchers - 1); } }; }
 
@@ -268,9 +268,30 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     this.message = `Lighting launched ${lead} ms ahead of the picture.`; this.touch(); return [this.message];
   }
 
+  private srcTimer: ReturnType<typeof setInterval> | null = null; private testPrevEnabled: boolean | null = null;
+  /**
+   * Deterministic colour test source: exact #rrggbb per region (cycled), replacing the sampled picture. Everything after sampling (region mapping,
+   * smoothing, flash budget, fixture writes) is the normal pipeline. Turns colour sync on while it runs and restores the previous state on stop.
+   * Never arms and obeys blackout like normal sync.
+   */
+  setTestSource(cols: string[] | null): void {
+    if (cols && cols.length) {
+      if (this.testPrevEnabled === null) this.testPrevEnabled = this.sync.config.enabled;
+      this.sync.setTestSource(cols); this.setSync({ enabled: true });
+      if (!this.d.noTimers && !this.srcTimer) this.srcTimer = setInterval(() => { if (this.sync.testSource && this.sync.config.enabled) this.sync.feed({ data: new Uint8ClampedArray(4), w: 1, h: 1 }, this.now()); }, 40);
+    } else {
+      this.sync.setTestSource(null); if (this.srcTimer) { clearInterval(this.srcTimer); this.srcTimer = null; }
+      if (this.testPrevEnabled === false) this.setSync({ enabled: false });
+      this.testPrevEnabled = null;
+    }
+    this.touch();
+  }
+  testSource(): string[] | null { return this.sync.testSource ? [...this.sync.testSource] : null; }
+
   private onFrame(final: CanvasImageSource | null): void {
     this.tickEvents();
     this.follow.feed();
+    if (this.sync.testSource) return;
     if (!final) return;
     const wantSync = this.sync.config.enabled, wantUi = this.watchers > 0;
     if (!wantSync && !wantUi) return;

@@ -286,6 +286,10 @@ export interface ShowLayer {
 }
 
 /** A look the Director applies (Phase L3). Only `fixtureIds` are touched; overridden parameter classes are skipped. */
+export interface ChannelReport {
+  fixtureId: string; name: string; universe: number; address: number; mode: string; blackout: boolean; master: number; owner: string | null; manual: boolean; look: FixtureLook | null;
+  rows: { address: number; type: string; label: string; final: number; layers: { layer: string; value: number; claimed: boolean }[] }[];
+}
 export interface AutomationPlan {
   fixtureIds: string[];
   /** Per-fixture colour (#rrggbb) — e.g. a palette spread. */
@@ -620,6 +624,24 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   }
 
   /** Current look of a fixture in the live (or preview) state. */
+  /**
+   * Colour-trace diagnostics: for one fixture, the final DMX value of each of its channels (after merge, master, inversion and blackout),
+   * the value each layer holds there and which layers claim it. Read-only; never changes output.
+   */
+  channelReport(fixtureId: string): ChannelReport | null {
+    const f = this.fixture(fixtureId); if (!f) return null;
+    const e = this.host.engine; const out = e.compute(f.universe); const layers = e.layerIds();
+    const claims = new Map(layers.map((l) => [l, new Set(e.claimedChannels(l, f.universe))]));
+    return {
+      fixtureId: f.id, name: f.name, universe: f.universe, address: f.address, mode: f.mode, blackout: e.isBlackout(), master: e.getMaster(), owner: this.ownedBy(f.id), manual: this.manual,
+      look: this.lookOf(f.id),
+      rows: f.channels.map((c) => ({
+        address: c.address, type: c.type, label: c.label, final: out[c.address - 1] ?? 0,
+        layers: layers.map((l) => ({ layer: l, value: e.getLayerValue(l, f.universe, c.address), claimed: !!claims.get(l)?.has(c.address) })).filter((x) => x.value > 0 || x.claimed),
+      })),
+    };
+  }
+
   lookOf(fixtureId: string, which: "live" | "preview" = "live"): FixtureLook | null {
     const s = which === "preview" ? this.previewState ?? this.live : this.live;
     return s.looks[fixtureId] ?? null;

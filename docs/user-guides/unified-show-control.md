@@ -85,3 +85,11 @@ Rules fire scenes on counted bars/phrases or detected section changes and start 
 
 ## Launchpad Unified Show profile
 Take/prepare, palettes, intensity, presets, direction, automation, hold and blackout pads (two banks).
+
+## Colour trace and colour tests (when a light shows the wrong colour)
+Unified > **Colour trace & colour tests** (never arms output; blackout always wins).
+1. **Test source** replaces the picture with exact colours (Left red / Centre green / Right blue, or a whole-picture primary or secondary). There is no visualiser content or text to contaminate it. Region mapping, smoothing and the fixture writes are the normal pipeline. Colour matching is switched on while it runs and put back when you press Stop.
+2. **Direct fixture test** lights ONE fixture with a steady exact colour (red, green, blue, cyan, magenta, yellow, white, black) straight to the lighting layer, bypassing the picture entirely. It stops after 60 s. It refuses lasers, fixtures under sound-to-light, and blackout.
+3. **Pipeline trace** shows, for a chosen fixture, the colour sampled from its region, after saturation/intensity, after smoothing and as requested of the lights, then a table of that fixture's final DMX value on every channel (after merge, master and blackout) with the layers holding each channel (* = claims it).
+How to read it: if the direct test looks wrong but the DMX table is right, the fixture, its profile, mode or address is wrong. If the direct test is right but colour matching is wrong, turn on **Accurate colour following** (follows the picture faithfully: no saturation boost or palette, each colour channel fades on its own so a channel whose target is 0 never rises). The creative modes (Complement, Analogous, Triad, Palette, Vibrant) are unchanged.
+Software command accuracy, the colour you observe and a calibrated measurement are three different things; a photograph is only an observation.

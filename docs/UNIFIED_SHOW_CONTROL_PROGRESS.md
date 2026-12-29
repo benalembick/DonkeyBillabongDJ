@@ -76,3 +76,10 @@ All results are SIMULATED (simulated fixtures, Art-Net to localhost, never armed
 - Colour sync on in 168 of 168 samples, 78 distinct fixture colour sets, 0 send failures, never stale, never armed. Blackout cycles every ~70 s each set both blackouts and restored.
 - An earlier run (kept as iha_soak_run1_syncoff.json) found colour sync was switched off by recalling combined scenes that had been captured with sync off. That is by design (a scene restores its own sync state); the rerun captured scenes with sync on.
 - Not measured: JS heap (the probe returned a constant), per-rule firing counts.
+
+## Regional RGB colour accuracy (USC-COL, 2026-12-29)
+Physical observation (operator photographs, not a measurement): Left fixture pink, Centre fixtures cyan, Right blue, source red / green / blue. Recorded as unresolved in checklist section O.
+- **Software command accuracy (simulated):** pure red / green / blue reach the fixtures as exactly #ff0000 / #00ff00 / #0000ff in steady state, in both modes; live check on a generic RGB par shows DMX red 255, green 0, blue 0, no other channel, never armed.
+- **Defect found (creative smoothing):** smoothing in OKLab makes a blue → red/green transition pass through colours in neither the old nor the new target (a measured off-channel excursion of more than 40/255). Accurate mode smooths per RGB channel: the excursion is exactly 0.
+- **Not established:** the cause of the physical tint. Candidates still open: fixture colour-channel/profile/mode mismatch (white, UV or extra channels), another layer writing the fixture, mid-transition photographs. The new Colour trace panel (sampled, processed, smoothed, requested, final DMX per channel with layers) and direct fixture test separate these.
+- **Added:** Accurate colour following, deterministic colour test source, direct fixture colour test, pipeline trace and DMX channel report, checklist section O. Package-size investigation not touched.

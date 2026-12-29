@@ -81,6 +81,36 @@ export class FixtureIdentify {
   armedNote(): string { return this.h.isArmed() ? "Output is ARMED: the real fixture is lit." : "Output is disarmed: only the Virtual Stage shows it."; }
 }
 
+// ───────────── direct fixture colour test (bypasses colour extraction) ─────────────
+export const DIRECT_COLOURS: { id: string; label: string; hex: string }[] = [
+  { id: "red", label: "Red", hex: "#ff0000" }, { id: "green", label: "Green", hex: "#00ff00" }, { id: "blue", label: "Blue", hex: "#0000ff" },
+  { id: "cyan", label: "Cyan", hex: "#00ffff" }, { id: "magenta", label: "Magenta", hex: "#ff00ff" }, { id: "yellow", label: "Yellow", hex: "#ffff00" },
+  { id: "white", label: "White", hex: "#ffffff" }, { id: "black", label: "Black", hex: "#000000" },
+];
+export const DIRECT_TEST_MS = 60000;
+/**
+ * Steady exact colour on ONE fixture, straight to the lighting layer: no picture sampling, no smoothing, no regions. Comparing it with colour
+ * sync separates a fixture / patch problem from a colour-pipeline problem. Same refusals as identification; never arms; auto-stops.
+ */
+export class DirectColourTest {
+  private activeId: string | null = null; private hex: string | null = null; private timer: ReturnType<typeof setTimeout> | null = null;
+  constructor(private h: IdentifyHost, private onChange: () => void = () => { /* */ }, private setT: typeof setTimeout = setTimeout, private clearT: typeof clearTimeout = clearTimeout) {}
+  active(): { id: string; hex: string } | null { return this.activeId && this.hex ? { id: this.activeId, hex: this.hex } : null; }
+  start(id: string, hex: string): string | null {
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return "That is not a colour.";
+    const f = this.h.fixtures().find((x) => x.id === id); if (!f) return "That fixture is not patched.";
+    if (f.type === "laser") return "Lasers are never driven from here.";
+    if (!f.canColour) return "This fixture has no colour channels.";
+    if (this.h.isBlackout()) return "Blackout is on: the test was not started.";
+    const o = this.h.ownedBy(id); if (o) return `Owned by ${o}: release it first.`;
+    const err = this.h.automate({ fixtureIds: [id], colours: { [id]: hex.toLowerCase() }, dimmer: 1, fadeMs: 0 }); if (err) return err;
+    if (this.activeId && this.activeId !== id) this.h.releaseFixtures([this.activeId], 0);
+    if (this.timer) this.clearT(this.timer);
+    this.activeId = id; this.hex = hex.toLowerCase(); this.timer = this.setT(() => this.stop(), DIRECT_TEST_MS); this.onChange(); return null;
+  }
+  stop(): void { if (this.timer) { this.clearT(this.timer); this.timer = null; } if (this.activeId) { const id = this.activeId; this.activeId = null; this.hex = null; try { this.h.releaseFixtures([id], 0); } catch { /* best effort */ } this.onChange(); } }
+}
+
 // ───────────── latency calibration ─────────────
 export type CalMethod = "software" | "manual" | "observed" | "external";
 export const CAL_METHOD_LABEL: Record<CalMethod, string> = { software: "Software timing (simulated, not physical)", manual: "Manual physical offset", observed: "Operator-observed alignment", external: "External measurement (e.g. phone video)" };
