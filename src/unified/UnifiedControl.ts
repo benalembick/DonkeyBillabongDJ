@@ -8,6 +8,7 @@
 import { Emitter } from "../core/events";
 import { ColourSync, DEFAULT_SYNC, sanitiseSync, type SyncConfig, type SyncHost } from "./colourSync";
 import { autoAssign, MAP_PRESETS, presetMap, sanitiseMap, sanitiseRegion, type Frame, type MapPresetId, type Region, type RegionMap } from "./regions";
+import { BeatTracker, matchRules, sanitiseRules, MAX_RULES, type ClockLike, type EventRule } from "./musicalEvents";
 import { fromLch, chromaOf, hexToRgb, hueOf, labToRgb, rgbToHex, rgbToLab } from "./colour";
 
 export const UNIFIED_KEY = "dbdj.unified.v1";
@@ -20,7 +21,7 @@ export interface UnifiedScene {
   mapId: string | null; sync: Omit<SyncConfig, "enabled">; syncOn: boolean;
   tags: string[]; favourite: boolean;
 }
-export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean }
+export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean; rules: EventRule[] }
 
 /** Narrow views of the collaborating services (real ones satisfy these structurally; tests pass fakes). */
 export interface UnifiedDeps {
@@ -34,6 +35,11 @@ export interface UnifiedDeps {
     launchScene(slot: number): string | null;
     activeSceneId(): string | null;
   };
+  /** The authoritative visual clock (tempo grid). */
+  clock?(): ClockLike;
+  /** Output latency (ms) the lighting path adds; a coordinated take launches lighting this much earlier than the picture (capped 250). */
+  leadMs?(): number;
+  after?(ms: number, fn: () => void): void;
   lighting: { isBlackout(): boolean; setBlackout(on: boolean): void; isArmed(): boolean; onBlackoutChange(fn: () => void): () => void };
   visual: {
     /** Engine running and blacked out (any reason). False while the studio isn't running. */
@@ -60,7 +66,7 @@ export function sanitiseDoc(x: unknown): UnifiedDoc {
     scenes.push({ id: /^[\w.-]{1,40}$/.test(String(q.id)) ? String(q.id) : rid("u"), name: str(q.name, 60, "Scene"), created: Number.isFinite(q.created) ? Number(q.created) : 0, visualSceneId: typeof q.visualSceneId === "string" ? q.visualSceneId.slice(0, 80) : null, lightingSceneId: typeof q.lightingSceneId === "string" ? q.lightingSceneId.slice(0, 80) : null, mapId: typeof q.mapId === "string" ? q.mapId.slice(0, 40) : null, sync, syncOn: q.syncOn === true, tags: Array.isArray(q.tags) ? q.tags.filter((t): t is string => typeof t === "string").slice(0, 10).map((t) => t.slice(0, 24)) : [], favourite: q.favourite === true });
   }
   const activeMapId = typeof o.activeMapId === "string" && maps.some((m) => m.id === o.activeMapId) ? o.activeMapId : maps[0]?.id ?? null;
-  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false };
+  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false, rules: sanitiseRules(o.rules) };
 }
 
 export interface UnifiedState {
@@ -83,6 +89,9 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   private lastVisualAny = false; private lastVisualOp = false; private lastLightingBO = false;
   private offs: (() => void)[] = [];
   private lastSample = 0;
+  readonly beats = new BeatTracker(); private lastRuleAt = -1e9;
+  /** Runtime only: never persisted as on, so a restart never auto-fires scenes. */
+  rulesOn = false; lastFired: string | null = null;
   private sampler: { draw(src: CanvasImageSource): Uint8ClampedArray | null } | null = null;
   private now: () => number;
 
@@ -108,7 +117,36 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   /** The UI asks for live frames while a preview is open (they are otherwise only sampled while sync is on). */
   watch(on: boolean): () => void { this.watchers += on ? 1 : 0; let done = !on; return () => { if (!done) { done = true; this.watchers = Math.max(0, this.watchers - 1); } }; }
 
+  /** Drive the musical event bus from the visual clock; at most one scene action per second, never during a blackout. */
+  private tickEvents(): void {
+    if (!this.rulesOn || !this.d.clock || !this.doc.rules.length) return;
+    const t = this.now(); const ev = this.beats.update(this.d.clock(), t); if (!ev.length) return;
+    const r = matchRules(this.doc.rules, ev, this.lastRuleAt, t); if (!r) return;
+    if (this.d.visual.blackoutActive() || this.d.lighting.isBlackout()) return;
+    if (!this.doc.scenes.some((s) => s.id === r.sceneId)) return;
+    this.lastRuleAt = t; this.lastFired = r.id;
+    if (r.mode === "take") this.takeCoordinated(r.sceneId); else this.recallScene(r.sceneId, "prepare");
+  }
+  setRulesOn(on: boolean): void { this.rulesOn = on; this.beats.reset(); this.message = on ? "Musical rules ON: scenes fire on the bar/phrase grid." : "Musical rules off."; this.touch(); }
+  addRule(r: Partial<EventRule> & { sceneId: string }): void { if (this.doc.rules.length >= MAX_RULES) return; this.doc.rules = sanitiseRules([...this.doc.rules, r]); this.save(); this.touch(); }
+  updateRule(id: string, p: Partial<EventRule>): void { this.doc.rules = sanitiseRules(this.doc.rules.map((r) => (r.id === id ? { ...r, ...p, id } : r))); this.save(); this.touch(); }
+  removeRule(id: string): void { this.doc.rules = this.doc.rules.filter((r) => r.id !== id); this.save(); this.touch(); }
+
+  /** Take a combined scene with the lighting launched leadMs before the picture so both land together. Blackout is never released. */
+  takeCoordinated(id: string): string[] {
+    const s = this.doc.scenes.find((x) => x.id === id); if (!s) return ["That combined scene no longer exists."];
+    const lead = Math.max(0, Math.min(250, Math.round(this.d.leadMs?.() ?? 0)));
+    if (!lead || !this.d.after || !s.visualSceneId || !this.d.visual.hasScene(s.visualSceneId)) return this.recallScene(id, "take");
+    const ls = s.lightingSceneId ? this.d.lx.scenes().find((x) => x.id === s.lightingSceneId) : null;
+    if (ls) this.d.lx.launchScene(ls.slot);
+    if (s.mapId && this.doc.maps.some((m) => m.id === s.mapId)) this.selectMap(s.mapId);
+    this.setSync({ ...s.sync, enabled: s.syncOn });
+    const vid = s.visualSceneId; this.d.after(lead, () => { if (this.d.visual.hasScene(vid)) this.d.visual.recall(vid); });
+    this.message = `Lighting launched ${lead} ms ahead of the picture.`; this.touch(); return [this.message];
+  }
+
   private onFrame(final: CanvasImageSource | null): void {
+    this.tickEvents();
     if (!final) return;
     const wantSync = this.sync.config.enabled, wantUi = this.watchers > 0;
     if (!wantSync && !wantUi) return;

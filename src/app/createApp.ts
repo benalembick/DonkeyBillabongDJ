@@ -968,6 +968,9 @@ export function createApp(): App {
   const unified = new UnifiedControl({
     storage: (() => { try { return localStorage; } catch { return null; } })(),
     addFrameTap: (fn) => layerStudio.addTap((_st, final) => fn(final)),
+    clock: () => { const v = layerStudio.clock.view(); return { pos: v.pos, run: v.run, bpm: v.bpm, bt: v.bt }; },
+    leadMs: () => djLighting.compensation().ms,
+    after: (ms, fn) => { setTimeout(fn, ms); },
     lx: {
       fixtures: () => lightingPerformance.fixtures(), groups: () => lightingPerformance.groups(),
       automate: (p) => lightingPerformance.automate(p), releaseFixtures: (ids, fadeMs) => lightingPerformance.releaseAutomationFor(ids, fadeMs),

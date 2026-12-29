@@ -9,6 +9,8 @@
 | WP13 latency | measured in simulation only (~0.4-0.5 s); no compensation |
 | WP14 safety | blackout/arming rules done for colour sync; combined flash budget not built |
 | WP16 perf | sampling cost test added; no CPU/fps soak yet |
-| WP4, WP6, WP7-11, WP15, WP17 learn text | not started |
+| WP4 musical event bus (beat/bar/phrase) + rules | done: `musicalEvents.ts`, Unified > Musical rules; live-validated at 240 BPM manual tempo (simulated) |
+| WP5 coordinated take | done: lighting launches `leadMs` (your entered latency, cap 250) before the picture; with no latency entered it is a plain take |
+| WP6, WP7-11, WP15, learn text | not started |
 
 All results are simulated. No physical hardware was driven.

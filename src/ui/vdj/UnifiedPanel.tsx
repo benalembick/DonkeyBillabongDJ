@@ -101,6 +101,8 @@ export function UnifiedPanel() {
 
       <Sec id="u-scenes" icon="★" title="Combined scenes" count={st.doc.scenes.length} testid="un-scenes"><Scenes u={u} /></Sec>
 
+      <Sec id="u-rules" icon="♪" title="Musical rules" count={st.doc.rules.length} defaultOpen={false} testid="un-rules-sec"><Rules u={u} /></Sec>
+
       <Sec id="u-hw" icon="⚡" title="Physical output readiness" defaultOpen={false} testid="un-hw"><Hardware u={u} /></Sec>
     </div>
   );
@@ -217,7 +219,7 @@ function Scenes({ u }: { u: UnifiedControl }) {
         {st.doc.scenes.map((s) => (
           <li key={s.id} data-testid="un-scene">
             <span className="nm">{s.name}<small> · visual {nameOf(s.visualSceneId, ls.scenes)} · lighting {nameOf(s.lightingSceneId, scenes)} · sync {s.syncOn ? "on" : "off"}</small></span>
-            <button onClick={() => u.recallScene(s.id, "take")} data-testid="un-scene-take">Take</button>
+            <button onClick={() => u.takeCoordinated(s.id)} title="Lighting launches slightly before the picture (your measured lighting latency) so both land together" data-testid="un-scene-take">Take</button>
             <button onClick={() => u.recallScene(s.id, "prepare")} title="Visual to Next only; lighting and sync unchanged" data-testid="un-scene-prepare">Prepare</button>
             <button onClick={() => u.favouriteScene(s.id)} aria-pressed={s.favourite}>{s.favourite ? "★" : "☆"}</button>
             <button onClick={() => { const n = prompt("Rename combined scene", s.name); if (n) u.renameScene(s.id, n); }}>Rename</button>
@@ -247,3 +249,26 @@ function Hardware({ u }: { u: UnifiedControl }) {
 }
 
 void hexToRgb;
+
+function Rules({ u }: { u: UnifiedControl }) {
+  const st = useU(u); const [sc, setSc] = useState(""); const [on, setOn] = useState<"bar" | "phrase">("phrase"); const [every, setEvery] = useState(1); const [mode, setMode] = useState<"take" | "prepare">("prepare");
+  const nm = (id: string) => st.doc.scenes.find((s) => s.id === id)?.name ?? "missing scene";
+  return (
+    <div className="un-rules" data-testid="un-rules">
+      <p className="vml-hint">Fire a combined scene on the music grid from the visual clock (a bar is 4 beats, a phrase 4 bars). At most one action per second; a blackout always wins. Off every time the app starts.</p>
+      <label className="un-check"><input type="checkbox" checked={u.rulesOn} onChange={(e) => u.setRulesOn(e.target.checked)} data-testid="un-rules-on" /> Musical rules active{u.lastFired ? " (last fired: " + (st.doc.rules.find((r) => r.id === u.lastFired) ? "rule " + (st.doc.rules.findIndex((r) => r.id === u.lastFired) + 1) : "—") + ")" : ""}</label>
+      <div className="row">
+        <select value={sc} onChange={(e) => setSc(e.target.value)} aria-label="Scene" data-testid="un-rule-scene"><option value="">Choose a combined scene…</option>{st.doc.scenes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <span>every</span><input type="number" min={1} max={64} value={every} onChange={(e) => setEvery(Math.max(1, Math.min(64, Number(e.target.value) || 1)))} aria-label="Every" style={{ width: 56 }} />
+        <select value={on} onChange={(e) => setOn(e.target.value as "bar" | "phrase")} aria-label="Grid"><option value="bar">bar(s)</option><option value="phrase">phrase(s)</option></select>
+        <select value={mode} onChange={(e) => setMode(e.target.value as "take" | "prepare")} aria-label="Action" title="Prepare sends the visual to Next only"><option value="prepare">Prepare</option><option value="take">Take</option></select>
+        <button disabled={!sc} onClick={() => u.addRule({ sceneId: sc, on, every, mode })} data-testid="un-rule-add">Add rule</button>
+      </div>
+      <ul className="vml-scenelist">
+        {st.doc.rules.map((r) => (<li key={r.id} data-testid="un-rule"><span className="nm">{mode === r.mode ? "" : ""}{r.mode === "take" ? "Take" : "Prepare"} “{nm(r.sceneId)}” every {r.every} {r.on}{r.every > 1 ? "s" : ""}</span>
+          <button onClick={() => u.updateRule(r.id, { enabled: !r.enabled })} aria-pressed={r.enabled}>{r.enabled ? "On" : "Off"}</button><button onClick={() => u.removeRule(r.id)}>Delete</button></li>))}
+        {st.doc.rules.length === 0 && <li className="empty">No rules yet.</li>}
+      </ul>
+    </div>
+  );
+}

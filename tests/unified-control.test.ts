@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { UnifiedControl, UNIFIED_KEY, sanitiseDoc, type UnifiedDeps } from "../src/unified/UnifiedControl";
 
-function rig(opts: { restoreOk?: boolean } = {}) {
+function rig(opts: { restoreOk?: boolean; extra?: Partial<UnifiedDeps> } = {}) {
   const store = new Map<string, string>(); const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
   const vis = { any: false, op: false, running: true, listeners: new Set<() => void>(), scenes: new Map<string, string>([["s1", "Disco"]]), calls: [] as string[], prog: null as string | null };
   const lit = { bo: false, listeners: new Set<() => void>(), armed: false, launched: [] as number[] };
@@ -25,7 +25,7 @@ function rig(opts: { restoreOk?: boolean } = {}) {
       hasScene: (id) => vis.scenes.has(id), sceneName: (id) => vis.scenes.get(id) ?? null, programSceneId: () => vis.prog,
     },
   };
-  const u = new UnifiedControl(d); u.start();
+  const u = new UnifiedControl({ ...d, ...opts.extra }); u.start();
   return { u, vis, lit, store, colours, tick: (t: number) => { now = t; tap?.({} as CanvasImageSource); }, notify };
 }
 
@@ -88,5 +88,44 @@ describe("UnifiedControl combined scenes", () => {
   });
   it("saves the current program as a new visual scene when none is chosen", async () => {
     const r = rig(); const s = (await r.u.captureScene("Fresh"))!; expect(s.visualSceneId).toBe("new");
+  });
+});
+
+import { BeatTracker, matchRules, sanitiseRules } from "../src/unified/musicalEvents";
+
+describe("musical events", () => {
+  it("emits beat, bar and phrase on the grid and ignores seeks", () => {
+    const b = new BeatTracker(); const c = { pos: 0, run: true, bpm: 120, bt: 0 };   // 500 ms per beat
+    expect(b.update(c, 0)).toEqual([]);
+    c.pos = 520; expect(b.update(c, 1).map((e) => e.type)).toEqual(["beat"]);
+    c.pos = 2020; expect(b.update(c, 2)).toEqual([]);                       // jump of 3 beats: silent resync
+    c.pos = 2520; expect(b.update(c, 3).map((e) => e.type)).toEqual(["beat"]);   // beat 5 is not a bar line
+  });
+  it("bar every 4th beat and phrase every 4th bar", () => {
+    const b = new BeatTracker(); const c = { pos: 0, run: true, bpm: 60, bt: 0 }; b.update(c, 0); const seen: string[] = [];
+    for (let beat = 1; beat <= 16; beat++) { c.pos = beat * 1000 + 10; for (const e of b.update(c, beat)) seen.push(e.type + e.index); }
+    expect(seen.filter((x) => x.startsWith("bar"))).toEqual(["bar1", "bar2", "bar3", "bar4"]); expect(seen).toContain("phrase1");
+  });
+  it("paused clock emits nothing and resets", () => { const b = new BeatTracker(); expect(b.update({ pos: 5000, run: false, bpm: 120, bt: 0 }, 0)).toEqual([]); });
+  it("rules are bounded and rate limited", () => {
+    const rules = sanitiseRules([{ on: "bar", every: 9999, sceneId: "x" }, { sceneId: "" }, 5]); expect(rules.length).toBe(1); expect(rules[0].every).toBe(64);
+    const ev = [{ type: "bar" as const, index: 64, at: 0 }]; expect(matchRules(rules, ev, -1e9, 5000)?.id).toBe(rules[0].id); expect(matchRules(rules, ev, 4500, 5000)).toBeNull();
+  });
+  const grid = (r: ReturnType<typeof rig>, _c: unknown) => r;
+  it("a rule prepares a scene on the bar only while rules are on, and never during a blackout", async () => {
+    const c = { pos: 0, run: true, bpm: 60, bt: 0 };
+    const r = rig({ extra: { clock: () => c } }); grid(r, c);
+    const sc = await r.u.captureScene("S", { visualSceneId: "s1", lightingSceneId: "ls1" }); r.u.addRule({ on: "bar", every: 1, sceneId: sc!.id, mode: "prepare" });
+    r.tick(0); c.pos = 4010; r.tick(10); expect(r.vis.calls).toEqual([]);          // rules off
+    r.u.setRulesOn(true); c.pos = 4500; r.tick(20000); c.pos = 7500; r.tick(30000); c.pos = 8010; r.tick(40000); expect(r.vis.calls).toEqual(["prepare:s1"]);
+    r.u.blackoutAll(); c.pos = 11500; r.tick(50000); c.pos = 12010; r.tick(60000); expect(r.vis.calls).toEqual(["prepare:s1"]);  // blackout wins
+  });
+  it("rules are never persisted as on", () => { const r = rig(); r.u.setRulesOn(true); r.u.addRule({ sceneId: "z" }); expect(JSON.stringify(JSON.parse(r.store.get(UNIFIED_KEY)!))).not.toContain("rulesOn"); });
+  it("a coordinated take launches lighting first and the picture lead ms later; no lead means a plain take", async () => {
+    const later: (() => void)[] = [];
+    const r = rig({ extra: { leadMs: () => 90, after: (_m, fn) => later.push(fn) } });
+    const sc = await r.u.captureScene("S", { visualSceneId: "s1", lightingSceneId: "ls1" });
+    r.u.takeCoordinated(sc!.id); expect(r.lit.launched).toEqual([3]); expect(r.vis.calls).toEqual([]); later.forEach((f) => f()); expect(r.vis.calls).toEqual(["recall:s1"]);
+    const p = rig({ extra: { leadMs: () => 0 } }); const s2 = await p.u.captureScene("S", { visualSceneId: "s1", lightingSceneId: "ls1" }); p.u.takeCoordinated(s2!.id); expect(p.vis.calls).toEqual(["recall:s1"]);
   });
 });
