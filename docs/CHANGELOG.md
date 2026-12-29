@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.81 — 2026-12-29
+
+- **Creative Studio & Show Designer:** visual transport clock shared by operator and audience (sync median 0.0 ms in simulation), direct canvas editing, chroma key, image masks, video scrub, shapes / SVG / rich text / title templates, keyframe animation with easing and presets, beat-synchronised animation, a multi-track Show Designer (preview / live, hold markers), Event Set stage-clock follow, drag-and-drop media import, bulk relink and portable show packages.
+- **Safety:** a second, finer regional flash-guard scale; non-finite samples fail closed; blackout verified over animation, shows and transitions.
+- **Fixes:** layers restored at start-up now draw immediately; the VDJ side panel scrolls, is resizable (double-click for home) and its tabs are grouped into icon-led sections.
+- **Known limitations:** simulated audience display only; no physical hardware or macOS pass.
+
 ## 0.1.80 — 2026-12-29
 
 - **Interactive Mini DJ Console:** a compact deck console that can be docked in VDJ Studio or detached into its own always-on-top window (size and position remembered), with named console profiles and a small visual preview of the output.
