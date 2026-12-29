@@ -321,3 +321,11 @@ export function registerMediaIpc(getMain: () => BrowserWindow | null): void {
     return sceneSave({ id: `imp-${randomBytes(5).toString("hex")}`, name: typeof o2.name === "string" ? o2.name : c.comp.name, composition: c.comp, tags: [], favourite: false });
   }));
 }
+
+/** For show-package export (main process only): where an asset's file lives. Never sent to the renderer. */
+export function assetFileInfo(id: string): { path: string; ext: string; name: string; kind: "image" | "video"; size: number } | null {
+  if (!ASSET_ID_RE.test(id)) return null;
+  const r = open().prepare("SELECT path, ext, name, kind, size, missing FROM media_assets WHERE id=?").get(id) as { path: string; ext: string; name: string; kind: string; size: number; missing: number } | undefined;
+  if (!r || r.missing === 1) return null;
+  return { path: r.path, ext: r.ext, name: r.name, kind: r.kind === "video" ? "video" : "image", size: Number(r.size) };
+}

@@ -4,6 +4,7 @@ import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import type { VdjStudio } from "../../vdj/studio/VdjStudio";
 import { Sec, SecNav } from "./StudioSection";
 import { buildPack, readPack } from "../../vdj/show/showPack";
+import { applyPackage, exportPackage, showPackBridge, type PackHost } from "../../unified/showPackageIO";
 import { CLIP_KIND_LABEL, LX_KINDS, MAX_CLIPS, MAX_TRACKS, SHOW_TEMPLATES, ShowRunner, ShowStore, TRIGGERS, isLx, newShowId, prepareShow, resizeClip, snapMs, splitClip, validateShow, type ClipKind, type ShowClip, type ShowIssue, type TriggerName, type VisualShow } from "../../vdj/show/visualShow";
 import { useApp } from "../context";
 import { applyLx, lxHas, type ShowLxDeps } from "../../unified/showHost";
@@ -92,6 +93,14 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
     const a = document.createElement("a"); a.href = url; a.download = `${show.name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "show"}.dbdjshow`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     setMsg("Package exported. Media files are not included — the package lists them so missing files are reported on import.");
   };
+  const packHost = (): PackHost => ({ unified: app.unified, lighting: app.lightingPerformance, scenes: ls.scenes as never, media: studio.media.getState().assets.map((a) => ({ id: a.id, name: a.name, kind: a.kind as "image" | "video", size: a.size ?? 0 })), saveScene: (n, c) => studio.saveImportedScene(n, c), saveShow: (sh) => store.save(sh) });
+  const exportPortable = async () => { setMsg("Packaging the show with its media…"); const r = await exportPackage(packHost(), show); setMsg(r.message); };
+  const importPortable = async () => {
+    const b = showPackBridge(); if (!b) { setMsg("Portable packages need the desktop app."); return; }
+    setMsg("Reading the package…"); const r = await applyPackage(packHost(), await b.import());
+    if (r.show) { if (runner.state().mode !== "edit") runner.stop(); setShow(r.show); setSel(null); }
+    setMsg(r.message);
+  };
   const importPack = async (f: File) => {
     if (f.size > 8 * 1024 * 1024) { setMsg("That file is too large to be a show package."); return; }
     const r = await readPack(await f.text()); if (!r.ok) { setMsg(r.error); return; }
@@ -114,6 +123,8 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         <select aria-label="New from template" value="" onChange={(e) => e.target.value && loadTemplate(e.target.value)}><option value="">New from template…</option>{SHOW_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.blurb}</option>)}</select>
         <button data-testid="show-save" onClick={() => { const s = store.save(show); if (s) { setShow(s); setSaved((n) => n + 1); setMsg("Show saved."); } else setMsg("Couldn't save the show."); }}>Save</button>
         <button data-testid="show-export" onClick={() => void exportPack()} title="Save this show, its scenes and a media manifest as one self-checking file">Export package…</button>
+        {showPackBridge() ? <><button data-testid="show-export-full" onClick={() => void exportPortable()} title="Save this show with its scenes, combined scenes, palettes, lighting scenes, region maps and the media files themselves">Export with media…</button>
+        <button data-testid="show-import-full" onClick={() => void importPortable()} title="Import a package with media as NEW items (nothing is overwritten, nothing is armed)">Import with media…</button></> : null}
         <label className="cs-show-import" title="Import a show package as a NEW show (nothing is overwritten)">Import package… <input data-testid="show-import" type="file" accept=".dbdjshow,application/json" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importPack(f); }} /></label>
         <button onClick={() => { const d = store.save(show) && store.duplicate(show.id); if (d) { setShow(d); setMsg("Duplicated."); } }}>Duplicate</button>
         <button disabled={running} onClick={() => { store.remove(show.id); setShow(store.list()[0] ?? SHOW_TEMPLATES[0].build()); setMsg("Deleted."); }}>Delete</button>

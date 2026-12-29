@@ -14,6 +14,7 @@ import { registerStreamingIpc } from "./streaming/ipc";
 import { registerAcquireIpc } from "./acquire/ipc";
 import { registerStemIpc } from "./stems/host";
 import { registerPackageIpc } from "./package/ipc";
+import { registerShowPackIpc } from "./media/showPack";
 import { registerRemoteIpc } from "./remote/ipc";
 import { registerDistributedIpc } from "./distributed/ipc";
 import { registerLightingIpc } from "./lighting/ipc";
@@ -970,6 +971,7 @@ app.whenReady().then(() => {
   handleArtProtocol();
   attachMediaProtocol(session.defaultSession);
   registerMediaIpc(() => mainWin);
+  registerShowPackIpc(() => mainWin);
   // USB DMX (Web Serial): choose a DMX interface automatically — FTDI-based interfaces
   // (Enttec DMX USB Pro, DMXking…) or ports that say DMX/Enttec — never an arbitrary COM port.
   ses.on("select-serial-port", (event, portList, _wc, callback) => {

@@ -462,6 +462,15 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   subscribe = (l: () => void): (() => void) => this.on("change", l);
   private touch(): void { this.rev++; this.cache = null; this.emit("change", undefined); }
   private load(): UnifiedDoc { try { const raw = this.d.storage?.getItem(UNIFIED_KEY); if (raw) { const d = sanitiseDoc(JSON.parse(raw)); if (d.automation.mode === "automatic" || d.automation.mode === "assisted") d.automation.mode = "off"; return d; } } catch { /* fall through */ } return sanitiseDoc({}); }
+  /** Portable-package export view: the document with nothing that could arm, transmit or auto-run (see neutraliseUnified). */
+  exportDoc(): UnifiedDoc { return JSON.parse(JSON.stringify({ ...this.doc, sync: { ...this.doc.sync, enabled: false } })); }
+  /** Adds imported items (already given fresh ids). Never replaces anything and never switches anything on. */
+  mergeImported(parts: { scenes: UnifiedScene[]; palettes: SharedPalette[]; maps: RegionMap[] }): { scenes: number; palettes: number; maps: number } {
+    const sc = parts.scenes.slice(0, Math.max(0, MAX_SCENES - this.doc.scenes.length)), pa = parts.palettes.slice(0, Math.max(0, MAX_PALETTES - this.doc.palettes.length)), ma = parts.maps.slice(0, Math.max(0, MAX_MAPS - this.doc.maps.length));
+    this.doc.scenes.push(...sc); this.doc.palettes.push(...pa); this.doc.maps.push(...ma);
+    this.message = `Imported ${sc.length} combined scene(s), ${pa.length} palette(s), ${ma.length} region map(s). Nothing was switched on.`; this.save();
+    return { scenes: sc.length, palettes: pa.length, maps: ma.length };
+  }
   private save(): void { try { this.d.storage?.setItem(UNIFIED_KEY, JSON.stringify({ ...this.doc, sync: { ...this.doc.sync, enabled: false } })); } catch { /* storage full: the document is still live */ } this.touch(); }
   presets = MAP_PRESETS;
 }

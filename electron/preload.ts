@@ -11,6 +11,10 @@ ipcRenderer.on("dbdj-audience-port", (e, info: { session?: unknown }) => {
 });
 
 contextBridge.exposeInMainWorld("dbdjDesktop", {
+  showpack: {
+    export: (req: unknown) => ipcRenderer.invoke("dbdj:showpack:export", req),
+    import: () => ipcRenderer.invoke("dbdj:showpack:import"),
+  },
   media: {
     list: () => ipcRenderer.invoke("dbdj:media:list"),
     importFiles: (o: unknown) => ipcRenderer.invoke("dbdj:media:importFiles", o),

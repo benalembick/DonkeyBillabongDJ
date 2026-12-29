@@ -21,8 +21,8 @@ export async function sha256Hex(s: string): Promise<string> {
 }
 const clean = (s: unknown, n: number): string => (typeof s === "string" ? s.replace(/[\u0000-\u001f<>\\/:*?"|]/g, "").trim().slice(0, n) : "");
 
-export async function buildPack(show: VisualShow, scenes: { id: string; name: string; composition: unknown }[], media: PackMedia[], now = Date.now()): Promise<string> {
-  const used = new Set(show.tracks.flatMap((t) => t.clips).filter((c) => c.kind === "scene" && c.ref).map((c) => c.ref as string));
+export async function buildPack(show: VisualShow, scenes: { id: string; name: string; composition: unknown }[], media: PackMedia[], now = Date.now(), alsoScenes: string[] = []): Promise<string> {
+  const used = new Set<string>(alsoScenes); for (const c of show.tracks.flatMap((t) => t.clips)) if (c.kind === "scene" && c.ref) used.add(c.ref);
   const outScenes: PackScene[] = [];
   for (const s of scenes) { if (!used.has(s.id)) continue; const v = validateComposition(s.composition); if (v.ok) outScenes.push({ id: s.id, name: s.name, composition: v.comp }); }
   const assetIds = new Set<string>(); for (const s of outScenes) for (const m of JSON.stringify(s.composition).matchAll(/"(?:assetId|maskAsset|asset)":"([a-f0-9]{20})"/g)) assetIds.add(m[1]);
@@ -32,7 +32,7 @@ export async function buildPack(show: VisualShow, scenes: { id: string; name: st
   return JSON.stringify(f);
 }
 
-export type PackResult = { ok: true; show: VisualShow; scenes: PackScene[]; missingScenes: number; media: PackMedia[]; warnings: string[] } | { ok: false; error: string };
+export type PackResult = { ok: true; show: VisualShow; scenes: PackScene[]; missingScenes: number; media: PackMedia[]; warnings: string[]; sceneIdMap: Record<string, string> } | { ok: false; error: string };
 /** Verify and sanitise a package. Never touches storage; the caller saves the returned (already re-id'd) items. */
 export async function readPack(text: string): Promise<PackResult> {
   if (typeof text !== "string" || text.length > MAX_PACK_BYTES) return { ok: false, error: "That file is too large to be a show package." };
@@ -61,5 +61,5 @@ export async function readPack(text: string): Promise<PackResult> {
   const media: PackMedia[] = (Array.isArray(p.media) ? p.media : []).slice(0, 2000).filter((m) => m && /^[a-f0-9]{20}$/.test(String((m as PackMedia).id)) && ((m as PackMedia).kind === "image" || (m as PackMedia).kind === "video")).map((m) => ({ id: (m as PackMedia).id, name: clean((m as PackMedia).name, 80), kind: (m as PackMedia).kind, size: Math.max(0, Number((m as PackMedia).size) || 0) }));
   if (media.length) warnings.push(`${media.length} media file(s) are referenced but not included; they show as missing until you import or relink them.`);
   void prepareShow;
-  return { ok: true, show: remapped, scenes, missingScenes, media, warnings };
+  return { ok: true, show: remapped, scenes, missingScenes, media, warnings, sceneIdMap: Object.fromEntries(idMap) };
 }
