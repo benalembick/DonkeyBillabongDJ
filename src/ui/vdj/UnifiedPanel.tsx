@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../context";
 import { Sec, SecNav } from "./StudioSection";
+import { AcceptanceRegisterPanel } from "./AcceptanceRegisterPanel";
 import type { UnifiedControl } from "../../unified/UnifiedControl";
 import type { Region } from "../../unified/regions";
 import { MAP_PRESETS } from "../../unified/regions";
@@ -110,6 +111,8 @@ export function UnifiedPanel() {
       <Sec id="u-ready" icon="✔" title="Setup wizard & readiness" count={u.readinessChecks().filter((c) => c.level !== "ok").length} defaultOpen={false} testid="un-ready-sec"><Readiness u={u} /></Sec>
 
       <Sec id="u-hw" icon="⚡" title="Physical output readiness" defaultOpen={false} testid="un-hw"><Hardware u={u} /></Sec>
+
+      <Sec id="u-acc" icon="☑" title="Hardware acceptance register" defaultOpen={false} testid="un-acc"><AcceptanceRegisterPanel /></Sec>
     </div>
   );
 }
