@@ -143,5 +143,5 @@ export const WIZARD_STAGES: WizardStage[] = [
   { n: 6, title: "Visual synchronisation", kind: "supervised", description: "Whole-screen, left/right and multi-region matching with smooth calibration colours.", checklist: ["B", "K"] },
   { n: 7, title: "Coordinated scenes", kind: "supervised", description: "Combined scene recall, prepare/TAKE, musical triggers and manual overrides.", checklist: ["E", "F"] },
   { n: 8, title: "Failure and safety validation", kind: "supervised", description: "Blackout, disarm, restart, disconnect, reconnect, stale visuals and automation ownership. Nothing re-arms by itself.", checklist: ["D"] },
-  { n: 9, title: "Acceptance summary", kind: "supervised", description: "Record results in the acceptance register. Everything stays NOT RUN until you enter it.", checklist: ["I"] },
+  { n: 9, title: "Acceptance summary", kind: "supervised", description: "Record results in the acceptance register. Everything stays NOT RUN until you enter it.", checklist: ["Z"] },
 ];

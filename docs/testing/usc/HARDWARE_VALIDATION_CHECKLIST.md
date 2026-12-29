@@ -1,6 +1,6 @@
 # Unified Show Control: supervised physical DMX checklist
 
-**Status of every item below: PENDING. Not performed.** Everything built was validated against simulated fixtures,
+**Status of every item below: PENDING. Not performed.** (Also tracked in the app: VDJ Studio > Unified > Hardware acceptance register, seeded from this file. Software never records a physical pass.) Everything built was validated against simulated fixtures,
 the Virtual Stage and localhost loopback only (see `docs/UNIFIED_SHOW_CONTROL_PROGRESS.md`). Do these steps yourself,
 in order, with the lights in view and the master/power within reach. Stop at the first surprise and press **BLACKOUT ALL**.
 
@@ -66,7 +66,43 @@ Nothing in the app arms output for you, and nothing here should be done unattend
 - [ ] Show Designer > **Export with media…**: choose a path; file `.dbdjshowpack` is created.
 - [ ] On a second computer/profile with none of the media: **Import with media…**. Pictures return; scenes/palettes/maps appear as NEW items; rules/automation/sync are OFF; output DISARMED.
 - [ ] Fixtures missing on the new rig are listed in the import message.
+- [ ] The **Import summary** (Show Designer) lists what was re-pointed automatically and what needs your review. Imported combined scenes launch their imported lighting scene without re-picking it; imported musical rules arrive OFF.
 
-## I. Sign-off
+## J. Fixture identification and diagnostics (Unified > Physical DMX test wizard, stage 2 and 5)
+- [ ] Output armed by you. For each fixture press **Identify**: exactly that one fixture lights a static, low-intensity amber; the others do not change.
+- [ ] Answer **This one lit** / **Another lit** / **Nothing lit** truthfully. A wrong or missing fixture is fixed in the patch, then re-identified.
+- [ ] **Stop** releases the fixture immediately; it also stops by itself after about 15 s.
+- [ ] Identify refuses while blacked out, and does not light a fixture another source owns.
+- [ ] The diagnostics table lists the same universe/address you set on the fixture's own display. It says "physical: unconfirmed": DMX gives no feedback, so only your eyes confirm.
+
+## K. Visual synchronisation and latency calibration (wizard stage 6)
+- [ ] Whole-screen colour: a slow solid colour on the visual makes all mapped fixtures match it smoothly (no flashing).
+- [ ] Left and right regions: left fixtures follow the left half, right follow the right.
+- [ ] Response profile **Ambient**, **Balanced**, **Responsive**: each visibly differs in speed; none flashes. Hold and "ignore small changes" behave as labelled.
+- [ ] Calibration pattern (slow colour steps): compare the audience display, the Virtual Stage and the real fixtures. Record display ms: ______ transport ms: ______ fixture response ms: ______ (method: observed / manual / external).
+- [ ] Save the calibration record, validate it with your name, apply it (0-250 ms). A coordinated TAKE now lands within about one frame.
+- [ ] An imported calibration file is NOT applied until you validate it.
+
+## L. Launchpad MK2 diagnostics (if you own one)
+- [ ] Launchpad > Hardware Diagnostics: every pad, top and side button lights its square in the grid when pressed.
+- [ ] LED tests (grid, colours, brightness) look right on the unit, none flashes rapidly, and leaving diagnostics restores your profile and its LEDs.
+- [ ] While in diagnostics, pressing Unified pads runs NO show action (no scene takes, no blackout).
+- [ ] Unified Show profile: scene take/prepare, palette, level, hold/resume, banks, blackout and pad feedback behave as in section G.
+- [ ] Unplug and replug the Launchpad: it reconnects, shows its profile again, and nothing re-arms.
+
+## M. Persistent Program and workspace navigation
+- [ ] Start a visual and colour sync. Leave VDJ Studio for Lighting, the Library and the decks: the fixtures keep following the picture.
+- [ ] Lighting > Virtual Stage with a Program screen: the real running visual appears, not a frozen frame; the inspector says "live".
+- [ ] Return to VDJ Studio: the visual has not restarted (same animation/video position).
+- [ ] Untick "Keep running when I leave", turn colour sync off, leave VDJ Studio: the engine stops (no background CPU).
+- [ ] Blackout while on another workspace: the lights and picture go dark, and navigating does not undo it.
+
+## N. Event Sets
+- [ ] A stage with a combined scene attached: starting the stage prepares it (default) or takes it only if you chose automatic.
+- [ ] Extending, skipping, pausing and resuming a stage keep the show and event clocks consistent.
+- [ ] Blackout during an automatic stage change wins; nothing re-arms or un-blackouts by itself.
+
+## Z. Sign-off
+- [ ] Acceptance register exported (JSON and report) and attached with the sign-off below.
 Tester: ________  Date: ________  Interface/firmware: ________
 Defects found: ________________________________________________
