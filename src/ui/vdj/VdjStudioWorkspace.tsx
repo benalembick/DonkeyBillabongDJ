@@ -381,7 +381,7 @@ export function VdjStudioWorkspace() {
                 const list = FACTORY_PRESETS.filter((p) => (p.category === "Classic Visualizers") === (grp === "Classic Visualizers"));
                 return (
                   <section key={grp} aria-label={grp}>
-                    <h3>{grp === "Classic Visualizers" ? "Classic Visualizers" : "Other presets"}</h3>
+                    <h3 className="vdj-sec"><span className="vdj-ico" aria-hidden>{grp === "Classic Visualizers" ? "◉" : "❖"}</span>{grp === "Classic Visualizers" ? "Classic Visualizers" : "Other presets"}</h3>
                     <div className="vdj-presets">
                       {list.map((p) => (
                         <button key={p.id} className={`vdj-preset${p.id === st.presetId ? " on" : ""}`} onClick={() => run(studio.selectPreset(p.id))} aria-pressed={p.id === st.presetId} title={`${p.category} — ${p.description}`}>
@@ -396,7 +396,7 @@ export function VdjStudioWorkspace() {
               </div>
               <div className="vdj-pane vdj-dock" aria-label="Variations and colours">
               {preset && <p className="vdj-desc">{preset.description}</p>}
-              <h3>Variations <small>(⚡ supports boosted response)</small></h3>
+              <h3 className="vdj-sec"><span className="vdj-ico" aria-hidden>❖</span>Variations <small>(⚡ supports boosted response)</small></h3>
               <div className="vdj-vars">
                 {(preset?.variations ?? []).map((v) => {
                   const a = studio.availability(v.id);
@@ -411,7 +411,7 @@ export function VdjStudioWorkspace() {
               {(preset?.variations ?? []).filter((v) => studio.availability(v.id).state === "restricted").map((v) => (
                 <p key={v.id} className="vdj-restriction"><b>{v.name}:</b> {studio.availability(v.id).reason}</p>
               ))}
-              <h3>Palettes</h3>
+              <h3 className="vdj-sec"><span className="vdj-ico" aria-hidden>◐</span>Palettes</h3>
               <div className="vdj-palettes">
                 {[...FACTORY_PALETTES, ...st.customPalettes].map((p) => (
                   <button key={p.id} className={`vdj-palette${p.id === st.paletteId ? " on" : ""}`} onClick={() => studio.setPalette(p.id)} aria-pressed={p.id === st.paletteId} title={p.name}>
@@ -590,7 +590,7 @@ export function VdjStudioWorkspace() {
             <div className="vdj-pane">
               <input type="search" placeholder="Search presets, variations, saved…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search visual library" />
               <details className="vdj-group" data-testid="vdj-demos">
-                <summary>Demonstration configurations (6)</summary>
+                <summary><span className="vdj-ico" aria-hidden>▶</span><span className="vdj-sum-t">Demonstration configurations (6)</span></summary>
                 <p className="vdj-hint">Ready-made evolution setups for the three cinematic visuals. Applying one sets the current settings only; your saved presets and storage are untouched.</p>
                 <ul className="vdj-lib">
                   {DEMO_CONFIGS.map((d) => (
@@ -600,7 +600,7 @@ export function VdjStudioWorkspace() {
                 </ul>
               </details>
               <details className="vdj-group" data-testid="vdj-classic-demos">
-                <summary>Classic visualiser demonstrations (2)</summary>
+                <summary><span className="vdj-ico" aria-hidden>◉</span><span className="vdj-sum-t">Classic visualiser demonstrations (2)</span></summary>
                 <p className="vdj-hint">One recommended setup each for Liquid Light and Harmonic Ribbons. Applying one sets the current settings only; saved presets, blackout and storage are untouched.</p>
                 <ul className="vdj-lib">
                   {CLASSIC_DEMOS.map((d) => (
@@ -609,7 +609,7 @@ export function VdjStudioWorkspace() {
                   ))}
                 </ul>
               </details>
-              <h3>Factory variations</h3>
+              <h3 className="vdj-sec"><span className="vdj-ico" aria-hidden>❖</span>Factory variations</h3>
               <ul className="vdj-lib">
                 {FACTORY_PRESETS.flatMap((p) => p.variations.map((v) => ({ p, v })))
                   .filter(({ p, v }) => !q || `${p.name} ${v.name}`.toLowerCase().includes(q))
@@ -625,7 +625,7 @@ export function VdjStudioWorkspace() {
                   })}
               </ul>
               <details className="vdj-group">
-                <summary>Engineering assessment details (not needed to perform)</summary>
+                <summary><span className="vdj-ico" aria-hidden>⚙</span><span className="vdj-sum-t">Engineering assessment details (not needed to perform)</span></summary>
                 <p className="vdj-hint">Runtime protection (flash governor, brightness cap, blackout) applies to every visual. The recorded engineering assessment only covers the configurations listed as assessed; other visuals are selectable but not described as assessed, and get no boost above 1× until combinations are recorded.</p>
                 <ul className="vdj-lib">
                   {FACTORY_PRESETS.flatMap((p) => p.variations.map((v) => ({ p, v }))).filter(({ v }) => studio.availability(v.id).reason).map(({ p, v }) => (
@@ -633,7 +633,7 @@ export function VdjStudioWorkspace() {
                   ))}
                 </ul>
               </details>
-              <h3>My saved visuals</h3>
+              <h3 className="vdj-sec"><span className="vdj-ico" aria-hidden>★</span>My saved visuals</h3>
               <div className="vdj-save">
                 <input type="text" maxLength={48} placeholder="Name for current look" value={saveName} onChange={(e) => setSaveName(e.target.value)} aria-label="Name for saved visual" />
                 <button onClick={() => { const r = studio.saveCurrentAsVariant(saveName || `${st.variationName ?? "Visual"} (mine)`); run(r); if (r.ok) setSaveName(""); }}>Save current</button>

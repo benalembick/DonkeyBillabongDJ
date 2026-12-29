@@ -314,3 +314,31 @@
 .cs-show-log { margin-top:6px; opacity:.8; font-size:11px; } .cs-show-msg { opacity:.9; }
 .cs-tempo{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:11px}.cs-tempo em{opacity:.7;font-style:normal}
 .vml-media.drop{outline:2px dashed #38bdf8;outline-offset:-4px}
+
+/* ── Right panel: always scrollable, with a visible, draggable edge ── */
+.vdj-right > :not(.vdj-tabs):not(.vdj-split) { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding: 10px; box-sizing: border-box; }
+.vdj-right > .vdj-pane { padding: 10px; }
+.vdj-main > .library-resize { flex: 0 0 8px; width: 8px; margin: 0 -4px; position: relative; z-index: 6; cursor: col-resize; background: transparent; border-radius: 0; }
+.vdj-main > .library-resize::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: 3px; width: 2px; background: linear-gradient(180deg, transparent, #1f6fb8 22%, #4cb5ff 50%, #1f6fb8 78%, transparent); box-shadow: 0 0 8px #2d8cff66; opacity: .75; transition: opacity .15s, box-shadow .15s, width .15s, left .15s; }
+.vdj-main > .library-resize:hover::before, .vdj-main > .library-resize:focus-visible::before, body.library-resizing .vdj-main > .library-resize::before { opacity: 1; width: 3px; left: 2.5px; box-shadow: 0 0 12px #4cb5ffaa; }
+.vdj-main > .library-resize:hover, .vdj-main > .library-resize:focus-visible { background: transparent; }
+body.library-resizing { cursor: col-resize; user-select: none; }
+
+/* ── Tidy tab sections (shared) ── */
+.vdj-tabsec { margin: 0; }
+.vdj-tabsec > .vdj-secbody { display: flex; flex-direction: column; gap: 6px; padding-bottom: 2px; min-width: 0; }
+.vdj-sum-hint { margin-left: 8px; color: var(--muted); font-weight: 400; font-size: 10px; }
+.vdj-tabsec > summary { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--panel-2) 92%, var(--bg)); }
+.vdj-tabjump { position: sticky; top: -10px; margin: -10px -10px 6px; z-index: 4; width: auto; min-width: 0; }
+.vdj-subtabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.vdj-subtabs button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); cursor: pointer; font-size: 12px; }
+.vdj-subtabs button span.i { color: var(--accent); }
+.vdj-subtabs button.on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); }
+.vdj-tabhead { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+.perf-top { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.cs-show-zoom { display: flex; align-items: center; gap: 8px; }
+.vdj-tabsec .cs-show-head, .vdj-tabsec .cs-show-bar { margin: 0; }
+.vdj-aud > .vdj-group > summary, .vdj-pane > .vdj-group > summary { position: static; }
+.vdj-tabs { flex-wrap: wrap; }
+.vdj-tabs button { flex: 1 1 auto; min-width: 0; padding: 8px 6px; white-space: nowrap; }
+.cs-show-head select, .cs-show-head input[type=text], .cs-show-head > input { max-width: 100%; min-width: 0; }

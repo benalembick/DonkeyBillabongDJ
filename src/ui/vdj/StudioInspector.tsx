@@ -69,7 +69,7 @@ export function ChromaInspector({ l, u }: { l: Layer; u: U }) {
   const set = (p: Partial<typeof NO_CHROMA>) => u({ chroma: { ...c, ...p, on: p.on ?? true } });
   const pick = async () => { try { const ED = (window as unknown as { EyeDropper?: new () => { open(): Promise<{ sRGBHex: string }> } }).EyeDropper; if (ED) { const r = await new ED().open(); set({ key: r.sRGBHex }); } } catch { /* cancelled */ } };
   return (
-    <details className="vml-fx" data-testid="cs-chroma" open={!!l.chroma?.on}><summary>Chroma key{l.chroma?.on ? " (on)" : ""}</summary>
+    <details className="vdj-group vdj-tabsec" data-testid="cs-chroma" open={!!l.chroma?.on}><summary><span className="vdj-ico" aria-hidden>◩</span><span className="vdj-sum-t">Chroma key</span>{l.chroma?.on && <span className="vdj-count">on</span>}</summary><div className="vdj-secbody">
       <label className="vml-chk"><input type="checkbox" checked={!!l.chroma?.on} onChange={(e) => u({ chroma: e.target.checked ? { ...c, on: true } : { ...c, on: false } })} data-testid="cs-chroma-on" /> Enable chroma key</label>
       <div className="row"><Colour label="Key colour" value={c.key} on={(v) => set({ key: v })} /><button onClick={() => set({ key: "#00ff00" })}>Green</button><button onClick={() => set({ key: "#0000ff" })}>Blue</button>{typeof (window as unknown as { EyeDropper?: unknown }).EyeDropper === "function" && <button onClick={() => void pick()} title="Pick the key colour from anywhere on screen">Pick…</button>}</div>
       <Num label="Tolerance" value={c.tolerance} min={0} max={1} step={0.01} onChange={(v) => set({ tolerance: v })} />
@@ -77,7 +77,7 @@ export function ChromaInspector({ l, u }: { l: Layer; u: U }) {
       <Num label="Spill suppression" value={c.spill} min={0} max={1} step={0.05} onChange={(v) => set({ spill: v })} />
       <label className="vml-chk"><input type="checkbox" checked={c.invert} onChange={(e) => set({ invert: e.target.checked })} /> Invert key</label>
       <button onClick={() => u({ chroma: { ...NO_CHROMA, on: false } })}>Reset chroma key</button>
-    </details>
+    </div></details>
   );
 }
 
@@ -87,7 +87,7 @@ export function ImgMaskInspector({ studio, l, u }: { studio: LayerStudio; l: Lay
   const set = (p: Partial<typeof NO_IMGMASK>) => u({ fx: { ...l.fx, imgMask: { ...(m ?? NO_IMGMASK), ...p } } });
   const miss = m?.assetId ? images.find((a) => a.id === m.assetId)?.missing !== false && !images.some((a) => a.id === m.assetId && !a.missing) : false;
   return (
-    <details className="vml-fx" data-testid="cs-imgmask" open={!!m}><summary>Image mask{m ? " (on)" : ""}</summary>
+    <details className="vdj-group vdj-tabsec" data-testid="cs-imgmask" open={!!m}><summary><span className="vdj-ico" aria-hidden>◐</span><span className="vdj-sum-t">Image mask</span>{m && <span className="vdj-count">on</span>}</summary><div className="vdj-secbody">
       <label className="vml-sel"><span>Mask image</span><select value={m?.assetId ?? ""} onChange={(e) => { if (!e.target.value) u({ fx: { ...l.fx, imgMask: undefined } }); else set({ assetId: e.target.value }); }} data-testid="cs-mask-asset" aria-label="Mask image"><option value="">— none —</option>{images.map((a) => <option key={a.id} value={a.id}>{a.name}{a.missing ? " (missing)" : ""}</option>)}</select></label>
       {m && <>
         {miss && <p className="vml-msg warn">The mask image is missing — this layer is hidden until it is relinked (it is never shown unmasked).</p>}
@@ -99,7 +99,7 @@ export function ImgMaskInspector({ studio, l, u }: { studio: LayerStudio; l: Lay
         <Num label="Feather" value={m.feather} min={0} max={0.2} step={0.005} onChange={(v) => set({ feather: v })} />
         <Sel label="Fit" value={m.fit} opts={["fit", "fill"]} on={(v) => set({ fit: v as "fit" | "fill" })} />
       </>}
-    </details>
+    </div></details>
   );
 }
 

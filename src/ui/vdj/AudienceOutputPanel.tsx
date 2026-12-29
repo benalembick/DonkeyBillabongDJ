@@ -51,7 +51,7 @@ export function AudienceOutputTab({ out }: { out: OutputController | null }) {
   return (
     <div className="vdj-aud" data-testid="vdj-aud-tab">
       <details className="vdj-group" open>
-        <summary>Audience display</summary>
+        <summary><span className="vdj-ico" aria-hidden>▣</span><span className="vdj-sum-t">Audience display</span></summary>
         <p className="vdj-hint">Connect the television, projector or monitor, then choose it here. The audience picture is shown only on the display you choose and only after you press Start; it never opens on its own and never falls back to your main screen. The operating system does not tell us whether a screen is a monitor, TV or projector, so displays are listed by name, size and position.</p>
         <div className="vdj-row">
           <button onClick={() => void out.refreshDisplays()} data-testid="vdj-aud-refresh">Refresh displays</button>
@@ -74,7 +74,7 @@ export function AudienceOutputTab({ out }: { out: OutputController | null }) {
       </details>
 
       <details className="vdj-group" open>
-        <summary>Picture and quality</summary>
+        <summary><span className="vdj-ico" aria-hidden>◐</span><span className="vdj-sum-t">Picture and quality</span></summary>
         <div className="vdj-row">
           <label>Fit <select aria-label="Picture fit" value={s.settings.fit} onChange={(ev) => out.setFit(ev.target.value as FitMode)}>{(["fit", "fill", "stretch"] as FitMode[]).map((f) => <option key={f} value={f}>{FIT_LABEL[f]}</option>)}</select></label>
           <label>Aspect ratio <select aria-label="Aspect ratio" value={s.settings.aspect} onChange={(ev) => out.setAspect(ev.target.value as AspectId)}>{ASPECT_IDS.map((a) => <option key={a} value={a}>{a === "auto" ? "Automatic (16:9)" : a}</option>)}</select></label>
@@ -87,7 +87,7 @@ export function AudienceOutputTab({ out }: { out: OutputController | null }) {
       </details>
 
       <details className="vdj-group" open>
-        <summary>Output test patterns</summary>
+        <summary><span className="vdj-ico" aria-hidden>▦</span><span className="vdj-sum-t">Output test patterns</span></summary>
         <p className="vdj-hint">Static patterns for checking placement. They are never shown while a blackout is active, and they are dim and never flash.</p>
         <div className="vdj-row" data-testid="vdj-aud-patterns">
           {TEST_PATTERN_IDS.map((p) => <button key={p} onClick={() => void out.showTestPattern(s.testPattern === p ? null : p)} aria-pressed={s.testPattern === p} disabled={!live}>{PATTERN_LABEL[p]}</button>)}
@@ -98,7 +98,7 @@ export function AudienceOutputTab({ out }: { out: OutputController | null }) {
       </details>
 
       <details className="vdj-group" open data-testid="vdj-aud-health">
-        <summary>Status and health</summary>
+        <summary><span className="vdj-ico" aria-hidden>♥</span><span className="vdj-sum-t">Status and health</span></summary>
         <dl className="vdj-aud-facts">
           <dt>State</dt><dd>{s.statusText}{s.latched && live ? " (blackout latched)" : ""}</dd>
           <dt>Display</dt><dd>{s.display ? s.displayLabels[s.displays.findIndex((d) => d.id === s.display?.id)] : s.settings.displayLabel || "none chosen"}</dd>
@@ -109,14 +109,14 @@ export function AudienceOutputTab({ out }: { out: OutputController | null }) {
           <dt>Preview</dt><dd>{s.previewCap ? `limited to ${s.previewCap} while live` : "full quality"}</dd>
         </dl>
         <details className="vdj-group" data-testid="vdj-aud-engineering">
-          <summary>Engineering diagnostics</summary>
+          <summary><span className="vdj-ico" aria-hidden>⚙</span><span className="vdj-sum-t">Engineering diagnostics</span></summary>
           {s.transport ? <dl className="vdj-aud-facts"><dt>States sent</dt><dd>{s.transport.sent} (replaced while busy {s.transport.replaced}, in flight {s.transport.inFlight})</dd><dt>Link round trip</dt><dd>{s.transport.rttMs === null ? "—" : `${s.transport.rttMs.toFixed(1)} ms`}</dd><dt>Command retransmits</dt><dd>{s.transport.retransmits}</dd><dt>Rejected messages</dt><dd>{s.transport.rejectedInbound}</dd></dl> : <p className="vdj-hint">No link (output stopped).</p>}
           <p className="vdj-hint">Slow frames counted by the audience renderer: {m ? m.slowFrames : "—"}. Last refused message: {m?.lastReject || "none"}. Output start-up: {s.startupMs === null ? "—" : `${s.startupMs} ms`}.</p>
         </details>
       </details>
 
       <details className="vdj-group" data-testid="vdj-aud-help">
-        <summary>How to connect a television or projector</summary>
+        <summary><span className="vdj-ico" aria-hidden>?</span><span className="vdj-sum-t">How to connect a television or projector</span></summary>
         <ol className="vdj-hint">
           <li>Connect the screen (HDMI, DisplayPort or USB-C) and set the computer to <b>Extend</b> these displays (not Duplicate/Mirror).</li>
           <li>Press <b>Refresh displays</b>, then <b>Identify displays</b>, and pick the audience screen in the list.</li>

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
 import type { VdjStudio } from "../../vdj/studio/VdjStudio";
+import { Sec, SecNav } from "./StudioSection";
 import { buildPack, readPack } from "../../vdj/show/showPack";
 import { MAX_CLIPS, SHOW_TEMPLATES, ShowRunner, ShowStore, TRIGGERS, newShowId, prepareShow, validateShow, type ShowClip, type ShowIssue, type TriggerName, type VisualShow } from "../../vdj/show/visualShow";
 
@@ -85,7 +86,9 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
 
   return (
     <div className="cs-show" data-testid="show-designer">
-      <header className="cs-show-head">
+      <SecNav items={[{ id: "sd-show", icon: "▤", label: "Show" }, { id: "sd-run", icon: "▶", label: "Run" }, { id: "sd-tl", icon: "≡", label: "Timeline" }, { id: "sd-clip", icon: "✎", label: "Clip" }, { id: "sd-checks", icon: "✔", label: "Checks" }]} />
+      <Sec id="sd-show" icon="▤" title="Show" hint={show.name}>
+      <div className="cs-show-head">
         <input aria-label="Show name" value={show.name} disabled={running} onChange={(e) => edit((s) => { s.name = e.target.value.slice(0, 60); return s; })} />
         <span className={`cs-show-state ${state.mode}`} data-testid="show-state">{stateLabel}</span>
         <select aria-label="Open show" value="" onChange={(e) => { const s = store.get(e.target.value); if (s) { if (running) runner.stop(); setShow(JSON.parse(JSON.stringify(s))); setSel(null); } }}><option value="">Open saved…</option>{store.list().map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -96,8 +99,9 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         <button onClick={() => { const d = store.save(show) && store.duplicate(show.id); if (d) { setShow(d); setMsg("Duplicated."); } }}>Duplicate</button>
         <button disabled={running} onClick={() => { store.remove(show.id); setShow(store.list()[0] ?? SHOW_TEMPLATES[0].build()); setMsg("Deleted."); }}>Delete</button>
         <label>Length (min) <input type="number" min={1} max={240} value={Math.round(show.durMs / 60000)} disabled={running} onChange={(e) => edit((s) => { s.durMs = Math.max(1, Math.min(240, +e.target.value || 1)) * 60000; return s; })} style={{ width: 56 }} /></label>
-        <label>Zoom <input type="range" min={0.25} max={4} step={0.25} value={zoom} onChange={(e) => setZoom(+e.target.value)} /></label>
-      </header>
+      </div>
+      </Sec>
+      <Sec id="sd-run" icon="▶" title="Run" hint={stateLabel}>
       <div className="cs-show-bar">
         {!running && <><button data-testid="show-preview" onClick={() => start("preview")}>▶ Preview (Next only)</button><button data-testid="show-live" className="live" onClick={() => start("live")}>▶ Go live</button></>}
         {running && <>
@@ -111,6 +115,9 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         <button disabled={running} onClick={() => edit((s) => { s.markers.push({ id: newShowId("m"), t: Math.round((state.pos || 0) / 100) * 100, name: `Marker ${s.markers.length + 1}`, hold: false }); return s; })}>+ Marker</button>
         {studio.getState().scenes.length === 0 && <span className="cs-show-hint">No saved scenes yet — save scenes in Creative Studio first.</span>}
       </div>
+      </Sec>
+      <Sec id="sd-tl" icon="≡" title="Timeline" hint="drag clips · scrub the ruler">
+      <label className="cs-show-zoom">Zoom <input type="range" min={0.25} max={4} step={0.25} value={zoom} onChange={(e) => setZoom(+e.target.value)} /></label>
       <div className="cs-show-tl" data-testid="show-timeline" ref={wrap} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}>
         <div style={{ width: w + LABEL_W, position: "relative" }}>
           <div className="cs-show-ruler" style={{ height: RULER_H, paddingLeft: LABEL_W }} onPointerDown={(e) => { drag.current = { scrub: true }; if (running) runner.seek(pointerT(e), state.mode === "preview"); }}>
@@ -130,7 +137,9 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
           <div className="cs-show-playhead" style={{ left: LABEL_W + (state.pos / 1000) * pxs, top: 0, height: RULER_H + ROW_H * show.tracks.length }} />
         </div>
       </div>
+      </Sec>
       <div className="cs-show-bottom">
+        <Sec id="sd-clip" icon="✎" title="Clip" hint={selClip ? selClip.label : "none selected"}>
         <div className="cs-show-clipedit">
           {selClip ? <>
             <b>{selClip.kind === "scene" ? "Scene clip" : "Trigger clip"}</b>
@@ -143,10 +152,13 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
             <button disabled={running} onClick={() => { edit((s) => { s.tracks.forEach((t) => { t.clips = t.clips.filter((c) => c.id !== selClip.id); }); return s; }); setSel(null); }}>Delete clip</button>
           </> : <span className="cs-show-hint">Select a clip to edit it, or press ＋ on a track to add one at the playhead. Double-click a marker to make it hold until Go; right-click removes it.</span>}
         </div>
+        </Sec>
+        <Sec id="sd-checks" icon="✔" title="Checks" count={issues.length} hint={errs ? `${errs} to fix` : "all clear"}>
         <div className="cs-show-issues" data-testid="show-issues">
           {issues.length === 0 ? <span className="ok">No problems found.</span> : issues.slice(0, 8).map((i, k) => <div key={k} className={i.level}>{i.level === "error" ? "✖" : "⚠"} {i.message}</div>)}
           {state.log.length > 0 && <div className="cs-show-log">{state.log.slice(-4).map((l, k) => <div key={k}>{l}</div>)}</div>}
         </div>
+        </Sec>
       </div>
       {msg && <div className="cs-show-msg" role="status">{msg}</div>}
     </div>

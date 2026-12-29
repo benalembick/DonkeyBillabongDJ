@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TRANSITIONS, TRANSITION_LABELS } from "../../vdj/layers/transitions";
 import { PlaylistPanel } from "./PlaylistPanel";
+import { Sec } from "./StudioSection";
 import { ChromaInspector, ImgMaskInspector, ShapeInspector, SvgImport, TextInspector, TitleTemplates, VideoScrub } from "./StudioInspector";
 import { newPlaylist } from "../../vdj/layers/playlists";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
@@ -59,8 +60,8 @@ export function LayerComposer({ studio, initialSub = "layers" }: { studio: Layer
       {st.message && <p className="vml-msg" role="status">{st.message}</p>}
       {st.audienceBlocked && <p className="vml-msg warn">{st.audienceBlocked}</p>}
       {st.missing.length > 0 && <p className="vml-msg warn" data-testid="vml-missing">{st.missing.length} media item(s) used here are missing — they are skipped. Open Media to relink.</p>}
-      <nav className="vml-sub" role="tablist">
-        {(["layers", "media", "playlists", "scenes"] as const).map((t) => <button key={t} role="tab" aria-selected={sub === t} className={sub === t ? "on" : ""} onClick={() => setSub(t)} data-testid={`vml-tab-${t}`}>{t === "layers" ? "Layers" : t === "media" ? `Media (${lib.assets.length})` : t === "playlists" ? `Playlists (${st.playlists.length})` : `Scenes (${st.scenes.length})`}</button>)}
+      <nav className="vdj-subtabs" role="tablist">
+        {(["layers", "media", "playlists", "scenes"] as const).map((t) => <button key={t} role="tab" aria-selected={sub === t} className={sub === t ? "on" : ""} onClick={() => setSub(t)} data-testid={`vml-tab-${t}`}><span className="i" aria-hidden>{t === "layers" ? "☰" : t === "media" ? "▣" : t === "playlists" ? "≡" : "▤"}</span>{t === "layers" ? "Layers" : t === "media" ? `Media (${lib.assets.length})` : t === "playlists" ? `Playlists (${st.playlists.length})` : `Scenes (${st.scenes.length})`}</button>)}
       </nav>
       {sub === "layers" && <LayersPanel studio={studio} sel={sel} />}
       {sub === "media" && <MediaPanel studio={studio} />}
@@ -81,6 +82,7 @@ function LayersPanel({ studio, sel }: { studio: LayerStudio; sel: Layer | null }
   const total = rows.length;
   return (
     <div className="vml-layers">
+      <Sec id="stack" icon="☰" title="Layer stack" count={total} hint={`of ${MAX_LAYERS}`}>
       <div className="vml-add">
         <select aria-label="Add layer" value="" onChange={(e) => { if (e.target.value) { studio.addLayer(e.target.value as never); } e.target.value = ""; }} data-testid="vml-add">
           <option value="">+ Add layer…</option>
@@ -88,8 +90,7 @@ function LayersPanel({ studio, sel }: { studio: LayerStudio; sel: Layer | null }
         </select>
         <TitleTemplates studio={studio} /><SvgImport studio={studio} />
         <button onClick={() => (multi.length > 1 ? studio.group(multi) : studio.groupSelection())} disabled={!multi.length && !st.selectedId} title="Group the checked layers (or the selected ones). Ctrl+G">Group</button>
-        <span className="vml-count">{total}/{MAX_LAYERS}</span>
-      </div>
+        </div>
       <ul className="vml-stack" data-testid="vml-stack">
         {rows.map(({ l, depth }, i) => (
           <li key={l.id} className={`${l.id === st.selectedId ? "sel" : ""} ${l.visible ? "" : "hid"}`} style={{ paddingLeft: 6 + depth * 14 }} draggable={depth === 0}
@@ -107,6 +108,7 @@ function LayersPanel({ studio, sel }: { studio: LayerStudio; sel: Layer | null }
         ))}
         {rows.length === 0 && <li className="empty">No layers. The visualiser plays on its own until you add one.</li>}
       </ul>
+      </Sec>
       {sel ? <Inspector studio={studio} layer={sel} /> : <p className="vml-hint">Select a layer to edit it.</p>}
     </div>
   );
@@ -118,6 +120,7 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
   const t = (p: Record<string, unknown>) => studio.update(l.id, { transform: { ...l.transform, ...p } } as never);
   const assets = lib.assets.filter((a) => (l.kind === "image" ? a.kind === "image" : l.kind === "video" ? a.kind === "video" : false));
   const setMap = (i: number, p: Partial<ReactiveMapping>) => u({ reactive: l.reactive.map((m, j) => (j === i ? { ...m, ...p } : m)) });
+  const hasContent = l.kind !== "visualiser" && l.kind !== "group";
   return (
     <div className="vml-insp" data-testid="vml-inspector">
       <div className="row">
@@ -132,27 +135,91 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
         <button onClick={() => studio.copyStyle(l.id)} title="Copy opacity, blend, filter and effects">Copy style</button>
         <button onClick={() => studio.pasteStyle(l.id)} title="Paste style onto this layer">Paste style</button>
       </div>
-      <Num label="Opacity" value={l.opacity} min={0} max={1} step={0.01} onChange={(v) => u({ opacity: v })} />
-      <label className="vml-sel"><span>Filter</span><select value={l.filter.id} onChange={(e) => u({ filter: { ...l.filter, id: e.target.value } })} data-testid="vml-filter" aria-label="Filter">{FILTERS.map((f) => <option key={f} value={f}>{FILTER_LABELS[f]}</option>)}</select></label>
-      {l.filter.id !== "none" && <Num label="Strength" value={l.filter.amount} min={0} max={1} step={0.05} onChange={(v) => u({ filter: { ...l.filter, amount: v } })} />}
-      <label className="vml-sel"><span>Blend</span><select value={l.blend} onChange={(e) => u({ blend: e.target.value })}>{BLEND_MODES.map((b) => <option key={b} value={b}>{BLEND_LABELS[b]}</option>)}</select></label>
-      {l.kind !== "visualiser" && (<>
-        <div className="vml-place">{PLACE_LIST.map((p) => <button key={p.id} onClick={() => studio.placeLayer(l.id, p.id)} data-testid={`vml-place-${p.id}`}>{p.label}</button>)}</div>
-        <Num label="X" value={l.transform.x} min={-0.5} max={1.5} step={0.01} onChange={(v) => t({ x: v })} />
-        <Num label="Y" value={l.transform.y} min={-0.5} max={1.5} step={0.01} onChange={(v) => t({ y: v })} />
-        <Num label="Scale" value={l.transform.scale} min={0.02} max={6} step={0.01} onChange={(v) => t({ scale: v })} unit="×" />
-        <Num label="Rotate" value={l.transform.rotation} min={-360} max={360} step={1} onChange={(v) => t({ rotation: v })} unit="°" />
-        <Num label="Stretch X" value={l.transform.sx ?? 1} min={0.1} max={4} step={0.01} onChange={(v) => t({ sx: v })} unit="×" />
-        <Num label="Stretch Y" value={l.transform.sy ?? 1} min={0.1} max={4} step={0.01} onChange={(v) => t({ sy: v })} unit="×" />
-        <label className="vml-sel"><span>Anchor</span><select value={l.transform.anchor} onChange={(e) => t({ anchor: e.target.value })}>{ANCHORS.map((a) => <option key={a}>{a}</option>)}</select></label>
-        <div className="row vml-align" data-testid="vml-align">
-          {([["left", "⇤"], ["hcenter", "↔"], ["right", "⇥"], ["top", "⤒"], ["vmiddle", "↕"], ["bottom", "⤓"]] as const).map(([k, g]) => <button key={k} onClick={() => studio.alignLayer(l.id, k)} title={`Align ${k}`} aria-label={`Align ${k}`}>{g}</button>)}
-          <button onClick={() => studio.snapLayer(l.id)} title="Snap position to the grid / centre lines">Snap</button>
-          <button onClick={() => studio.resetTransform(l.id)} title="Reset position, scale and rotation">Reset</button>
-        </div>
-      </>)}
+
+      {hasContent && (
+        <Sec id="insp-content" icon={KIND_ICONS[l.kind]} title={`${KIND_LABELS[l.kind]} content`}>
+          {l.kind === "solid" && <label className="vml-sel"><span>Colour</span><input type="color" value={l.color} onChange={(e) => u({ color: e.target.value })} /></label>}
+          {l.kind === "gradient" && (<>
+            <label className="vml-sel"><span>From</span><input type="color" value={l.from} onChange={(e) => u({ from: e.target.value })} /></label>
+            <label className="vml-sel"><span>To</span><input type="color" value={l.to} onChange={(e) => u({ to: e.target.value })} /></label>
+            <Num label="Angle" value={l.angle} min={0} max={360} step={1} onChange={(v) => u({ angle: v })} unit="°" />
+          </>)}
+          {l.kind === "text" && <TextInspector studio={studio} l={l} u={u} />}
+          {l.kind === "shape" && <ShapeInspector l={l} u={u} />}
+          {l.kind === "effect" && (<>
+            <label className="vml-sel"><span>Effect</span><select value={l.effect} onChange={(e) => u({ effect: e.target.value })}>{EFFECTS.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="vml-sel"><span>Colour</span><input type="color" value={l.color} onChange={(e) => u({ color: e.target.value })} /></label>
+            <Num label="Intensity" value={l.intensity} min={0} max={1} step={0.01} onChange={(v) => u({ intensity: v })} />
+          </>)}
+          {(l.kind === "image" || l.kind === "video") && (<>
+            <label className="vml-sel"><span>Media</span>
+              <select value={l.assetId ?? ""} onChange={(e) => studio.assignAsset(l.id, e.target.value || null)} data-testid="vml-asset">
+                <option value="">— none —</option>{assets.map((a) => <option key={a.id} value={a.id}>{a.name}{a.missing ? " (missing)" : ""}</option>)}
+              </select></label>
+            <label className="vml-sel"><span>Fit</span><select value={l.fit} onChange={(e) => u({ fit: e.target.value })}>{FITS.map((f) => <option key={f}>{f}</option>)}</select></label>
+            {(["l", "t", "r", "b"] as const).map((k) => <Num key={k} label={`Crop ${k.toUpperCase()}`} value={l.crop[k]} min={0} max={0.9} step={0.01} onChange={(v) => u({ crop: { ...l.crop, [k]: v } })} />)}
+          </>)}
+          {l.kind === "slideshow" && (
+            <div className="vml-video" data-testid="vml-slideshow">
+              <p className="vml-hint">{l.items.length} item(s). Edit the list in the Playlists tab and use “Show as layer” to refresh.</p>
+              <div className="row">
+                <button onClick={() => studio.slideCommand(l.id, "prev")} aria-label="Previous slide">⏮</button>
+                <button onClick={() => studio.slideCommand(l.id, l.playing ? "pause" : "play")}>{l.playing ? "Pause" : "Play"}</button>
+                <button onClick={() => studio.slideCommand(l.id, "next")} aria-label="Next slide" data-testid="vml-slide-next">⏭</button>
+                <button onClick={() => studio.slideCommand(l.id, "restart")}>Restart</button>
+                <label className="vml-chk"><input type="checkbox" checked={l.repeat} onChange={(e) => u({ repeat: e.target.checked })} /> Repeat</label>
+              </div>
+              <Num label="Default time" value={l.defaultMs / 1000} min={1} max={120} step={1} onChange={(v) => u({ defaultMs: v * 1000 })} unit="s" />
+              <Num label="Crossfade" value={l.crossMs} min={0} max={3000} step={100} onChange={(v) => u({ crossMs: v })} unit="ms" />
+              <Num label="Gentle zoom" value={l.zoom} min={0} max={0.3} step={0.01} onChange={(v) => u({ zoom: v })} />
+              <label className="vml-sel"><span>Fit</span><select value={l.fit} onChange={(e) => u({ fit: e.target.value })}>{FITS.map((f) => <option key={f}>{f}</option>)}</select></label>
+            </div>
+          )}
+          {l.kind === "video" && (
+            <div className="vml-video" data-testid="vml-video">
+              <div className="row">
+                <button onClick={() => studio.videoCommand(l.id, l.playing ? "pause" : "play")} data-testid="vml-vplay">{l.playing ? "Pause" : "Play"}</button>
+                <button onClick={() => studio.videoCommand(l.id, "stop")}>Stop</button>
+                <button onClick={() => studio.videoCommand(l.id, "restart")}>Restart</button>
+                <label className="vml-chk"><input type="checkbox" checked={l.loop} onChange={(e) => u({ loop: e.target.checked })} /> Loop</label>
+              </div>
+              <VideoScrub studio={studio} l={l} u={u} />
+              <Num label="Speed" value={l.speed} min={0.25} max={2} step={0.05} onChange={(v) => u({ speed: v })} unit="×" />
+              <Num label="In" value={l.inPoint} min={0} max={600} step={0.5} onChange={(v) => u({ inPoint: v })} unit="s" />
+              <label className="vml-sel"><span>Out (s)</span><input type="number" min={0} step={0.5} value={l.outPoint ?? ""} placeholder="end" onChange={(e) => u({ outPoint: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+              <p className="vml-hint">Video is always muted and never enters the DJ audio path.</p>
+            </div>
+          )}
+        </Sec>
+      )}
+
+      {l.kind !== "visualiser" && (
+        <Sec id="insp-pos" icon="⤢" title="Position & size" defaultOpen={l.kind !== "group"}>
+          <div className="vml-place">{PLACE_LIST.map((p) => <button key={p.id} onClick={() => studio.placeLayer(l.id, p.id)} data-testid={`vml-place-${p.id}`}>{p.label}</button>)}</div>
+          <Num label="X" value={l.transform.x} min={-0.5} max={1.5} step={0.01} onChange={(v) => t({ x: v })} />
+          <Num label="Y" value={l.transform.y} min={-0.5} max={1.5} step={0.01} onChange={(v) => t({ y: v })} />
+          <Num label="Scale" value={l.transform.scale} min={0.02} max={6} step={0.01} onChange={(v) => t({ scale: v })} unit="×" />
+          <Num label="Rotate" value={l.transform.rotation} min={-360} max={360} step={1} onChange={(v) => t({ rotation: v })} unit="°" />
+          <Num label="Stretch X" value={l.transform.sx ?? 1} min={0.1} max={4} step={0.01} onChange={(v) => t({ sx: v })} unit="×" />
+          <Num label="Stretch Y" value={l.transform.sy ?? 1} min={0.1} max={4} step={0.01} onChange={(v) => t({ sy: v })} unit="×" />
+          <label className="vml-sel"><span>Anchor</span><select value={l.transform.anchor} onChange={(e) => t({ anchor: e.target.value })}>{ANCHORS.map((a) => <option key={a}>{a}</option>)}</select></label>
+          <div className="row vml-align" data-testid="vml-align">
+            {([["left", "⇤"], ["hcenter", "↔"], ["right", "⇥"], ["top", "⤒"], ["vmiddle", "↕"], ["bottom", "⤓"]] as const).map(([k, g]) => <button key={k} onClick={() => studio.alignLayer(l.id, k)} title={`Align ${k}`} aria-label={`Align ${k}`}>{g}</button>)}
+            <button onClick={() => studio.snapLayer(l.id)} title="Snap position to the grid / centre lines">Snap</button>
+            <button onClick={() => studio.resetTransform(l.id)} title="Reset position, scale and rotation">Reset</button>
+          </div>
+        </Sec>
+      )}
+
+      <Sec id="insp-look" icon="◐" title="Look" hint="opacity · filter · blend">
+        <Num label="Opacity" value={l.opacity} min={0} max={1} step={0.01} onChange={(v) => u({ opacity: v })} />
+        <label className="vml-sel"><span>Filter</span><select value={l.filter.id} onChange={(e) => u({ filter: { ...l.filter, id: e.target.value } })} data-testid="vml-filter" aria-label="Filter">{FILTERS.map((f) => <option key={f} value={f}>{FILTER_LABELS[f]}</option>)}</select></label>
+        {l.filter.id !== "none" && <Num label="Strength" value={l.filter.amount} min={0} max={1} step={0.05} onChange={(v) => u({ filter: { ...l.filter, amount: v } })} />}
+        <label className="vml-sel"><span>Blend</span><select value={l.blend} onChange={(e) => u({ blend: e.target.value })}>{BLEND_MODES.map((b) => <option key={b} value={b}>{BLEND_LABELS[b]}</option>)}</select></label>
+      </Sec>
+
       {l.kind !== "group" && (
-        <details className="vml-fx" data-testid="vml-fx"><summary>Effects &amp; mask</summary>
+        <Sec id="insp-fx" icon="✦" title="Effects & mask" defaultOpen={false} testid="vml-fx">
           <Num label="Brightness" value={l.fx.brightness} min={0.4} max={1.2} step={0.01} onChange={(v) => u({ fx: { ...l.fx, brightness: v } })} />
           <Num label="Contrast" value={l.fx.contrast} min={0.5} max={1.6} step={0.01} onChange={(v) => u({ fx: { ...l.fx, contrast: v } })} />
           <Num label="Saturation" value={l.fx.saturation} min={0} max={2} step={0.01} onChange={(v) => u({ fx: { ...l.fx, saturation: v } })} />
@@ -163,63 +230,12 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
           <label className="vml-sel"><span>Mask</span><select value={l.fx.mask.shape} onChange={(e) => u({ fx: { ...l.fx, mask: { ...l.fx.mask, shape: e.target.value } } })} data-testid="vml-mask" aria-label="Mask shape"><option value="none">None</option><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option></select></label>
           {l.fx.mask.shape !== "none" && <><Num label="Corner radius" value={l.fx.mask.radius} min={0} max={0.5} step={0.01} onChange={(v) => u({ fx: { ...l.fx, mask: { ...l.fx.mask, radius: v } } })} /><Num label="Feather" value={l.fx.mask.feather} min={0} max={0.3} step={0.01} onChange={(v) => u({ fx: { ...l.fx, mask: { ...l.fx.mask, feather: v } } })} /></>}
           <button onClick={() => studio.resetFx(l.id)}>Reset effects</button>
-        </details>
+        </Sec>
       )}
-      {l.kind !== "group" && l.kind !== "visualiser" && <ImgMaskInspector studio={studio} l={l} u={u} />}
+      {hasContent && <ImgMaskInspector studio={studio} l={l} u={u} />}
       {(l.kind === "image" || l.kind === "video" || l.kind === "slideshow") && <ChromaInspector l={l} u={u} />}
-      {l.kind === "solid" && <label className="vml-sel"><span>Colour</span><input type="color" value={l.color} onChange={(e) => u({ color: e.target.value })} /></label>}
-      {l.kind === "gradient" && (<>
-        <label className="vml-sel"><span>From</span><input type="color" value={l.from} onChange={(e) => u({ from: e.target.value })} /></label>
-        <label className="vml-sel"><span>To</span><input type="color" value={l.to} onChange={(e) => u({ to: e.target.value })} /></label>
-        <Num label="Angle" value={l.angle} min={0} max={360} step={1} onChange={(v) => u({ angle: v })} unit="°" />
-      </>)}
-      {l.kind === "text" && <TextInspector studio={studio} l={l} u={u} />}
-      {l.kind === "shape" && <ShapeInspector l={l} u={u} />}
-      {l.kind === "effect" && (<>
-        <label className="vml-sel"><span>Effect</span><select value={l.effect} onChange={(e) => u({ effect: e.target.value })}>{EFFECTS.map((x) => <option key={x}>{x}</option>)}</select></label>
-        <label className="vml-sel"><span>Colour</span><input type="color" value={l.color} onChange={(e) => u({ color: e.target.value })} /></label>
-        <Num label="Intensity" value={l.intensity} min={0} max={1} step={0.01} onChange={(v) => u({ intensity: v })} />
-      </>)}
-      {(l.kind === "image" || l.kind === "video") && (<>
-        <label className="vml-sel"><span>Media</span>
-          <select value={l.assetId ?? ""} onChange={(e) => studio.assignAsset(l.id, e.target.value || null)} data-testid="vml-asset">
-            <option value="">— none —</option>{assets.map((a) => <option key={a.id} value={a.id}>{a.name}{a.missing ? " (missing)" : ""}</option>)}
-          </select></label>
-        <label className="vml-sel"><span>Fit</span><select value={l.fit} onChange={(e) => u({ fit: e.target.value })}>{FITS.map((f) => <option key={f}>{f}</option>)}</select></label>
-        {(["l", "t", "r", "b"] as const).map((k) => <Num key={k} label={`Crop ${k.toUpperCase()}`} value={l.crop[k]} min={0} max={0.9} step={0.01} onChange={(v) => u({ crop: { ...l.crop, [k]: v } })} />)}
-      </>)}
-      {l.kind === "slideshow" && (
-        <div className="vml-video" data-testid="vml-slideshow">
-          <p className="vml-hint">{l.items.length} item(s). Edit the list in the Playlists tab and use “Show as layer” to refresh.</p>
-          <div className="row">
-            <button onClick={() => studio.slideCommand(l.id, "prev")} aria-label="Previous slide">⏮</button>
-            <button onClick={() => studio.slideCommand(l.id, l.playing ? "pause" : "play")}>{l.playing ? "Pause" : "Play"}</button>
-            <button onClick={() => studio.slideCommand(l.id, "next")} aria-label="Next slide" data-testid="vml-slide-next">⏭</button>
-            <button onClick={() => studio.slideCommand(l.id, "restart")}>Restart</button>
-            <label className="vml-chk"><input type="checkbox" checked={l.repeat} onChange={(e) => u({ repeat: e.target.checked })} /> Repeat</label>
-          </div>
-          <Num label="Default time" value={l.defaultMs / 1000} min={1} max={120} step={1} onChange={(v) => u({ defaultMs: v * 1000 })} unit="s" />
-          <Num label="Crossfade" value={l.crossMs} min={0} max={3000} step={100} onChange={(v) => u({ crossMs: v })} unit="ms" />
-          <Num label="Gentle zoom" value={l.zoom} min={0} max={0.3} step={0.01} onChange={(v) => u({ zoom: v })} />
-          <label className="vml-sel"><span>Fit</span><select value={l.fit} onChange={(e) => u({ fit: e.target.value })}>{FITS.map((f) => <option key={f}>{f}</option>)}</select></label>
-        </div>
-      )}
-      {l.kind === "video" && (
-        <div className="vml-video" data-testid="vml-video">
-          <div className="row">
-            <button onClick={() => studio.videoCommand(l.id, l.playing ? "pause" : "play")} data-testid="vml-vplay">{l.playing ? "Pause" : "Play"}</button>
-            <button onClick={() => studio.videoCommand(l.id, "stop")}>Stop</button>
-            <button onClick={() => studio.videoCommand(l.id, "restart")}>Restart</button>
-            <label className="vml-chk"><input type="checkbox" checked={l.loop} onChange={(e) => u({ loop: e.target.checked })} /> Loop</label>
-          </div>
-          <VideoScrub studio={studio} l={l} u={u} />
-          <Num label="Speed" value={l.speed} min={0.25} max={2} step={0.05} onChange={(v) => u({ speed: v })} unit="×" />
-          <Num label="In" value={l.inPoint} min={0} max={600} step={0.5} onChange={(v) => u({ inPoint: v })} unit="s" />
-          <label className="vml-sel"><span>Out (s)</span><input type="number" min={0} step={0.5} value={l.outPoint ?? ""} placeholder="end" onChange={(e) => u({ outPoint: e.target.value === "" ? null : Number(e.target.value) })} /></label>
-          <p className="vml-hint">Video is always muted and never enters the DJ audio path.</p>
-        </div>
-      )}
-      <details className="vml-react"><summary>Audio reactive ({l.reactive.length})</summary>
+
+      <Sec id="insp-react" icon="♫" title="Audio reactive" count={l.reactive.length} defaultOpen={false} className="vml-react">
         {l.reactive.map((m, i) => (
           <div key={i} className="vml-map" data-testid="vml-map">
             <div className="row">
@@ -235,7 +251,7 @@ function Inspector({ studio, layer: l }: { studio: LayerStudio; layer: Layer }) 
         ))}
         {l.reactive.length < 4 && <button onClick={() => u({ reactive: [...l.reactive, { source: "bass", target: "scale", amount: 0.5, smoothing: 0.6, sensitivity: 1, min: TARGET_RANGE.scale.min, max: TARGET_RANGE.scale.max }] })} data-testid="vml-add-map">+ Add mapping</button>}
         <p className="vml-hint">Opacity changes are rate-limited by the flash/brightness safety limits.</p>
-      </details>
+      </Sec>
     </div>
   );
 }
@@ -267,6 +283,7 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
       onDragOver={(e) => { if (lib.available && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropOver(true); } }} onDragLeave={() => setDropOver(false)}
       onDrop={(e) => { setDropOver(false); if (!lib.available || !e.dataTransfer.files.length) return; e.preventDefault(); const get = (globalThis as unknown as { dbdjDesktop?: { getPathForFile?: (f: File) => string } }).dbdjDesktop?.getPathForFile; if (!get) return; const paths = [...e.dataTransfer.files].map((f) => { try { return get(f); } catch { return ""; } }).filter(Boolean); void studio.media.importDropped(paths, managed); }}>
       {!lib.available && <p className="vml-msg warn">The media library needs the desktop app.</p>}
+      <Sec id="m-import" icon="⤓" title="Import" hint="files · folders · drag & drop">
       <div className="row">
         <button onClick={() => void studio.media.import("files", managed)} disabled={!lib.available || !!lib.busy} data-testid="vml-import-files">Import files…</button>
         <button onClick={() => void studio.media.import("folder", managed)} disabled={!lib.available || !!lib.busy}>Import folder…</button>
@@ -274,6 +291,8 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
         <label className="vml-chk" title="Off: the library refers to your original files. On: copies are stored in the app's data folder."><input type="checkbox" checked={managed} onChange={(e) => setManaged(e.target.checked)} /> Copy into app</label>
       </div>
       {lib.message && <p className="vml-msg" role="status">{lib.message}</p>}
+      </Sec>
+      <Sec id="m-find" icon="⌕" title="Find & view" defaultOpen={lib.assets.length > 8}>
       <div className="row">
         <input placeholder="Search name, tag, format…" value={q.text} onChange={(e) => studio.media.setQuery({ text: e.target.value })} aria-label="Search media" />
         <select value={q.kind} onChange={(e) => studio.media.setQuery({ kind: e.target.value as never })} aria-label="Type"><option value="all">All</option><option value="image">Images</option><option value="video">Videos</option></select>
@@ -289,6 +308,12 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
         <button onClick={() => setSel(new Set(shown.map((a) => a.id)))} disabled={!shown.length}>Select all</button>
         <small>{shown.length} shown · {picked.length} selected</small>
       </div>
+      <div className="row">
+        <input placeholder="New collection" value={newCol} onChange={(e) => setNewCol(e.target.value)} aria-label="New collection name" />
+        <button disabled={!newCol.trim()} onClick={() => { void studio.media.collection("create", newCol.trim()); setNewCol(""); }}>Create</button>
+      </div>
+      </Sec>
+      <Sec id="m-lib" icon="▣" title="Library" count={shown.length}>
       {picked.length > 0 && (
         <div className="row vml-bulk" data-testid="vml-bulk">
           <input placeholder="Tag for selected" value={bulkTag} onChange={(e) => setBulkTag(e.target.value)} aria-label="Bulk tag" />
@@ -299,10 +324,6 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
           <button onClick={() => setSel(new Set())}>Clear</button>
         </div>
       )}
-      <div className="row">
-        <input placeholder="New collection" value={newCol} onChange={(e) => setNewCol(e.target.value)} aria-label="New collection name" />
-        <button disabled={!newCol.trim()} onClick={() => { void studio.media.collection("create", newCol.trim()); setNewCol(""); }}>Create</button>
-      </div>
       <ul className={`vml-grid ${view === "list" ? "list" : ""}`} data-testid="vml-grid" style={{ ["--vml-thumb" as never]: `${size}px` }}>
         {shown.map((a) => (
           <li key={a.id} className={`${a.missing ? "miss" : ""} ${a.id === openId ? "sel" : ""}`} onClick={() => setOpenId(a.id)} draggable onDragStart={(e) => e.dataTransfer.setData("text/x-vml-asset", a.id)} data-testid="vml-asset-tile" data-kind={a.kind}>
@@ -316,9 +337,11 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
         ))}
         {shown.length === 0 && <li className="empty">{lib.assets.length ? "Nothing matches." : "Import images, logos or videos (PNG, JPEG, WebP, SVG, MP4, WebM, MOV)."}</li>}
       </ul>
+      </Sec>
       {cur && (
-        <div className="vml-detail" data-testid="vml-asset-detail">
-          <b>{cur.name}</b> <small>{cur.format} · {(cur.size / 1048576).toFixed(1)} MB · {cur.managed ? "copied into app" : `original file: ${cur.fileName}`}</small>
+        <Sec id="m-detail" icon="ⓘ" title={cur.name} className="vml-detail-sec" testid="vml-asset-detail">
+        <div className="vml-detail">
+          <small>{cur.format} · {(cur.size / 1048576).toFixed(1)} MB · {cur.managed ? "copied into app" : `original file: ${cur.fileName}`}</small>
           {cur.statusNote && <p className="vml-msg warn">{cur.statusNote}</p>}
           <div className="row">
             <input defaultValue={cur.name} key={cur.id + "n"} onBlur={(e) => { if (e.target.value !== cur.name) void studio.media.update(cur.id, { name: e.target.value }); }} aria-label="Asset name" />
@@ -334,6 +357,7 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
             <button onClick={async () => { const r = await studio.media.remove(cur.id, false); if (!r.ok && r.usedBy?.length && confirm(`“${cur.name}” is used by ${r.usedBy.length} scene(s). Remove it from the library anyway? Your original file is not deleted.`)) await studio.media.remove(cur.id, true); setOpenId(null); }} data-testid="vml-remove">Remove from library</button>
           </div>
         </div>
+        </Sec>
       )}
     </div>
   );
@@ -349,13 +373,15 @@ function ScenesPanel({ studio }: { studio: LayerStudio }) {
   const shown = st.scenes.filter((s) => (!favOnly || s.favourite) && (!q.trim() || s.name.toLowerCase().includes(q.toLowerCase()) || s.tags.some((t) => t.includes(q.toLowerCase())) || (s.collection ?? "").toLowerCase().includes(q.toLowerCase())));
   return (
     <div className="vml-scenes" data-testid="vml-scenes">
+      <Sec id="s-save" icon="⊕" title="Save current look" hint="as a reusable scene">
       <div className="row">
         <input placeholder="Scene name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Scene name" data-testid="vml-scene-name" />
         <button onClick={() => { void studio.saveScene(name || st.comp.name); setName(""); }} data-testid="vml-scene-save">Save current as scene</button>
         <button onClick={() => void studio.importScene()}>Import…</button>
       </div>
+      </Sec>
+      <Sec id="s-next" icon="⇄" title="Next → Take" hint={st.next ? st.next.name : "nothing prepared"}>
       <section className="vml-next" data-testid="vml-next">
-        <h4>Next (preview) → Take</h4>
         {st.next ? (
           <>
             <canvas ref={nextRef} width={320} height={180} className="vml-next-cv" aria-label={`Preview of ${st.next.name}`} />
@@ -366,14 +392,16 @@ function ScenesPanel({ studio }: { studio: LayerStudio }) {
           </>
         ) : <p className="vml-hint">Prepare a scene or template to look at it here before it goes to the audience.</p>}
       </section>
-      <h4>Templates</h4>
+      </Sec>
+      <Sec id="s-tpl" icon="▤" title="Templates" count={studio.templates.length} defaultOpen={false}>
       <ul className="vml-tpl" data-testid="vml-templates">
         {studio.templates.map((t) => (
           <li key={t.id}><span className="nm">{t.name}</span><small>{t.description}</small>
             <button onClick={() => studio.newFromTemplate(t.id)} data-testid={`vml-tpl-${t.id}`}>Use</button><button onClick={() => studio.prepareTemplate(t.id)}>Prepare</button></li>
         ))}
       </ul>
-      <h4>Saved scenes</h4>
+      </Sec>
+      <Sec id="s-saved" icon="★" title="Saved scenes" count={st.scenes.length}>
       <div className="row"><input placeholder="Search scenes" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search scenes" /><label className="vml-chk"><input type="checkbox" checked={favOnly} onChange={(e) => setFav(e.target.checked)} /> ★</label></div>
       <ul className="vml-scenelist">
         {shown.map((s) => (
@@ -391,6 +419,7 @@ function ScenesPanel({ studio }: { studio: LayerStudio }) {
         ))}
         {shown.length === 0 && <li className="empty">No saved scenes yet.</li>}
       </ul>
+      </Sec>
     </div>
   );
 }

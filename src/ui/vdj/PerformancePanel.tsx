@@ -1,6 +1,7 @@
 /** VDJ Live Performance workspace (WP3): Next/Program displays, TAKE, transition, clip & scene launcher, pinned layer controls, master intensity, blackout. */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { LayerStudio } from "../../vdj/layers/LayerStudio";
+import { Sec, SecNav } from "./StudioSection";
 import type { OutputController, OutputSnapshot } from "../../vdj/output/outputController";
 import { FILTERS, FILTER_LABELS, type FilterId } from "../../vdj/layers/filters";
 import {
@@ -53,6 +54,8 @@ export function PerformancePanel({ events, studio, blackout, live, onBlackout, o
   };
   return (
     <div className="perf" data-testid="perf-root">
+      <SecNav items={[{ id: "p-air", icon: "◉", label: "On air" }, { id: "p-pins", icon: "⚑", label: "Pinned" }, ...(events ? [{ id: "p-events", icon: "◷", label: "Event stages" }] : []), { id: "p-launch", icon: "▦", label: "Launch pads" }]} />
+      <Sec id="p-air" icon="◉" title="On air" hint="Next → Program">
       <div className="perf-top">
         <section className="perf-view" data-testid="perf-next">
           <h4>NEXT {st.next ? <b>{st.next.name}</b> : <small>nothing prepared</small>}</h4>
@@ -82,8 +85,9 @@ export function PerformancePanel({ events, studio, blackout, live, onBlackout, o
         </section>
       </div>
       {st.message && <p className="vml-msg" role="status">{st.message}</p>}
+      </Sec>
+      <Sec id="p-pins" icon="⚑" title="Pinned controls" count={pinned.length} hint="saved with the scene">
       <section className="perf-pins" data-testid="perf-pins">
-        <h4>Pinned controls <small>(saved with the scene)</small></h4>
         {pinned.length === 0 && <p className="vml-hint">Pin a layer control below to keep it here.</p>}
         <div className="pin-row">
           {pinned.map(({ p, l }) => <PinControlView key={`${p.layerId}:${p.control}`} studio={studio} layer={l} control={p.control} />)}
@@ -102,7 +106,9 @@ export function PerformancePanel({ events, studio, blackout, live, onBlackout, o
           </ul>
         </details>
       </section>
+      </Sec>
       {events && <EventStages studio={studio} ev={events} />}
+      <Sec id="p-launch" icon="▦" title="Launch pads" hint={b.name}>
       <section className="perf-launch" data-testid="perf-launcher">
         <div className="row">
           {st.launcher.banks.map((x, i) => <button key={i} className={i === bi ? "on" : ""} onClick={() => setBank(i)} data-testid={`perf-bank-${i}`}>{x.name}</button>)}
@@ -132,6 +138,7 @@ export function PerformancePanel({ events, studio, blackout, live, onBlackout, o
         <p className="vml-hint">Drag media from the Media tab or scenes from the Scenes tab onto a slot. Right-click or ⋯ to edit. Slots are persistent; triggers still go through the safety guard and blackout.</p>
         {edit !== null && <SlotEditor studio={studio} bank={bi} index={edit} slot={b.slots[edit] ?? null} onClose={() => setEdit(null)} />}
       </section>
+      </Sec>
     </div>
   );
 }
@@ -183,8 +190,7 @@ function EventStages({ studio, ev }: { studio: LayerStudio; ev: EventVisuals }) 
   const stages = plan ? [...plan.stages].sort((a, b) => a.order - b.order) : [];
   const label = (v: { kind: string; ref: string } | null) => (v ? `${v.kind}:${v.ref}` : "");
   return (
-    <details className="perf-events" data-testid="perf-events" open={!!plan}>
-      <summary>Event stages {plan ? `· ${plan.eventName}` : ""}</summary>
+    <Sec id="p-events" icon="◷" title="Event stages" hint={plan ? plan.eventName : "no plan chosen"} testid="perf-events" className="perf-events">
       <div className="row">
         <select value={st.planId ?? ""} onChange={(e) => ev.selectPlan(e.target.value || null)} aria-label="Event plan" data-testid="ev-plan"><option value="">— choose an event plan —</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.eventName} v{p.version} ({p.status})</option>)}</select>
         {plan && <><button onClick={() => ev.step(-1)} data-testid="ev-prev">◀ Stage</button><button onClick={() => ev.step(1)} data-testid="ev-next">Stage ▶</button>
@@ -212,6 +218,6 @@ function EventStages({ studio, ev }: { studio: LayerStudio; ev: EventVisuals }) 
           );
         })}
       </ul>
-    </details>
+    </Sec>
   );
 }
