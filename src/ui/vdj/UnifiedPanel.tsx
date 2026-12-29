@@ -101,6 +101,8 @@ export function UnifiedPanel() {
 
       <Sec id="u-scenes" icon="★" title="Combined scenes" count={st.doc.scenes.length} testid="un-scenes"><Scenes u={u} /></Sec>
 
+      <Sec id="u-dir" icon="⇄" title="Direction: lighting ↔ visual" defaultOpen={false} testid="un-dir-sec"><Direction u={u} /></Sec>
+
       <Sec id="u-auto" icon="✦" title="Intelligent automation" defaultOpen={false} testid="un-auto-sec"><Automation u={u} /></Sec>
 
       <Sec id="u-rules" icon="♪" title="Musical rules" count={st.doc.rules.length} defaultOpen={false} testid="un-rules-sec"><Rules u={u} /></Sec>
@@ -229,6 +231,7 @@ function Scenes({ u }: { u: UnifiedControl }) {
             <button onClick={() => u.recallScene(s.id, "prepare")} title="Visual to Next only; lighting and sync unchanged" data-testid="un-scene-prepare">Prepare</button>
             <label title="How energetic this look is, so automation can match it to the music"><small>energy</small><input type="range" min={0} max={100} value={s.energy === null ? 50 : Math.round(s.energy * 100)} onChange={(e) => u.setSceneMeta(s.id, { energy: Number(e.target.value) / 100 })} style={{ width: 70 }} data-testid="un-scene-energy" /></label>
             <input placeholder="tags" defaultValue={s.tags.join(",")} onBlur={(e) => u.setSceneMeta(s.id, { tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} style={{ width: 90 }} aria-label="Tags (drop, build, calm…)" title="Tags such as drop, build, breakdown, calm" />
+            {u.d_movePresets().length > 0 && <select value={s.movePreset ?? ""} onChange={(e) => u.setSceneMeta(s.id, { movePreset: e.target.value || null })} aria-label="Movement preset" title="Started on calibrated moving heads when taken" data-testid="un-scene-move"><option value="">no movement</option>{u.d_movePresets().map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>}
             <button onClick={() => u.favouriteScene(s.id)} aria-pressed={s.favourite}>{s.favourite ? "★" : "☆"}</button>
             <button onClick={() => { const n = prompt("Rename combined scene", s.name); if (n) u.renameScene(s.id, n); }}>Rename</button>
             <button onClick={() => u.duplicateScene(s.id)}>Duplicate</button>
@@ -315,6 +318,34 @@ function Automation({ u }: { u: UnifiedControl }) {
       {plans.length === 0 ? <p className="vml-hint">No Event Set plans yet. Assign a combined scene per stage once you have one.</p> : plans.slice(0, 8).map((p) => (
         <div key={p.id} className="un-stagemap"><b>{p.eventName}</b>{p.stages.slice(0, 30).map((s) => { const k = `${p.eventId ?? p.id}:${s.stageId}`; return (
           <label key={s.stageId} className="vml-sel"><span>{s.name}</span><select value={st.doc.stageMap[k] ?? ""} onChange={(e) => u.setStageScene(p.eventId ?? p.id, s.stageId, e.target.value || null)}><option value="">—</option>{st.doc.scenes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>); })}</div>))}
+    </div>
+  );
+}
+
+function Direction({ u }: { u: UnifiedControl }) {
+  const app = useApp(); const st = useU(u); const f = st.doc.follow; const s = u.follow.status(); const dir = u.direction();
+  const layers = app.layerStudio.getState().comp.layers; const flat: { id: string; name: string; kind: string }[] = [];
+  const walkL = (ls: typeof layers): void => { for (const l of ls) { flat.push({ id: l.id, name: l.name, kind: l.kind }); if (l.kind === "group") walkL(l.children); } }; walkL(layers);
+  const colourKinds = ["solid", "shape", "text", "effect", "gradient"]; const toggle = (key: "layers" | "opacityLayers", id: string) => u.setFollow({ [key]: f[key].includes(id) ? f[key].filter((x) => x !== id) : [...f[key], id] });
+  const movePresets = u.d_movePresets();
+  return (
+    <div className="un-dir" data-testid="un-dir">
+      <p className="vml-hint">Choose ONE direction. The two never run together, so the lights and the picture cannot chase each other. Switching direction turns the other off. Manual edits always win.</p>
+      <div className="row">
+        <button aria-pressed={dir === "off"} onClick={() => { u.setSync({ enabled: false }); u.setFollow({ enabled: false }); }} data-testid="un-dir-off">Independent</button>
+        <button aria-pressed={dir === "visual-to-lighting"} onClick={() => u.setSync({ enabled: true })} data-testid="un-dir-v2l">Visual → Lighting</button>
+        <button aria-pressed={dir === "lighting-to-visual"} onClick={() => u.setFollow({ enabled: true })} data-testid="un-dir-l2v">Lighting → Visual</button>
+      </div>
+      <div className="row"><span className={"un-chip " + (dir === "lighting-to-visual" ? "ok" : "")} data-testid="un-follow-state">{s.running ? s.message : "Lighting → Visual is off"}</span>{s.colour && <span className="un-swatch" style={{ background: s.colour }} title={s.colour} />}</div>
+      <h4>Visual layers that follow the lights&rsquo; colour</h4>
+      <div className="un-checks" data-testid="un-follow-layers">{flat.filter((l) => colourKinds.includes(l.kind)).map((l) => <label key={l.id}><input type="checkbox" checked={f.layers.includes(l.id)} onChange={() => toggle("layers", l.id)} /> {l.name} <small>({l.kind}){s.overridden.includes(l.id) ? " · released: you changed it" : ""}</small>{s.overridden.includes(l.id) && <button onClick={() => u.follow.relink(l.id)}>Re-link</button>}</label>)}{!flat.some((l) => colourKinds.includes(l.kind)) && <small>Add a solid, shape, text, gradient or effect layer in Creative Studio to link it.</small>}</div>
+      <h4>Visual layers whose brightness follows the lights&rsquo; level</h4>
+      <div className="un-checks">{flat.map((l) => <label key={l.id}><input type="checkbox" checked={f.opacityLayers.includes(l.id)} onChange={() => toggle("opacityLayers", l.id)} /> {l.name} <small>({l.kind})</small></label>)}</div>
+      <div className="row"><label className="vml-sel"><span>Lowest brightness %</span><input type="range" min={0} max={100} value={Math.round(f.minOpacity * 100)} onChange={(e) => u.setFollow({ minOpacity: Number(e.target.value) / 100 })} /></label><small>Layers are only ever dimmed from their own opacity, never brightened.</small></div>
+      <h4>Shared palette</h4>
+      <div className="row"><select aria-label="Palette" id="un-pal-pick" data-testid="un-pal-pick" defaultValue="">{<option value="">Choose a palette…</option>}{st.doc.palettes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <button onClick={() => { const v = (document.getElementById("un-pal-pick") as HTMLSelectElement | null)?.value; if (v) u.applyPaletteToBoth(v); }} data-testid="un-pal-both">Apply to lights and linked layers</button></div>
+      {movePresets.length > 0 && <p className="vml-hint">Movement presets ({movePresets.map((m) => m.name).join(", ")}) can be attached to a combined scene; they run only on calibrated moving heads.</p>}
     </div>
   );
 }

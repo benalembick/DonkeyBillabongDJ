@@ -9,6 +9,7 @@ import { Emitter } from "../core/events";
 import { ColourSync, DEFAULT_SYNC, sanitiseSync, type SyncConfig, type SyncHost } from "./colourSync";
 import { autoAssign, MAP_PRESETS, presetMap, sanitiseMap, sanitiseRegion, type Frame, type MapPresetId, type Region, type RegionMap } from "./regions";
 import { explain, rank, sanitiseAutomation, type AutomationConfig, type Candidate, type MusicContext, type Ranked } from "./automation";
+import { LightingFollow, sanitiseFollow, type FollowConfig, type FollowSource } from "./lightingToVisual";
 import { ActionLimiter, BeatTracker, matchRules, sanitiseGrid, sanitiseRules, MAX_RULES, type ClockLike, type EventRule, type Grid, type MusicalEvent } from "./musicalEvents";
 import { fromLch, chromaOf, hexToRgb, hueOf, labToRgb, rgbToHex, rgbToLab } from "./colour";
 
@@ -21,10 +22,12 @@ export interface UnifiedScene {
   visualSceneId: string | null; lightingSceneId: string | null;
   mapId: string | null; sync: Omit<SyncConfig, "enabled">; syncOn: boolean;
   tags: string[]; favourite: boolean;
+  /** A movement effect preset started on calibrated moving heads when the scene is taken (null = none). */
+  movePreset: string | null;
   /** 0..1 how energetic this look is (matches the music's energy); null = not set. */
   energy: number | null;
 }
-export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean; rules: EventRule[]; grid: Grid; automation: AutomationConfig; stageMap: Record<string, string>; stageFollow: "off" | "prepare" | "take" }
+export interface UnifiedDoc { v: 1; sync: SyncConfig; maps: RegionMap[]; activeMapId: string | null; scenes: UnifiedScene[]; palettes: SharedPalette[]; linkBlackout: boolean; rules: EventRule[]; grid: Grid; follow: FollowConfig; automation: AutomationConfig; stageMap: Record<string, string>; stageFollow: "off" | "prepare" | "take" }
 
 /** Narrow views of the collaborating services (real ones satisfy these structurally; tests pass fakes). */
 export interface UnifiedDeps {
@@ -45,6 +48,15 @@ export interface UnifiedDeps {
   /** Output latency (ms) the lighting path adds; a coordinated take launches lighting this much earlier than the picture (capped 250). */
   leadMs?(): number;
   noTimers?: boolean;
+  /** Lighting → visual: what the lights are showing, and the few visual layer operations it may use. */
+  follow?: {
+    sources(ids: string[]): FollowSource[];
+    layers(): { id: string; name: string; kind: string; colour: boolean }[];
+    getColour(id: string): string | null; setColour(id: string, hex: string): void;
+    getOpacity(id: string): number | null; setOpacity(id: string, v: number): void;
+  };
+  /** Movement presets for calibrated heads (heads() lists only those that can move). */
+  movement?: { presets(): { id: string; name: string }[]; heads(): string[]; start(presetId: string, heads: string[]): string | null };
   after?(ms: number, fn: () => void): void;
   lighting: { isBlackout(): boolean; setBlackout(on: boolean): void; isArmed(): boolean; onBlackoutChange(fn: () => void): () => void };
   visual: {
@@ -74,10 +86,10 @@ export function sanitiseDoc(x: unknown): UnifiedDoc {
   for (const s of (Array.isArray(o.scenes) ? o.scenes : []).slice(0, MAX_SCENES)) {
     const q = s as Record<string, unknown>; if (!q || typeof q !== "object") continue;
     const { enabled: _e, ...sync } = sanitiseSync(q.sync); void _e;
-    scenes.push({ id: /^[\w.-]{1,40}$/.test(String(q.id)) ? String(q.id) : rid("u"), name: str(q.name, 60, "Scene"), created: Number.isFinite(q.created) ? Number(q.created) : 0, visualSceneId: typeof q.visualSceneId === "string" ? q.visualSceneId.slice(0, 80) : null, lightingSceneId: typeof q.lightingSceneId === "string" ? q.lightingSceneId.slice(0, 80) : null, mapId: typeof q.mapId === "string" ? q.mapId.slice(0, 40) : null, sync, syncOn: q.syncOn === true, tags: Array.isArray(q.tags) ? q.tags.filter((t): t is string => typeof t === "string").slice(0, 10).map((t) => t.slice(0, 24)) : [], favourite: q.favourite === true, energy: typeof q.energy === "number" && Number.isFinite(q.energy) ? Math.max(0, Math.min(1, q.energy)) : null });
+    scenes.push({ id: /^[\w.-]{1,40}$/.test(String(q.id)) ? String(q.id) : rid("u"), name: str(q.name, 60, "Scene"), created: Number.isFinite(q.created) ? Number(q.created) : 0, visualSceneId: typeof q.visualSceneId === "string" ? q.visualSceneId.slice(0, 80) : null, lightingSceneId: typeof q.lightingSceneId === "string" ? q.lightingSceneId.slice(0, 80) : null, mapId: typeof q.mapId === "string" ? q.mapId.slice(0, 40) : null, sync, syncOn: q.syncOn === true, tags: Array.isArray(q.tags) ? q.tags.filter((t): t is string => typeof t === "string").slice(0, 10).map((t) => t.slice(0, 24)) : [], favourite: q.favourite === true, movePreset: typeof q.movePreset === "string" && /^[\w.-]{1,40}$/.test(q.movePreset) ? q.movePreset : null, energy: typeof q.energy === "number" && Number.isFinite(q.energy) ? Math.max(0, Math.min(1, q.energy)) : null });
   }
   const activeMapId = typeof o.activeMapId === "string" && maps.some((m) => m.id === o.activeMapId) ? o.activeMapId : maps[0]?.id ?? null;
-  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false, rules: sanitiseRules(o.rules), grid: sanitiseGrid(o.grid), automation: sanitiseAutomation(o.automation), stageMap: sanitiseStageMap(o.stageMap), stageFollow: o.stageFollow === "prepare" || o.stageFollow === "take" ? o.stageFollow : "off" };
+  return { v: 1, sync: sanitiseSync(o.sync), maps, activeMapId, scenes, palettes, linkBlackout: o.linkBlackout !== false, rules: sanitiseRules(o.rules), grid: sanitiseGrid(o.grid), follow: sanitiseFollow(o.follow), automation: sanitiseAutomation(o.automation), stageMap: sanitiseStageMap(o.stageMap), stageFollow: o.stageFollow === "prepare" || o.stageFollow === "take" ? o.stageFollow : "off" };
 }
 
 export interface UnifiedState {
@@ -90,6 +102,7 @@ export interface UnifiedState {
 
 export class UnifiedControl extends Emitter<{ change: void }> {
   readonly sync: ColourSync;
+  readonly follow: LightingFollow;
   doc: UnifiedDoc;
   message: string | null = null;
   lastFrame: Frame | null = null;
@@ -115,6 +128,14 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     this.sync.config = { ...this.doc.sync, enabled: false };
     this.sync.setMap(this.activeMap());
     this.sync.on("change", () => this.touch());
+    this.follow = new LightingFollow({
+      sources: (ids) => (this.d.follow?.sources(ids) ?? []).filter((s) => !this.sync.drivenIds().includes(s.id)),
+      getColour: (id) => this.d.follow?.getColour(id) ?? null, setColour: (id, h) => this.d.follow?.setColour(id, h),
+      getOpacity: (id) => this.d.follow?.getOpacity(id) ?? null, setOpacity: (id, v) => this.d.follow?.setOpacity(id, v),
+      isBlackout: () => this.d.lighting.isBlackout() || this.d.visual.blackoutActive(),
+    }, this.now);
+    this.follow.config = { ...this.doc.follow, enabled: false };
+    this.follow.on("change", () => this.touch());
   }
 
   // ───────────── lifecycle ─────────────
@@ -126,7 +147,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     this.offs.push(this.d.visual.onChange(() => this.onVisualChange()));
     this.offs.push(this.d.lighting.onBlackoutChange(() => this.onLightingChange()));
   }
-  stop(): void { if (this.wd) { clearInterval(this.wd); this.wd = null; } for (const o of this.offs.splice(0)) o(); this.sync.setConfig({ enabled: false }); }
+  stop(): void { this.follow.setConfig({ enabled: false }); if (this.wd) { clearInterval(this.wd); this.wd = null; } for (const o of this.offs.splice(0)) o(); this.sync.setConfig({ enabled: false }); }
   /** The UI asks for live frames while a preview is open (they are otherwise only sampled while sync is on). */
   watch(on: boolean): () => void { this.watchers += on ? 1 : 0; let done = !on; return () => { if (!done) { done = true; this.watchers = Math.max(0, this.watchers - 1); } }; }
 
@@ -235,8 +256,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     const s = this.doc.scenes.find((x) => x.id === id); if (!s) return ["That combined scene no longer exists."];
     const lead = Math.max(0, Math.min(250, Math.round(this.d.leadMs?.() ?? 0)));
     if (!lead || !this.d.after || !s.visualSceneId || !this.d.visual.hasScene(s.visualSceneId)) return this.recallScene(id, "take");
-    const ls = s.lightingSceneId ? this.d.lx.scenes().find((x) => x.id === s.lightingSceneId) : null;
-    if (ls) this.d.lx.launchScene(ls.slot);
+    this.launchLighting(s);
     if (s.mapId && this.doc.maps.some((m) => m.id === s.mapId)) this.selectMap(s.mapId);
     this.setSync({ ...s.sync, enabled: s.syncOn });
     const vid = s.visualSceneId; this.d.after(lead, () => { if (this.d.visual.hasScene(vid)) this.d.visual.recall(vid); });
@@ -245,6 +265,7 @@ export class UnifiedControl extends Emitter<{ change: void }> {
 
   private onFrame(final: CanvasImageSource | null): void {
     this.tickEvents();
+    this.follow.feed();
     if (!final) return;
     const wantSync = this.sync.config.enabled, wantUi = this.watchers > 0;
     if (!wantSync && !wantUi) return;
@@ -291,8 +312,22 @@ export class UnifiedControl extends Emitter<{ change: void }> {
   // ───────────── sync / maps ─────────────
   activeMap(): RegionMap | null { return this.doc.maps.find((m) => m.id === this.doc.activeMapId) ?? null; }
   setSync(patch: Partial<SyncConfig>): void {
+    if (patch.enabled && this.follow.config.enabled) { this.follow.setConfig({ enabled: false }); this.message = "Lighting → visual matching was switched off: only one direction can run at a time."; }
     if (patch.enabled && !this.activeMap()) this.quickStart();
     this.sync.setConfig(patch); this.doc.sync = { ...this.sync.config, enabled: false }; this.save();
+  }
+  /** Lighting → visual matching (exclusive with visual → lighting colour sync). */
+  setFollow(patch: Partial<FollowConfig>): void {
+    if (patch.enabled && this.sync.config.enabled) { this.sync.setConfig({ enabled: false }); this.doc.sync = { ...this.sync.config, enabled: false }; this.message = "Colour sync (visual → lighting) was switched off: only one direction can run at a time."; }
+    this.follow.setConfig(patch); this.doc.follow = { ...this.follow.config, enabled: false }; this.save(); this.touch();
+  }
+  direction(): "off" | "visual-to-lighting" | "lighting-to-visual" { return this.sync.config.enabled ? "visual-to-lighting" : this.follow.config.enabled ? "lighting-to-visual" : "off"; }
+  /** Share one palette across both worlds: colour sync uses it and the linked visual layers take its colours in order. */
+  applyPaletteToBoth(id: string): void {
+    const p = this.doc.palettes.find((x) => x.id === id); if (!p || !p.colours.length) return;
+    this.setSync({ mode: "palette", palette: p.colours });
+    p.colours.forEach((hex, i) => { const layer = this.doc.follow.layers[i % Math.max(1, this.doc.follow.layers.length)]; if (layer && !this.follow.config.enabled) this.d.follow?.setColour(layer, hex); });
+    this.message = `Palette “${p.name}” applied to the lights and to ${this.doc.follow.layers.length} linked visual layer(s).`; this.touch();
   }
   /** One click: Left / Centre / Right with every colour-capable fixture spread across it. */
   quickStart(preset: MapPresetId = "three-zone"): RegionMap {
@@ -335,6 +370,8 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     const p = { id: rid("p"), name: name.trim().slice(0, 40) || "Palette", colours: cs }; this.doc.palettes.push(p); this.save(); return p;
   }
   deletePalette(id: string): void { this.doc.palettes = this.doc.palettes.filter((p) => p.id !== id); this.save(); }
+  /** Movement presets the rig can run (for the UI). */
+  d_movePresets(): { id: string; name: string }[] { return this.d.movement?.presets() ?? []; }
   hasScene(id: string): boolean { return this.doc.scenes.some((x) => x.id === id); }
   hasPalette(id: string): boolean { return this.doc.palettes.some((x) => x.id === id); }
   usePalette(id: string): void { const p = this.doc.palettes.find((x) => x.id === id); if (p) this.setSync({ mode: "palette", palette: p.colours }); }
@@ -348,8 +385,20 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     if ((o.saveVisual ?? !visualSceneId) && o.visualSceneId === undefined) visualSceneId = await this.d.visual.saveScene(nm);
     const lightingSceneId = o.lightingSceneId === undefined ? this.d.lx.activeSceneId() : o.lightingSceneId;
     const { enabled: _e, ...sync } = this.sync.config; void _e;
-    const s: UnifiedScene = { id: rid("u"), name: nm, created: Date.now(), visualSceneId: visualSceneId ?? null, lightingSceneId: lightingSceneId ?? null, mapId: this.doc.activeMapId, sync: { ...sync }, syncOn: this.sync.config.enabled, tags: [], favourite: false, energy: null };
+    const s: UnifiedScene = { id: rid("u"), name: nm, created: Date.now(), visualSceneId: visualSceneId ?? null, lightingSceneId: lightingSceneId ?? null, mapId: this.doc.activeMapId, sync: { ...sync }, syncOn: this.sync.config.enabled, tags: [], favourite: false, energy: null, movePreset: null };
     this.doc.scenes.push(s); this.message = `Saved “${nm}”: visual ${s.visualSceneId ? "scene" : "none"}, lighting ${s.lightingSceneId ? "scene" : "none"}, colour sync ${s.syncOn ? "on" : "off"}.`; this.save(); return s;
+  }
+  /** The lighting half of a take: the lighting scene, then the movement preset on calibrated heads only. */
+  private launchLighting(s: UnifiedScene): string[] {
+    const notes: string[] = [];
+    if (s.lightingSceneId) { const ls = this.d.lx.scenes().find((x) => x.id === s.lightingSceneId); if (ls) { const e = this.d.lx.launchScene(ls.slot); if (e) notes.push(e); } else notes.push("Its lighting scene was deleted: lighting unchanged."); }
+    if (s.movePreset && this.d.movement) {
+      const heads = this.d.movement.heads();
+      if (!this.d.movement.presets().some((p) => p.id === s.movePreset)) notes.push("Its movement preset no longer exists: nothing moved.");
+      else if (!heads.length) notes.push("No calibrated moving heads: movement skipped (nothing was moved).");
+      else { const e = this.d.movement.start(s.movePreset, heads); notes.push(e ?? `Movement started on ${heads.length} head(s).`); }
+    }
+    return notes;
   }
   /** mode "take": the visual scene goes to the program now; "prepare": it only goes to Next (nothing reaches the audience). Lighting/sync only change on take. */
   recallScene(id: string, mode: "take" | "prepare" = "take"): string[] {
@@ -357,14 +406,14 @@ export class UnifiedControl extends Emitter<{ change: void }> {
     const s = this.doc.scenes.find((x) => x.id === id); const notes: string[] = []; if (!s) return ["That combined scene no longer exists."];
     if (s.visualSceneId) { if (this.d.visual.hasScene(s.visualSceneId)) (mode === "take" ? this.d.visual.recall : this.d.visual.prepare)(s.visualSceneId); else notes.push("Its visual scene was deleted — visuals unchanged."); }
     if (mode === "take") {
-      if (s.lightingSceneId) { const ls = this.d.lx.scenes().find((x) => x.id === s.lightingSceneId); if (ls) { const e = this.d.lx.launchScene(ls.slot); if (e) notes.push(e); } else notes.push("Its lighting scene was deleted — lighting unchanged."); }
+      notes.push(...this.launchLighting(s));
       const map = s.mapId && this.doc.maps.some((m) => m.id === s.mapId) ? s.mapId : null; if (s.mapId && !map) notes.push("Its region map was deleted — using the current map.");
       if (map) this.selectMap(map);
       this.setSync({ ...s.sync, enabled: s.syncOn });
     } else notes.push("Prepared in Next only — lighting and colour sync change when you take it.");
     this.message = notes.length ? notes.join(" ") : `Recalled “${s.name}”.`; this.touch(); return notes;
   }
-  setSceneMeta(id: string, p: { energy?: number | null; tags?: string[] }): void { const s = this.doc.scenes.find((x) => x.id === id); if (!s) return; if (p.energy !== undefined) s.energy = p.energy === null ? null : Math.max(0, Math.min(1, p.energy)); if (p.tags) s.tags = p.tags.slice(0, 10).map((t) => t.slice(0, 24)); this.save(); this.touch(); }
+  setSceneMeta(id: string, p: { energy?: number | null; tags?: string[]; movePreset?: string | null }): void { const s = this.doc.scenes.find((x) => x.id === id); if (!s) return; if (p.movePreset !== undefined) s.movePreset = p.movePreset; if (p.energy !== undefined) s.energy = p.energy === null ? null : Math.max(0, Math.min(1, p.energy)); if (p.tags) s.tags = p.tags.slice(0, 10).map((t) => t.slice(0, 24)); this.save(); this.touch(); }
   renameScene(id: string, name: string): void { const s = this.doc.scenes.find((x) => x.id === id); if (s) { s.name = name.trim().slice(0, 60) || s.name; this.save(); } }
   deleteScene(id: string): void { this.doc.scenes = this.doc.scenes.filter((s) => s.id !== id); this.save(); }
   duplicateScene(id: string): void { const s = this.doc.scenes.find((x) => x.id === id); if (s && this.doc.scenes.length < MAX_SCENES) { this.doc.scenes.push({ ...structuredClone(s), id: rid("u"), name: `${s.name} copy`.slice(0, 60), created: Date.now() }); this.save(); } }

@@ -106,6 +106,9 @@ export class ColourSync extends Emitter<{ change: void }> {
     if (h.length > MAX_REVERSALS_PER_S) { this.tightUntil = t + TIGHTEN_MS; h.length = 0; this.msg = "Rapid light changes — slowing the lights down"; }
   }
 
+  /** Fixtures colour sync is currently driving (lighting → visual matching ignores these so the two can never chase each other). */
+  drivenIds(): string[] { return [...this.driven]; }
+
   /** Called on a timer: if the picture feed stops while sync is on, give the lights back instead of freezing them. */
   watchdog(t: number = this.now()): void {
     if (!this.config.enabled || this.isStale) return;

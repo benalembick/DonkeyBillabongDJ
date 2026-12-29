@@ -60,6 +60,8 @@ import { DjLightingIntegration } from "../lighting/integration/DjLightingIntegra
 import { CombinedRecorder } from "../lighting/integration/CombinedRecorder";
 import { MasterRecorder } from "../recording/MasterRecorder";
 import { VirtualStage } from "../lighting/stage/VirtualStage";
+import { walk as walkLayers, findLayer as findLayerIn } from "../vdj/layers/types";
+import { EFFECTS as EFFECT_LIST } from "../lighting/performance/effects";
 import { programFeed } from "../unified/programFeed";
 import { UnifiedControl } from "../unified/UnifiedControl";
 import { PixelStudio } from "../lighting/pixel/PixelStudio";
@@ -971,6 +973,22 @@ export function createApp(): App {
     addFrameTap: (fn) => layerStudio.addTap((_st, final) => fn(final)),
     clock: () => { const v = layerStudio.clock.view(); return { pos: v.pos, run: v.run, bpm: v.bpm, bt: v.bt }; },
     leadMs: () => djLighting.compensation().ms,
+    follow: {
+      sources: (ids) => {
+        const all = lightingPerformance.fixtures().filter((f) => f.type !== "laser" && f.canColour && (!ids.length || ids.includes(f.id)));
+        return all.map((f) => { const l = lightingPerformance.resolvedLook(f.id, "live"); const c = l?.colour; return { id: f.id, colour: c ? "#" + [c.r, c.g, c.b].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("") : null, level: l?.dimmer ?? 1 }; });
+      },
+      layers: () => { const out: { id: string; name: string; kind: string; colour: boolean }[] = []; walkLayers(layerStudio.getState().comp.layers, (l) => out.push({ id: l.id, name: l.name, kind: l.kind, colour: ["solid", "shape", "text", "effect", "gradient"].includes(l.kind) })); return out; },
+      getColour: (id) => { const l = findLayerIn(layerStudio.getState().comp, id); return !l ? null : l.kind === "solid" || l.kind === "text" || l.kind === "effect" ? l.color : l.kind === "shape" ? l.fill : l.kind === "gradient" ? l.from : null; },
+      setColour: (id, hex) => { const l = findLayerIn(layerStudio.getState().comp, id); if (!l) return; layerStudio.update(id, l.kind === "shape" ? { fill: hex } as never : l.kind === "gradient" ? { from: hex } as never : { color: hex } as never, false); },
+      getOpacity: (id) => findLayerIn(layerStudio.getState().comp, id)?.opacity ?? null,
+      setOpacity: (id, v) => layerStudio.update(id, { opacity: v }, false),
+    },
+    movement: {
+      presets: () => lightingPerformance.effectPresets().filter((p) => EFFECT_LIST.find((e) => e.type === p.type)?.family === "movement").map((p) => ({ id: p.id, name: p.name })),
+      heads: () => lightingPerformance.movingHeads().filter((f) => lightingPerformance.moveReason(f) === null).map((f) => f.id),
+      start: (presetId, heads) => lightingPerformance.automate({ fixtureIds: heads, effectPreset: presetId, fadeMs: 0 }),
+    },
     music: () => {
       const fr = intelligentLighting.analysis.frame; intelligentLighting.touch(); if (!fr) return null;
       const stale = performance.now() - fr.at > 3000 || !fr.signal;
