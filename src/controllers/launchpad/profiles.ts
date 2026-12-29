@@ -65,6 +65,7 @@ export const PROFILE_IDS = {
   // LS6
   laserPerformance: "laser-performance",
   vdjPerformance: "vdj-performance",
+  unifiedShow: "unified-show-control",
 } as const;
 
 /**
@@ -124,6 +125,7 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.avPerformance]: 1,
   [PROFILE_IDS.laserPerformance]: 1,
   [PROFILE_IDS.vdjPerformance]: 1,
+  [PROFILE_IDS.unifiedShow]: 1,
 };
 
 /** Loop lengths on DJ Performance rows 3–4 (⅛ … 16 beats) — also the roll row lengths. */
@@ -1727,6 +1729,34 @@ export function vdjPerformanceProfile(): LaunchpadProfile {
   return lpHybrid(PROFILE_IDS.vdjPerformance, "VDJ Performance", "#3b82f6", "Drive the VDJ clip / scene launcher: rows 1–4 are the launcher slots (one profile bank per launcher bank), row 5 layer show/hide, row 6 looks, row 7 master intensity, row 8 TAKE / clear / fade / cut / fade times / blackout; side buttons add dissolve, wipe and slide. Pads call the same services as the Perform tab, so the safety guard, blackout and audience-output authorisation always apply. Visual only: audio, lasers and lighting are untouched.", banks);
 }
 
+/**
+ * Unified Show Control (visual + lighting together). Bank 1: rows 1–2 TAKE combined scenes 1–16, rows 3–4 PREPARE the same 16,
+ * row 5 shared palettes 1–8, row 6 combined intensity, row 7 lighting effect / movement presets 1–8, row 8 TAKE · clear · hold ·
+ * rules · direction · blackout. Bank 2: scenes 17–32 (take / prepare), automation modes, direction, more palettes and presets.
+ */
+export function unifiedShowProfile(): LaunchpadProfile {
+  const TEAL = "#14b8a6";
+  const sceneRows = (pads: (PadAssignment | null)[], from: number) => { for (let i = 0; i < 16; i++) { pads[i] = { action: "unified.scene.take", params: { slot: from + i }, colour: TEAL }; pads[16 + i] = { action: "unified.scene.prepare", params: { slot: from + i }, colour: "#60a5fa" }; } };
+  const b1 = emptyPads(); sceneRows(b1, 1);
+  for (let i = 0; i < 8; i++) b1[32 + i] = { action: "unified.palette", params: { slot: i + 1 } };
+  [0, 15, 30, 45, 60, 75, 90, 100].forEach((level, i) => { b1[40 + i] = { action: "unified.level", params: { level }, colour: "#ffe070" }; });
+  for (let i = 0; i < 8; i++) b1[48 + i] = { action: "unified.preset", params: { slot: i + 1 } };
+  b1[56] = { action: "unified.takePrepared" }; b1[57] = { action: "unified.clear" }; b1[58] = { action: "unified.hold" }; b1[59] = { action: "unified.rules" };
+  b1[60] = { action: "unified.direction", params: { dir: "visual-to-lighting" } }; b1[61] = { action: "unified.direction", params: { dir: "lighting-to-visual" } }; b1[62] = { action: "unified.direction", params: { dir: "off" } }; b1[63] = { action: "unified.blackout" };
+  const side1: (PadAssignment | null)[] = [{ action: "unified.takePrepared" }, { action: "unified.clear" }, { action: "unified.hold" }, { action: "unified.armed" }, null, null, null, { action: "unified.blackout" }];
+  const b2 = emptyPads(); sceneRows(b2, 17);
+  for (let i = 0; i < 8; i++) b2[32 + i] = { action: "unified.palette", params: { slot: 9 + i } };
+  (["off", "suggest", "assisted", "automatic"] as const).forEach((mode, i) => { b2[40 + i] = { action: "unified.automation", params: { mode } }; });
+  b2[44] = { action: "unified.hold" }; b2[45] = { action: "unified.rules" }; b2[46] = { action: "unified.direction", params: { dir: "visual-to-lighting" } }; b2[47] = { action: "unified.direction", params: { dir: "lighting-to-visual" } };
+  for (let i = 0; i < 8; i++) b2[48 + i] = { action: "unified.preset", params: { slot: 9 + i } };
+  b2[56] = { action: "unified.takePrepared" }; b2[57] = { action: "unified.clear" }; b2[63] = { action: "unified.blackout" };
+  const banks: ProfileBank[] = [
+    { name: "Scenes", pads: b1, side: side1, rows: ["Take combined scenes 1–8", "Take combined scenes 9–16", "Prepare scenes 1–8", "Prepare scenes 9–16", "Shared palettes 1–8", "Combined intensity", "Effect / movement presets 1–8", "TAKE · clear · hold · rules · direction · blackout"] },
+    { name: "Automation", pads: b2, side: side1, rows: ["Take scenes 17–24", "Take scenes 25–32", "Prepare scenes 17–24", "Prepare scenes 25–32", "Shared palettes 9–16", "Automation · hold · rules · direction", "Presets 9–16", "TAKE · clear · blackout"] },
+  ];
+  return lpHybrid(PROFILE_IDS.unifiedShow, "Unified Show Control", TEAL, "Run visuals and lights together: take or prepare combined scenes, shared palettes, combined intensity, lighting effect and movement presets, automation hold / resume, sync direction and one BLACKOUT for both. Pads call the same services as the Unified tab: blackout always wins, movement runs only on calibrated heads, output is never armed by a pad and lasers are never touched.", banks);
+}
+
 const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });
 
 /** Profile categories (selector pages and the profile list): page 1 = DJ, Sampler and Stems; page 2 = Mixer, Hardware and Lighting Diagnostics; page 3 = Lighting. */
@@ -1892,6 +1922,8 @@ export function factoryProfiles(): LaunchpadProfile[] {
     laserPerformanceProfile(),
     // WP4: VDJ visual performance (launcher, TAKE, looks, master, layers, blackout).
     vdjPerformanceProfile(),
+    // Unified Show Control: combined scenes, palettes, direction, automation, intensity, presets, blackout.
+    unifiedShowProfile(),
   ];
 }
 

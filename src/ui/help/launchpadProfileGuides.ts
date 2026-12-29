@@ -366,6 +366,18 @@ export const PROFILE_GUIDES: Record<string, ProfileGuide> = {
     ],
     see: lighting,
   },
+  [PROFILE_IDS.unifiedShow]: {
+    summary: "Run the picture and the lights together: combined scenes, shared palettes, combined intensity, effect and movement presets, automation hold / resume, sync direction and one blackout.",
+    use: [
+      "Save combined scenes on VDJ Studio → Unified. Rows 1–2 TAKE scenes 1–16 (the lights launch slightly ahead of the picture by your measured latency); rows 3–4 PREPARE the same scenes (the picture goes to Next only) and the TAKE pad then puts the prepared scene on air.",
+      "Pad colours: dim = available, flashing amber = prepared, bright = on air, pulsing red = a scene is missing its visual.",
+      "Row 5 uses a shared palette for colour sync and the linked layers. Row 6 sets the visual master and the lighting master together. Row 7 runs lighting effect presets; movement presets run only on calibrated moving heads.",
+      "Row 8: TAKE, clear prepared, HOLD / resume automation, musical rules on / off, sync direction (visual → lighting, lighting → visual, independent) and BLACKOUT ALL (press again to restore).",
+      "Bank 2 adds scenes 17–32, more palettes and presets, and the automation mode pads (off / suggest / assisted / automatic).",
+    ],
+    tips: ["The ARMED? side pad only shows whether lighting output is armed; no pad arms or disarms anything.", "Blackout always wins over automation, rules and show clips. Automatic mode and rules always start off after a restart."],
+    needs: "VDJ Studio visuals running and a patched lighting rig. Output stays disarmed until you arm it in Lighting.",
+  },
   [PROFILE_IDS.vdjPerformance]: {
     summary: "Run the VDJ visuals from the Launchpad: the clip / scene launcher on rows 1–4, then layer show/hide, looks, master intensity, TAKE, transitions and blackout.",
     use: [

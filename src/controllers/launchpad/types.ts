@@ -14,6 +14,7 @@ import type { DjLightingIntegration } from "../../lighting/integration/DjLightin
 import type { AutoDjControl } from "./integrationActions";
 import type { LaserPerformance } from "../../laser/performance";
 import type { VisualControl } from "./visualActions";
+import type { UnifiedPadControl } from "./unifiedActions";
 
 export type LedMode = "static" | "flash" | "pulse";
 
@@ -193,6 +194,8 @@ export interface PerformanceHost {
   readonly laser?: LaserPerformance | null;
   /** VDJ visual launcher / TAKE / blackout (WP4), when the app provides it. Same code path as the Perform tab. */
   readonly visuals?: VisualControl | null;
+  /** Unified Show Control (combined scenes, palettes, direction, automation, blackout), when the app provides it. */
+  readonly unified?: UnifiedPadControl | null;
   /** A controller went away: cancel what it queued and release its momentary holds. */
   releaseOwner?(owner: string): void;
 }
