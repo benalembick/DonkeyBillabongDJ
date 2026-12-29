@@ -106,7 +106,24 @@
       },
       "files": [
         "!node_modules/onnxruntime-node/bin/napi-v6/win32/**",
-        "!node_modules/loopback-capture/**"
+        "!node_modules/loopback-capture/**",
+        "!docs{,/**/*}",
+        "!.tmp{,/**/*}",
+        "!src{,/**/*}",
+        "!tests{,/**/*}",
+        "!scripts{,/**/*}",
+        "!electron{,/**/*}",
+        "!release{,/**/*}",
+        "!coverage{,/**/*}",
+        "!.claude{,/**/*}",
+        "!.vscode{,/**/*}",
+        "!*.html",
+        "!vite*.ts",
+        "!tsconfig.json",
+        "!README.md",
+        "!.env.example",
+        "!**/*.map",
+        "build/window-icon.png"
       ],
       "x64ArchFiles": "**/{onnxruntime-node/bin/**,ffmpeg-static/**}"
     },
@@ -117,7 +134,24 @@
       "files": [
         "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
-        "!node_modules/loopback-capture/prebuilds/linux/**"
+        "!node_modules/loopback-capture/prebuilds/linux/**",
+        "!docs{,/**/*}",
+        "!.tmp{,/**/*}",
+        "!src{,/**/*}",
+        "!tests{,/**/*}",
+        "!scripts{,/**/*}",
+        "!electron{,/**/*}",
+        "!release{,/**/*}",
+        "!coverage{,/**/*}",
+        "!.claude{,/**/*}",
+        "!.vscode{,/**/*}",
+        "!*.html",
+        "!vite*.ts",
+        "!tsconfig.json",
+        "!README.md",
+        "!.env.example",
+        "!**/*.map",
+        "build/window-icon.png"
       ]
     },
     "nsis": {
