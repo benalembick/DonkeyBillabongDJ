@@ -91,6 +91,8 @@ export class LayerStudio {
     this.selected = this.comp.layers[this.comp.layers.length - 1]?.id ?? null;
     let host: CompositorHost | null = null; try { host = new CompositorHost(); } catch { host = null; }
     this.preview = host;
+    // The restored working document must reach the compositor now; otherwise its layers stay invisible until the first edit pushes them.
+    try { host?.set(this.comp); } catch { /* the first edit will retry */ }
     this.media.onAssetChanged = (id) => { this.preview?.media.invalidate(id); this.nextHost?.media.invalidate(id); };
     studio.frameHook = (st) => this.onFrame(st);
     this.clock.play(); this.clock.activate();
