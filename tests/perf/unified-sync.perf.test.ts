@@ -28,3 +28,32 @@ describe("unified sync cost", () => {
     expect(typeof smoothLab).toBe("function"); expect(typeof adjustColour).toBe("function");
   });
 });
+
+import { emptyShow, prepareShow, ShowRunner, type ShowClip, type ShowHost } from "../../src/vdj/show/visualShow";
+import { BeatTracker, ActionLimiter } from "../../src/unified/musicalEvents";
+
+describe("unified timeline and musical-event cost", () => {
+  it("a 2-hour show with 420 combined/lighting clips ticks at 30 ms for pennies", () => {
+    const sh = emptyShow("Long"); sh.durMs = 7_200_000;
+    const kinds = ["uscene", "lscene", "palette", "intensity", "move"] as const;
+    const clips: ShowClip[] = Array.from({ length: 420 }, (_, i) => ({ id: "c" + i, t: i * 17_000, dur: 8000, label: "x", ref: `r${i % 7}`, kind: kinds[i % kinds.length], value: 0.5 } as ShowClip));
+    sh.tracks[0].clips = clips;
+    let now = 0, ev = 0;
+    const host: ShowHost = { prepareScene: () => {}, takePrepared: () => {}, trigger: () => {}, blackoutActive: () => false, say: () => {}, lx: () => { ev++; }, transition: () => {} } as unknown as ShowHost;
+    const r = prepareShow(sh, { live: true, hasScene: () => true, has: () => true }); if (!r.ok) throw new Error(JSON.stringify(r));
+    const run = new ShowRunner(host, () => now); run.load(r.snapshot, "live"); run.play();
+    const ticks = 240_000, t0 = performance.now();
+    for (let k = 0; k < ticks; k++) { now += 30; run.tick(); }
+    const per = ((performance.now() - t0) / ticks) * 1000;
+    console.log(`show tick: ${per.toFixed(2)} µs/tick over ${ticks} ticks, ${ev} lighting events`);
+    expect(ev).toBeGreaterThan(300); expect(per).toBeLessThan(200);
+  });
+  it("the beat tracker and action limiter cost nothing at 60 Hz for an hour", () => {
+    const bt = new BeatTracker({ beatsPerBar: 4, barsPerPhrase: 8 }); const lim = new ActionLimiter();
+    let t = 0, n = 0; const t0 = performance.now();
+    for (let k = 0; k < 216_000; k++) { t += 16.7; n += bt.update({ pos: t, run: true, bpm: 124, bt: 0 } as never, t).length; lim.allow(t, 124); }
+    const per = ((performance.now() - t0) / 216_000) * 1000;
+    console.log(`beat tracker: ${per.toFixed(2)} µs/frame, ${n} events`);
+    expect(per).toBeLessThan(50); expect(n).toBeGreaterThan(5000);
+  });
+});
