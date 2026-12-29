@@ -60,6 +60,7 @@ import { DjLightingIntegration } from "../lighting/integration/DjLightingIntegra
 import { CombinedRecorder } from "../lighting/integration/CombinedRecorder";
 import { MasterRecorder } from "../recording/MasterRecorder";
 import { VirtualStage } from "../lighting/stage/VirtualStage";
+import { programFeed } from "../unified/programFeed";
 import { UnifiedControl } from "../unified/UnifiedControl";
 import { PixelStudio } from "../lighting/pixel/PixelStudio";
 import { LightingAcademy } from "../lighting/training/LightingAcademy";
@@ -990,6 +991,7 @@ export function createApp(): App {
     },
   });
   unified.start();
+  programFeed.attach((fn) => layerStudio.addTap((_st, final) => fn(final)));
   const midiHost = new RemoteMidiHost({ log });
   const desktopHost = createDesktopExecutor({
     midiHost,

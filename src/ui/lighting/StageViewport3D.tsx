@@ -4,6 +4,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import type { LaserRenderState, StageCameraState, StagePoint, StageRenderFixture, StageView, VenueLayout } from "../../lighting/stage/types";
 import { modelKey, releaseModel, retainModel } from "../../lighting/stage/modelLoader";
+import { programFeed } from "../../unified/programFeed";
+import { DEFAULT_SCREEN, screenLayout } from "../../lighting/stage/screen";
 import { photoTexture } from "../../lighting/stage/photoTextures";
 import { referencePhotos } from "../../lighting/stage/multiPhoto";
 import { DEFAULT_SNAP, FIXTURE_STATUS, fixtureStatus, measurementText } from "../../lighting/stage/tools";
@@ -99,6 +101,14 @@ export function StageViewport3D(props: Props) {
   const aspectRef = useRef<number | null>(null);
   aspectRef.current = reference ? reference.photo.width / reference.photo.height : null;
   const runtimeRef = useRef<Runtime | null>(null);
+  // Keep the Program picture flowing while any visible screen in this layout is set to show it.
+  const wantsProgram = props.layout.objects.some((o) => o.type === "screen" && o.visible !== false && o.screen?.source === "program");
+  useEffect(() => {
+    if (!wantsProgram) return; const release = programFeed.retain(); let shape = ""; 
+    // The screens are laid out from the picture's size, so rebuild once it is known (or its shape changes).
+    const t = setInterval(() => { const k = programFeed.w + "x" + programFeed.h; if (programFeed.w && k !== shape) { shape = k; setAssetRevision((n) => n + 1); } }, 300);
+    return () => { clearInterval(t); release(); };
+  }, [wantsProgram]);
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -209,7 +219,7 @@ export function StageViewport3D(props: Props) {
     };
     controls.addEventListener("end", () => propsRef.current.onCameraChange?.({ position: stagePoint(camera.position), target: stagePoint(controls.target), fieldOfView: camera.fov }));
     renderer.domElement.addEventListener("pointerdown", pointerDown); renderer.domElement.addEventListener("pointermove", pointerMove); renderer.domElement.addEventListener("pointerup", pointerUp);
-    renderer.setAnimationLoop(() => { controls.update(); cutAway(runtime.content, camera); runtime.selectionHelpers.forEach((helper) => helper.update()); renderer.render(scene, camera); });
+    renderer.setAnimationLoop(() => { if (programTex && programTexV !== programFeed.version) { programTexV = programFeed.version; programTex.needsUpdate = true; } controls.update(); cutAway(runtime.content, camera); runtime.selectionHelpers.forEach((helper) => helper.update()); renderer.render(scene, camera); });
     return () => {
       window.removeEventListener("keydown", alt); window.removeEventListener("keyup", alt); window.removeEventListener("keydown", keys, true);
       for (const key of runtime.models) releaseModel(key);
@@ -554,7 +564,25 @@ function addSpeaker(root: THREE.Group, object: VenueLayout["objects"][number]) {
   const grille = new THREE.Mesh(new THREE.PlaneGeometry(object.size.x * .92, object.size.z * .92), new THREE.MeshStandardMaterial({ color: 0x252a30, roughness: .8, transparent: true, opacity: .42 })); grille.position.z = frontZ + .023; root.add(grille);
 }
 
+/** One shared texture over the Program feed: every screen set to "program" samples the same picture. */
+let programTex: THREE.CanvasTexture | null = null; let programTexV = -1;
+function programTexture(): THREE.CanvasTexture | null {
+  if (!programFeed.canvas || !programFeed.w) return null;
+  if (!programTex) { programTex = new THREE.CanvasTexture(programFeed.canvas); programTex.colorSpace = THREE.SRGBColorSpace; programTex.minFilter = THREE.LinearFilter; programTex.generateMipmaps = false; }
+  return programTex;
+}
+function addProgramPicture(root: THREE.Group, object: VenueLayout["objects"][number]) {
+  const cfg = object.screen; if (!cfg || cfg.source !== "program") return;
+  const tex = programTexture(); const lay = screenLayout(object.size.x, object.size.z, programFeed.aspect(), { ...DEFAULT_SCREEN, ...cfg });
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cfg.brightness, cfg.brightness, cfg.brightness), toneMapped: false, side: THREE.FrontSide });
+  if (tex) mat.map = tex; else mat.color.set(0x10151c);
+  // The crop / fit window is applied in the plane's own UVs so every screen can share ONE texture.
+  const geo = new THREE.PlaneGeometry(lay.planeW, lay.planeH); const uv = geo.attributes.uv as THREE.BufferAttribute; const { u0, v0, du, dv } = lay.uv;
+  uv.setXY(0, u0, v0 + dv); uv.setXY(1, u0 + du, v0 + dv); uv.setXY(2, u0, v0); uv.setXY(3, u0 + du, v0); uv.needsUpdate = true;
+  const plane = new THREE.Mesh(geo, mat); plane.position.z = Math.max(.06, object.size.y) / 2 + .004; plane.userData.programScreen = true; plane.raycast = () => undefined; root.add(plane);
+}
 function addScreen(root: THREE.Group, object: VenueLayout["objects"][number]) {
+  if (object.screen?.source === "program") { const dark = box(object.size.x, object.size.z, Math.max(.06, object.size.y), new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: .5 })); root.add(dark); addProgramPicture(root, object); return; }
   const panel = box(object.size.x, object.size.z, Math.max(.06, object.size.y), new THREE.MeshStandardMaterial({ color: 0x164e78, emissive: 0x0b639a, emissiveIntensity: .9, roughness: .28 })); root.add(panel);
   const frame = material(0x171d24, .35, .7); const t = Math.min(.1, object.size.z * .05); for (const x of [-object.size.x / 2, object.size.x / 2]) { const rail = box(t, object.size.z + t, object.size.y + .04, frame); rail.position.x = x; root.add(rail); } for (const y of [-object.size.z / 2, object.size.z / 2]) { const rail = box(object.size.x + t, t, object.size.y + .04, frame); rail.position.y = y; root.add(rail); }
 }

@@ -200,6 +200,10 @@ function StagePreview({ u }: { u: UnifiedControl }) {
   const missing = patched.filter((id) => !linked.has(id));
   return (<>
     <canvas ref={cv} width={520} height={300} className="un-stage" aria-label="Combined visual and lighting preview" data-testid="un-stage-canvas" />
+    <div className="row" data-testid="un-screens">
+      <button onClick={() => { const vs = app.virtualStage; const screens = vs.active().objects.filter((o) => o.type === "screen"); if (!screens.length) { const o = vs.addObject("screen", "Program screen"); vs.updateObject(o.id, { screen: { source: "program", fit: "contain", aspect: null, crop: { x: 0, y: 0, w: 1, h: 1 }, brightness: 1 } }); } else for (const o of screens) vs.updateObject(o.id, { screen: { source: "program", fit: o.screen?.fit ?? "contain", aspect: o.screen?.aspect ?? null, crop: o.screen?.crop ?? { x: 0, y: 0, w: 1, h: 1 }, brightness: o.screen?.brightness ?? 1 } }); }} data-testid="un-screens-on" title="Shows what the audience sees on every screen in the Virtual Stage (adds one if there is none). Set fit, aspect and crop by selecting the screen in Lighting → Virtual Stage.">Show the Program on the Virtual Stage screens</button>
+      <button onClick={() => { const vs = app.virtualStage; for (const o of vs.active().objects.filter((x) => x.type === "screen" && x.screen?.source === "program")) vs.updateObject(o.id, { screen: { ...o.screen!, source: "off" } }); }} data-testid="un-screens-off">Turn screens off</button>
+    </div>
     {missing.length > 0 && <div className="row"><button onClick={() => { app.virtualStage.createFromPatched(patched, "Unified rig"); }} data-testid="un-stage-build" title="Creates a Virtual Stage layout containing every patched light (laser fixtures are left out)">Build Virtual Stage from my {missing.length} patched light(s)</button></div>}
   </>);
 }

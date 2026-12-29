@@ -55,6 +55,8 @@ export interface StageObject {
   proxy?: boolean;
   dimensionSource?: StageDimensionSource;
   rigInstance?: StageRigInstance;
+  /** Screens only: show the live VDJ Program output on this surface (Unified Show Control). */
+  screen?: import("./screen").StageScreen;
 }
 export interface StageCamera { id: string; name: string; position: StagePoint; target: StagePoint; fieldOfView?: number }
 
