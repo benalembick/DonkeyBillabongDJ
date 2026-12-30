@@ -185,3 +185,17 @@ button.lx-enable:not(.small) { align-self: flex-start; display: inline-flex; ali
 button.lx-enable.on:not(.small) { background: color-mix(in srgb, var(--ok) 18%, transparent); }
 button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 5px; border: 1px solid currentColor; opacity: 0.8; }
 .lux-presets button.manual, .lux-presets button.manual:disabled { background: #4a5263; border-color: #a9b2c3; color: #fff; opacity: 1; cursor: default; }
+/* Virtual Stage (mockup 03): hierarchy | view and its tools | environment and inspector. */
+.l6-stage .l6-stage-grid { grid-template-columns: 250px minmax(0, 1fr) 270px; align-items: start; }
+.lux-stage-left, .lux-stage-centre { min-width: 0; }
+.lux-stage-left { max-height: min(76vh, 820px); overflow: auto; }
+.lux-stage-add { display: flex; flex-wrap: wrap; margin-bottom: 6px; }
+.lux-stage-add .l7-toolbar-group { display: flex; flex-wrap: wrap; border-right: 0; }
+.lux-stage-left .l7-scene-panel { margin: 0; }
+.lux-stage-left .l7-scene-panel > summary span { float: none; display: block; }
+.lux-stage-left .l7-scene-lists { grid-template-columns: 1fr; }
+.lux-stage-left .l7-scene-lists section { max-height: 260px; }
+.lux-stage-centre > .l7-stage-toolbar { margin-bottom: 6px; }
+@media (max-width: 1150px) { .l6-stage .l6-stage-grid { grid-template-columns: 1fr; } .lux-stage-centre { order: -1; } }
+.lux-stage-centre .l7-stage-viewport, .lux-stage-centre .l7-stage-loading, .lux-stage-centre .l7-stage-docked-note { height: clamp(420px, calc(100vh - 345px), 900px); min-height: 420px; }
+.l6-stage .l6-inspector .l7-environment label { display: grid; grid-template-columns: 1fr 120px; gap: 6px; align-items: center; }
