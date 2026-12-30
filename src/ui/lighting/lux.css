@@ -112,3 +112,15 @@
 .lux .lux-patch3 .lux-side .lux-field { margin-top: 8px; }
 .lux .lux-unit input { width: 100%; min-width: 0; }
 .lux .lux-cal fieldset .lux-check { justify-content: flex-start; }
+
+/* Edit mode is unmistakably different from add mode. */
+.lux .lux-box.lux-editing { border: 2px solid var(--lux-gold); background: color-mix(in srgb, var(--lux-gold) 7%, var(--lux-card)); }
+.lux-editing > summary { color: var(--lux-gold); }
+.lux-edit-banner { display: flex; flex-direction: column; margin: 4px -8px 0; padding: 6px 10px; background: var(--lux-gold); color: #1a1200; }
+.lux-edit-banner small { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+.lux-edit-banner b { font-size: 14px; overflow-wrap: anywhere; }
+.lux-editing .lux-go { background: var(--lux-gold); border-color: var(--lux-gold); color: #1a1200; }
+.lux-cancel { width: 100%; margin-top: 8px; padding: 8px; font-weight: 900; border: 2px solid #ff6b6b; background: transparent; color: #ff8a8a; }
+.lux-cancel:hover { background: #ff6b6b; color: #1a0505; }
+.lux-list tr.sel { background: color-mix(in srgb, var(--lux-gold) 22%, transparent); }
+.lux-list tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--lux-gold); }

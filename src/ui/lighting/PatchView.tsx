@@ -91,6 +91,7 @@ export function PatchView({ io }: { io: ReactNode }) {
     setAddress(f.address);
     setName(f.name);
     setProblem(null);
+    requestAnimationFrame(() => document.querySelector(".lux-patch3 .lux-side")?.scrollIntoView({ block: "nearest" }));
   };
 
   const mapUniverse = universes.includes(mapU) ? mapU : universes[0];
@@ -120,7 +121,13 @@ export function PatchView({ io }: { io: ReactNode }) {
   return (
     <div className="lux-patch3">
       <div className="lux-side">
-        <Box title={editing ? "Edit fixture" : "Add fixture wizard"}>
+        <Box title={editing ? "Edit fixture" : "Add fixture wizard"} className={editing ? "lux-editing" : ""}>
+          {editing && (
+            <div className="lux-edit-banner" role="status">
+              <small>You are editing</small>
+              <b>{cfg.fixtures.find((f) => f.id === editing)?.name}</b>
+            </div>
+          )}
           <h5>Manufacturer</h5>
           <div className="lux-pick" role="radiogroup" aria-label="Manufacturer">
             {manufacturers.map((m) => (
@@ -151,8 +158,8 @@ export function PatchView({ io }: { io: ReactNode }) {
               {problem.overlap && <button className="tiny" onClick={() => save(true)}>Overlap anyway</button>}
             </div>
           )}
-          <button className="lux-go" onClick={() => save(false)}>{editing ? "Save fixture" : "Add fixture to rig"}</button>
-          {editing && <button onClick={reset}>Cancel</button>}
+          <button className="lux-go" onClick={() => save(false)}>{editing ? "✓ Save changes" : "Add fixture to rig"}</button>
+          {editing && <button className="lux-cancel" onClick={reset}>✕ Cancel editing</button>}
           <h5>Profile inspector</h5>
           <p className="hint">{l.defs.length} fixture profiles available. Import your own QLC+ definitions (.qxf).</p>
           <button onClick={() => go("fixtures/profiles")}>Profiles &amp; QLC+ import…</button>
