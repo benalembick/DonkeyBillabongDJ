@@ -406,3 +406,24 @@ button.lux-stat:hover { border-color: #4aa3ff; }
 .lux-now-list button.stop { border-color: #ff5a5a88; background: #ff5a5a18; }
 .lux-now-list button.stop i { background: #ff5a5a; box-shadow: 0 0 8px #ff5a5a; }
 @media (max-width: 1100px) { .lux-overview { grid-template-columns: minmax(0, 1fr); } .lux-rail > button small { display: none; } }
+
+/* Art-Net connection monitor */
+.lux-art { margin-top: 8px; border-top: 1px solid var(--lux-line); padding-top: 8px; }
+.lux-art-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.lux-art h5 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.lux-art dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 6px 0; font-size: 12px; }
+.lux-art dt { color: var(--muted); }
+.lux-art dd { margin: 0; font-variant-numeric: tabular-nums; }
+.lux-art-state { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 800; flex-wrap: wrap; }
+.lux-art-state i { width: 10px; height: 10px; border-radius: 50%; background: #8a93a4; }
+.lux-art-state.ok i { background: #3ddc97; box-shadow: 0 0 8px #3ddc97; }
+.lux-art-state.bad i { background: #ff5a5a; box-shadow: 0 0 8px #ff5a5a; }
+.lux-art-state.wait i { background: #ffb020; }
+.lux-art-state small { font-weight: 400; color: var(--muted); }
+.lux-art-side { display: flex; gap: 6px; align-items: center; margin: 8px 0 6px; }
+.lux-art-side button.active { border-color: #f0b44c; background: color-mix(in srgb, #f0b44c 16%, transparent); }
+.lux-art-grid { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); gap: 1px; max-width: 1100px; }
+.lux-art-grid span { height: 17px; display: grid; place-items: center; font-size: 9px; font-variant-numeric: tabular-nums; background: #11151d; border-radius: 2px; overflow: hidden; }
+.lux-art-grid span.on { background: color-mix(in srgb, #3d8bff calc(25% + var(--v) * 70%), #11151d); color: #fff; font-weight: 700; }
+.lux-overview button.lux-go .lux-art-line { flex: 1 1 100%; font-style: normal; font-size: 11px; color: var(--muted); }
+.lux-overview button.lux-go:has(.lux-art-line) { flex-wrap: wrap; }

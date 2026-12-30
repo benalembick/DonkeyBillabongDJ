@@ -37,10 +37,37 @@ export interface UniverseIo {
 
 export type LinkState = "disabled" | "connected" | "disconnected" | "sending" | "error" | "unavailable";
 
+/** An Art-Net node as it described itself in its last ArtPollReply. */
+export interface ArtNode {
+  ip: string;
+  name: string;
+  online: boolean;
+  lastReplyAt: number;
+  /** Time from our last poll to its reply. */
+  replyMs?: number;
+  mac?: string;
+  report?: string;
+  outputs?: { portAddress: number; active: boolean }[];
+}
+
+/** Live Art-Net figures for one universe, measured by the sender. */
+export interface NetInfo {
+  host: string;
+  /** Does the address answer on the network at all (a connection to its web page)? Not set for broadcast. */
+  reach?: { ok: boolean; ms: number; at: number };
+  nodes: ArtNode[];
+  sentPerSec: number;
+  lastSentAt: number | null;
+  sendError?: string;
+  receivedPerSec: number;
+  receivedFrom?: string;
+}
+
 export interface IoStatus {
   output: LinkState;
   input: LinkState;
   detail: string;
+  net?: NetInfo;
 }
 
 export function defaultIo(universe: number): UniverseIo {

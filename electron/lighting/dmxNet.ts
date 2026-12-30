@@ -12,9 +12,10 @@
  * Art-Net nodes appreciate it). zeroAll() is used for safe shutdown.
  */
 import dgram from "node:dgram";
+import net from "node:net";
 import { randomBytes } from "node:crypto";
 import { ARTNET_PORT, SACN_PORT, artDmx, artPoll, e131Data, parseArtDmx, parseArtPollReply, sacnMulticast, DMX_SLOTS } from "../../src/lighting/protocol";
-import type { UniverseIo, IoStatus } from "../../src/lighting/io";
+import type { UniverseIo, IoStatus, ArtNode, NetInfo } from "../../src/lighting/io";
 
 type Listener = (u: number, s: IoStatus) => void;
 
@@ -26,14 +27,14 @@ export interface NetOptions {
   sacnPort?: number;
   pollIntervalMs?: number;
   keepAliveMs?: number;
+  /** Web-page port and interval used to see whether a node's address answers at all. */
+  probePort?: number;
+  probeIntervalMs?: number;
   sourceName?: string;
 }
 
-interface Node {
-  ip: string;
-  name: string;
-  seen: number;
-}
+/** Timestamps within the last second, for a packets-per-second figure. */
+const recent = (list: number[] | undefined, now: number) => (list ?? []).filter((t) => now - t < 1000);
 
 export class NetDmx {
   private cfg = new Map<number, UniverseIo>();
@@ -45,7 +46,15 @@ export class NetDmx {
   private artReady: Promise<void> | null = null;
   private artError: string | null = null;
   private sacn: dgram.Socket | null = null;
-  private nodes = new Map<string, Node>();
+  /** Every node that has ever answered; one that goes quiet is kept and shown as offline. */
+  private nodes = new Map<string, ArtNode>();
+  private polledAt = 0;
+  private reach = new Map<string, { ok: boolean; ms: number; at: number }>();
+  private sent = new Map<number, number[]>();
+  private received = new Map<number, number[]>();
+  private sendErrors = new Map<number, string>();
+  private receivedFrom = new Map<number, string>();
+  private pollTimer = false;
   private timers: NodeJS.Timeout[] = [];
   private readonly cid = randomBytes(16);
   private readonly opts: Required<NetOptions>;
@@ -53,7 +62,7 @@ export class NetDmx {
   private inputListener: (u: number, data: Uint8Array) => void = () => undefined;
 
   constructor(opts: NetOptions = {}) {
-    this.opts = { artnetPort: ARTNET_PORT, artnetDestPort: opts.artnetPort ?? ARTNET_PORT, sacnPort: SACN_PORT, pollIntervalMs: 3000, keepAliveMs: 1000, sourceName: "DonkeyBillabongDJ", ...opts };
+    this.opts = { artnetPort: ARTNET_PORT, artnetDestPort: opts.artnetPort ?? ARTNET_PORT, sacnPort: SACN_PORT, pollIntervalMs: 3000, keepAliveMs: 1000, probePort: 80, probeIntervalMs: 10_000, sourceName: "DonkeyBillabongDJ", ...opts };
   }
 
   onStatus(l: Listener): void {
@@ -78,6 +87,8 @@ export class NetDmx {
     if (needSacn) this.openSacn();
     this.ensureTimers(needArt);
     for (const u of this.cfg.keys()) this.refreshStatus(u);
+    // A newly entered address is checked straight away rather than at the next interval.
+    if (this.pollTimer) for (const c of list) if (c.output === "artnet" && !this.reach.has(c.artnet.host?.trim() ?? "")) this.probe(c.artnet.host?.trim() ?? "");
   }
 
   /** A new frame for a universe (sent immediately if its output is network-based). */
@@ -123,6 +134,7 @@ export class NetDmx {
   close(): void {
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
+    this.pollTimer = false;
     try {
       this.art?.close();
     } catch {
@@ -143,9 +155,13 @@ export class NetDmx {
     const seq = ((this.seq.get(c.universe) ?? 0) % 255) + 1;
     this.seq.set(c.universe, seq);
     this.lastSent.set(c.universe, Date.now());
+    if (c.output !== "none") this.sent.set(c.universe, [...recent(this.sent.get(c.universe), Date.now()), Date.now()]);
     try {
       if (c.output === "artnet" && this.art && !this.artError) {
-        this.art.send(artDmx(c.artnet.portAddress, data, seq), this.opts.artnetDestPort, c.artnet.host || "255.255.255.255");
+        this.art.send(artDmx(c.artnet.portAddress, data, seq), this.opts.artnetDestPort, c.artnet.host || "255.255.255.255", (err) => {
+          if (err) this.sendErrors.set(c.universe, err.message);
+          else this.sendErrors.delete(c.universe);
+        });
       } else if (c.output === "sacn" && this.sacn) {
         const host = c.sacn.host?.trim() || sacnMulticast(c.sacn.universe);
         this.sacn.send(e131Data(c.sacn.universe, data, seq, this.cid, this.opts.sourceName, c.sacn.priority), this.opts.sacnPort, host);
@@ -198,7 +214,8 @@ export class NetDmx {
   private onArt(b: Uint8Array, from: string): void {
     const reply = parseArtPollReply(b);
     if (reply) {
-      this.nodes.set(from, { ip: from, name: reply.longName || reply.shortName || from, seen: Date.now() });
+      const now = Date.now();
+      this.nodes.set(from, { ip: from, name: reply.longName || reply.shortName || from, online: true, lastReplyAt: now, replyMs: this.polledAt ? Math.min(now - this.polledAt, this.opts.pollIntervalMs) : undefined, mac: reply.mac, report: reply.report, outputs: reply.outputs });
       for (const u of this.cfg.keys()) this.refreshStatus(u);
       return;
     }
@@ -206,6 +223,8 @@ export class NetDmx {
     if (!dmx) return;
     for (const c of this.cfg.values()) if (c.input === "artnet" && c.artnet.inputPortAddress === dmx.portAddress) {
       this.inputListener(c.universe, dmx.data);
+      this.received.set(c.universe, [...recent(this.received.get(c.universe), Date.now()), Date.now()]);
+      this.receivedFrom.set(c.universe, from);
       const st = this.getStatus(c.universe);
       if (st.input !== "connected") this.setStatus(c.universe, { ...st, input: "connected" });
       this.lastInput.set(c.universe, Date.now());
@@ -214,11 +233,15 @@ export class NetDmx {
   private lastInput = new Map<number, number>();
 
   private ensureTimers(art: boolean): void {
-    if (this.timers.length) return;
+    if (art) this.startPolling();
+    if (this.timers.length > (this.pollTimer ? 1 : 0)) return;
+    let ticks = 0;
+    const perSecond = Math.max(1, Math.round(1000 / Math.max(100, Math.floor(this.opts.keepAliveMs / 2))));
     // Keep-alive: resend unchanged frames at least once a second.
     this.timers.push(
       setInterval(() => {
         const now = Date.now();
+        if (++ticks % perSecond === 0) for (const u of this.cfg.keys()) this.refreshStatus(u); // live figures
         for (const c of this.cfg.values()) {
           const last = this.last.get(c.universe);
           if (last && now - (this.lastSent.get(c.universe) ?? 0) >= this.opts.keepAliveMs) this.send(c, last);
@@ -230,24 +253,50 @@ export class NetDmx {
         }
       }, Math.max(100, Math.floor(this.opts.keepAliveMs / 2))),
     );
-    // Art-Net discovery.
+  }
+
+  /** Art-Net discovery: ask who is there; a node that stops answering is marked offline. */
+  private startPolling(): void {
+    if (this.pollTimer) return;
+    this.pollTimer = true;
     const poll = () => {
       if (!this.art || this.artError) return;
       const hosts = new Set<string>(["255.255.255.255"]);
       for (const c of this.cfg.values()) if (c.output === "artnet" && c.artnet.host) hosts.add(c.artnet.host);
+      this.polledAt = Date.now();
       for (const h of hosts) this.art.send(artPoll(), this.opts.artnetDestPort, h, () => undefined);
       const stale = Date.now() - this.opts.pollIntervalMs * 3.5;
       let changed = false;
-      for (const [ip, n] of this.nodes) if (n.seen < stale) {
-        this.nodes.delete(ip);
+      for (const n of this.nodes.values()) if (n.online && n.lastReplyAt < stale) {
+        n.online = false;
         changed = true;
       }
       if (changed) for (const u of this.cfg.keys()) this.refreshStatus(u);
     };
-    if (art) {
-      poll();
-      this.timers.push(setInterval(poll, this.opts.pollIntervalMs));
-    }
+    poll();
+    this.timers.push(setInterval(poll, this.opts.pollIntervalMs));
+    this.probeAll();
+    this.timers.push(setInterval(() => this.probeAll(), this.opts.probeIntervalMs));
+  }
+
+  /** Many simple nodes never answer ArtPoll but do serve a settings page: a bare TCP connect (nothing is sent) says they are there. */
+  private probeAll(): void {
+    for (const c of this.cfg.values()) if (c.output === "artnet") this.probe(c.artnet.host?.trim() ?? "");
+  }
+
+  private probe(host: string): void {
+    if (!host || host.endsWith(".255")) return;
+    const started = Date.now();
+    const s = net.connect({ host, port: this.opts.probePort });
+    const done = (ok: boolean) => {
+      s.destroy();
+      this.reach.set(host, { ok, ms: Date.now() - started, at: Date.now() });
+      for (const u of this.cfg.keys()) this.refreshStatus(u);
+    };
+    s.setTimeout(2500, () => done(false));
+    s.once("connect", () => done(true));
+    // A refusal is still an answer: something is at that address.
+    s.once("error", (err: NodeJS.ErrnoException) => done(err.code === "ECONNREFUSED"));
   }
 
   private refreshStatus(u: number): void {
@@ -262,7 +311,7 @@ export class NetDmx {
         detail = this.artError;
       } else {
         const host = c.artnet.host?.trim() || "255.255.255.255";
-        const nodes = [...this.nodes.values()];
+        const nodes = [...this.nodes.values()].filter((n) => n.online);
         const target = host === "255.255.255.255" || host.endsWith(".255") ? nodes : nodes.filter((n) => n.ip === host);
         output = target.length ? "connected" : "sending"; // many simple nodes never answer ArtPoll, so silence is not "disconnected"
         detail = target.length ? `Art-Net node: ${target.map((n) => `${n.name} (${n.ip})`).join(", ")}` : `Sending Art-Net to ${host} — this node has not answered ArtPoll (many nodes never do), so delivery cannot be confirmed here`;
@@ -272,12 +321,28 @@ export class NetDmx {
       detail = `sACN universe ${c.sacn.universe} → ${c.sacn.host?.trim() || sacnMulticast(c.sacn.universe)} (no acknowledgement in sACN)`;
     }
     const input = c.input === "artnet" ? (this.artError ? "error" : prev.input === "connected" ? "connected" : "disconnected") : "disabled";
-    this.setStatus(u, { output, input, detail });
+    let net: NetInfo | undefined;
+    if (c.output === "artnet" || c.input === "artnet") {
+      const now = Date.now();
+      const host = c.artnet.host?.trim() || "255.255.255.255";
+      const all = host === "255.255.255.255" || host.endsWith(".255");
+      net = {
+        host,
+        reach: c.output === "artnet" ? this.reach.get(host) : undefined,
+        nodes: [...this.nodes.values()].filter((n) => all || n.ip === host).map((n) => ({ ...n })),
+        sentPerSec: c.output === "artnet" ? recent(this.sent.get(u), now).length : 0,
+        lastSentAt: c.output === "artnet" ? (this.lastSent.get(u) ?? null) : null,
+        sendError: this.sendErrors.get(u),
+        receivedPerSec: recent(this.received.get(u), now).length,
+        receivedFrom: this.receivedFrom.get(u),
+      };
+    }
+    this.setStatus(u, { output, input, detail, ...(net ? { net } : {}) });
   }
 
   private setStatus(u: number, s: IoStatus): void {
     const prev = this.status.get(u);
-    if (prev && prev.output === s.output && prev.input === s.input && prev.detail === s.detail) return;
+    if (prev && prev.output === s.output && prev.input === s.input && prev.detail === s.detail && JSON.stringify(prev.net) === JSON.stringify(s.net)) return;
     this.status.set(u, s);
     this.statusListener(u, s);
   }

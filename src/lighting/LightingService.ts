@@ -107,7 +107,7 @@ export interface LightingBridge {
   load(): Promise<unknown>;
   save(cfg: LightingConfig): Promise<void>;
   /** `laserDark` (LS1A): every laser channel and its documented dark value, so a held look is darkened at exit. */
-  configure(io: UniverseIo[], exit: ExitBehaviour, laserDark?: { universe: number; channel: number; value: number }[]): Promise<void>;
+  configure(io: UniverseIo[], exit: ExitBehaviour, laserDark?: { universe: number; channel: number; value: number }[]): Promise<unknown>;
   frame(universe: number, data: Uint8Array): void;
   onStatus(cb: (universe: number, s: IoStatus) => void): () => void;
   onInput(cb: (universe: number, data: Uint8Array) => void): () => void;
@@ -173,6 +173,7 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   readonly usb: UsbProOutput;
   private cfg: LightingConfig = defaultLightingConfig();
   private netStatus = new Map<number, IoStatus>();
+  private received = new Map<number, { data: Uint8Array; at: number }>();
   private lastSent = new Map<number, { data: Uint8Array; at: number }>();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -208,6 +209,7 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
       this.emit("status", undefined);
     });
     this.bridge?.onInput((u, data) => {
+      this.received.set(u, { data: data.slice(), at: performance.now() }); // for the connection monitor, accepted or not
       if (!this.external.enabled || (this.external.allowedUniverses.length && !this.external.allowedUniverses.includes(u))) return;
       const f = new Uint8Array(DMX_SLOTS);
       f.set(data.subarray(0, DMX_SLOTS));
@@ -347,7 +349,13 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
     this.sound.flashingAllowed = !this.cfg.safety.noRapidFlashing;
     if (this.cfg.safety.noRapidFlashing && this.sound.manualStrobe) this.sound.setManualStrobe(false);
     this.syncLaserRig();
-    if (reconfigureOutputs) void this.bridge?.configure(this.cfg.universes, this.cfg.exitBehaviour, this.laser.darkSpec()).catch((err) => this.log.error("lighting", `DMX output: ${String(err)}`));
+    // The reply carries each universe's status now: events only follow changes, so a reloaded window would otherwise stay on "Starting…".
+    if (reconfigureOutputs) void this.bridge?.configure(this.cfg.universes, this.cfg.exitBehaviour, this.laser.darkSpec()).then((r) => {
+      if (!Array.isArray(r)) return;
+      for (const x of r as { universe: number; status: IoStatus }[]) this.netStatus.set(x.universe, x.status);
+      this.syncLaserInterfaces();
+      this.emit("status", undefined);
+    }).catch((err) => this.log.error("lighting", `DMX output: ${String(err)}`));
   }
 
   // ───────────────────────── laser output gate (Phase LS1A) ─────────────────────────
@@ -539,6 +547,11 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   }
 
   // ───────────────────────── status ─────────────────────────
+
+  /** The last frame transmitted on a universe (nothing until armed), and the last one received from another desk. */
+  monitorFrames(u: number): { sent: Uint8Array | null; received: Uint8Array | null } {
+    return { sent: this.lastSent.get(u)?.data ?? null, received: this.received.get(u)?.data ?? null };
+  }
 
   statusOf(u: number): IoStatus {
     const io = this.cfg.universes.find((x) => x.universe === u);

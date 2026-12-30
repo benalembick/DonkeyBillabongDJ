@@ -14,6 +14,7 @@ import { ArmOutputButton, LaunchpadLightingStrip, LightingStateChips, useLightin
 import { LightingOverview } from "./LightingOverview";
 import { PatchView } from "./PatchView";
 import { DmxDesk } from "./DmxDesk";
+import { ArtNetMonitor } from "./ArtNetMonitor";
 import { SoundStatus } from "./SoundStatus";
 import { LivePerformance } from "./LivePerformance";
 import { FixtureDefinitions, FixtureDiagnostics } from "./FixturesPatch";
@@ -844,6 +845,7 @@ function InputsOutputs({ l }: { l: LightingService }) {
               </fieldset>
             </div>
             {st.detail && <p className="hint lux-detail">{st.detail}</p>}
+            {desktop && (io.output === "artnet" || io.input === "artnet") && <ArtNetMonitor l={l} io={io} />}
           </article>
         );
       })}

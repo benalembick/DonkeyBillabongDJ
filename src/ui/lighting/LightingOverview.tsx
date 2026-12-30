@@ -72,6 +72,14 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
   const groups = lx.groups();
   const universes = cfg.universes.map((u) => ({ ...u, status: lighting.statusOf(u.universe).output }));
   const withOutput = universes.filter((u) => u.output !== "none");
+  /** "ARTNET-2X online · 1 packets/s" for an Art-Net universe. */
+  const nodeLine = (universe: number) => {
+    const net = lighting.statusOf(universe).net;
+    if (!net) return "Starting…";
+    const node = net.nodes.find((n) => n.online) ?? net.nodes[0];
+    const who = node?.online ? `${node.name} online` : net.reach ? `${net.host} ${net.reach.ok ? "reachable" : "not reachable"}` : node ? `${node.name} stopped answering` : `${net.host}: no reply`;
+    return `${who} · ${net.sentPerSec} packets/s`;
+  };
   const failing = withOutput.filter((u) => u.status === "error" || u.status === "disconnected" || u.status === "unavailable");
   const shows = showStudio.shows();
   const show = showStudio.show(showStudio.transport.showId);
@@ -148,6 +156,7 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
                 <b>Universe {u.universe}</b>
                 <span>{OUTPUT_TEXT[u.output] ?? u.output}</span>
                 <small>{u.output === "none" ? "—" : STATE_TEXT[u.status]}</small>
+                {u.output === "artnet" && <em className="lux-art-line">{nodeLine(u.universe)}</em>}
               </button>
             ))}
           </Panel>

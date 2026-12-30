@@ -67,11 +67,27 @@ export interface ArtPollReply {
   ip: string;
   shortName: string;
   longName: string;
+  /** Present when the reply is long enough to carry them. */
+  mac?: string;
+  report?: string;
+  /** Art-Net port-addresses the node's DMX outputs listen on, and whether each says it is putting data out. */
+  outputs?: { portAddress: number; active: boolean }[];
 }
 
 export function parseArtPollReply(b: Uint8Array): ArtPollReply | null {
   if (!isArtNet(b) || (b[8] | (b[9] << 8)) !== OP_POLL_REPLY || b.length < 108) return null;
-  return { ip: `${b[10]}.${b[11]}.${b[12]}.${b[13]}`, shortName: cstr(b, 26, 18), longName: cstr(b, 44, 64) };
+  const reply: ArtPollReply = { ip: `${b[10]}.${b[11]}.${b[12]}.${b[13]}`, shortName: cstr(b, 26, 18), longName: cstr(b, 44, 64) };
+  if (b.length >= 194) {
+    reply.report = cstr(b, 108, 64);
+    const base = ((b[18] & 0x7f) << 8) | ((b[19] & 0x0f) << 4);
+    reply.outputs = [];
+    for (let i = 0; i < Math.min(4, b[173]); i++) if (b[174 + i] & 0x80) reply.outputs.push({ portAddress: base | (b[190 + i] & 0x0f), active: !!(b[182 + i] & 0x80) });
+  }
+  if (b.length >= 207) {
+    const mac = [...b.subarray(201, 207)];
+    if (mac.some((v) => v)) reply.mac = mac.map((v) => v.toString(16).padStart(2, "0")).join(":");
+  }
+  return reply;
 }
 
 export function parseArtDmx(b: Uint8Array): { portAddress: number; sequence: number; data: Uint8Array } | null {
