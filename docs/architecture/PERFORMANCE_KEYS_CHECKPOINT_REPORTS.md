@@ -496,3 +496,60 @@ Also: `App.tsx` now opens Performance Keys with the lower pane maximised, like L
 
 ## Version
 Repository is 0.1.84 (released). Suggest 0.1.85 for this redesign. Not changed; no commit, push, tag or release.
+
+# PK17 — Completion and stabilisation (WP17A–F)
+
+Written 2026-12-30. Baseline: local checkpoint commit `d1bc916` (package version 0.1.85, **not tagged, not pushed**). Everything below is **uncommitted** on top of it. Screenshots: `docs/testing/pk/wp17/`.
+
+| Status | Result |
+|---|---|
+| **Implementation** | Built as listed below. Items marked "not built" in the gaps section are not done. |
+| **Automated verification** | `tsc --noEmit` clean. Full Vitest run once: **300 files, 4149 passed, 4 skipped, 0 failed** (152 s). Isolated renderer build 38.0 MB (+0.2 MB vs WP16, no new dependencies); `dist/` untouched. |
+| **Physical verification** | **None.** No UMX25, Launchpad MK2, DDJ-SB, DMX fixture or microphone was used. |
+| **Audible acceptance** | **None.** Nothing was judged by ear. Audio behaviour was measured only (meters, offline renders). |
+
+## WP17A – Stabilisation
+- Lighting "Which lights respond" table: now also flags an RGB fixture whose colour is black (the real cause of the PARs staying dark), and a **Set selected fixtures to white** button was added. Verified in a throwaway Electron (3 fixtures patched in a scratch profile, unarmed): black PARs show ✖ with the reason, the button sets red/green/blue to 100 % and the rows turn ✔.
+- All ten workspaces opened three times over in the throwaway Electron with no error text, JS heap +2 MB over the loop, ~61 fps idle on Live, worst frame 43–79 ms on a tab switch (development build; unminified).
+
+## WP17B – UI completion
+- **Floating panels:** every panel has a detach/dock button. A detached panel is a free-floating window inside the workspace: drag by its header, resize by the corner, position and size remembered; the grid keeps a "floating" stub. It is visible only while its workspace tab is open (not an operating-system window; the app denies extra windows in the main process).
+- **Session cards:** Sessions workspace shows a card per session with nine lit/dark facets (Smart Play, Rhythm, Instrument, Sampler, Zones, Macros, Mix, Visuals, Launchpad) drawn from the session's real contents, plus recall (with the beat/bar timing choice) and favourite.
+- **Hardware maps (Settings):** a keyboard diagram drawn from the selected keyboard profile (wheels, slider, knobs, buttons, keys; live values and held notes; click a control to MIDI-Learn) and a Launchpad MK2 diagram for all seven Performance Keys banks from the factory profile. Both are schematic layouts arranged by control type, not photographs, and the Launchpad one shows the factory layout rather than your edits.
+
+## WP17C – Instruments and mixer
+- **Per-source mixer:** Synth, Sampler, Drums and Transitions each have their own fader, mute, solo and headphone cue, feeding the existing KEYS MASTER strip. Real Web Audio nodes; meters read the signal after mute/solo; persisted. Cue is a post-fader send to the DJ headphone output and says why it is refused when there is no headphone output. Checked live: muting the synth strip took its meter to 0, restoring brought it back, lowering the fader lowered it.
+- **Modulation:** each instrument can have two free-running LFOs (sine/triangle/square/saw, 0.05–20 Hz) and up to eight routes from LFO 1/2, velocity, mod wheel or key pitch to filter cutoff, resonance, pitch, loudness or pan. Editor under the Instruments synth editor. Checked in offline renders: tremolo route raises level variation from 2.2× to 5.4×; mod wheel → cutoff −100 % darkens the tone (brightness 0.009 vs 0.033); velocity → loudness louder at velocity 100. Old presets have no modulation and are unchanged.
+
+## WP17D – Remix and recording
+- **Take comping:** Recording workspace → "Multitrack audio and take comping": choose up to six audio takes, see each one's real waveform (read back from the recorded WAV), line them up on their MIDI start, nudge in ms, drag a stretch and "Use in comp" so that stretch plays that take; equal-power crossfades; audition; add to the sampler library; save as WAV. Checked with two real recordings made in the throwaway Electron.
+- Independent pitch and time-stretch already existed (WP10: WSOLA time-stretch, resample pitch shift, PSOLA formants, prepared in a background worker; a note whose variant is not ready plays the classic way). **A streaming real-time stretcher was not built.**
+
+## WP17E – Audiovisual integration
+- The full Virtual Stage (the same component as Lighting → Virtual Stage) is embedded in Visuals behind a "Show the full Virtual Stage here" switch (off by default, so it costs nothing otherwise). Rendered in the throwaway Electron with a 3D canvas. The existing mapping, lighting and VDJ paths are reused, not duplicated.
+
+## WP17F – Performance and latency
+- **Reported:** Web Audio reports 10 ms base + 40 ms output ≈ **50 ms** on this PC. Trying `interactive`, `balanced`, `0`, `0.005`, `playback`, `0.02` gave the same 10/40 ms floor (or worse), so the app's `interactive` setting is already the best this Windows shared-mode path allows. The brief's <20 ms is not reachable through Web Audio here; it needs an exclusive-mode/ASIO path the Chromium audio stack does not offer.
+- **Measured (software only):** notes start at the audio clock immediately (no extra scheduling lead); note-on cost ≈ 0.1–0.4 ms; onset jitter 0.01 ms (offline).
+- **Measure it yourself:** Settings → audio diagnostics → **Measure real latency (loopback)** plays five clicks through the Keys output and records them on your default input (microphone next to a speaker, or a cable). It reports the round trip and half of it as an *estimate*. The analysis is unit-tested against a synthetic delay; the live microphone path was **not** run (no input hardware used).
+
+## Remaining gaps
+- Floating panels are not separate OS windows and are only visible on their own tab.
+- Streaming real-time time-stretch; stretch/formant quality unjudged by ear.
+- Comping assumes takes start from the same point (nudge otherwise); no crossfade-curve editing, no punch-in recording, no per-lane volume.
+- Modulation: LFOs are free-running (no per-note retrigger or tempo sync); no envelope sources; destinations limited to five.
+- Per-source cue is a post-fader send; no pre/post choice.
+- Hardware maps are schematic; the Launchpad map is the factory profile.
+- Not verified: UMX25, Launchpad, DDJ-SB, lighting hardware, microphone loopback, touch, scales other than 100 %, narrow windows, macOS, listening.
+
+## Manual hardware acceptance checklist
+1. **UMX25 diagram:** Settings → Keyboard map: press keys (they light), move both wheels, the slider, all knobs and B1–B6 (values move). Click a knob, move it: MIDI-Learn assigns it.
+2. **Launchpad MK2:** Settings → Launchpad map: step through the seven banks and confirm pad labels match what the real Launchpad does (note, drum, sample, session, macro). Report any mismatch.
+3. **Mixer:** play Smart Play + drum machine + a sample. Mute, solo and fader each strip and listen; **C** on a strip with the DDJ-SB headphones: that source only in the cue.
+4. **Modulation:** Instruments → add route LFO 1 → Filter cutoff +50 %, play a held chord; mod wheel → pitch; check it sounds as labelled and stops cleanly when notes end.
+5. **Latency:** Settings → Measure real latency, with a microphone by a speaker at low volume; record the figure.
+6. **Comping:** record three audio takes of the same part, comp them, audition, add to the sampler, play it on the keys.
+7. **Lighting:** Visuals → "Which lights respond": every real fixture ✔; press **Set selected fixtures to white**; with output armed *by you*, play keys: the PARs follow velocity.
+8. **Virtual Stage:** tick the embedded stage; it mirrors the rig while you play.
+9. **Floating panel:** detach the step sequencer, resize, switch tabs and back; dock it.
+10. **Sessions:** recall cards on the beat and bar; confirm the instrument, macros and visual mappings change.

@@ -1,12 +1,32 @@
 import { useEffect, useReducer } from "react";
 import { useApp } from "../context";
 import { Knob, LevelBar, VFader, useInterval } from "./widgets";
+import { SOURCE_IDS, SOURCE_LABELS, type SourceId } from "../../performance-keys/audio/sources";
 
 /**
- * The persistent Keys mixer. The engine has ONE keys channel (instrument, chords, drum machine and sampler all sum into it before the
- * channel fader), so this shows that channel honestly, plus the active instrument's layer levels. There is no per-source solo or
- * separate drum/sample strips to control, so none are drawn.
+ * The persistent Keys mixer. Each sound source (instrument, sampler, drums, transitions) has its own channel with fader, mute, solo and
+ * headphone cue, feeding the KEYS master channel (tone, pan, limiter, routing) that is shown beside them. Source meters read the real
+ * signal after mute/solo; cue is a post-fader send that needs the DJ headphone output.
  */
+const SHORT: Record<SourceId, string> = { synth: "SYNTH", sampler: "SAMPLER", drums: "DRUMS", transitions: "TRANS" };
+function SourceStrip({ id }: { id: SourceId }) {
+  const { performanceSound: s } = useApp();
+  const p = s.stripPrefs()[id]; const lvl = s.stripLevel(id); const st = s.getStatus();
+  const anySolo = SOURCE_IDS.some((x) => s.stripPrefs()[x].solo);
+  const set = (patch: Partial<typeof p>) => void s.setStrip(id, patch);
+  return (
+    <div className={"pkx-strip tone-blue pkx-src" + (p.muted || (anySolo && !p.solo) ? " dim" : "")} role="group" aria-label={`${SOURCE_LABELS[id]} channel`}>
+      <div className="pkx-strip-title">{SHORT[id]}</div>
+      <div className="pkx-strip-body"><VFader value={p.volume} onChange={(v) => set({ volume: v })} label={`${SOURCE_LABELS[id]} level`} /><LevelBar value={lvl} clip={false} /></div>
+      <div className="pkx-strip-btns">
+        <button className={p.muted ? "on red" : ""} aria-pressed={p.muted} onClick={() => set({ muted: !p.muted })} title={`Mute ${SOURCE_LABELS[id]}`}>M</button>
+        <button className={p.solo ? "on yellow" : ""} aria-pressed={p.solo} onClick={() => set({ solo: !p.solo })} title={`Solo ${SOURCE_LABELS[id]}: only soloed sources are heard`}>S</button>
+        <button className={p.cue ? "on amber" : ""} aria-pressed={p.cue} disabled={st.cueAvailable === false} onClick={() => set({ cue: !p.cue })} title={st.cueAvailable === false ? "No headphone output (a 4-channel device such as the DDJ-SB is needed)" : `Hear ${SOURCE_LABELS[id]} in the headphones (pre-mute, post-fader)`}>C</button>
+      </div>
+    </div>
+  );
+}
+
 export function KeysMixer() {
   const { performanceSound: s, performanceKeys: pk } = useApp();
   const [, tick] = useReducer((x: number) => x + 1, 0);
@@ -19,8 +39,9 @@ export function KeysMixer() {
   const editLayer = (id: string, gain: number) => { lib.edit(lib.active().id, (p) => { const t = p.layers.find((x) => x.id === id); if (t) t.gain = gain; }); s.refreshPreset(); };
   return (
     <div className="pkx-mixer" role="group" aria-label="Keys mixer">
+      <div className="pkx-srcgrid">{SOURCE_IDS.map((id) => <SourceStrip key={id} id={id} />)}</div>
       <div className="pkx-strip tone-blue">
-        <div className="pkx-strip-title">KEYS</div>
+        <div className="pkx-strip-title">KEYS MASTER</div>
         <div className="pkx-strip-body">
           <VFader value={vol} onChange={(v) => pk.setParam("pk.volume", v)} label="Keys volume" />
           <LevelBar value={lv.peak} clip={lv.clipped} />

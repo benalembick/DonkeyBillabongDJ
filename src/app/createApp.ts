@@ -199,6 +199,8 @@ export interface App {
   published: PublishedLibrary;
   /** Open a take (and its audio) as Production Studio content, with no MIDI file round trip. */
   openTakeInStudio(takeId: string, opts: OpenOptions): Promise<OpenResult>;
+  /** The finished WAV of a Performance Keys audio recording (for the comping view). Null when it cannot be read. */
+  readKeysRecording(recordingId: string): Promise<ArrayBuffer | null>;
   /** Publish Studio material to Performance Keys. */
   publishToKeys(what: { kind: PublishKind; clipId?: string; trackId?: string; name?: string }): Promise<{ ok: boolean; message: string }>;
   loadPublishedResource(id: string): { ok: boolean; message: string };
@@ -1234,6 +1236,7 @@ export function createApp(): App {
     const read = platform.mixRecording?.read;
     return openTakeInProduction(production, t, { ...opts, readAudio: read ? (id) => read.call(platform.mixRecording, id) : undefined });
   };
+  const readKeysRecording = async (id: string): Promise<ArrayBuffer | null> => { const read = platform.mixRecording?.read; if (!read) return null; try { return await read.call(platform.mixRecording, id); } catch { return null; } };
   const publishToKeys = async (what: { kind: PublishKind; clipId?: string; trackId?: string; name?: string }): Promise<{ ok: boolean; message: string }> => {
     const proj = production.getState().project; const key = proj.key ? keyName({ root: proj.key.root, mode: proj.key.scale === "minor" ? "minor" : "major" }) : null;
     const kindInfo = PUBLISH_KINDS.find((k) => k.id === what.kind); if (!kindInfo) return { ok: false, message: "Unknown kind." };
@@ -1673,6 +1676,7 @@ export function createApp(): App {
     pkBundles,
     published,
     openTakeInStudio,
+    readKeysRecording,
     publishToKeys,
     loadPublishedResource,
     show,

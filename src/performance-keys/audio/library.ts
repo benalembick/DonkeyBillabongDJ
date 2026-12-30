@@ -1,4 +1,6 @@
 /** Preset library: factory presets (read-only) + the user's presets, favourites, search, validation, import/export, persistence. */
+import { sanitiseMod } from "./mod";
+import { defaultStrips, sanitiseStrips, type StripPrefsMap } from "./sources";
 import { PRESET_FORMAT, PRESET_SCHEMA, type InstrumentCategory, type InstrumentPreset, type LayerDef } from "./types";
 import { DEFAULT_PRESET_ID, factoryPresets, layer } from "./presets";
 
@@ -40,11 +42,12 @@ export function validatePreset(raw: unknown): PresetResult {
     description: String(o.description ?? "").slice(0, 200), factory: false, favourite: o.favourite === true, layers, maxVoices: Math.round(num(o.maxVoices, 12, 1, 32)), gain: num(o.gain, 0.8, 0, 1),
     velocityCurve: o.velocityCurve === "soft" || o.velocityCurve === "hard" ? o.velocityCurve : "linear", mono: o.mono === true, glide: num(o.glide, 0, 0, 1),
     fx: { reverb: num(fx.reverb, 0.15, 0, 1), delay: num(fx.delay, 0, 0, 1), chorus: num(fx.chorus, 0, 0, 1) },
+    ...(sanitiseMod(o.mod) ? { mod: sanitiseMod(o.mod) } : {}),
   } };
 }
 
-export interface SoundPrefs { active: string; pan: number; routing: "master" | "cue" | "both"; lowDb: number; highDb: number; muted: boolean }
-export const DEFAULT_SOUND_PREFS: SoundPrefs = { active: DEFAULT_PRESET_ID, pan: 0, routing: "master", lowDb: 0, highDb: 0, muted: false };
+export interface SoundPrefs { active: string; pan: number; routing: "master" | "cue" | "both"; lowDb: number; highDb: number; muted: boolean; strips: StripPrefsMap }
+export const DEFAULT_SOUND_PREFS: SoundPrefs = { active: DEFAULT_PRESET_ID, pan: 0, routing: "master", lowDb: 0, highDb: 0, muted: false, strips: defaultStrips() };
 
 export class PresetLibrary {
   private factory = factoryPresets();
@@ -131,6 +134,6 @@ export class PresetLibrary {
     }
     if (Array.isArray(o.favourites)) for (const f of o.favourites) if (typeof f === "string") this.favourites.add(f);
     const p = o.prefs ?? {};
-    this.prefs = { active: typeof p.active === "string" ? p.active : DEFAULT_PRESET_ID, pan: num(p.pan, 0, -1, 1), routing: p.routing === "cue" || p.routing === "both" ? p.routing : "master", lowDb: num(p.lowDb, 0, -12, 12), highDb: num(p.highDb, 0, -12, 12), muted: p.muted === true };
+    this.prefs = { active: typeof p.active === "string" ? p.active : DEFAULT_PRESET_ID, pan: num(p.pan, 0, -1, 1), routing: p.routing === "cue" || p.routing === "both" ? p.routing : "master", lowDb: num(p.lowDb, 0, -12, 12), highDb: num(p.highDb, 0, -12, 12), muted: p.muted === true, strips: sanitiseStrips(p.strips) };
   }
 }

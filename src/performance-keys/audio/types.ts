@@ -1,3 +1,4 @@
+import type { ModMatrix } from "./mod";
 /** Performance Keys instrument model (schema "dbdj.pk-preset" v1). Procedural synthesis only — no bundled samples, so no licensing exposure. */
 export const PRESET_FORMAT = "dbdj.pk-preset";
 export const PRESET_SCHEMA = 1;
@@ -55,6 +56,8 @@ export interface InstrumentPreset {
   glide: number;
   /** Effect sends 0..1 as designed (the Reverb/Delay knobs scale these; centre = as designed). */
   fx: { reverb: number; delay: number; chorus: number };
+  /** Optional modulation matrix and LFOs (WP17C). Absent = no modulation. */
+  mod?: ModMatrix;
 }
 
 export interface PerformanceSoundStatus {

@@ -9,6 +9,8 @@ import { Emitter } from "../../core/events";
 import type { PerformanceKeys } from "../PerformanceKeys";
 import { PresetLibrary } from "./library";
 import { PerformanceMixer, type Routing } from "./mixer";
+import { runLoopback, type LoopbackResult } from "./latencyTest";
+import { SourceStrips, type SourceId, type StripPrefs } from "./sources";
 import { PerformanceInstrument } from "./synth";
 import type { PerformanceSoundStatus } from "./types";
 import { PK_TARGETS } from "../profile";
@@ -45,6 +47,8 @@ const FAULT_LIMIT = 5;
 export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }> {
   private ctx: BaseAudioContext | null = null;
   private mixer: PerformanceMixer | null = null;
+  /** WP17C: one fader / mute / solo / cue strip per sound source, in front of the keys channel strip. */
+  private strips: SourceStrips | null = null;
   private inst: PerformanceInstrument | null = null;
   private smp: SamplerInstrument | null = null;
   private drums: SamplerInstrument | null = null;
@@ -93,18 +97,20 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
         const master = await this.deps.openMaster();
         const ctx = master.context;
         const mixer = new PerformanceMixer(ctx, master.input, null);
-        const inst = new PerformanceInstrument(ctx, mixer.input, this.library.active());
+        const strips = new SourceStrips(ctx, mixer.input, this.library.prefs.strips); this.strips = strips;
+        const inst = new PerformanceInstrument(ctx, strips.input("synth"), this.library.active());
         this.ctx = ctx; this.mixer = mixer; this.inst = inst; this.graphGen++;
         if (this.samplers) {
           const lib = this.samplers;
-          this.smp = new SamplerInstrument(ctx, mixer.input, lib.active() ?? performanceKit(), lib.sample, this.remix, () => this.deckBpmFn());
-          this.drums = new SamplerInstrument(ctx, mixer.input, drumMachineKit(), lib.sample);
-          this.trans = new SamplerInstrument(ctx, mixer.input, transitionKit(), lib.sample);
+          this.smp = new SamplerInstrument(ctx, strips.input("sampler"), lib.active() ?? performanceKit(), lib.sample, this.remix, () => this.deckBpmFn());
+          this.drums = new SamplerInstrument(ctx, strips.input("drums"), drumMachineKit(), lib.sample);
+          this.trans = new SamplerInstrument(ctx, strips.input("transitions"), transitionKit(), lib.sample);
         }
         const p = this.library.prefs;
         mixer.setPan(p.pan); mixer.setTone(p.lowDb, p.highDb); mixer.setMuted(p.muted);
         for (const t of PK_TARGETS) if (t.kind === "param") { const v = this.pk.getParam(t.id); if (v !== null) this.onParam(t.id, v); }
         await this.applyRouting(p.routing);
+        if (Object.values(p.strips).some((x) => x.cue)) await this.attachStripCue();
         if ((ctx as AudioContext).state === "suspended") { try { await (ctx as AudioContext).resume(); } catch { /* user gesture may be needed */ } }
         this.state = "ready"; this.message = "Ready";
       } catch (err) {
@@ -118,8 +124,9 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
     try { this.inst?.dispose(); } catch { /* ok */ }
     try { this.smp?.dispose(); this.drums?.dispose(); this.trans?.dispose(); } catch { /* ok */ }
     this.smp = null; this.drums = null; this.trans = null;
+    try { this.strips?.dispose(); } catch { /* ok */ }
     try { this.mixer?.dispose(); } catch { /* ok */ }
-    this.inst = null; this.mixer = null; this.ctx = null; this.cueNode = null;
+    this.strips = null; this.inst = null; this.mixer = null; this.ctx = null; this.cueNode = null;
   }
 
   /** The audio context taps are built on, once the sound is prepared (null before). */
@@ -229,6 +236,34 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
   setMuted(m: boolean): void { this.library.setPrefs({ muted: m }); if (this.state !== "fault") this.mixer?.setMuted(m); this.touch(); }
   setPan(p: number): void { this.library.setPrefs({ pan: p }); this.mixer?.setPan(p); this.touch(); }
   setTone(low: number, high: number): void { this.library.setPrefs({ lowDb: low, highDb: high }); this.mixer?.setTone(low, high); }
+
+  /** Plays clicks through the Keys output and records them again to measure real round-trip latency. Needs an input device; clicks are audible. */
+  async measureLoopback(): Promise<LoopbackResult> {
+    await this.prepare();
+    const ctx = this.ctx as AudioContext | null; if (!ctx || !this.mixer || this.state !== "ready") throw new Error("The instrument audio is not ready.");
+    if (this.library.prefs.muted) throw new Error("The Keys channel is muted: unmute it so the test clicks can be heard.");
+    return runLoopback(ctx, this.mixer.input);
+  }
+
+  // ── per-source strips (WP17C) ──
+  stripPrefs() { return this.strips?.state ?? this.library.prefs.strips; }
+  stripLevel(id: SourceId): number { return this.strips?.level(id) ?? 0; }
+  /** Change one source's fader / mute / solo / cue. Cue needs the headphone output; without it the request is refused and says why. */
+  async setStrip(id: SourceId, patch: Partial<StripPrefs>): Promise<string | null> {
+    let refused: string | null = null;
+    if (patch.cue) { await this.attachStripCue(); if (!this.strips?.hasCue()) { patch = { ...patch, cue: false }; refused = "No headphone output is available (a 4-channel device such as the DDJ-SB is needed), so cue is off."; } }
+    this.strips?.set(id, patch);
+    this.library.setPrefs({ strips: { ...this.library.prefs.strips, ...(this.strips ? this.strips.state : { [id]: { ...this.library.prefs.strips[id], ...patch } }) } });
+    this.touch(); return refused;
+  }
+  clearSolo(): void { this.strips?.clearSolo(); if (this.strips) this.library.setPrefs({ strips: { ...this.strips.state } }); this.touch(); }
+  private async attachStripCue(): Promise<void> {
+    if (!this.strips) return;
+    if (!this.cueNode && this.deps.openCue) {
+      try { const cue = await this.deps.openCue(); if (cue.headphones) { this.cueNode = cue.input; this.cueAvailable = true; this.mixer?.setCue(cue.input); } else { try { cue.input.disconnect(); } catch { /* ok */ } this.cueAvailable = false; } } catch { this.cueAvailable = false; }
+    }
+    if (this.cueNode) this.strips.setCueNode(this.cueNode);
+  }
 
   async setRouting(r: Routing): Promise<void> { this.library.setPrefs({ routing: r }); await this.applyRouting(r); this.touch(); }
 

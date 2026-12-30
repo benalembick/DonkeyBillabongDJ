@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.86 — 2026-12-30 (local checkpoint; not released) — Performance Keys WP17
+
+- Per-source mixer channels (solo, mute, cue), modulation matrix with LFOs, take comping with real waveforms, floating panels, session cards, keyboard and Launchpad maps, embedded Virtual Stage, loopback latency test. See PK17 in docs/architecture/PERFORMANCE_KEYS_CHECKPOINT_REPORTS.md. Nothing here has been heard or run on hardware.
+
 ## 0.1.85 — 2026-12-30 (local checkpoint; not released)
 
 - **Performance Keys UI redesign (WP16):** shared workspace shell with ten workspaces, resource browser, keys mixer and keyboard dock.

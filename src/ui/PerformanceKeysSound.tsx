@@ -87,11 +87,17 @@ export function SoundDiagnostics() {
   const [report, setReport] = useState<BenchReport | null>(null); const [running, setRunning] = useState(false); const [err, setErr] = useState("");
   const run = async () => { setRunning(true); setErr(""); try { setReport(await runInstrumentBenchmark()); } catch (e) { setErr(String(e)); } finally { setRunning(false); } };
   const f = (n: number) => n.toFixed(3);
+  const [lb, setLb] = useState<Awaited<ReturnType<typeof s.measureLoopback>> | null>(null); const [lbBusy, setLbBusy] = useState(false); const [lbErr, setLbErr] = useState("");
+  const loop = async () => { setLbBusy(true); setLbErr(""); setLb(null); try { setLb(await s.measureLoopback()); } catch (e) { setLbErr(e instanceof Error ? e.message : String(e)); } finally { setLbBusy(false); } };
   return (
     <div style={box}>
       <b>Instrument audio</b>
       <div>State: {st.state} · sample rate {st.sampleRate || "—"} Hz · audio buffer latency {st.baseLatencyMs === null ? "n/a" : `${st.baseLatencyMs.toFixed(1)} ms`} · reported output latency {st.outputLatencyMs === null ? "n/a" : `${st.outputLatencyMs.toFixed(1)} ms`} <span className="hint">(as reported by the browser; not a measured speaker latency)</span></div>
       <div>Note-on cost on the main thread: median {f(st.noteOnP50)} ms · p95 {f(st.noteOnP95)} ms · max {f(st.noteOnMax)} ms · voices {st.voices} · stolen {st.stolen} · dropped {st.droppedNotes} · faults {st.faults}</div>
+      <div style={{ marginTop: 6 }}><button onClick={() => void loop()} disabled={lbBusy}>{lbBusy ? "Measuring… (5 clicks)" : "Measure real latency (loopback)"}</button>
+        <span className="hint"> Plays 5 short clicks through the Keys output and listens on your default input. Put a microphone next to a speaker, or run a cable from the output to a line input. The clicks are audible, so keep the room volume low.</span>
+        {lbErr && <div role="alert">{lbErr}</div>}
+        {lb && <div role="status">{lb.roundTripMs ? <>Round trip: median <b>{lb.roundTripMs.median.toFixed(1)} ms</b> (min {lb.roundTripMs.min.toFixed(1)}, max {lb.roundTripMs.max.toFixed(1)}; {lb.found}/{lb.trials} clicks heard). One-way estimate ≈ {lb.oneWayEstimateMs!.toFixed(1)} ms (half of the round trip, an estimate). </> : null}<span className="hint">{lb.note}</span></div>}</div>
       <button onClick={() => void run()} disabled={running}>{running ? "Running benchmark…" : "Run offline benchmark"}</button> <span className="hint">Renders instruments offline: it does not use or disturb the live audio.</span>
       {err && <div role="alert">{err}</div>}
       {report && <>

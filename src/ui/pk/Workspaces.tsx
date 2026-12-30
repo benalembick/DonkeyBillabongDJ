@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useReducer, useState, type ReactNode } from "react";
 import { useApp } from "../context";
 import { Knob, PkPanel, Seg } from "./widgets";
 import { EASY_PANELS, LIVE_PANELS, PRO_PANELS, usePkLayout, type LiveLayout, type PkTab } from "./layout";
@@ -16,9 +16,14 @@ import { AudioRecordPanel, PublishedPanel } from "../PerformanceKeysAudio";
 import { ShowPanel } from "../PerformanceKeysShow";
 import { StageLinkPanel } from "../PerformanceKeysMapping";
 import { SessionsPanel, SharePanel } from "../PerformanceKeysSessions";
+import { SessionCards } from "./SessionCards";
+import { CompEditor } from "./CompEditor";
+import { KeyboardDiagram, LaunchpadDiagram } from "./HardwareMap";
 import { LayersPanel, PacksPanel } from "../PerformanceKeysPacks";
 import { MacrosPanel, ZonesPanel } from "../PerformanceKeysFx";
 import { ControlSurface, DevicesPanel, MidiMonitor, ParametersPanel, ProfilesPanel } from "../PerformanceKeysSettings";
+
+const VirtualStageTab = lazy(() => import("../lighting/VirtualStageTab").then((m) => ({ default: m.VirtualStageTab })));
 
 /** Existing panels keep their own controls; this strips their old boxes so they sit inside the new panel chrome. */
 const L = ({ children }: { children: ReactNode }) => <div className="pkx-legacy">{children}</div>;
@@ -161,17 +166,31 @@ function RecordingWorkspace() {
     <PanelGrid cols={1}>
       <PkPanel id="rec.midi" title="MIDI takes, piano roll and export" tone="red"><L><RecorderPanel /></L></PkPanel>
       <PkPanel id="rec.audio" title="Audio recording and Production Studio" tone="red"><L><AudioRecordPanel /></L></PkPanel>
+      <PkPanel id="rec.comp" title="Multitrack audio and take comping" tone="red"><L><CompEditor /></L></PkPanel>
       <PkPanel id="rec.pub" title="Published to Keys" tone="red"><L><PublishedPanel /></L></PkPanel>
     </PanelGrid>
   );
 }
 
 // ────────────────────────── Visuals ──────────────────────────
+/** The full Virtual Stage (the same component as Lighting → Virtual Stage), loaded only when asked for so the 3D view costs nothing otherwise. */
+function EmbeddedStage() {
+  const [on, setOn] = useState(false);
+  return (
+    <div>
+      <label><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> Show the full Virtual Stage here</label>
+      <span className="hint"> The same stage as Lighting → Virtual Stage: it mirrors the lights while you play and never sends DMX itself. Left off it uses no graphics time.</span>
+      {on && <div className="pkx-stage"><Suspense fallback={<span className="hint">Loading the stage…</span>}><VirtualStageTab /></Suspense></div>}
+    </div>
+  );
+}
+
 function VisualsWorkspace() {
   return (
     <PanelGrid cols={1}>
       <PkPanel id="vis.show" title="Show presets, musical mappings and macro targets" tone="pink"><L><ShowPanel /></L></PkPanel>
-      <PkPanel id="vis.map" title="Virtual Stage preview" tone="pink"><L><StageLinkPanel /></L></PkPanel>
+      <PkPanel id="vis.stage" title="Virtual Stage" tone="pink"><L><EmbeddedStage /></L></PkPanel>
+      <PkPanel id="vis.map" title="Virtual Stage floating preview" tone="pink"><L><StageLinkPanel /></L></PkPanel>
     </PanelGrid>
   );
 }
@@ -180,6 +199,7 @@ function VisualsWorkspace() {
 function SessionsWorkspace() {
   return (
     <PanelGrid cols={2}>
+      <PkPanel id="ses.cards" title="Session cards" tone="blue"><SessionCards /></PkPanel>
       <PkPanel id="ses.list" title="Sessions" tone="blue"><L><SessionsPanel /></L></PkPanel>
       <PkPanel id="ses.share" title="Portable packages and sharing" tone="blue"><L><SharePanel /></L></PkPanel>
     </PanelGrid>
@@ -208,6 +228,8 @@ function SettingsWorkspace() {
       </PkPanel>
       <PkPanel id="set.zones" title="Keyboard split zones" tone="grey"><L><ZonesPanel /></L></PkPanel>
       <PkPanel id="set.params" title="Parameters" tone="grey"><ParametersPanel /></PkPanel>
+      <PkPanel id="set.hwkeys" title="Keyboard map" tone="grey"><KeyboardDiagram /></PkPanel>
+      <PkPanel id="set.hwlp" title="Launchpad MK2 map" tone="grey"><LaunchpadDiagram /></PkPanel>
       <PkPanel id="set.surface" title="Control mapping and MIDI Learn" tone="grey"><ControlSurface /></PkPanel>
       <PkPanel id="set.profiles" title="Keyboard profiles" tone="grey"><ProfilesPanel /></PkPanel>
       <PkPanel id="set.diag" title="Audio diagnostics and latency" tone="grey"><L><SoundDiagnostics /></L></PkPanel>

@@ -6,12 +6,13 @@
 import { pickVictims } from "./allocator";
 import { buildFxChain, makeNoiseBuffer, type FxChain } from "./fx";
 import type { InstrumentPreset, LayerDef } from "./types";
+import { DEST_SCALE, LFO_COUNT, isLive, staticOffset, type ModDest, type ModRoute } from "./mod";
 
 export const GLOBAL_LAYER_VOICES = 48;
 const VOICE_HEADROOM = 0.3;
 const FAST_RELEASE_S = 0.025;
 
-interface Voice { nodes: AudioNode[]; sources: (OscillatorNode | AudioBufferSourceNode)[]; amp: GainNode; filter: BiquadFilterNode; done: boolean; remaining: number }
+interface Voice { /** Shared modulation signals connected into this voice's params; disconnected when the voice ends. */ links?: { from: AudioNode; to: AudioNode }[]; nodes: AudioNode[]; sources: (OscillatorNode | AudioBufferSourceNode)[]; amp: GainNode; filter: BiquadFilterNode; done: boolean; remaining: number }
 interface Note { id: number; key: string; pitch: number; voices: Voice[]; startedAt: number; releasedAt: number | null; /** Fading out after a steal/restart/panic (a few ms): not a steal candidate again. */ dying?: boolean }
 
 type CancelHold = AudioParam & { cancelAndHoldAtTime?: (t: number) => AudioParam };
@@ -28,6 +29,8 @@ export class PerformanceInstrument {
   private vibLfo: OscillatorNode;
   private vibDepth: GainNode;
   private noise: AudioBuffer;
+  /** Shared, free-running LFOs and the live mod-wheel signal for the modulation matrix. */
+  private lfoOsc: OscillatorNode[] = []; private lfoOut: GainNode[] = []; private wheelSrc: ConstantSourceNode;
   private notes = new Map<number, Note>();
   private byKey = new Map<string, number>();
   private seq = 0;
@@ -45,12 +48,20 @@ export class PerformanceInstrument {
     this.vibDepth = ctx.createGain(); this.vibDepth.gain.value = 0;
     this.vibLfo.connect(this.vibDepth); this.vibDepth.connect(this.pitchBus); this.vibLfo.start();
     this.noise = makeNoiseBuffer(ctx);
+    for (let i = 0; i < LFO_COUNT; i++) { const o = ctx.createOscillator(); const g = ctx.createGain(); o.connect(g); o.start(); this.lfoOsc.push(o); this.lfoOut.push(g); }
+    this.wheelSrc = ctx.createConstantSource(); this.wheelSrc.offset.value = 0; this.wheelSrc.start();
+    this.applyMod();
     this.applyFx();
+  }
+
+  private applyMod(): void {
+    const m = this.preset.mod; const t = this.ctx.currentTime;
+    for (let i = 0; i < LFO_COUNT; i++) { const d = m?.lfos[i]; this.lfoOsc[i]!.type = d?.wave ?? "sine"; this.lfoOsc[i]!.frequency.setTargetAtTime(d?.rate ?? 1, t, 0.02); }
   }
 
   getPreset(): InstrumentPreset { return this.preset; }
   /** New notes use the new preset; notes already sounding finish with the sound they started with (nothing is cut). */
-  setPreset(p: InstrumentPreset): void { this.preset = p; this.applyFx(); }
+  setPreset(p: InstrumentPreset): void { this.preset = p; this.applyMod(); this.applyFx(); }
   /** Notes still in the table (including ones fading out for a few ms). */
   noteCount(): number { return this.notes.size; }
   /** Notes the performer would call "sounding": excludes ones being cut off. */
@@ -73,7 +84,7 @@ export class PerformanceInstrument {
       case "pk.delay": this.p.delay = x; this.applyFx(); break;
       case "pk.fx.mix": this.p.fxMix = x; this.applyFx(); break;
       case "pk.bend": { const c = (x - 0.5) * 2; this.bendSrc.offset.setTargetAtTime(Math.abs(c) < 0.03 ? 0 : c * 200, t, 0.005); break; }
-      case "pk.mod": this.vibDepth.gain.setTargetAtTime(x * 35, t, 0.03); break;
+      case "pk.mod": this.vibDepth.gain.setTargetAtTime(x * 35, t, 0.03); this.wheelSrc.offset.setTargetAtTime(x, t, 0.02); break;
       default: break;
     }
   }
@@ -134,8 +145,8 @@ export class PerformanceInstrument {
   dispose(): void {
     this.panic();
     this.disposed = true;
-    try { this.bendSrc.stop(); this.vibLfo.stop(); } catch { /* ok */ }
-    for (const n of [this.bendSrc, this.vibLfo, this.vibDepth, this.pitchBus]) { try { n.disconnect(); } catch { /* ok */ } }
+    try { this.bendSrc.stop(); this.vibLfo.stop(); this.wheelSrc.stop(); for (const o of this.lfoOsc) o.stop(); } catch { /* ok */ }
+    for (const n of [this.bendSrc, this.vibLfo, this.vibDepth, this.pitchBus, this.wheelSrc, ...this.lfoOsc, ...this.lfoOut]) { try { n.disconnect(); } catch { /* ok */ } }
     this.fx.dispose();
   }
 
@@ -185,11 +196,22 @@ export class PerformanceInstrument {
     const nyq = ctx.sampleRate / 2 - 200;
 
     const nodes: AudioNode[] = []; const sources: (OscillatorNode | AudioBufferSourceNode)[] = [];
+    const links: { from: AudioNode; to: AudioNode }[] = []; const routes: ModRoute[] = (preset.mod?.routes ?? []).filter((r) => r.amount !== 0);
+    const live = routes.filter((r) => isLive(r.src)); const oscDetunes: AudioParam[] = [];
+    const sourceNode = (r: ModRoute): AudioNode => (r.src === "modwheel" ? this.wheelSrc : this.lfoOut[r.src === "lfo1" ? 0 : 1]!);
+    /** Connect a live source into a voice AudioParam through its own scaling gain (cleaned up with the voice). */
+    const feed = (r: ModRoute, param: AudioParam, scale: number): void => { const g = ctx.createGain(); g.gain.value = r.amount * scale; const from = sourceNode(r); from.connect(g); g.connect(param); nodes.push(g); links.push({ from, to: g }); };
     const filter = ctx.createBiquadFilter(); filter.type = l.filter.type; filter.Q.value = l.filter.q; nodes.push(filter);
     const amp = ctx.createGain(); amp.gain.value = 0; nodes.push(amp);
     const base = Math.max(30, Math.min(18000, nyq, l.filter.cutoff * Math.pow(2, l.filter.keyTrack * (sounding - 60) / 12) * Math.pow(2, l.filter.velToCutoff * (vg - 0.5) * 2)));
     const peakHz = Math.max(30, Math.min(18000, nyq, base * Math.pow(2, l.filter.envOct)));
     filter.frequency.setValueAtTime(base, t);
+    // Static sources (velocity, key) are applied once at note start; live ones (LFOs, mod wheel) stay connected.
+    const stat: Record<ModDest, number> = { cutoff: 0, resonance: 0, pitch: 0, amp: 0, pan: 0 };
+    for (const r of routes) if (!isLive(r.src)) stat[r.dst] += staticOffset(r, vg, pitch);
+    if (stat.cutoff) filter.detune.setValueAtTime(stat.cutoff, t);
+    if (stat.resonance) filter.Q.value = Math.max(0.0001, l.filter.q + stat.resonance);
+    for (const r of live) { if (r.dst === "cutoff") feed(r, filter.detune, DEST_SCALE.cutoff); else if (r.dst === "resonance") feed(r, filter.Q, DEST_SCALE.resonance); }
     if (l.filter.envOct !== 0) {
       if (a >= 0.3) filter.frequency.exponentialRampToValueAtTime(peakHz, t + a);
       else { filter.frequency.setValueAtTime(peakHz, t); filter.frequency.setTargetAtTime(base, t + a, Math.max(0.02, l.env.d / 2.5)); }
@@ -200,7 +222,7 @@ export class PerformanceInstrument {
       const o = ctx.createOscillator(); o.type = wave; o.frequency.setValueAtTime(startHz === hz ? freq : freq * (startHz / hz), t);
       if (startHz !== hz) o.frequency.setTargetAtTime(freq, t, Math.max(0.005, preset.glide / 3));
       if (l.drop) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(freq * Math.pow(2, l.drop.semitones / 12), t); o.frequency.setTargetAtTime(freq, t, Math.max(0.005, l.drop.time / 3)); }
-      o.detune.value = detune; this.pitchBus.connect(o.detune);
+      o.detune.value = detune + stat.pitch; this.pitchBus.connect(o.detune); oscDetunes.push(o.detune);
       nodes.push(o); sources.push(o);
       if (g >= 0.999) o.connect(filter); else { const gn = ctx.createGain(); gn.gain.value = g; o.connect(gn); gn.connect(filter); nodes.push(gn); }
       o.start(t);
@@ -216,12 +238,18 @@ export class PerformanceInstrument {
 
     // Amplitude envelope. A layer with no sustain is a one-shot: it ends by itself, key held or not.
     amp.gain.setValueAtTime(0, t);
-    amp.gain.linearRampToValueAtTime(Math.max(0.0001, peak), t + a);
-    amp.gain.setTargetAtTime(peak * l.env.s, t + a, Math.max(0.001, l.env.d / 3));
+    const peakM = stat.amp ? Math.max(0.0001, peak * Math.max(0, 1 + stat.amp)) : peak;
+    amp.gain.linearRampToValueAtTime(Math.max(0.0001, peakM), t + a);
+    amp.gain.setTargetAtTime(peakM * l.env.s, t + a, Math.max(0.001, l.env.d / 3));
     let tail: AudioNode = amp;
-    if (l.pan !== 0) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, l.pan)); amp.connect(p); nodes.push(p); tail = p; }
+    const panLive = live.filter((r) => r.dst === "pan"); const panStatic = stat.pan;
+    if (l.pan !== 0 || panLive.length || panStatic) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, l.pan + panStatic)); amp.connect(p); nodes.push(p); tail = p; for (const r of panLive) feed(r, p.pan, DEST_SCALE.pan); }
+    for (const r of live) {
+      if (r.dst === "pitch") for (const d of oscDetunes) feed(r, d, DEST_SCALE.pitch);
+      else if (r.dst === "amp") feed(r, amp.gain, peakM * DEST_SCALE.amp);
+    }
     tail.connect(this.fx.input);
-    const voice: Voice & { layer?: LayerDef } = { nodes, sources, amp, filter, done: false, remaining: sources.length, layer: l };
+    const voice: Voice & { layer?: LayerDef } = { nodes, sources, amp, filter, done: false, remaining: sources.length, layer: l, links };
     if (l.env.s <= 0.001) for (const s of sources) { try { s.stop(t + a + l.env.d * 2.2 + 0.1); } catch { /* ok */ } }
     for (const s of sources) s.onended = () => this.reap(voice, note);
     return voice;
@@ -231,6 +259,7 @@ export class PerformanceInstrument {
     if (v.done) return;
     if (--v.remaining > 0) return;
     v.done = true;
+    for (const k of v.links ?? []) { try { k.from.disconnect(k.to); } catch { /* ok */ } }
     for (const n of v.nodes) { try { if ((n as OscillatorNode).detune) this.pitchBus.disconnect((n as OscillatorNode).detune); } catch { /* ok */ } try { n.disconnect(); } catch { /* ok */ } }
     this.stats.ended++;
     if (note.voices.every((x) => x.done)) { this.notes.delete(note.id); if (this.byKey.get(note.key) === note.id) this.byKey.delete(note.key); }

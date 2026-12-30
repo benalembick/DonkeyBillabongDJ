@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useApp } from "../context";
 import type { LayerDef, Wave } from "../../performance-keys/audio/types";
 import { Knob, Seg } from "./widgets";
+import { DEST_LABEL, LFO_WAVES, MAX_ROUTES, MOD_DESTS, MOD_SOURCES, SRC_LABEL, defaultMod, type ModDest, type ModMatrix, type ModSource } from "../../performance-keys/audio/mod";
 
 const WAVES: { id: Wave; label: string }[] = [{ id: "sine", label: "Sine" }, { id: "triangle", label: "Tri" }, { id: "sawtooth", label: "Saw" }, { id: "square", label: "Sq" }, { id: "noise", label: "Noise" }];
 const FILTERS: { id: BiquadFilterType; label: string }[] = [{ id: "lowpass", label: "Low-pass" }, { id: "highpass", label: "High-pass" }, { id: "bandpass", label: "Band-pass" }];
@@ -78,6 +79,39 @@ export function FilterGraph({ filter, onChange }: { filter: LayerDef["filter"]; 
 }
 
 /** Oscillators, envelope and filter of the active instrument's layers. Edits go through the preset library (a factory instrument is copied first, so shipped sounds never change). */
+const ROUTE_AMOUNT_FMT = (v: number) => `${v >= 0.5 ? "+" : "−"}${Math.round(Math.abs(v * 2 - 1) * 100)}%`;
+/** Modulation matrix: two LFOs and up to eight routes from LFOs, velocity, mod wheel or key pitch to cutoff, resonance, pitch, loudness or pan. */
+function ModMatrixEditor() {
+  const { performanceSound: s } = useApp();
+  const active = s.library.active(); const mod = active.mod ?? defaultMod();
+  const edit = (patch: (m: ModMatrix) => void) => { s.library.edit(s.library.active().id, (p) => { const m = p.mod ?? defaultMod(); patch(m); p.mod = m; }); s.refreshPreset(); };
+  return (
+    <div className="pkx-modmx" aria-label="Modulation matrix">
+      <h4>Modulation</h4>
+      <div className="pkx-row">
+        {mod.lfos.map((l, i) => (
+          <span key={i} className="pkx-lfo"><b>LFO {i + 1}</b>
+            <Seg value={l.wave} label={`LFO ${i + 1} waveform`} options={LFO_WAVES.map((w) => ({ id: w, label: w === "sawtooth" ? "saw" : w }))} onChange={(w) => edit((m) => { m.lfos[i]!.wave = w; })} tone="purple" />
+            <Knob label="Rate" value={Math.log(l.rate / 0.05) / Math.log(20 / 0.05)} def={0.4} onChange={(v) => edit((m) => { m.lfos[i]!.rate = 0.05 * Math.pow(20 / 0.05, v); })} format={(v) => `${(0.05 * Math.pow(20 / 0.05, v)).toFixed(2)}Hz`} size={30} />
+          </span>))}
+        <small className="hint">LFOs run freely, so every held note moves together.</small>
+      </div>
+      <table className="pkx-table"><thead><tr><th>From</th><th>To</th><th>Amount</th><th /></tr></thead><tbody>
+        {mod.routes.map((r) => (
+          <tr key={r.id}>
+            <td><select value={r.src} aria-label="Modulation source" onChange={(e) => edit((m) => { m.routes.find((x) => x.id === r.id)!.src = e.target.value as ModSource; })}>{MOD_SOURCES.map((x) => <option key={x} value={x}>{SRC_LABEL[x]}</option>)}</select></td>
+            <td><select value={r.dst} aria-label="Modulation destination" onChange={(e) => edit((m) => { m.routes.find((x) => x.id === r.id)!.dst = e.target.value as ModDest; })}>{MOD_DESTS.map((x) => <option key={x} value={x}>{DEST_LABEL[x]}</option>)}</select></td>
+            <td><input type="range" min={-100} max={100} value={Math.round(r.amount * 100)} aria-label="Modulation amount" onChange={(e) => edit((m) => { m.routes.find((x) => x.id === r.id)!.amount = Number(e.target.value) / 100; })} /> {ROUTE_AMOUNT_FMT((r.amount + 1) / 2)}</td>
+            <td><button onClick={() => edit((m) => { m.routes = m.routes.filter((x) => x.id !== r.id); })} aria-label="Remove route">✕</button></td>
+          </tr>))}
+        {mod.routes.length === 0 && <tr><td colSpan={4} className="hint">No routes yet: this instrument is not modulated.</td></tr>}
+      </tbody></table>
+      <button disabled={mod.routes.length >= MAX_ROUTES} onClick={() => edit((m) => { m.routes.push({ id: `r${Date.now().toString(36)}`, src: "lfo1", dst: "cutoff", amount: 0.5 }); })}>Add a route</button>
+      {active.factory && <small className="hint"> Editing makes your own copy of the factory sound.</small>}
+    </div>
+  );
+}
+
 export function SynthEditor() {
   const { performanceSound: s } = useApp();
   const [, tick] = useReducer((x: number) => x + 1, 0);
@@ -122,6 +156,7 @@ export function SynthEditor() {
           </div>
         </div>
       </div>
+      <ModMatrixEditor />
     </div>
   );
 }
