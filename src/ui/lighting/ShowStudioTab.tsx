@@ -18,6 +18,7 @@ const PANELS: [Panel, string][] = [
   ["editor", "Show editor"],
   ["library", "Library"],
 ];
+const TRANSPORT_NOTE = "The lighting show transport never starts, stops or seeks a DJ deck. Nothing here arms output.";
 const MODE_LABEL: Record<RecordMode, string> = { capture: "Live capture (new show)", overdub: "Overdub (new tracks)", replace: "Replace (loop region)", automation: "Automation (armed tracks)" };
 const QUANT_LABEL: Record<RecordQuantise, string> = { off: "Original timing", beat: "Nearest beat", bar: "Nearest bar", step: "Nearest step" };
 const SLOT_COLOUR: Record<string, string> = { empty: "transparent", available: "#2a3140", queued: "#a07010", playing: "#1f8a3a", recording: "#a02020", stopped: "#3a3a3a", unavailable: "#402020" };
@@ -95,22 +96,23 @@ export function ShowStudioTab() {
       /* ignore */
     }
   };
+  const nav = (
+    <nav className="lux-studio-nav" aria-label="Show Studio">
+      {PANELS.map(([id, label]) => (
+        <button key={id} className={panel === id ? "lit" : ""} aria-current={panel === id ? "page" : undefined} onClick={() => choose(id)}>
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <div className="lss">
       <TransportBar s={s} />
-      <nav className="lss-nav" aria-label="Show Studio">
-        {PANELS.map(([id, label]) => (
-          <button key={id} className={panel === id ? "lit" : ""} aria-current={panel === id ? "page" : undefined} onClick={() => choose(id)}>
-            {label}
-          </button>
-        ))}
-        <span className="hint">The lighting show transport never starts, stops or seeks a DJ deck. Nothing here arms output.</span>
-      </nav>
       {s.getMessages()[0] && <div className="lss-msg">{s.getMessages()[0]}</div>}
-      {panel === "library" && <LibraryPanel s={s} onOpen={() => choose("editor")} />}
+      {panel === "library" && <LibraryPanel s={s} onOpen={() => choose("editor")} nav={nav} />}
       {panel === "editor" && (
         <div className="lux-studio">
-          <ShowRail s={s} manage={() => choose("library")} />
+          <ShowRail s={s} manage={() => choose("library")} nav={nav} />
           <div className="lux-studio-main">
             <LauncherPanel s={s} />
             <ArrangementPanel s={s} />
@@ -125,12 +127,13 @@ export function ShowStudioTab() {
 }
 
 /** The shows, always to hand: click one to load it. Managing them (tags, export, import, templates) is in Library. */
-function ShowRail({ s, manage }: { s: ShowStudio; manage: () => void }) {
+function ShowRail({ s, manage, nav }: { s: ShowStudio; manage: () => void; nav: ReactNode }) {
   const [text, setText] = useState("");
   const loaded = s.transport.showId;
   const shows = s.findShows({ text, category: null, tag: null });
   return (
     <aside className="lx-panel lux-studio-rail">
+      {nav}
       <h4>SHOWS</h4>
       <input type="search" placeholder="Search shows…" aria-label="Search shows" value={text} onChange={(e) => setText(e.target.value)} />
       <div className="lux-showlist">
@@ -147,6 +150,7 @@ function ShowRail({ s, manage }: { s: ShowStudio; manage: () => void }) {
       </div>
       <button onClick={() => s.createShow({ name: "New show" }, 4)}>+ New show</button>
       <button className="lux-link" onClick={manage}>Templates, import and export →</button>
+      <p className="hint">{TRANSPORT_NOTE}</p>
     </aside>
   );
 }
@@ -248,7 +252,7 @@ function TransportBar({ s }: { s: ShowStudio }) {
 
 // ───────────── library ─────────────
 
-function LibraryPanel({ s, onOpen }: { s: ShowStudio; onOpen: () => void }) {
+function LibraryPanel({ s, onOpen, nav }: { s: ShowStudio; onOpen: () => void; nav: ReactNode }) {
   const [text, setText] = useState("");
   const [category, setCategory] = useState<ShowCategory | "">("");
   const [tag, setTag] = useState("");
@@ -272,32 +276,37 @@ function LibraryPanel({ s, onOpen }: { s: ShowStudio; onOpen: () => void }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   return (
-    <>
+    <div className="lux-studio lux-lib">
+      <aside className="lx-panel lux-studio-rail">
+        {nav}
+        <h4>FIND AND MANAGE</h4>
+        <input type="search" placeholder="Search name, description, tag, track…" value={text} onChange={(e) => setText(e.target.value)} />
+        <select value={category} onChange={(e) => setCategory(e.target.value as ShowCategory | "")}>
+          <option value="">All categories</option>
+          {SHOW_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {SHOW_CATEGORY_LABELS[c]}
+            </option>
+          ))}
+        </select>
+        <select value={tag} onChange={(e) => setTag(e.target.value)}>
+          <option value="">Any tag</option>
+          {s.allTags().map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <button onClick={() => s.createShow({ name: "New show" }, 4)}>+ New show</button>
+        <button disabled={!picked.size} onClick={() => doExport(false)} title="Portable versioned JSON (shows + the patterns they use)">
+          Export {picked.size || ""}
+        </button>
+        <button disabled={!picked.size} onClick={() => doExport(true)} title="Also include copies of the scenes and effect presets the shows use">
+          Export with scenes / presets
+        </button>
+        <p className="hint">Tick shows in the list to export them.</p>
+        <p className="hint">{TRANSPORT_NOTE}</p>
+      </aside>
+      <div className="lux-studio-main">
       <Collapsible id="library" title="SHOW LIBRARY">
-        <div className="lx-row wrap">
-          <input type="search" placeholder="Search name, description, tag, track…" value={text} onChange={(e) => setText(e.target.value)} />
-          <select value={category} onChange={(e) => setCategory(e.target.value as ShowCategory | "")}>
-            <option value="">All categories</option>
-            {SHOW_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {SHOW_CATEGORY_LABELS[c]}
-              </option>
-            ))}
-          </select>
-          <select value={tag} onChange={(e) => setTag(e.target.value)}>
-            <option value="">Any tag</option>
-            {s.allTags().map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-          <button onClick={() => s.createShow({ name: "New show" }, 4)}>+ New show</button>
-          <button disabled={!picked.size} onClick={() => doExport(false)} title="Portable versioned JSON (shows + the patterns they use)">
-            Export {picked.size || ""}
-          </button>
-          <button disabled={!picked.size} onClick={() => doExport(true)} title="Also include copies of the scenes and effect presets the shows use">
-            Export with scenes / presets
-          </button>
-        </div>
         <table className="lss-table">
           <thead>
             <tr>
@@ -327,7 +336,8 @@ function LibraryPanel({ s, onOpen }: { s: ShowStudio; onOpen: () => void }) {
       {remapFor && <RemapPanel s={s} showId={remapFor} onClose={() => setRemapFor(null)} />}
       <TemplatesPanel s={s} />
       <ImportPanel s={s} />
-    </>
+      </div>
+    </div>
   );
 }
 

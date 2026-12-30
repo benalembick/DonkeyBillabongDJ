@@ -218,3 +218,8 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 @media (max-width: 1300px) { .lux-studio { grid-template-columns: 200px minmax(0, 1fr); } .lux-studio-side { grid-column: 2; } }
 .lux-studio-main .lss-slot { height: 22px; }
 .lux-studio-main .lss-rowbtn { height: 22px; padding: 0; }
+.lux-studio.lux-lib { grid-template-columns: 220px minmax(0, 1fr); }
+.lux-studio.lux-lib .lss-panel { overflow-x: auto; }
+.lux-studio-rail select, .lux-studio-rail input[type="search"] { width: 100%; }
+.lux-studio-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.lux-studio-rail .hint { font-size: 11px; margin: 4px 0 0; }
