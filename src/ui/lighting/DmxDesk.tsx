@@ -7,6 +7,7 @@ import { addressRange, capabilityAt, channelMap, findDef } from "../../lighting/
 import { LINK_MODES, LINK_SOURCES, linkSteps, type ChannelLink, type LinkMode, type LinkSource } from "../../lighting/SoundToLight";
 import { LevelPresets, useLightingPerformance } from "./LightingPerformanceTab";
 import { fixtureColours } from "./patchColours";
+import { channelTint } from "./channelTint";
 
 function useLightingConfig(l: LightingService): LightingConfig {
   return useSyncExternalStore(
@@ -74,6 +75,8 @@ export function DmxDesk({ l }: { l: LightingService }) {
   const every = Array.from({ length: 512 }, (_, i) => i + 1);
   const inUse = every.filter((c) => out[c - 1] > 0 || l.engine.getLayerValue(LAYER_DESK, universe, c) > 0);
   const channels = one ? every.filter((c) => c >= one.address && c < one.address + one.channelCount) : mode === "active" ? inUse.slice(0, 64) : every.slice(first - 1, first - 1 + PAGE);
+  // Page buttons: every page with something patched on it, plus the one being looked at.
+  const pages = [...new Set([0, page, ...fixtures.flatMap((f) => addressRange(f).map((c) => Math.floor((Math.min(512, c) - 1) / PAGE)))])].sort((a, b) => a - b);
   const move = (ch: number, v: number) => {
     const group = sel.has(ch) && sel.size > 1 ? [...sel] : [ch];
     const delta = v - l.engine.getLayerValue(LAYER_DESK, universe, ch);
@@ -169,15 +172,17 @@ export function DmxDesk({ l }: { l: LightingService }) {
             </label>
           )}
           {mode === "all" ? (
-            <div className="lx-pages">
-              <button className="tiny" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Previous page">
-                ‹
+            <div className="lux-pager" role="group" aria-label="Channel page">
+              <button disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                ‹ Previous
               </button>
-              <span>
-                CH {String(first).padStart(3, "0")}–{String(Math.min(512, first + PAGE - 1)).padStart(3, "0")}
-              </span>
-              <button className="tiny" disabled={first + PAGE > 512} onClick={() => setPage((p) => p + 1)} aria-label="Next page">
-                ›
+              {pages.map((p) => (
+                <button key={p} className={`page${p === page ? " active" : ""}`} aria-current={p === page ? "page" : undefined} onClick={() => setPage(p)}>
+                  {p * PAGE + 1}–{Math.min(512, (p + 1) * PAGE)}
+                </button>
+              ))}
+              <button disabled={first + PAGE > 512} onClick={() => setPage((p) => p + 1)}>
+                Next ›
               </button>
             </div>
           ) : (
@@ -199,19 +204,20 @@ export function DmxDesk({ l }: { l: LightingService }) {
             const d = l.engine.getLayerValue(LAYER_DESK, universe, ch);
             const v = out[ch - 1];
             const link = cfg.sound.channelLinks.find((x) => x.universe === universe && x.channel === ch);
+            const tint = channelTint(c?.channel, v);
             return (
-              <div key={ch} className={`lx-fader ${sel.has(ch) ? "selected" : ""} ${focus === ch ? "focus" : ""} ${c ? "patched" : ""} ${link ? "linked" : ""}`} style={c ? { ["--fx" as string]: colours.get(c.fixture.defId) } : undefined}>
+              <div key={ch} className={`lx-fader ${v > 0 ? "lit" : ""} ${tint.brightness ? "bright" : ""} ${sel.has(ch) ? "selected" : ""} ${focus === ch ? "focus" : ""} ${c ? "patched" : ""} ${link ? "linked" : ""}`} style={{ ["--fx" as string]: c ? colours.get(c.fixture.defId) : undefined, ["--c" as string]: tint.colour, ["--v" as string]: v / 255 }}>
                 <button className="lx-ch" onClick={(e) => toggleSel(ch, e)} title={c ? `${c.fixture.name} — ${c.channel.name}${capabilityAt(c.channel, v) ? `\nNow: ${capabilityAt(c.channel, v)}` : ""}` : "Unpatched"}>
                   {String(ch).padStart(3, "0")}
                 </button>
                 <span className="lx-fix">{c?.fixture.name ?? ""}</span>
                 <span className="lx-fn">{c?.channel.name ?? ""}</span>
                 <div className="lx-fader-body">
-                  <div className="lx-live" style={{ height: `${(v / 255) * 100}%` }} title={`Output ${v}`} />
+                  <div className="lx-live" title={`Output ${v}`} />
                   <input className="vfader" type="range" min={0} max={255} step={1} value={d} onPointerDown={() => setFocus(ch)} onChange={(e) => move(ch, Number(e.target.value))} aria-label={`Channel ${ch}`} />
                 </div>
-                <output title="Desk value (bar behind the fader = actual output)">{d}</output>
-                <small className="lx-out">{v}</small>
+                <output title="Desk fader value">{d}</output>
+                <small className="lx-out" title="The coloured bar shows what is actually being sent">{v !== d ? `out ${v}` : "\u00a0"}</small>
                 <button className={`lx-link ${link ? "on" : ""} ${focus === ch ? "editing" : ""}`} onClick={() => setFocus(ch)} title={link ? `Driven by sound: ${LINK_SOURCES.find(([x]) => x === link.source)?.[1]} · ${LINK_MODES.find(([x]) => x === link.mode)?.[1]}` : "Allocate this channel to part of the music"}>
                   ♪{link ? ` ${LINK_SHORT[link.source]}` : ""}
                 </button>

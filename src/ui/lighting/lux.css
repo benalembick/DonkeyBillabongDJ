@@ -254,6 +254,26 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 .lux-desk .lx-faders { grid-template-columns: repeat(16, minmax(0, 1fr)); }
 .lux-desk .lx-fader.focus { border-color: #f0b44c; box-shadow: inset 0 0 0 1px #f0b44c; }
 .lux-desk .lx-fader-body, .lux-desk .lx-fader .vfader { height: clamp(150px, calc(50vh - 260px), 260px); }
+/* each strip takes the colour of what it controls, and lights up as the value rises */
+.lux-desk .lx-fader { background: color-mix(in srgb, var(--c) 8%, var(--panel-2)); border-color: color-mix(in srgb, var(--c) 28%, var(--line)); }
+.lux-desk .lx-fader.lit { background: color-mix(in srgb, var(--c) 22%, var(--panel-2)); border-color: var(--c); }
+.lux-desk .lx-fader.patched { border-top: 3px solid var(--fx); }
+.lux-desk .lx-fader-body { width: 30px; }
+.lux-desk .lx-fader-body::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: 50%; width: 4px; transform: translateX(-50%); border-radius: 2px; background: color-mix(in srgb, var(--c) 25%, #05070a); }
+.lux-desk .lx-live { bottom: 9px; width: 6px; height: calc((100% - 18px) * var(--v)); background: var(--c); opacity: 1; }
+.lux-desk .lx-fader .vfader { position: relative; width: 28px; appearance: none; background: transparent; cursor: pointer; }
+.lux-desk .vfader::-webkit-slider-runnable-track { width: 28px; background: transparent; }
+.lux-desk .vfader::-webkit-slider-thumb { appearance: none; width: 24px; height: 18px; margin-left: 2px; border-radius: 4px; border: 1px solid #0008; background: linear-gradient(var(--c) 42%, #fff 42% 58%, var(--c) 58%); filter: saturate(0.55) brightness(0.75); }
+.lux-desk .lx-fader.lit .vfader::-webkit-slider-thumb { filter: none; box-shadow: 0 0 9px var(--c); }
+.lux-desk .lx-fader.bright.lit { background: color-mix(in srgb, var(--c) calc(12% + var(--v) * 30%), var(--panel-2)); }
+.lux-desk .lx-fader.bright.lit .lx-live { box-shadow: 0 0 calc(4px + var(--v) * 14px) var(--c); }
+.lux-desk .lx-fader output { min-width: 34px; padding: 1px 4px; text-align: center; border-radius: 4px; background: #05070a; font-size: 12px; }
+.lux-desk .lx-fader.lit output { color: var(--c); }
+/* channel pages */
+.lux-pager { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.lux-pager button { padding: 6px 14px; font-weight: 800; border-color: color-mix(in srgb, #f0b44c 55%, var(--line)); }
+.lux-pager button.page { padding: 6px 10px; border-color: var(--line); font-variant-numeric: tabular-nums; }
+.lux-pager button.page.active { background: #f0b44c; border-color: #f0b44c; color: #14161b; }
 .lux-desk-inspect dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 6px 0; align-items: center; }
 .lux-desk-inspect dd { margin: 0; font-variant-numeric: tabular-nums; }
 .lux-desk-inspect input[type="number"] { width: 70px; }
