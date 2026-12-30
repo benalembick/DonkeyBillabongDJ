@@ -1,7 +1,8 @@
 /**
  * Laser Studio → Overview: hardware connectivity, gate status, diagnostics and the verification-record workflow.
  * Reports what the app REQUESTED, what the gate AUTHORISED and what is independently CONFIRMED (always "unknown").
- * There is no control here that emits laser light: the emission path is not enabled in this build.
+ * There is no control on this panel that emits laser light. In the operator-managed app the gate opens for every patched
+ * laser whenever lighting output is armed and its universe has an output; the text below says which mode is in force.
  */
 import { useState } from "react";
 import type { LaserStudio } from "../../laser/LaserStudio";
@@ -27,6 +28,7 @@ export function LaserHardware({ studio }: { studio: LaserStudio }) {
   useLaserChange(studio);
   const [, redraw] = useState(0);
   const hw = studio.hardware();
+  const managed = lighting.laser.managed;
   const diag = lighting.laser.diagnostics();
   const [exported, setExported] = useState("");
   return (
@@ -39,6 +41,7 @@ export function LaserHardware({ studio }: { studio: LaserStudio }) {
         <button onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures" }))}>Fixtures…</button>
         <span>Output {hw.armed ? "armed" : "disarmed"} · Emission path: {hw.emissionSupported ? "enabled" : "disabled in this build"} · Blocked requests: {hw.blockedCount}</span>
       </div>
+      {managed && <p className="ls-banner" role="note">Operator-managed output: while Lighting output is armed, patched lasers can be driven by Laser Studio, the DMX Desk, sound-to-light (only with “Allow lasers”) and incoming Art-Net. No verification record or authorisation is required, and this software provides no physical safety protection.</p>}
       <h4>Universes</h4>
       {hw.universes.length === 0 ? <p className="hint">No universes are configured. Set one up under Lighting → Inputs / Outputs (the existing tools — Laser Studio adds no second transmitter).</p> : (
         <table className="ls-table"><thead><tr><th>Universe</th><th>Output</th><th>Status</th><th>Detail</th></tr></thead><tbody>{hw.universes.map((u) => <tr key={u.universe}><td>{u.universe}</td><td>{u.output}</td><td>{u.status}</td><td>{u.detail}</td></tr>)}</tbody></table>
@@ -47,12 +50,12 @@ export function LaserHardware({ studio }: { studio: LaserStudio }) {
       {hw.fixtures.length === 0 ? <p className="hint">No laser fixture is patched. Add one under Lighting → Fixtures (choose a "PES Motoreight" laser definition).</p> : hw.fixtures.map((f) => (
         <div key={f.fixtureId} className="ls-fixture">
           <b>{f.name}</b> · U{f.universe} @ {f.address} · {f.channelCount} ch · {f.profileName}
-          <ol className="ls-stages" aria-label="Connection stages">{Object.keys(STAGE_LABEL).map((s) => <li key={s} className={s === f.stage ? "now" : ""}>{STAGE_LABEL[s]}</li>)}</ol>
+          <ol className="ls-stages" aria-label="Connection stages">{Object.keys(STAGE_LABEL).map((s) => <li key={s} className={s === f.stage ? "now" : ""}>{managed && s === "output-authorised" ? "Output open" : STAGE_LABEL[s]}</li>)}</ol>
           <table className="ls-table"><tbody>
-            <tr><th>Requested</th><td>{f.gate?.requested ? `Yes — by ${f.gate.requestedBy.join(", ") || "unknown source"} (held dark)` : "No"}</td></tr>
-            <tr><th>Authorised</th><td>{f.gate?.authorised ? "Yes" : "No"}</td></tr>
+            <tr><th>Requested</th><td>{f.gate?.requested ? `Yes — by ${f.gate.requestedBy.join(", ") || "unknown source"}${f.gate.authorised ? "" : " (held dark)"}` : "No"}</td></tr>
+            <tr><th>{managed ? "Output gate" : "Authorised"}</th><td>{managed ? (f.gate?.authorised ? "Open (output armed)" : "Closed (held dark)") : f.gate?.authorised ? "Yes" : "No"}</td></tr>
             <tr><th>Physically confirmed</th><td>Unknown — this app cannot observe the fixture. Check the fixture itself.</td></tr>
-            <tr><th>Output owner</th><td>{f.gate?.authorised ? "Laser Studio (laser layer)" : "Central laser gate (held dark) — no other feature owns laser channels"}</td></tr>
+            <tr><th>Output owner</th><td>{managed ? (f.gate?.authorised ? "Shared — whichever permitted source is writing these channels" : "Central laser gate (held dark)") : f.gate?.authorised ? "Laser Studio (laser layer)" : "Central laser gate (held dark) — no other feature owns laser channels"}</td></tr>
             <tr><th>Physical state confidence</th><td>None — the app has no feedback channel from the fixture</td></tr>
             <tr><th>Assessment reference</th><td>{studio.verification(f.profileId ?? "")?.assessment.reference || "Not recorded"}</td></tr>
             <tr><th>Profile revision</th><td>{f.profileId ? `${studio.profile(f.profileId)?.baseRevision}.${studio.profile(f.profileId)?.stateRevision}` : "—"}</td></tr>
@@ -73,6 +76,7 @@ export function LaserHardware({ studio }: { studio: LaserStudio }) {
 }
 
 function ProfilePanel({ studio }: { studio: LaserStudio }) {
+  const { lighting } = useApp();
   const p = studio.selectedProfile();
   const rec = studio.verification(p.id);
   const elig = studio.eligibility(p.id);
@@ -92,7 +96,7 @@ function ProfilePanel({ studio }: { studio: LaserStudio }) {
         <span>Status: <b>{p.status}</b> · rev {p.baseRevision}.{p.stateRevision}</span>
       </div>
       {msg && <p role="status">{msg}</p>}
-      <p className="ls-note">Eligibility for any future physical output: <b>{elig.eligible ? "records complete" : "not eligible"}</b>.{elig.missing.length > 0 && <> Missing: {elig.missing.join("; ")}.</>} Eligibility is only one of several conditions; this build cannot emit regardless.</p>
+      <p className="ls-note">Eligibility for any future physical output: <b>{elig.eligible ? "records complete" : "not eligible"}</b>.{elig.missing.length > 0 && <> Missing: {elig.missing.join("; ")}.</>} {lighting.laser.managed ? "These records do not control output in this build: arming Lighting output opens laser channels whether or not they are complete." : "Eligibility is only one of several conditions; this build cannot emit regardless."}</p>
       <table className="ls-table"><thead><tr><th>Capability</th><th>Status</th><th>Note</th></tr></thead><tbody>
         {p.capabilities.map((c) => (
           <tr key={c.id}><td>{CAPABILITY_LABELS[c.id]}</td>

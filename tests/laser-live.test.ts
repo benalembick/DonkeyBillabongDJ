@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createLightingRig } from "./helpers/lightingHarness";
 import { LaserOutputPolicy, type LaserRigFixture } from "../src/laser/policy";
 import { LaserLiveDriver, dmxForState } from "../src/laser/liveOutput";
 import { PES_MULTI_PROFILE, PES_MONO_PROFILE } from "../src/laser/pes";
-import { DmxEngine, LAYER_DESK, LAYER_LASER } from "../src/lighting/DmxEngine";
+import { DmxEngine, LAYER_DESK, LAYER_INPUT, LAYER_LASER } from "../src/lighting/DmxEngine";
 import type { EvalState } from "../src/laser/effects/evaluator";
 
 const fx: LaserRigFixture = { id: "L1", name: "PES", universe: 1, address: 10, channelCount: 9, defId: "x", profileId: PES_MULTI_PROFILE.id, dark: [], conflict: false };
@@ -72,5 +73,36 @@ describe("LaserLiveDriver mapping", () => {
     expect(e.getLayerValue(LAYER_LASER, 1, 10)).toBe(96);
     d.stop();
     expect(e.getLayerValue(LAYER_LASER, 1, 10)).toBe(0);
+  });
+});
+
+describe("operator-managed: what can reach a patched laser (the wording in the UI states this)", () => {
+  const laser = { id: "L1", name: "PES", defId: "pes/motoreightm01-multi-9ch", mode: "", universe: 1, address: 100, channelCount: 9 };
+  const make = async () => {
+    const policy = new LaserOutputPolicy({ emissionSupported: true, operatorManaged: true });
+    const rig = await createLightingRig({ fixtures: [], laserPolicy: policy });
+    const def = rig.svc.defs.find((d) => d.id === laser.defId)!;
+    expect(rig.svc.saveFixture({ ...laser, mode: def.modes[0].name }, true).ok).toBe(true);
+    rig.svc.arm();
+    const sent = () => { rig.tick(); return rig.bridge.frames.at(-1)!.data; };
+    return { rig, sent };
+  };
+
+  it("desk faders and incoming Art-Net reach the output; blackout darkens both", async () => {
+    const { rig, sent } = await make();
+    rig.svc.setDesk(1, 101, 80);
+    const input = new Uint8Array(512);
+    input[101] = 90;
+    rig.svc.engine.writeLayer(LAYER_INPUT, 1, input);
+    expect([sent()[100], sent()[101]]).toEqual([80, 90]);
+    rig.svc.engine.setBlackout(true);
+    expect([sent()[100], sent()[101]]).toEqual([0, 0]);
+  });
+
+  it("Full On skips lasers and the performance controls exclude them", async () => {
+    const { rig, sent } = await make();
+    rig.svc.deskFullOn(1);
+    expect([...sent().slice(99, 108)]).toEqual(new Array(9).fill(0));
+    expect(rig.lx.fixtures().find((f) => f.id === "L1")?.excluded).toMatch(/Laser/);
   });
 });

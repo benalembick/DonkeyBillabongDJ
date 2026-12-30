@@ -651,12 +651,12 @@ export function LaserStudioHelpArticle() {
   return (
     <article className="help-article">
       <Hero icon="✦" title="Getting Started with Laser Studio">
-        Plan, name and preview laser patterns on screen. In this release Laser Studio is <b>virtual only</b>: it never turns a laser on.
+        Plan, name and preview laser patterns on screen, and send them to a patched laser. <b>While Lighting output is armed, a patched laser can emit light.</b>
       </Hero>
 
       <div className="help-callout warn">
-        <b>Laser safety.</b> Lasers can injure eyes and skin. This software holds every patched laser at its documented dark values through a central gate that no other lighting feature can bypass,
-        and this build has no enabled emission path. Software is <b>not</b> a substitute for independent physical protection: a physical interlock, an emergency stop that does not depend on this app, safe
+        <b>Laser safety.</b> Lasers can injure eyes and skin. While Lighting output is disarmed or blacked out, this software holds every patched laser at its documented dark values. While it is armed,
+        laser channels are live and no verification record or authorisation is required. Software is <b>not</b> a substitute for independent physical protection: a physical interlock, an emergency stop that does not depend on this app, safe
         aiming (never at the audience) and the conditions of your own independent safety assessment. Never run a laser unattended.
       </div>
 
@@ -664,7 +664,7 @@ export function LaserStudioHelpArticle() {
         <h3>1 · Find it</h3>
         <p>
           Open <b>Lighting → Laser Studio</b>. Sections: Overview (hardware and readiness), Patterns, <b>Effects</b> (build and animate reusable looks), <b>Designer</b> (song-based show timeline) and Library (saved shows, previews, profiles and
-          export/import). Perform is a labelled future workspace. New to it? Start with the <Link to="laser-quick-start">Laser Studio quick start</Link>.
+          export/import). Perform plays effects live from the screen or a Launchpad. New to it? Start with the <Link to="laser-quick-start">Laser Studio quick start</Link>.
         </p>
       </section>
 
@@ -695,8 +695,8 @@ export function LaserStudioHelpArticle() {
       <section>
         <h3>5 · Connectivity and diagnostics</h3>
         <p>
-          The Overview shows each universe, each patched laser, the stage it has reached (interface → fixture → profile → restricted/authorised) and <b>why</b> the gate is closed. It separates what was
-          <b> requested</b>, what is <b>authorised</b> and what is <b>physically confirmed</b> (always "unknown" — the app cannot see the fixture). Connecting a DMX interface never enables a laser. You can export redacted diagnostics for support.
+          The Overview shows each universe, each patched laser, the stage it has reached (interface → fixture → profile → output open) and <b>why</b> the gate is closed. It separates what was
+          <b> requested</b>, whether the <b>output gate</b> is open and what is <b>physically confirmed</b> (always "unknown" — the app cannot see the fixture). Connecting a DMX interface does not by itself turn a laser on; arming Lighting output opens the gate. You can export redacted diagnostics for support.
         </p>
       </section>
 
@@ -704,14 +704,15 @@ export function LaserStudioHelpArticle() {
         <h3>6 · Verification records</h3>
         <p>
           A verification record keeps the fixture's classification, label text, your independent assessment's reference, restrictions and scope, and confirmation of the physical interlock and emergency stop.
-          Capabilities start as documented or provisional; only evidence recorded here can raise one to verified. Even a complete record does not enable output in this release.
+          Capabilities start as documented or provisional; only evidence recorded here can raise one to verified. The record is for your own assurance: it neither enables nor blocks output in this release.
         </p>
       </section>
 
       <section>
-        <h3>7 · What other tabs can't do</h3>
+        <h3>7 · What else can drive a laser</h3>
         <p>
-          The Desk, Virtual Console, sound-to-light, Performance, Launchpad and incoming Art-Net cannot light a laser: the gate overrides their values for laser channels. Blackout, disarm and quitting darken lasers. See
+          Besides Laser Studio, a patched laser can be driven by the DMX Desk faders (Full On skips lasers), by sound-to-light and its channel links if you switch on <b>Allow lasers</b>, and by incoming Art-Net if
+          enabled. The Performance controls and Launchpad lighting pads never drive lasers. Blackout, disarm and quitting darken lasers. See
           <Link to="lighting-fixtures-io"> Fixtures, outputs and the DMX desk</Link>.
         </p>
       </section>

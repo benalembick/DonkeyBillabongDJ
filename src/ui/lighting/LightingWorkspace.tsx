@@ -410,7 +410,7 @@ function SoundWidget({ l }: { l: LightingService }) {
                 type="checkbox"
                 checked={s.allowLasers}
                 onChange={(e) => {
-                  if (e.target.checked && !confirm("Allow sound-to-light to control lasers?\n\nNote: the Laser Studio output gate still holds every laser dark in this build, whatever you choose here.\n\nOnly do this if your lasers are aimed safely (above head height, never at the audience) and you understand the risks.")) return;
+                  if (e.target.checked && !confirm("Allow sound-to-light to control lasers?\n\nWhile lighting output is armed, sound-to-light will drive the real channels of the lasers you select. This software provides no physical safety protection.\n\nOnly do this if your lasers are aimed safely (above head height, never at the audience) and you understand the risks.")) return;
                   set({ allowLasers: e.target.checked, fixtures: e.target.checked ? s.fixtures : s.fixtures.filter((id) => !findDef(l.defs, fixtures.find((x) => x.id === id)?.defId ?? "")?.laser) });
                 }}
               />

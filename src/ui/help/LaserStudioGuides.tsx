@@ -60,7 +60,7 @@ export function LaserHardwareHelpArticle() {
       <Virtual />
       <section>
         <h3>Separate questions, never merged</h3>
-        <p>The hardware panel keeps these apart: <b>interface</b> (is a DMX path configured), <b>fixture</b> (patched, address valid, no overlap), <b>capability verification</b> (what your evidence supports), <b>assessment and operational prerequisites</b>, <b>operator authorisation</b>, <b>requested output</b>, <b>transmitted output</b> and <b>physical state</b> (always "unknown" — the app cannot see the fixture). A green interface does not mean a laser may emit.</p>
+        <p>The hardware panel keeps these apart: <b>interface</b> (is a DMX path configured), <b>fixture</b> (patched, address valid, no overlap), <b>capability verification</b> (what your evidence supports), <b>assessment and operational prerequisites</b>, <b>operator authorisation</b>, <b>requested output</b>, <b>transmitted output</b> and <b>physical state</b> (always "unknown" — the app cannot see the fixture). A green interface does not show that emission is safe, and while Lighting output is armed the app does not require verification or authorisation before a patched laser emits.</p>
       </section>
       <section>
         <h3>Readiness checklist</h3>
