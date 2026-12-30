@@ -170,56 +170,54 @@ function CalibrationRow({ lx, id }: { lx: LightingPerformance; id: string }) {
   const [draft, setDraft] = useState<MovementCalibration>(() => structuredClone(stored ?? DEFAULT_CALIBRATION));
   const [msg, setMsg] = useState<string | null>(null);
   const set = (patch: Partial<MovementCalibration>) => setDraft((d) => ({ ...d, ...patch }));
-  const pct = (k: "panMin" | "panMax" | "tiltMin" | "tiltMax") => (
-    <label>
-      {k.replace("Min", " min").replace("Max", " max")}
-      <input type="number" min={0} max={100} step={1} className="lx-num" value={Math.round(draft[k] * 100)} onChange={(e) => set({ [k]: Number(e.target.value) / 100 } as Partial<MovementCalibration>)} />%
+  const pct = (label: string, value: number, apply: (v: number) => void, min = 0, max = 100) => (
+    <label className="lux-field">
+      {label}
+      <span className="lux-unit"><input type="number" min={min} max={max} step={1} value={Math.round(value * 100)} onChange={(e) => apply(Number(e.target.value) / 100)} />%</span>
     </label>
   );
   const why = validateCalibration({ ...draft, enabled: true });
   const ready = lx.moveReason(f) === null;
   return (
-    <tr>
-      <td>
+    <article className="lux-cal" aria-label={f.name}>
+      <header>
         <b>{f.name}</b>
-        <div className="hint">
-          {ready ? "Movement enabled" : lx.moveReason(f)}
-          {lx.isConstrained(id) && " · held at the envelope / a restricted area"}
-        </div>
-      </td>
-      <td>
-        <div className="lx-row wrap">
-          {pct("panMin")}
-          {pct("panMax")}
-          {pct("tiltMin")}
-          {pct("tiltMax")}
-          <label>
-            <input type="checkbox" checked={draft.invertPan} onChange={(e) => set({ invertPan: e.target.checked })} /> invert pan
-          </label>
-          <label>
-            <input type="checkbox" checked={draft.invertTilt} onChange={(e) => set({ invertTilt: e.target.checked })} /> invert tilt
-          </label>
-          <label>
-            Speed limit
-            <input type="number" min={1} max={400} step={1} className="lx-num" value={Math.round(draft.maxSpeed * 100)} onChange={(e) => set({ maxSpeed: Number(e.target.value) / 100 })} />% /s
-          </label>
-          <label>
-            Mounted
-            <select value={draft.orientation} onChange={(e) => set({ orientation: e.target.value as MovementCalibration["orientation"] })}>
-              <option value="floor">floor</option>
-              <option value="truss">truss</option>
-              <option value="wall">wall</option>
-            </select>
-          </label>
-          <label>
-            Park pan / tilt
-            <input type="number" min={0} max={100} className="lx-num" value={Math.round(draft.park.u * 100)} onChange={(e) => set({ park: { ...draft.park, u: Number(e.target.value) / 100 } })} />
-            <input type="number" min={0} max={100} className="lx-num" value={Math.round(draft.park.v * 100)} onChange={(e) => set({ park: { ...draft.park, v: Number(e.target.value) / 100 } })} />
-          </label>
-          <label title="A rectangle the beam must never point at (envelope %: pan from–to, tilt from–to). Clear it to remove.">
-            Restricted
-            <input
-              className="lx-name"
+        <span className={`lux-pill${ready ? " ok" : ""}`}>{ready ? "Movement enabled" : "Movement off"}</span>
+      </header>
+      {!ready && <p className="hint">{lx.moveReason(f)}</p>}
+      {lx.isConstrained(id) && <p className="hint">Held at the envelope or a restricted area.</p>}
+      <fieldset>
+        <legend>Pan limits</legend>
+        {pct("From", draft.panMin, (v) => set({ panMin: v }))}
+        {pct("To", draft.panMax, (v) => set({ panMax: v }))}
+        <label className="lux-check"><input type="checkbox" checked={draft.invertPan} onChange={(e) => set({ invertPan: e.target.checked })} /> Invert</label>
+      </fieldset>
+      <fieldset>
+        <legend>Tilt limits</legend>
+        {pct("From", draft.tiltMin, (v) => set({ tiltMin: v }))}
+        {pct("To", draft.tiltMax, (v) => set({ tiltMax: v }))}
+        <label className="lux-check"><input type="checkbox" checked={draft.invertTilt} onChange={(e) => set({ invertTilt: e.target.checked })} /> Invert</label>
+      </fieldset>
+      <fieldset>
+        <legend>Park position</legend>
+        {pct("Pan", draft.park.u, (v) => set({ park: { ...draft.park, u: v } }))}
+        {pct("Tilt", draft.park.v, (v) => set({ park: { ...draft.park, v } }))}
+      </fieldset>
+      <fieldset>
+        <legend>Mounting and speed</legend>
+        <label className="lux-field">
+          Mounted on
+          <select value={draft.orientation} onChange={(e) => set({ orientation: e.target.value as MovementCalibration["orientation"] })}>
+            <option value="floor">Floor</option>
+            <option value="truss">Truss</option>
+            <option value="wall">Wall</option>
+          </select>
+        </label>
+        {pct("Speed limit per second", draft.maxSpeed, (v) => set({ maxSpeed: v }), 1, 400)}
+      </fieldset>
+      <label className="lux-field" title="A rectangle the beam must never point at (envelope %: pan from–to, tilt from–to). Clear it to remove.">
+        Restricted area (pan from-to, tilt from-to)
+        <input
               placeholder="e.g. 80-100,0-100"
               defaultValue={draft.restricted.map((r) => `${Math.round(r.u0 * 100)}-${Math.round(r.u1 * 100)},${Math.round(r.v0 * 100)}-${Math.round(r.v1 * 100)}`).join("; ")}
               onBlur={(e) => {
@@ -230,18 +228,16 @@ function CalibrationRow({ lx, id }: { lx: LightingPerformance; id: string }) {
                   .map((m) => ({ u0: Number(m[1]) / 100, u1: Number(m[2]) / 100, v0: Number(m[3]) / 100, v1: Number(m[4]) / 100 }));
                 set({ restricted: rects });
               }}
-            />
-          </label>
-        </div>
-        <Report msg={msg} />
-      </td>
-      <td className="lx-actions">
-        <button className="tiny" onClick={() => setMsg(lx.saveCalibration(id, { ...draft, enabled: false }) ?? "Saved (movement stays off until enabled)")}>Save</button>
+        />
+      </label>
+      <Report msg={msg} />
+      <footer>
+        <button onClick={() => setMsg(lx.saveCalibration(id, { ...draft, enabled: false }) ?? "Saved (movement stays off until enabled)")}>Save</button>
         {stored?.enabled ? (
-          <button className="tiny lit" onClick={() => setMsg(lx.saveCalibration(id, { ...draft, enabled: false }) ?? "Movement disabled for this head")}>Disable movement</button>
+          <button className="lit" onClick={() => setMsg(lx.saveCalibration(id, { ...draft, enabled: false }) ?? "Movement disabled for this head")}>Disable movement</button>
         ) : (
           <button
-            className="tiny"
+            className="lux-enable"
             disabled={!!why}
             title={why ?? "Confirm these limits are safe for this head's position in the room"}
             onClick={() => window.confirm(`Enable movement for ${f.name} inside these limits? Check nothing and nobody is in the beam's path. Saving does not move the head.`) && setMsg(lx.saveCalibration(id, { ...draft, enabled: true }))}
@@ -249,8 +245,8 @@ function CalibrationRow({ lx, id }: { lx: LightingPerformance; id: string }) {
             Enable movement
           </button>
         )}
-      </td>
-    </tr>
+      </footer>
+    </article>
   );
 }
 
@@ -262,13 +258,11 @@ export function CalibrationPanel({ lx }: { lx: LightingPerformance }) {
     <section className="lx-panel">
       <h4>MOVING HEADS — CALIBRATION</h4>
       {heads.length === 0 && <p className="hint">No patched fixture has pan and tilt channels in its definition.</p>}
-      <table className="lx-table">
-        <tbody>
-          {heads.map((f) => (
-            <CalibrationRow key={f.id} lx={lx} id={f.id} />
-          ))}
-        </tbody>
-      </table>
+      <div className="lux-cals">
+        {heads.map((f) => (
+          <CalibrationRow key={f.id} lx={lx} id={f.id} />
+        ))}
+      </div>
       <p className="hint">
         A head never moves from the Launchpad, effects, scenes or presets until its calibration is ENABLED. Limits are a fraction of the fixture's full pan / tilt range; every position and pattern stays inside them, at the speed limit (no jumps), and never enters a restricted area. Movement needs the output armed, and nothing moves while disarmed, during preview, on startup, when a profile is selected or when settings are imported. DMX gives no position feedback — positions shown are targets.
       </p>

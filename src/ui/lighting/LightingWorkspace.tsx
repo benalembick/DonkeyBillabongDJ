@@ -950,40 +950,25 @@ function InputsOutputs({ l }: { l: LightingService }) {
   const desktop = !!window.dbdjDesktop?.lighting;
   const set = (u: number, patch: Partial<UniverseIo>) => l.setIo(u, patch);
   return (
-    <div className="lx-io">
-      <table className="lx-table">
-        <thead>
-          <tr>
-            <th>Universe</th>
-            <th>Input</th>
-            <th>Output</th>
-            <th>Settings</th>
-            <th>Status</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {cfg.universes.map((io) => {
-            const st = l.statusOf(io.universe);
-            return (
-              <tr key={io.universe}>
-                <td className="lx-univ">{io.universe}</td>
-                <td>
-                  <select value={io.input} onChange={(e) => set(io.universe, { input: e.target.value as InputKind })}>
-                    {(Object.keys(INPUT_LABELS) as InputKind[]).map((k) => (
-                      <option key={k} value={k} disabled={k === "artnet" && !desktop}>
-                        {INPUT_LABELS[k]}
-                      </option>
-                    ))}
-                  </select>
-                  {io.input === "artnet" && (
-                    <div className="lx-sub">
-                      from port-address{" "}
-                      <input type="number" min={0} max={32767} value={io.artnet.inputPortAddress} onChange={(e) => set(io.universe, { artnet: { ...io.artnet, inputPortAddress: Number(e.target.value) } })} />
-                    </div>
-                  )}
-                </td>
-                <td>
+    <div className="lux-io">
+      {cfg.universes.map((io) => {
+        const st = l.statusOf(io.universe);
+        const fixtures = cfg.fixtures.filter((f) => f.universe === io.universe).length;
+        return (
+          <article key={io.universe} className="lux-univ" aria-label={`Universe ${io.universe}`}>
+            <header>
+              <b>Universe {io.universe}</b>
+              <small>{fixtures} fixture(s)</small>
+              <span className="lux-status">Out <StatusDot state={st.output} /></span>
+              {io.input !== "none" && <span className="lux-status">In <StatusDot state={st.input} /></span>}
+              <span className="lx-spacer" />
+              <button className="tiny" disabled={cfg.universes.length <= 1} onClick={() => window.confirm(`Remove universe ${io.universe}${fixtures ? ` and its ${fixtures} fixture(s)` : ""}?`) && l.removeUniverse(io.universe)}>Remove</button>
+            </header>
+            <div className="lux-io-cols">
+              <fieldset>
+                <legend>Output (to your lights)</legend>
+                <label className="lux-field">
+                  Send with
                   <select value={io.output} onChange={(e) => set(io.universe, { output: e.target.value as OutputKind })}>
                     {(Object.keys(OUTPUT_LABELS) as OutputKind[]).map((k) => (
                       <option key={k} value={k} disabled={(k === "artnet" || k === "sacn") && !desktop}>
@@ -992,85 +977,72 @@ function InputsOutputs({ l }: { l: LightingService }) {
                       </option>
                     ))}
                   </select>
-                </td>
-                <td className="lx-settings">
-                  {io.output === "artnet" && (
-                    <>
-                      <label>
-                        Node IP{" "}
-                        <input value={io.artnet.host} placeholder="255.255.255.255" onChange={(e) => set(io.universe, { artnet: { ...io.artnet, host: e.target.value } })} />
-                      </label>
-                      <label>
-                        Art-Net universe (port-address){" "}
-                        <input type="number" min={0} max={32767} value={io.artnet.portAddress} onChange={(e) => set(io.universe, { artnet: { ...io.artnet, portAddress: Number(e.target.value) } })} />
-                      </label>
-                    </>
-                  )}
-                  {io.output === "sacn" && (
-                    <>
-                      <label>
-                        sACN universe{" "}
-                        <input type="number" min={1} max={63999} value={io.sacn.universe} onChange={(e) => set(io.universe, { sacn: { ...io.sacn, universe: Number(e.target.value) } })} />
-                      </label>
-                      <label>
-                        Priority <input type="number" min={0} max={200} value={io.sacn.priority} onChange={(e) => set(io.universe, { sacn: { ...io.sacn, priority: Number(e.target.value) } })} />
-                      </label>
-                      <label>
-                        Unicast IP (optional) <input value={io.sacn.host ?? ""} placeholder="multicast" onChange={(e) => set(io.universe, { sacn: { ...io.sacn, host: e.target.value } })} />
-                      </label>
-                    </>
-                  )}
-                  {io.output === "usb-pro" && (
-                    <>
-                      <button onClick={() => void l.usb.connect()} disabled={l.usb.state === "unavailable"}>
-                        {l.usb.state === "connected" || l.usb.state === "sending" ? "Reconnect USB DMX" : "Connect USB DMX interface"}
-                      </button>
-                      <span className="hint">
-                        {l.usb.mode === "pro"
-                          ? "Mode: Enttec Pro protocol (the interface confirmed it)."
-                          : l.usb.mode === "open"
-                            ? "Mode: Open DMX — the app generates the DMX signal (~35 frames/s)."
-                            : "Detects the type automatically: Enttec DMX USB Pro-compatible, or Open DMX (bare FTDI cable)."}
-                      </span>
-                    </>
-                  )}
-                </td>
-                <td>
-                  <div>
-                    Out: <StatusDot state={st.output} />
-                  </div>
-                  {io.input !== "none" && (
-                    <div>
-                      In: <StatusDot state={st.input} />
-                    </div>
-                  )}
-                  {st.detail && <div className="hint lx-detail">{st.detail}</div>}
-                </td>
-                <td>
-                  <button className="tiny" disabled={cfg.universes.length <= 1} onClick={() => l.removeUniverse(io.universe)} title="Remove universe (and its fixtures)">
-                    ×
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <div className="lx-row">
+                </label>
+                {io.output === "artnet" && (
+                  <>
+                    <label className="lux-field">Node IP address<input value={io.artnet.host} placeholder="255.255.255.255" onChange={(e) => set(io.universe, { artnet: { ...io.artnet, host: e.target.value } })} /></label>
+                    <label className="lux-field">Art-Net universe (port-address)<input type="number" min={0} max={32767} value={io.artnet.portAddress} onChange={(e) => set(io.universe, { artnet: { ...io.artnet, portAddress: Number(e.target.value) } })} /></label>
+                  </>
+                )}
+                {io.output === "sacn" && (
+                  <>
+                    <label className="lux-field">sACN universe<input type="number" min={1} max={63999} value={io.sacn.universe} onChange={(e) => set(io.universe, { sacn: { ...io.sacn, universe: Number(e.target.value) } })} /></label>
+                    <label className="lux-field">Priority<input type="number" min={0} max={200} value={io.sacn.priority} onChange={(e) => set(io.universe, { sacn: { ...io.sacn, priority: Number(e.target.value) } })} /></label>
+                    <label className="lux-field">Unicast IP (optional)<input value={io.sacn.host ?? ""} placeholder="multicast" onChange={(e) => set(io.universe, { sacn: { ...io.sacn, host: e.target.value } })} /></label>
+                  </>
+                )}
+                {io.output === "usb-pro" && (
+                  <>
+                    <button onClick={() => void l.usb.connect()} disabled={l.usb.state === "unavailable"}>
+                      {l.usb.state === "connected" || l.usb.state === "sending" ? "Reconnect USB DMX" : "Connect USB DMX interface"}
+                    </button>
+                    <span className="hint">
+                      {l.usb.mode === "pro"
+                        ? "Mode: Enttec Pro protocol (the interface confirmed it)."
+                        : l.usb.mode === "open"
+                          ? "Mode: Open DMX — the app generates the DMX signal (~35 frames/s)."
+                          : "Detects the type automatically: Enttec DMX USB Pro-compatible, or Open DMX (bare FTDI cable)."}
+                    </span>
+                  </>
+                )}
+              </fieldset>
+              <fieldset>
+                <legend>Input (from another desk, optional)</legend>
+                <label className="lux-field">
+                  Receive with
+                  <select value={io.input} onChange={(e) => set(io.universe, { input: e.target.value as InputKind })}>
+                    {(Object.keys(INPUT_LABELS) as InputKind[]).map((k) => (
+                      <option key={k} value={k} disabled={k === "artnet" && !desktop}>{INPUT_LABELS[k]}</option>
+                    ))}
+                  </select>
+                </label>
+                {io.input === "artnet" && (
+                  <label className="lux-field">From port-address<input type="number" min={0} max={32767} value={io.artnet.inputPortAddress} onChange={(e) => set(io.universe, { artnet: { ...io.artnet, inputPortAddress: Number(e.target.value) } })} /></label>
+                )}
+              </fieldset>
+            </div>
+            {st.detail && <p className="hint lux-detail">{st.detail}</p>}
+          </article>
+        );
+      })}
+      <div className="lux-io-foot">
         <button onClick={() => l.addUniverse()}>+ Add universe</button>
-        <label>
-          On exit / disconnect{" "}
+        <label className="lux-field">
+          On exit or disconnect
           <select value={cfg.exitBehaviour} onChange={(e) => l.setExitBehaviour(e.target.value as "blackout" | "hold")}>
             <option value="blackout">DMX output → 0 (safe)</option>
             <option value="hold">Hold last look</option>
           </select>
         </label>
       </div>
+      <details className="lux-help-note">
+        <summary>About connections and status</summary>
       <p className="hint">
         Art-Net and sACN are sent by the desktop app over your network (Art-Net port 6454, sACN multicast 239.255.x.x:5568). “Connected” for Art-Net means a node answered
         ArtPoll; if it stays silent (many nodes never answer) or for sACN, which has no acknowledgement, it shows “Sending”. USB DMX works with Enttec Pro-compatible interfaces (they confirm, so “Connected”) and bare FTDI “Open DMX” cables (output only, so “Sending”); other USB chipsets need a companion
         service and aren't supported yet (see docs/LIGHTING.md).
       </p>
+      </details>
     </div>
   );
 }
