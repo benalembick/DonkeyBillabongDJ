@@ -2,11 +2,11 @@
 .lux { --lux-bg: #0f131b; --lux-card: #171c27; --lux-line: #262d3b; --lux-gold: #f5b53d; background: var(--lux-bg); }
 .lux-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 0 10px; border-bottom: 1px solid var(--lux-line); background: #0f141c; }
 /* workspace tabs, in the same style as Performance Keys: a boxed tab with a coloured top edge */
-.lux-tabs { display: flex; flex-wrap: wrap; align-self: flex-end; align-items: flex-end; flex: 1 1 560px; min-width: 0; gap: 2px; padding-top: 6px; }
-.lux-tabs button { position: relative; top: 1px; border: 1px solid var(--lux-line); border-bottom: 0; border-radius: 6px 6px 0 0; background: #161d2a; color: #9aa5b8; padding: 7px 8px 6px; font-size: 12px; white-space: nowrap; }
+.lux-tabs { display: flex; flex-wrap: wrap; align-self: flex-end; align-items: flex-end; flex: 1 1 100%; min-width: 0; gap: 4px; padding-top: 6px; }
+.lux-tabs button { position: relative; top: 1px; border: 1px solid var(--lux-line); border-bottom: 0; border-radius: 6px 6px 0 0; background: #161d2a; color: #9aa5b8; padding: 7px 14px; font-size: 13px; line-height: 1.35; white-space: nowrap; }
 .lux-tabs button::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; height: 2px; background: var(--tone); opacity: 0.4; border-radius: 2px; }
 .lux-tabs button:hover { color: #fff; }
-.lux-tabs button.active { background: var(--lux-bg); color: #f2f5fa; font-weight: 700; border-top: 2px solid var(--tone); padding-top: 6px; }
+.lux-tabs button.active { background: var(--lux-bg); color: #f2f5fa; font-weight: 600; border-top: 2px solid var(--tone); padding-top: 6px; }
 .lux-tabs button.active::before { display: none; }
 .lux-tab-overview, .lux-tab-academy { --tone: #8a93a4; }
 .lux-tab-live, .lux-tab-pixel { --tone: #ff6fae; }
@@ -14,7 +14,9 @@
 .lux-tab-studio, .lux-tab-desk { --tone: #ffb020; }
 .lux-tab-laser { --tone: #ff5a5a; }
 .lux-tab-fixtures { --tone: #3ddc97; }
-.lux-global { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+/* master and output controls sit on their own line above the tabs (as the Performance Keys context bar does); very wide windows keep one line */
+.lux-global { order: -1; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 5px; }
+@media (min-width: 2150px) { .lux-tabs { flex: 1 1 560px; } .lux-global { order: 0; flex: 0 0 auto; margin-left: auto; padding-top: 0; } }
 .lux-global .lx-arm { font-size: 11px; padding: 3px 10px; }
 .lux-help { font-size: 11px; }
 .lux-subtabs { display: flex; gap: 2px; padding: 2px 8px; border-bottom: 1px solid var(--lux-line); }
