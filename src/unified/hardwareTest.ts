@@ -28,8 +28,8 @@ export function diagnoseFixtures(i: DiagInput): DiagRow[] {
   const regionsOf = new Map<string, string[]>(); for (const r of i.regions) for (const id of r.fixtureIds) regionsOf.set(id, [...(regionsOf.get(id) ?? []), r.name]);
   return i.fixtures.filter((f) => f.type !== "laser").map((f) => {
     const issues: DiagRow["issues"] = []; const regs = regionsOf.get(f.id) ?? []; const out = i.universes.find((u) => u.universe === f.universe);
-    if (!f.profile) issues.push({ level: "fail", text: "No fixture profile.", fix: "Choose a profile in Lighting → Fixtures." });
-    if (f.address < 1 || f.address + Math.max(1, f.channelCount) - 1 > 512) issues.push({ level: "fail", text: `Runs past DMX channel 512 (address ${f.address}, ${f.channelCount} ch).`, fix: "Change the address in Lighting → Fixtures." });
+    if (!f.profile) issues.push({ level: "fail", text: "No fixture profile.", fix: "Choose a profile in Lighting → Fixtures & Patch." });
+    if (f.address < 1 || f.address + Math.max(1, f.channelCount) - 1 > 512) issues.push({ level: "fail", text: `Runs past DMX channel 512 (address ${f.address}, ${f.channelCount} ch).`, fix: "Change the address in Lighting → Fixtures & Patch." });
     const clash = new Set<string>(); for (let c = 0; c < Math.max(1, f.channelCount); c++) for (const o of used.get(`${f.universe}:${f.address + c}`) ?? []) if (o !== f.id) clash.add(o);
     if (clash.size) issues.push({ level: "fail", text: `Address overlaps ${[...clash].map((id) => i.fixtures.find((x) => x.id === id)?.name ?? id).join(", ")}.`, fix: "Give each fixture its own channels." });
     if (!regs.length) issues.push({ level: "warn", text: "Not assigned to any screen region.", fix: "Assign it in the Unified tab → Screen regions." });
@@ -38,8 +38,8 @@ export function diagnoseFixtures(i: DiagInput): DiagRow[] {
     const owner = i.owners[f.id] ?? null;
     if (owner && i.syncOn && regs.length) issues.push({ level: "warn", text: `Owned by ${owner}: colour sync skips it.`, fix: "Release it in Lighting, or accept that it follows that source." });
     if (i.syncOn && regs.length && (i.sampleAgeMs === null || i.sampleAgeMs > i.staleMs)) issues.push({ level: "warn", text: "Colour samples are stale (no recent picture).", fix: "Start the visual in VDJ Studio, or keep it running in the background." });
-    if (!out || out.output === "none") issues.push({ level: "warn", text: `Universe ${f.universe} has no output destination.`, fix: "Choose an output in Lighting → Inputs / Outputs (it stays disarmed until you arm it)." });
-    else if (out.output === "artnet" && !out.host) issues.push({ level: "fail", text: `Universe ${f.universe} is Art-Net with no destination address.`, fix: "Enter the node address in Lighting → Inputs / Outputs." });
+    if (!out || out.output === "none") issues.push({ level: "warn", text: `Universe ${f.universe} has no output destination.`, fix: "Choose an output in Lighting → Fixtures & Patch → Inputs & Outputs (it stays disarmed until you arm it)." });
+    else if (out.output === "artnet" && !out.host) issues.push({ level: "fail", text: `Universe ${f.universe} is Art-Net with no destination address.`, fix: "Enter the node address in Lighting → Fixtures & Patch → Inputs & Outputs." });
     const requested = i.requested[f.id] ?? null; const t = i.lastUpdate[f.id];
     return {
       id: f.id, name: f.name, profile: f.profile ?? "—", mode: f.mode ?? "—", universe: f.universe, address: f.address, channelCount: f.channelCount, footprint: `U${f.universe} ch ${f.address}–${f.address + Math.max(1, f.channelCount) - 1}`,

@@ -55,7 +55,7 @@ const NEUTRAL = "#ffffff";
 const CYAN = "#00e0ff";
 const VIOLET = "#8a3cff";
 const NO_INTEL = "Music-reactive lighting isn't available here";
-const NO_FIXTURES = "No fixtures patched — add them in Lighting → Fixtures";
+const NO_FIXTURES = "No fixtures patched — add them in Lighting → Fixtures & Patch";
 
 /** The controller; showing or pressing a reactive pad keeps the analysis running for a few seconds (live LEDs). */
 const ix = (ctx: ActionContext): IntelligentLighting | null => {
@@ -388,7 +388,7 @@ export function registerReactiveActions(registry: PadActionRegistry): void {
     availability: (ctx) => {
       const why = needFixtures(ctx);
       if (why) return why;
-      return groupIdOf(ctx, lx(ctx)!) ? null : "No fixture group on this pad (create groups in Lighting → Performance)";
+      return groupIdOf(ctx, lx(ctx)!) ? null : "No fixture group on this pad (create groups in Lighting → Live Performance)";
     },
     feedback: (ctx) => {
       const i = ix(ctx);

@@ -51,19 +51,19 @@ export function LightingStartHelpArticle() {
             Open <b>Lighting</b> in the main navigation. It replaces the library area, so the decks stay visible; <b>Show decks</b> brings the full decks back.
           </li>
           <li>
-            <b>Fixtures:</b> patch each light — pick a fixture and mode, give it a name, universe and start address. Overlaps are refused. (<Link to="lighting-fixtures-io">Fixtures, outputs and the DMX desk</Link>)
+            <b>Fixtures &amp; Patch:</b> patch each light — pick a fixture and mode, give it a name, universe and start address. Overlaps are refused. (<Link to="lighting-fixtures-io">Fixtures, outputs and the DMX desk</Link>)
           </li>
           <li>
-            <b>Inputs / Outputs:</b> choose how each universe leaves the computer — Art-Net, sACN, or a USB DMX interface.
+            <b>Fixtures &amp; Patch → Inputs &amp; Outputs:</b> choose how each universe leaves the computer — Art-Net, sACN, or a USB DMX interface.
           </li>
           <li>
             <b>Test safely:</b> on the <b>DMX Desk</b> raise a fader and watch the live output bar; use the <b>Virtual Stage</b> to see the rig without hardware.
           </li>
           <li>
-            <b>Arm the output</b> in <b>Performance → Output &amp; Safety</b> when you are ready for real lights. Nothing is transmitted before this.
+            <b>Arm the output</b> with <b>Arm output</b> at the top of the Lighting screen when you are ready for real lights. Nothing is transmitted before this.
           </li>
           <li>
-            Pick how the lights are controlled: <b>Virtual Console</b> (sound-to-light), <b>Performance</b>, <b>Show Studio</b> or <b>DJ Integration</b>.
+            Pick how the lights are controlled: <b>Live Performance</b> (sound-to-light console, looks and effects), <b>Show Studio</b> or <b>DJ Integration</b>.
           </li>
         </ol>
       </section>
@@ -75,13 +75,19 @@ export function LightingStartHelpArticle() {
         <table className="help-table">
           <tbody>
             <tr>
-              <td>Virtual Console</td>
+              <td>Overview</td>
+              <td>
+                What is patched, what is armed, what is running and what needs attention. It only reports and navigates.
+              </td>
+            </tr>
+            <tr>
+              <td>Live Performance → Console</td>
               <td>
                 Sound Activated Light Control: bass / mid / high drive colour, the beat flashes, moving heads follow the music. (<Link to="lighting-console">guide</Link>)
               </td>
             </tr>
             <tr>
-              <td>Performance</td>
+              <td>Live Performance → Looks, Heads &amp; Mappings</td>
               <td>
                 Hands-on playing: groups, colours, scenes, 34 effects, moving heads, fixture parameters, music-reactive mappings and the Lighting Director. (<Link to="lighting-performance">guide</Link>)
               </td>
@@ -105,13 +111,13 @@ export function LightingStartHelpArticle() {
               </td>
             </tr>
             <tr>
-              <td>Pixel Studio, Performance Studio, Academy</td>
+              <td>Pixel Studio, Academy</td>
               <td>
-                Launchpad pixel art, replay of recorded performances, and practice lessons. (<Link to="lighting-creative">guide</Link>)
+                Launchpad pixel art and practice lessons. Replay of recorded performances is under DJ Integration → Rehearsal &amp; Recording. (<Link to="lighting-creative">guide</Link>)
               </td>
             </tr>
             <tr>
-              <td>DMX Desk, Fixtures, Inputs / Outputs</td>
+              <td>DMX Desk, Fixtures &amp; Patch</td>
               <td>
                 The patch and the wiring. (<Link to="lighting-fixtures-io">guide</Link>)
               </td>
@@ -163,7 +169,7 @@ export function LightingFixturesHelpArticle() {
         <h3>Patch a fixture</h3>
         <ol className="help-steps">
           <li>
-            Open <b>Lighting → Fixtures</b>.
+            Open <b>Lighting → Fixtures & Patch</b>.
           </li>
           <li>
             Choose a fixture from the library (RGB PAR in 3 or 5 channels, RGBW, RGBWAUV, Moving Head in 8 or 11 channels, LED Bar, Strobe, Dimmer, Generic single channel)
@@ -279,7 +285,7 @@ export function LightingConsoleHelpArticle() {
         <h3>Get it working</h3>
         <ol className="help-steps">
           <li>
-            Open <b>Lighting → Virtual Console</b> and find the <b>Sound Activated Light Control</b> widget.
+            Open <b>Lighting → Live Performance → Console</b> and find the <b>Sound Activated Light Control</b> widget.
           </li>
           <li>
             Choose a <b>source</b>: <b>Master</b> (the DJ mix), <b>Deck A / Deck B</b> (taken before the channel fader, so a faded-out deck can still drive lights) or the <b>Microphone</b>.
@@ -616,6 +622,7 @@ export function LightingCreativeHelpArticle() {
 
       <section>
         <h3>Performance Studio — review recordings</h3>
+        <p>Open <b>Lighting → DJ Integration → Rehearsal &amp; Recording</b>.</p>
         <ol className="help-steps">
           <li>
             Record in <b>DJ Integration</b> (combined recording). Each take appears in the <b>Performance library</b>.

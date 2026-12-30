@@ -1,6 +1,6 @@
 /**
  * Intelligent music-reactive lighting controller (Phase L3). One instance, shared by the Launchpad (physical and
- * virtual), catalogue actions (MIDI Learn, keyboard) and the Lighting → Performance screens.
+ * virtual), catalogue actions (MIDI Learn, keyboard) and the Lighting → Live Performance screens.
  *
  *   MusicAnalysis (shared frame, bounded rate) ──► MappingEngine (one evaluation per mapping)
  *                     │                              └──► ReactiveLayer.apply  (per fixture, in LightingPerformance.resolve)
@@ -899,7 +899,7 @@ export class IntelligentLighting extends Emitter<{ change: void }> implements Re
 
   /** Spectrum Reactive ADD: the draft band → draft target on the selection (toggles an identical mapping). */
   addFromDraft(): string | null {
-    if (!this.lx.fixtures().length) return "No fixtures patched — add them in Lighting → Fixtures";
+    if (!this.lx.fixtures().length) return "No fixtures patched — add them in Lighting → Fixtures & Patch";
     const t = this.selectionTargets();
     if (!t.groups.length && !t.fixtures.length) return "Select fixtures or a group first";
     const same = this.config.mappings.find((m) => m.source.kind === "band" && m.source.id === this.draft.band && m.target === this.draft.target && this.sameTargets(m, t));
@@ -918,7 +918,7 @@ export class IntelligentLighting extends Emitter<{ change: void }> implements Re
 
   /** Stem Reactive pad: stem → group (slot, 0 = all fixtures). Latched toggles a saved mapping; held = momentary. */
   stemPad(stem: StemId, groupId: string, o: { hold?: boolean; owner?: string | null; release?: boolean } = {}): string | null {
-    if (!this.lx.fixtures().length) return "No fixtures patched — add them in Lighting → Fixtures";
+    if (!this.lx.fixtures().length) return "No fixtures patched — add them in Lighting → Fixtures & Patch";
     const owner = o.owner ?? "launchpad:virtual";
     if (o.release) {
       this.momentary = this.momentary.filter((m) => !(m.owner === owner && m.source.kind === "stem" && m.source.id === stem && m.groups.includes(groupId)));

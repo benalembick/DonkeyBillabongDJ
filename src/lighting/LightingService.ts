@@ -525,7 +525,7 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
 
   /**
    * Phase L4D: a setup saved before rapid flashing was restricted by default, with flashing still allowed — tell
-   * the performer once (Lighting → Performance → Safety). The setting stays theirs; nothing changes by itself.
+   * the performer once (Lighting → Live Performance → Safety). The setting stays theirs; nothing changes by itself.
    */
   safetyNotice(): string | null {
     const s = this.cfg.safety;
@@ -673,7 +673,7 @@ export class LightingService extends Emitter<{ config: LightingConfig; status: v
   /** Manual STROBE (runtime only). Refused while rapid flashing is disabled (Phase L1 safety). */
   strobe(on: boolean): void {
     if (on && this.cfg.safety.noRapidFlashing) {
-      this.log.warn("lighting", "Strobe is off: rapid flashing is disabled (Lighting → Performance → Safety)");
+      this.log.warn("lighting", "Strobe is off: rapid flashing is disabled (Lighting → Live Performance → Safety)");
       return;
     }
     this.sound.setManualStrobe(on);

@@ -54,7 +54,7 @@ export function LaserTestPanel() {
   useEffect(() => () => { driver.stop(); }, [driver]);
 
   const start = () => {
-    if (lasers.length === 0) { setMsg("No PES laser is patched. Add one under Lighting → Fixtures."); return; }
+    if (lasers.length === 0) { setMsg("No PES laser is patched. Add one under Lighting → Fixtures & Patch."); return; }
     if (!lighting.isArmed()) lighting.arm();
     driver.start(() => ref.current);
     setOn(true);

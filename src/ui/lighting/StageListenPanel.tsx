@@ -70,7 +70,7 @@ export function StageListenPanel({ onClose }: { onClose: () => void }) {
           Reaction{" "}
           <input type="range" min={0} max={1} step={0.05} value={s.amount} onChange={(e) => set({ amount: Number(e.target.value) })} /> {Math.round(s.amount * 100)}%
         </label>
-        <label title="How strongly the analysis reacts to the signal level (shared with Lighting → Performance)">
+        <label title="How strongly the analysis reacts to the signal level (shared with Lighting → Live Performance)">
           Sensitivity{" "}
           <input type="range" min={0} max={1} step={0.05} value={intel.config.bands.sensitivity} onChange={(e) => intel.update({ bands: { ...intel.config.bands, sensitivity: Number(e.target.value) } })} />
         </label>

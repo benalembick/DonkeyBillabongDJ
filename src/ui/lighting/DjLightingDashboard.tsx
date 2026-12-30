@@ -75,7 +75,7 @@ export function DjLightingDashboard() {
   const warnings: string[] = [];
   const h = dj.health();
   if (h.lastError) warnings.push(`Integration error: ${h.lastError}`);
-  if (lx.outputError()) warnings.push("Lighting output error — check Lighting → Output");
+  if (lx.outputError()) warnings.push("Lighting output error — check Lighting → Fixtures & Patch → Inputs & Outputs");
   if (nextReady && (nextReady.state === "missing" || nextReady.state === "unsupported")) warnings.push(`Next track lighting: ${READINESS_LABELS[nextReady.state]}`);
   if (dj.isRehearsal()) warnings.push("Rehearsal — integration lighting is in the preview only");
 

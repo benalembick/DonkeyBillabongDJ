@@ -1,6 +1,6 @@
 /**
  * Lighting performance controller (Phase L1): what the Launchpad, the Virtual Launchpad, catalogue actions
- * (MIDI Learn, keyboard, DDJ-SB mappings) and the Lighting → Performance tab all use.
+ * (MIDI Learn, keyboard, DDJ-SB mappings) and the Lighting → Live Performance tab all use.
  *
  *   selection (runtime) ──► actions ──► live PerformState ──► LAYER_PERFORM in the existing DmxEngine
  *                                  └──► preview PerformState (never reaches the engine)
@@ -588,7 +588,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
 
   selectGroupSlot(slot: number, mode: "only" | "toggle" = "only"): string | null {
     const g = this.groupBySlot(slot);
-    return g ? this.selectGroup(g.id, mode) : this.say(`No fixture group on pad ${slot} — create one in Lighting → Performance`);
+    return g ? this.selectGroup(g.id, mode) : this.say(`No fixture group on pad ${slot} — create one in Lighting → Live Performance`);
   }
 
   selectFixture(fixtureId: string, mode: "only" | "toggle" = "only"): string | null {
@@ -1676,12 +1676,12 @@ export class LightingPerformance extends Emitter<{ change: void }> {
 
   /**
    * Capture the current performance look into a scene slot. Protected: only into an EMPTY slot from a pad
-   * (Mixer + empty pad); replacing a scene is done in Lighting → Performance.
+   * (Mixer + empty pad); replacing a scene is done in Lighting → Live Performance.
    */
   captureScene(slot: number, opts: { name?: string; category?: SceneCategory; kind?: "full" | "partial"; replace?: boolean } = {}): string | null {
     if (slot < 1 || slot > MAX_SCENE_SLOTS) return this.say("No such scene pad");
     const existing = this.sceneBySlot(slot);
-    if (existing && !opts.replace) return this.say(`Pad ${slot} already holds "${existing.name}" — replace it in Lighting → Performance`);
+    if (existing && !opts.replace) return this.say(`Pad ${slot} already holds "${existing.name}" — replace it in Lighting → Live Performance`);
     const st = this.working();
     const looks: LightingScene["looks"] = {};
     for (const [id, l] of Object.entries(st.looks))
@@ -2492,7 +2492,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
     const e = this.focusedFx();
     if (!e) return this.say("Start an effect first — the preset stores the focused effect and its settings");
     const existing = this.effectPresetBySlot(slot);
-    if (existing) return this.say(`Pad ${slot} already holds "${existing.name}" — replace it in Lighting → Performance → Effects`);
+    if (existing) return this.say(`Pad ${slot} already holds "${existing.name}" — replace it in Lighting → Live Performance → Effects`);
     const def = effectDef(e.type)!;
     const why = this.saveEffectPreset({ id: newId("fxp"), name: name ?? `${def.label} ${slot}`, slot, colour: e.settings.palette[0] ?? "#ffffff", type: e.type, settings: structuredClone(e.settings) });
     return why ? this.say(why) : null;
@@ -2565,7 +2565,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   capturePositionPreset(slot: number, opts: { name?: string; replace?: boolean } = {}): string | null {
     if (!(slot >= 1 && slot <= MAX_PRESET_SLOTS)) return this.say("No such position pad");
     const existing = this.positionPresetBySlot(slot);
-    if (existing && !opts.replace) return this.say(`Pad ${slot} already holds "${existing.name}" — replace it in Lighting → Performance → Moving heads`);
+    if (existing && !opts.replace) return this.say(`Pad ${slot} already holds "${existing.name}" — replace it in Lighting → Live Performance → Moving heads`);
     const positions: PositionPreset["positions"] = {};
     for (const f of this.targets()) {
       if (this.moveReason(f) !== null) continue;
@@ -2718,7 +2718,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         this.host.setSound({ speed: step(s.speed, -0.1) });
         return null;
       case "strobe":
-        if (on && this.cfg().safety.noRapidFlashing) return this.say("Strobe is off: rapid flashing is disabled (Lighting → Performance → Safety)");
+        if (on && this.cfg().safety.noRapidFlashing) return this.say("Strobe is off: rapid flashing is disabled (Lighting → Live Performance → Safety)");
         this.host.strobe(on);
         return null;
     }

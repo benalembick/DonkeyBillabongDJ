@@ -1,5 +1,5 @@
 /**
- * Lighting → Performance, Phase L3 sections: Music Reactive (the shared analysis — source, bands, stems, timing,
+ * Lighting → Live Performance, Phase L3 sections: Music Reactive (the shared analysis — source, bands, stems, timing,
  * structure, energy, events, stopped behaviour, track preferences), Reactive Mappings (list + visual pipeline editor,
  * curve preview, presets, preview test) and Lighting Director (mode, style, permissions, suggestion, decision log,
  * section looks, styles). Everything goes through the shared IntelligentLighting controller — the same one the

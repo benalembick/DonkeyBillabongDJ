@@ -1,0 +1,43 @@
+/* LUX redesign: the approved mockups' visual language. Scoped to .lux so the rest of the app is unaffected. */
+.lux { --lux-bg: #0f131b; --lux-card: #171c27; --lux-line: #262d3b; --lux-gold: #f5b53d; background: var(--lux-bg); }
+.lux-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 2px 8px; border-bottom: 1px solid var(--lux-line); background: #0c0f15; }
+.lux-tabs { display: flex; flex-wrap: wrap; flex: 1 1 560px; min-width: 0; gap: 2px; }
+.lux-tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: #b7c1d0; padding: 7px 9px 5px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.lux-tabs button:hover { color: #fff; }
+.lux-tabs button.active { color: var(--lux-gold); border-bottom-color: var(--lux-gold); background: rgba(245, 181, 61, 0.09); }
+.lux-global { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.lux-global .lx-arm { font-size: 11px; padding: 3px 10px; }
+.lux-help { font-size: 11px; }
+.lux-subtabs { display: flex; gap: 2px; padding: 2px 8px; border-bottom: 1px solid var(--lux-line); }
+.lux-subtabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 700; padding: 3px 10px; }
+.lux-subtabs button.active { color: #fff; border-bottom-color: var(--lux-gold); }
+
+.lux-overview { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 10px; align-items: start; }
+.lux-rail { display: flex; flex-direction: column; gap: 3px; }
+.lux-rail > button { text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: 700; color: #c4cfdc; }
+.lux-rail > button:hover { border-color: var(--lux-line); background: var(--lux-card); }
+.lux-rail-status { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--lux-line); border-radius: 8px; background: var(--lux-card); font-size: 11px; }
+.lux-rail-status span { color: var(--muted); }
+.lux-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lux-card { background: var(--lux-card); border: 1px solid var(--lux-line); border-radius: 10px; }
+.lux-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.lux-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; min-width: 0; }
+.lux-stat small, .lux-stat span { color: var(--muted); font-size: 11px; }
+.lux-stat b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lux-stat.ok b { color: var(--ok); }
+.lux-stat.warn b { color: var(--lux-gold); }
+.lux-stat.bad b { color: #ff5a5a; }
+.lux-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; }
+.lux-panel { min-width: 0; }
+.lux-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--lux-line); }
+.lux-panel h3 { margin: 0; font-size: 13px; }
+.lux-panel header small { color: var(--muted); font-size: 11px; }
+.lux-link { background: none; border: none; color: #6fb1ff; font-size: 11px; white-space: nowrap; }
+.lux-panel-body { padding: 4px 12px 8px; max-height: 210px; overflow: auto; }
+.lux-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12px; }
+.lux-row small { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.lux-row.warn { color: var(--lux-gold); }
+.lux-swatch { width: 22px; height: 14px; border-radius: 3px; flex: none; }
+.lux-bar { flex: 1; height: 6px; border-radius: 3px; background: #0c0f15; overflow: hidden; }
+.lux-bar i { display: block; height: 100%; background: var(--ok); }
+@media (max-width: 1100px) { .lux-overview { grid-template-columns: minmax(0, 1fr); } .lux-rail { flex-direction: row; flex-wrap: wrap; } .lux-rail-status { display: none; } }

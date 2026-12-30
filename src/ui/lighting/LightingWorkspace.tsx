@@ -1,22 +1,19 @@
 /**
- * LIGHTING workspace: Virtual Console | DMX Desk | Fixtures | Inputs / Outputs.
+ * LIGHTING module: ten workspaces (LUX-02, see lightingNav.ts) under one header with the shared safety controls.
  * Presentation only — all state lives in the LightingService / DmxEngine, so the
  * lights keep running (and the DDJ-SB can control them later) whichever page is open.
  */
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../context";
 import { openHelp } from "../help/helpNav";
 import { StageDemoWindow } from "./StageDemoWindow";
 import { useAnimationFrame } from "../hooks";
 import type { LightingConfig, LightingService, QlcImportReport, VcWidget } from "../../lighting/LightingService";
 import { VC_WIDGET_TYPES } from "../../lighting/LightingService";
-import { LaunchpadLightingStrip, LightingPerformanceTab, LightingStateChips } from "./LightingPerformanceTab";
-import { ShowStudioTab } from "./ShowStudioTab";
-import { DjIntegrationTab } from "./DjIntegrationTab";
-import { VirtualStageTab } from "./VirtualStageTab";
-import { PixelStudioTab } from "./PixelStudioTab";
-import { LightingAcademyTab } from "./LightingAcademyTab";
-import { PerformanceStudioTab } from "./PerformanceStudioTab";
+import { ArmOutputButton, LaunchpadLightingStrip, LightingPerformanceTab, LightingStateChips } from "./LightingPerformanceTab";
+import { LightingOverview } from "./LightingOverview";
+import { LEGACY_NAV_KEY, NAV_KEY, SUBVIEWS, WORKSPACES, helpFor, resolveTarget, targetId, type LightingTarget, type Workspace } from "./lightingNav";
+import "./lux.css";
 import { LAYER_DESK } from "../../lighting/DmxEngine";
 import { CHANNEL_LABELS, addressRange, capabilityAt, channelMap, findDef, type ChannelType, type PatchedFixture } from "../../lighting/fixtures";
 import { INPUT_LABELS, OUTPUT_LABELS, type InputKind, type LinkState, type OutputKind, type UniverseIo } from "../../lighting/io";
@@ -24,52 +21,20 @@ import { DEFAULT_LOOK, FIXTURE_DRIVES, STROBE_MAX_HZ, type FixtureDrive, type Fi
 import { DEFAULT_MAPPINGS, LINK_MODES, LINK_SOURCES, linkSteps, MOVEMENT_PATTERNS, type ChannelLink, type LinkMode, type LinkSource, type MovementPattern, type MovementSettings, type SoundInput, type SoundMapping, type SoundSettings, type SoundSource } from "../../lighting/SoundToLight";
 
 const LaserStudioTab = lazy(() => import("../laser/LaserStudioTab").then((m) => ({ default: m.LaserStudioTab })));
+const ShowStudioTab = lazy(() => import("./ShowStudioTab").then((m) => ({ default: m.ShowStudioTab })));
+const DjIntegrationTab = lazy(() => import("./DjIntegrationTab").then((m) => ({ default: m.DjIntegrationTab })));
+const VirtualStageTab = lazy(() => import("./VirtualStageTab").then((m) => ({ default: m.VirtualStageTab })));
+const PixelStudioTab = lazy(() => import("./PixelStudioTab").then((m) => ({ default: m.PixelStudioTab })));
+const LightingAcademyTab = lazy(() => import("./LightingAcademyTab").then((m) => ({ default: m.LightingAcademyTab })));
+const PerformanceStudioTab = lazy(() => import("./PerformanceStudioTab").then((m) => ({ default: m.PerformanceStudioTab })));
 
-type Tab = "console" | "performance" | "studio" | "dj" | "stage" | "pixel" | "review" | "academy" | "laser" | "desk" | "fixtures" | "io";
-/** The Help guide that explains each tab (Tools → Help → Lighting). */
-const TAB_HELP: Record<Tab, string> = {
-  console: "lighting-console",
-  performance: "lighting-performance",
-  studio: "lighting-show-studio",
-  dj: "lighting-dj-integration",
-  stage: "virtual-stage",
-  pixel: "lighting-creative",
-  review: "lighting-creative",
-  academy: "lighting-creative",
-  laser: "laser-getting-started",
-  desk: "lighting-fixtures-io",
-  fixtures: "lighting-fixtures-io",
-  io: "lighting-fixtures-io",
-};
-const TABS: [Tab, string][] = [
-  ["console", "Virtual Console"],
-  ["performance", "Performance"],
-  ["studio", "Show Studio"],
-  ["dj", "DJ Integration"],
-  ["stage", "Virtual Stage"],
-  ["pixel", "Pixel Studio"],
-  ["review", "Performance Studio"],
-  ["academy", "Academy"],
-  ["laser", "Laser Studio"],
-  ["desk", "DMX Desk"],
-  ["fixtures", "Fixtures"],
-  ["io", "Inputs / Outputs"],
-];
-/** Sub-menu icons (in the label colour; each tab's own colour is its bottom bar, see .lx-tab-* in styles.css). */
-const TAB_ICONS: Record<Tab, ReactNode> = {
-  console: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8" cy="9.5" r="2" /><circle cx="16" cy="9.5" r="2" /><path d="M7 16h3M14 16h3" /></>,
-  performance: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 3v18M13 3v18M3 8h18M3 13h18" /></>,
-  studio: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M3 14h18" /><rect x="6" y="5.5" width="6" height="2.5" rx=".5" /><rect x="10" y="10.5" width="8" height="2.5" rx=".5" /><rect x="5" y="15.5" width="5" height="2.5" rx=".5" /></>,
-  dj: <><circle cx="8" cy="12" r="5" /><circle cx="8" cy="12" r="1.2" /><path d="M15 7h6M15 12h6M15 17h6" /></>,
-  stage: <><path d="M3 19 12 5l9 14z"/><circle cx="12" cy="12" r="2"/></>,
-  pixel: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></>,
-  review: <><circle cx="8" cy="12" r="5"/><path d="m7 9 4 3-4 3zM15 7h6M15 12h6M15 17h6"/></>,
-  academy: <><path d="m3 8 9-5 9 5-9 5z"/><path d="M6 10v6c3 3 9 3 12 0v-6"/></>,
-  laser: <><circle cx="5" cy="12" r="2" /><path d="M7 12h14M7 12l12-6M7 12l12 6" /></>,
-  desk: <><path d="M6 3v18M12 3v18M18 3v18" /><rect x="4" y="13" width="4" height="3" rx="1" /><rect x="10" y="7" width="4" height="3" rx="1" /><rect x="16" y="15" width="4" height="3" rx="1" /></>,
-  fixtures: <><path d="M8 3h8l-1.5 7h-5z" /><path d="M9.5 10 6 20M14.5 10 18 20M12 10v11" /></>,
-  io: <><path d="M3 8h10m0 0-3-3m3 3-3 3" /><path d="M21 16H11m0 0 3-3m-3 3 3 3" /><path d="M17 4v8M7 12v8" /></>,
-};
+function savedTarget(): LightingTarget {
+  try {
+    return resolveTarget(localStorage.getItem(NAV_KEY)) ?? resolveTarget(localStorage.getItem(LEGACY_NAV_KEY)) ?? { ws: "overview", sub: "" };
+  } catch {
+    return { ws: "overview", sub: "" };
+  }
+}
 
 function useLightingConfig(l: LightingService): LightingConfig {
   return useSyncExternalStore(
@@ -106,60 +71,73 @@ const fixtureColour = (id: string) => {
 export function LightingWorkspace() {
   const { lighting, virtualStage } = useApp();
   const demoOpen = useSyncExternalStore((cb) => virtualStage.on("change", cb), () => virtualStage.demoOpen);
-  const [tab, setTab] = useState<Tab>(() => {
+  const [view, setView] = useState<LightingTarget>(savedTarget);
+  /** The secondary view last used in each workspace (this visit). */
+  const lastSub = useRef<Partial<Record<Workspace, string>>>({});
+  const go = (t: LightingTarget) => {
+    lastSub.current[t.ws] = t.sub;
+    setView(t);
     try {
-      return (localStorage.getItem("dbdj.ui.lightingTab") as Tab) || "console";
-    } catch {
-      return "console";
-    }
-  });
-  // Other screens (e.g. the Virtual Stage Listen panel) can jump to a Lighting tab.
-  useEffect(() => {
-    const on = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail as Tab;
-      if (TABS.some(([t]) => t === id)) choose(id);
-    };
-    window.addEventListener("dbdj:lighting-tab", on);
-    return () => window.removeEventListener("dbdj:lighting-tab", on);
-  });
-  const choose = (t: Tab) => {
-    setTab(t);
-    try {
-      localStorage.setItem("dbdj.ui.lightingTab", t);
+      localStorage.setItem(NAV_KEY, targetId(t));
     } catch {
       /* ignore */
     }
   };
+  // Other screens (e.g. the Virtual Stage Listen panel) can jump to a Lighting view; old tab ids still work.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = resolveTarget((e as CustomEvent<string>).detail);
+      if (t) go(t);
+    };
+    window.addEventListener("dbdj:lighting-tab", on);
+    return () => window.removeEventListener("dbdj:lighting-tab", on);
+  });
+  const id = targetId(view);
+  const subviews = SUBVIEWS[view.ws];
   return (
-    <div className="lx">
-      <nav className="lx-tabs" aria-label="Lighting">
-        <span className="lx-title">LIGHTING</span>
-        <div className="lx-tab-tiles">
-          {TABS.map(([id, label]) => (
-            <button key={id} className={`lx-tab lx-tab-${id}${tab === id ? " active" : ""}`} aria-current={tab === id ? "page" : undefined} title={label} onClick={() => choose(id)}>
-              <svg className="lx-tab-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICONS[id]}</svg>
-              <span className="lx-tab-label">{label}</span>
+    <div className="lx lux">
+      <header className="lux-head">
+        <nav className="lux-tabs" aria-label="Lighting">
+          {WORKSPACES.map(([ws, label]) => (
+            <button key={ws} className={`lux-tab lux-tab-${ws}${view.ws === ws ? " active" : ""}`} aria-current={view.ws === ws ? "page" : undefined} onClick={() => go(resolveTarget(`${ws}/${lastSub.current[ws] ?? ""}`)!)}>
+              {label}
             </button>
           ))}
+        </nav>
+        <div className="lux-global">
+          <MasterStrip l={lighting} />
+          <ArmOutputButton />
+          <button className="lux-help" title="Open the guide for this view" aria-label="Help for this view" onClick={() => openHelp(helpFor(view))}>? Help</button>
         </div>
-        <button className="lx-tab-help" title="Open the guide for this tab" aria-label="Help for this tab" onClick={() => openHelp(TAB_HELP[tab])}>? Help</button>
-      </nav>
+      </header>
+      {subviews && (
+        <nav className="lux-subtabs" aria-label="Views">
+          {subviews.map(([sub, label]) => (
+            <button key={sub} className={view.sub === sub ? "active" : ""} aria-current={view.sub === sub ? "page" : undefined} onClick={() => go({ ws: view.ws, sub })}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {demoOpen && <StageDemoWindow />}
-      <LaunchpadLightingStrip right={<MasterStrip l={lighting} compact />} />
+      <LaunchpadLightingStrip />
       <SafetyNotice l={lighting} />
       <div className="lx-body">
-        {tab === "console" && <VirtualConsole l={lighting} />}
-        {tab === "performance" && <LightingPerformanceTab />}
-        {tab === "studio" && <ShowStudioTab />}
-        {tab === "dj" && <DjIntegrationTab />}
-        {tab === "stage" && <VirtualStageTab />}
-        {tab === "pixel" && <PixelStudioTab />}
-        {tab === "review" && <PerformanceStudioTab />}
-        {tab === "academy" && <LightingAcademyTab />}
-        {tab === "laser" && <Suspense fallback={<p className="hint">Loading Laser Studio…</p>}><LaserStudioTab /></Suspense>}
-        {tab === "desk" && <DmxDesk l={lighting} />}
-        {tab === "fixtures" && <Fixtures l={lighting} />}
-        {tab === "io" && <InputsOutputs l={lighting} />}
+        <Suspense fallback={<p className="hint">Loading…</p>}>
+          {id === "overview" && <LightingOverview go={go} />}
+          {id === "live/console" && <VirtualConsole l={lighting} />}
+          {id === "live/looks" && <LightingPerformanceTab />}
+          {id === "stage" && <VirtualStageTab />}
+          {id === "studio" && <ShowStudioTab />}
+          {id === "dj/integration" && <DjIntegrationTab />}
+          {id === "dj/recording" && <PerformanceStudioTab />}
+          {id === "pixel" && <PixelStudioTab />}
+          {id === "laser" && <LaserStudioTab />}
+          {id === "desk" && <DmxDesk l={lighting} />}
+          {id === "fixtures/patch" && <Fixtures l={lighting} />}
+          {id === "fixtures/io" && <InputsOutputs l={lighting} />}
+          {id === "academy" && <LightingAcademyTab />}
+        </Suspense>
       </div>
     </div>
   );
@@ -184,7 +162,7 @@ function SafetyNotice({ l }: { l: LightingService }) {
 
 // ───────────────────────── shared: master + blackout ─────────────────────────
 
-function MasterStrip({ l, compact = false }: { l: LightingService; compact?: boolean }) {
+function MasterStrip({ l }: { l: LightingService }) {
   const cfg = useLightingConfig(l);
   useLightingStatus(l);
   const app = useApp();
@@ -197,7 +175,7 @@ function MasterStrip({ l, compact = false }: { l: LightingService; compact?: boo
     return () => clearTimeout(t);
   }, [resetNote]);
   return (
-    <div className={`lx-master ${compact ? "compact" : ""}`}>
+    <div className="lx-master compact">
       <label title="Grand master: scales all light output (not pan/tilt/strobe)">
         MASTER
         <input type="range" min={0} max={1} step={0.01} value={cfg.master} onChange={(e) => send.send("lighting.master", Number(e.target.value))} />
@@ -242,7 +220,7 @@ function VirtualConsole({ l }: { l: LightingService }) {
   return (
     <div className="lx-vc">
       <div className="lx-toolbar">
-        <span className="hint">Master and BLACKOUT are in the Lighting bar above; each sound widget also has its own BLACKOUT.</span>
+        <span className="hint">Master and BLACKOUT are in the Lighting header above; each sound widget also has its own BLACKOUT.</span>
         <span className="lx-spacer" />
         <div className="lx-add">
           <button onClick={() => setAdding((a) => !a)}>+ Add widget</button>

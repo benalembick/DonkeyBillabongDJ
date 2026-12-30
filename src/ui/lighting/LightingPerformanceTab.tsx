@@ -1,5 +1,5 @@
 /**
- * Lighting → Performance (Phase L1 + L2): output & safety and a 2D rig preview on top; sub-sections Looks (groups,
+ * Lighting → Live Performance (Phase L1 + L2): output & safety and a 2D rig preview on top; sub-sections Looks (groups,
  * colours & palettes, scenes), Effects, Moving heads and Fixture parameters — all through the shared
  * LightingPerformance controller, so what you do here and on the Launchpad is the same thing. Also the compact
  * Launchpad strip shown above every Lighting tab.
@@ -143,6 +143,20 @@ function ShowMini() {
   );
 }
 
+/** Disarm is one click; arming is an explicit, labelled and confirmed action. Also in the Lighting header (D-06). */
+export function ArmOutputButton() {
+  const lx = useLightingPerformance();
+  return lx.isArmed() ? (
+    <button className="lx-arm on" onClick={() => lx.control("output.disarm")} title="Stop transmitting (exit behaviour decides: dark frame or hold)">
+      ■ DISARM OUTPUT
+    </button>
+  ) : (
+    <button className="lx-arm" onClick={() => window.confirm("Arm the lighting output? DMX will be transmitted to the connected fixtures.") && lx.control("output.arm")}>
+      ▶ ARM OUTPUT
+    </button>
+  );
+}
+
 function OutputControls({ lx }: { lx: LightingPerformance }) {
   const { lighting } = useApp();
   const cfg = lighting.getConfig();
@@ -150,15 +164,7 @@ function OutputControls({ lx }: { lx: LightingPerformance }) {
     <section className="lx-panel">
       <h4>OUTPUT &amp; SAFETY</h4>
       <div className="lx-row wrap">
-        {lx.isArmed() ? (
-          <button className="lx-arm on" onClick={() => lx.control("output.disarm")} title="Stop transmitting (exit behaviour decides: dark frame or hold)">
-            ■ DISARM OUTPUT
-          </button>
-        ) : (
-          <button className="lx-arm" onClick={() => window.confirm("Arm the lighting output? DMX will be transmitted to the connected fixtures.") && lx.control("output.arm")}>
-            ▶ ARM OUTPUT
-          </button>
-        )}
+        <ArmOutputButton />
         <label title="Off (recommended): the app starts with output disarmed. Setups saved before this option existed start armed, as they always did.">
           <input type="checkbox" checked={cfg.armAtStart} onChange={(e) => lighting.setArmAtStart(e.target.checked)} /> Arm at start
         </label>
@@ -285,7 +291,7 @@ function RigPreview({ lx }: { lx: LightingPerformance }) {
         }}>＋ Add selection to stage</button>
         <button className="tiny" title={stage.demoOpen ? "Close the floating stage window" : "Re-open the floating stage window"} onClick={() => stage.setDemoOpen(!stage.demoOpen)}>{stage.demoOpen ? "Hide stage window" : "Show stage window"}</button>
       </h4>
-      {lx.fixtures().length === 0 && <p className="hint">No fixtures patched yet — add them on the Fixtures tab.</p>}
+      {lx.fixtures().length === 0 && <p className="hint">No fixtures patched yet — add them under Fixtures & Patch.</p>}
       <div className="lx-rig">
         {lx.fixtures().map((f) => (
           <button key={f.id} onMouseEnter={() => stage.setHover(f.id)} onMouseLeave={() => stage.setHover(null)} onFocus={() => stage.setHover(f.id)} onBlur={() => stage.setHover(null)} className={`lx-rig-fixture${sel.has(f.id) ? " sel" : ""}${f.excluded ? " excluded" : ""}`} onClick={(e) => lx.selectFixture(f.id, e.ctrlKey || e.metaKey || e.shiftKey ? "toggle" : "only")} title={[f.name, `${f.manufacturer} ${f.model}`, `U${f.universe} · DMX ${f.address}`, ...f.warnings, lx.ownedBy(f.id) ?? ""].filter(Boolean).join("\n")}>

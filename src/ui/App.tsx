@@ -159,7 +159,7 @@ function SoundLightsToggle() {
     lighting.setSound({ enabled: !on });
     if (on) return;
     if (!lighting.isArmed()) log.warn("lighting", "Sound-responsive lights are on, but lighting output isn't armed — arm it in Lighting to send DMX.");
-    else if (!cfg.sound.fixtures.length) log.warn("lighting", "Sound-responsive lights are on, but no fixtures are selected for sound control (Lighting → Virtual Console).");
+    else if (!cfg.sound.fixtures.length) log.warn("lighting", "Sound-responsive lights are on, but no fixtures are selected for sound control (Lighting → Live Performance → Console).");
   };
   return (
     <button className={`sound-lights-trigger${on ? " active" : ""}`} aria-pressed={on} onClick={toggle} title={on ? "Sound-responsive lights are ON — click to switch them off" : "Sound-responsive lights: click to let the music drive your fixtures"} aria-label="Toggle sound-responsive lights">
@@ -729,10 +729,10 @@ function Shell() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
-  // The top-bar DMX badge: open Lighting → Inputs / Outputs.
+  // The top-bar DMX badge: open Lighting → Fixtures & Patch → Inputs & Outputs.
   useEffect(() => {
     const open = () => {
-      try { localStorage.setItem("dbdj.ui.lightingTab", "io"); } catch { /* preference only */ }
+      try { localStorage.setItem("dbdj.ui.lightingNav", "io"); } catch { /* preference only */ }
       setTool(null);
       setLowerMaximized(true);
       setNavigation((n) => ({ area: "lighting", id: n.id + 1 }));

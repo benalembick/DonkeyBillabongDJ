@@ -133,7 +133,7 @@ export function LaserDesigner({ openId, onOpened }: { openId?: string | null; on
   const toggleLive = () => {
     const d = studio.liveDriver();
     if (liveOn) { d.stop(); setLiveOn(false); setMsg("Physical lasers set dark."); return; }
-    if (d.fixtures().length === 0) { setMsg("No PES laser is patched. Patch one in Lighting → Fixtures."); return; }
+    if (d.fixtures().length === 0) { setMsg("No PES laser is patched. Patch one in Lighting → Fixtures & Patch."); return; }
     d.startMap(() => {
       const sh = showRef.current; const m = new Map<string, EvalState | null>();
       const gate = syncRef.current; const dark = !!gate && gate.status !== "off" && !gate.physicalOk; // deck sync: scrub / reverse / paused / wrong track → physical dark
@@ -513,7 +513,7 @@ function GroupsEditor({ show, update }: { show: ShowDoc; update: (f: (s: ShowDoc
   return (
     <>
       <h4>Laser groups</h4>
-      {patched.length === 0 && <p className="hint">No laser is patched yet (Lighting → Fixtures). Groups need patched lasers.</p>}
+      {patched.length === 0 && <p className="hint">No laser is patched yet (Lighting → Fixtures & Patch). Groups need patched lasers.</p>}
       <ul className="ls-layers">{show.groups.map((g, gi) => (
         <li key={g.id} style={{ display: "block" }}>
           <div className="ls-row">

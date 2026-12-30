@@ -57,7 +57,7 @@ export const isRestricted = (c: MovementCalibration, u: number, v: number) => c.
 
 /** Why a calibration can't be used (null = valid). */
 export function validateCalibration(c: MovementCalibration | undefined | null): string | null {
-  if (!c) return "Not calibrated — set its movement limits in Lighting → Performance → Moving heads";
+  if (!c) return "Not calibrated — set its movement limits in Lighting → Live Performance → Moving heads";
   if (![c.panMin, c.panMax, c.tiltMin, c.tiltMax].every(in01)) return "Movement limits must be 0–100 %";
   if (c.panMax - c.panMin < 0.01 || c.tiltMax - c.tiltMin < 0.01) return "Pan and tilt limits need a minimum below the maximum";
   if (![c.centre.u, c.centre.v, c.park.u, c.park.v].every(in01)) return "Centre and park must be inside the envelope";

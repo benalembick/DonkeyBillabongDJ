@@ -43,11 +43,11 @@ export function LaserHardware({ studio }: { studio: LaserStudio }) {
       </div>
       {managed && <p className="ls-banner" role="note">Operator-managed output: while Lighting output is armed, patched lasers can be driven by Laser Studio, the DMX Desk, sound-to-light (only with “Allow lasers”) and incoming Art-Net. No verification record or authorisation is required, and this software provides no physical safety protection.</p>}
       <h4>Universes</h4>
-      {hw.universes.length === 0 ? <p className="hint">No universes are configured. Set one up under Lighting → Inputs / Outputs (the existing tools — Laser Studio adds no second transmitter).</p> : (
+      {hw.universes.length === 0 ? <p className="hint">No universes are configured. Set one up under Lighting → Fixtures & Patch → Inputs & Outputs (the existing tools — Laser Studio adds no second transmitter).</p> : (
         <table className="ls-table"><thead><tr><th>Universe</th><th>Output</th><th>Status</th><th>Detail</th></tr></thead><tbody>{hw.universes.map((u) => <tr key={u.universe}><td>{u.universe}</td><td>{u.output}</td><td>{u.status}</td><td>{u.detail}</td></tr>)}</tbody></table>
       )}
       <h4>Patched laser fixtures</h4>
-      {hw.fixtures.length === 0 ? <p className="hint">No laser fixture is patched. Add one under Lighting → Fixtures (choose a "PES Motoreight" laser definition).</p> : hw.fixtures.map((f) => (
+      {hw.fixtures.length === 0 ? <p className="hint">No laser fixture is patched. Add one under Lighting → Fixtures & Patch (choose a "PES Motoreight" laser definition).</p> : hw.fixtures.map((f) => (
         <div key={f.fixtureId} className="ls-fixture">
           <b>{f.name}</b> · U{f.universe} @ {f.address} · {f.channelCount} ch · {f.profileName}
           <ol className="ls-stages" aria-label="Connection stages">{Object.keys(STAGE_LABEL).map((s) => <li key={s} className={s === f.stage ? "now" : ""}>{managed && s === "output-authorised" ? "Output open" : STAGE_LABEL[s]}</li>)}</ol>

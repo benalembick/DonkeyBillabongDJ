@@ -133,7 +133,7 @@ export function ExportBox({ title, text, onClose }: { title: string; text: strin
 /** LS5: put every patched laser on the active Virtual Stage (if missing) and open the floating stage window. Returns a status line. */
 export function showLasersOnStage(stage: { addPatchedToActive(ids: string[]): number; setDemoOpen(open: boolean): void }, studio: LaserStudio): string {
   const ids = studio.liveDriver().fixtures().map((f) => f.id);
-  if (ids.length === 0) { stage.setDemoOpen(true); return "Stage window opened. No laser is patched yet (Lighting → Fixtures)."; }
+  if (ids.length === 0) { stage.setDemoOpen(true); return "Stage window opened. No laser is patched yet (Lighting → Fixtures & Patch)."; }
   const added = stage.addPatchedToActive(ids);
   stage.setDemoOpen(true);
   return added ? `Stage window opened; ${added} laser${added === 1 ? "" : "s"} added to the stage. It follows the real DMX output.` : "Stage window opened. The lasers are already on the stage; it follows the real DMX output.";

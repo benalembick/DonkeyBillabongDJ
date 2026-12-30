@@ -103,10 +103,10 @@ export function LaunchpadLightingHelpArticle() {
         <h3>Quick start</h3>
         <ol className="help-steps">
           <li>
-            Patch your fixtures in <b>Lighting → Fixtures</b> and choose an output in <b>Inputs / Outputs</b> (as before).
+            Patch your fixtures in <b>Lighting → Fixtures & Patch</b> and choose an output in <b>Inputs / Outputs</b> (as before).
           </li>
           <li>
-            In <b>Lighting → Performance</b>, make a few <b>groups</b> (e.g. Front PARs, Bars) — they become the group pads.
+            In <b>Lighting → Live Performance</b>, make a few <b>groups</b> (e.g. Front PARs, Bars) — they become the group pads.
           </li>
           <li>
             On the Launchpad: <b>Session</b>, then <b>▼ ▼</b> to selector page 3, first row = <b>Lighting Performance</b>. (Or "Use Lighting Performance" in the Lighting
@@ -195,7 +195,7 @@ export function LaunchpadLightingHelpArticle() {
         <h3>Effects, parameters and moving heads</h3>
         <p>
           Six more profiles go further. Everything works on the current selection, follows the master deck's tempo and launch timing, and is also on screen in{" "}
-          <b>Lighting → Performance</b> (Effects, Moving heads and Fixture parameters tabs).
+          <b>Lighting → Live Performance</b> (Effects, Moving heads and Fixture parameters tabs).
         </p>
         <table className="help-table">
           <tbody>
@@ -230,7 +230,7 @@ export function LaunchpadLightingHelpArticle() {
         </table>
         <ul className="help-list">
           <li>
-            <b>Moving heads never move until you calibrate them</b> (Lighting → Performance → Moving heads: the pan / tilt range, a speed limit and any restricted areas), and never while the output is disarmed or in preview.
+            <b>Moving heads never move until you calibrate them</b> (Lighting → Live Performance → Moving heads: the pan / tilt range, a speed limit and any restricted areas), and never while the output is disarmed or in preview.
           </li>
           <li>A colour or level you set by hand takes over from an effect on those fixtures; a newer effect replaces an older one where they drive the same thing. Holding an effect ends when you let go, unplug the Launchpad or change profile.</li>
           <li>Effect and position presets can be exported and imported — importing never switches anything on.</li>
@@ -249,7 +249,7 @@ export function LaunchpadLightingHelpArticle() {
         <h3>Music-reactive lighting and the Lighting Director</h3>
         <p>
           The lights can follow the music: its frequency bands, the separated stems, the beat and phrase, the song's sections and its energy. Everything below is also on screen in{" "}
-          <b>Lighting → Performance</b> (Music reactive, Reactive mappings and Director tabs). <b>Nothing reacts or automates when the app starts</b>: mappings are off and the Director is in Manual until you switch them on, and none of
+          <b>Lighting → Live Performance</b> (Music reactive, Reactive mappings and Director tabs). <b>Nothing reacts or automates when the app starts</b>: mappings are off and the Director is in Manual until you switch them on, and none of
           it ever arms the output.
         </p>
         <ul className="help-list">
@@ -450,7 +450,7 @@ export function LaunchpadLightingHelpArticle() {
         <h3>Safety</h3>
         <ul className="help-list">
           <li>
-            <b>Lighting → Performance → Output &amp; Safety</b>: maximum output (nothing can exceed it), UV limit, disable rapid flashing (no strobe; effects slowed; no light channel swings from off to full in under a quarter of a second; and no more than about 2½ flashes a second, including alternating colours and many fixtures changing together), arm at start. Disable rapid flashing is on for new setups; a setup saved before this change keeps its own choice and shows a one-time notice at the top of the Lighting screen. It's a rate limit, not a certified photosensitivity safeguard, so keep it on whenever there's an audience.
+            <b>Lighting → Live Performance → Output &amp; Safety</b>: maximum output (nothing can exceed it), UV limit, disable rapid flashing (no strobe; effects slowed; no light channel swings from off to full in under a quarter of a second; and no more than about 2½ flashes a second, including alternating colours and many fixtures changing together), arm at start. Disable rapid flashing is on for new setups; a setup saved before this change keeps its own choice and shows a one-time notice at the top of the Lighting screen. It's a rate limit, not a certified photosensitivity safeguard, so keep it on whenever there's an audience.
           </li>
           <li>Strobe is never on a factory pad. Moving heads only move once calibrated and armed. The Launchpad never drives lasers and never sends reset commands.</li>
           <li>This is entertainment lighting control — not an emergency or safety lighting system.</li>

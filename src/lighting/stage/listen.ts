@@ -1,5 +1,5 @@
 /**
- * Virtual Stage "Listen" mode: the music analysis (shared with Lighting → Performance) drives the *virtual* fixtures'
+ * Virtual Stage "Listen" mode: the music analysis (shared with Lighting → Live Performance) drives the *virtual* fixtures'
  * colour, brightness, movement and gobo so a rig can be previewed and tuned against real music in seconds.
  * Pure and previs-only: it never writes DMX, never arms output and never touches patched fixtures
  * (those keep following the lighting engine — see the reactive-mappings switch in the panel).

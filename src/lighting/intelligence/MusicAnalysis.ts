@@ -175,7 +175,7 @@ export class MusicAnalysis {
       case "looper":
       case "mic": {
         read = this.ports.spectrum(cfg.source);
-        if (!read) issue = cfg.source === "mic" ? "The microphone isn't open (Lighting → Inputs / Outputs)" : "Audio isn't running yet";
+        if (!read) issue = cfg.source === "mic" ? "The microphone isn't open (Lighting → Fixtures & Patch → Inputs & Outputs)" : "Audio isn't running yet";
         if (cfg.source === "master") srcDecks = decks.map((_, i) => i).filter((i) => weights[i] > ON_AIR);
         break;
       }

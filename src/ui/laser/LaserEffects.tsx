@@ -116,7 +116,7 @@ export function LaserEffects() {
   const toggleLive = () => {
     const d = studio.liveDriver();
     if (liveOn) { d.stop(); setLiveOn(false); setMsg("Physical lasers set dark."); return; }
-    if (d.fixtures().length === 0) { setMsg("No PES laser is patched. Patch one in Lighting → Fixtures."); return; }
+    if (d.fixtures().length === 0) { setMsg("No PES laser is patched. Patch one in Lighting → Fixtures & Patch."); return; }
     d.start(() => stateRef.current); setLiveOn(true);
     const pid = studio.selectedProfileId();
     const missing = effect ? virtualsUsed(effect).filter((u) => !studio.standInSlot(pid, u)) : [];

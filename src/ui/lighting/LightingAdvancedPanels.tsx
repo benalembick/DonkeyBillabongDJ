@@ -1,5 +1,5 @@
 /**
- * Lighting → Performance sub-sections for Phase L2: Effects, Moving heads and Fixture parameters. Everything goes
+ * Lighting → Live Performance sub-sections for Phase L2: Effects, Moving heads and Fixture parameters. Everything goes
  * through the shared LightingPerformance controller (the same calls the Launchpad pads make).
  */
 import { useRef, useState } from "react";

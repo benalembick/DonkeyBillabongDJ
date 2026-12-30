@@ -160,10 +160,10 @@ export class LaserStudio extends Emitter<{ change: void }> {
     const hw = this.hardware();
     const lg = this.opts.lighting;
     const problems: string[] = [];
-    if (hw.fixtures.length === 0) problems.push("No laser fixture is patched — add a PES Motoreight laser under Lighting → Fixtures.");
+    if (hw.fixtures.length === 0) problems.push("No laser fixture is patched — add a PES Motoreight laser under Lighting → Fixtures & Patch.");
     if (!hw.armed) problems.push("Lighting output is not armed — press Arm output.");
     const outs = hw.universes.filter((u) => u.output !== "none" && u.status !== "disabled");
-    if (outs.length === 0) problems.push("No DMX output is configured — set one up under Lighting → Inputs / Outputs.");
+    if (outs.length === 0) problems.push("No DMX output is configured — set one up under Lighting → Fixtures & Patch → Inputs & Outputs.");
     for (const u of outs) if (["error", "disconnected", "unavailable"].includes(u.status)) problems.push(`Universe ${u.universe} output is ${u.status}${u.detail ? ` — ${u.detail}` : ""}.`);
     if (lg.engine.isBlackout()) problems.push("Blackout is active — release it to output.");
     if (!lg.laser.emissionSupported) problems.push("The laser output path is disabled in this build.");

@@ -38,7 +38,7 @@ const NO_LIGHTING = "DJ Lighting isn't available here";
 const opts = (ctx: ActionContext) => ({ source: ctx.source ?? "launchpad", owner: ctx.source === "hardware" ? "launchpad:hardware" : null });
 /** Momentary (held) lighting effects always have an owner, so a disconnect or profile change releases them. */
 const holdOpts = (ctx: ActionContext) => ({ ...opts(ctx), owner: ctx.source === "hardware" ? "launchpad:hardware" : "launchpad:virtual" });
-const noFixtures = (l: LightingPerformance) => (l.fixtures().length ? null : "No fixtures patched — add them in Lighting → Fixtures");
+const noFixtures = (l: LightingPerformance) => (l.fixtures().length ? null : "No fixtures patched — add them in Lighting → Fixtures & Patch");
 
 const colourChoices = [...BUILT_IN_COLOURS.map((c) => c.id), ...Array.from({ length: CUSTOM_SLOTS }, (_, i) => `custom${i + 1}`)];
 const paletteChoices = [...BUILT_IN_PALETTES.map((p) => p.id), ...Array.from({ length: CUSTOM_SLOTS }, (_, i) => `custom${i + 1}`)];
@@ -229,7 +229,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
     availability: (ctx) => {
       const l = lx(ctx);
       if (!l) return NO_LIGHTING;
-      if (!resolveColour(l, String(ctx.params.colour))) return "No saved colour here yet (Lighting → Performance → Colours)";
+      if (!resolveColour(l, String(ctx.params.colour))) return "No saved colour here yet (Lighting → Live Performance → Colours)";
       return noFixtures(l);
     },
     feedback: (ctx) => {
@@ -263,7 +263,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
     availability: (ctx) => {
       const l = lx(ctx);
       if (!l) return NO_LIGHTING;
-      if (!resolvePalette(l, String(ctx.params.palette))) return "No saved palette here yet (Lighting → Performance → Colours)";
+      if (!resolvePalette(l, String(ctx.params.palette))) return "No saved palette here yet (Lighting → Live Performance → Colours)";
       return noFixtures(l);
     },
     feedback: (ctx) => {
@@ -285,7 +285,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
     id: "lighting.group",
     label: "Lighting group select",
     group: "Lighting",
-    description: "Selects a fixture group (or All) as the target of colour, palette and level pads. Selecting never changes the lights. Groups are on numbered pads (set per group in Lighting → Performance); 'bank' numbering follows the group bank (▶ GRP).",
+    description: "Selects a fixture group (or All) as the target of colour, palette and level pads. Selecting never changes the lights. Groups are on numbered pads (set per group in Lighting → Live Performance); 'bank' numbering follows the group bank (▶ GRP).",
     params: [groupSpec, relativeSpec, selectModeSpec],
     behaviour: "press",
     padLabel: (ctx) => {
@@ -298,7 +298,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
     availability: (ctx) => {
       const l = lx(ctx);
       if (!l) return NO_LIGHTING;
-      return groupIdOf(ctx, l) ? noFixtures(l) : "No fixture group on this pad (create groups in Lighting → Performance)";
+      return groupIdOf(ctx, l) ? noFixtures(l) : "No fixture group on this pad (create groups in Lighting → Live Performance)";
     },
     feedback: (ctx) => {
       const l = lx(ctx);
@@ -457,7 +457,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
     id: "lighting.scene",
     label: "Lighting scene",
     group: "Lighting",
-    description: "Launches the scene saved on this pad (at the launch timing; a queued scene flashes amber — press again to cancel). Preview mode shows it without touching the fixtures. An empty pad never creates a scene by itself: 'alt' (the factory Mixer + pad) captures the current look into an EMPTY pad only. Rename, replace and delete scenes in Lighting → Performance.",
+    description: "Launches the scene saved on this pad (at the launch timing; a queued scene flashes amber — press again to cancel). Preview mode shows it without touching the fixtures. An empty pad never creates a scene by itself: 'alt' (the factory Mixer + pad) captures the current look into an EMPTY pad only. Rename, replace and delete scenes in Lighting → Live Performance.",
     params: [sceneSpec, sceneModeSpec],
     behaviour: "press",
     padLabel: (ctx) => {
@@ -507,7 +507,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
       const l = lx(ctx);
       if (!l) return NO_LIGHTING;
       if (l.isPreview()) return "Effects can't be previewed — leave preview to use them";
-      if (ctx.params.effect === "strobe" && l.flashingDisabled()) return "Rapid flashing is disabled (Lighting → Performance → Safety)";
+      if (ctx.params.effect === "strobe" && l.flashingDisabled()) return "Rapid flashing is disabled (Lighting → Live Performance → Safety)";
       return null;
     },
     feedback: (ctx) => {
@@ -645,7 +645,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
       if (!l) return NO_LIGHTING;
       const def = effectDef(ctx.params.effect as EffectType);
       if (!def) return "Unknown effect";
-      if (def.drives.position && !l.movingHeads().some((f) => l.moveReason(f) === null)) return "No calibrated moving heads — calibrate them in Lighting → Performance → Moving heads";
+      if (def.drives.position && !l.movingHeads().some((f) => l.moveReason(f) === null)) return "No calibrated moving heads — calibrate them in Lighting → Live Performance → Moving heads";
       return noFixtures(l);
     },
     feedback: (ctx) => {
@@ -719,7 +719,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
       const st = l.paramStatus(id);
       if (!l.targets().length) return "Select fixtures or a group first";
       if (!st.supported.length) return `The selected fixtures have no ${paramMeta(id).label.toLowerCase()} in their definition`;
-      if ((id === "pan" || id === "tilt") && !st.supported.some((f) => l.moveReason(f) === null)) return "Calibrate the moving heads first (Lighting → Performance → Moving heads)";
+      if ((id === "pan" || id === "tilt") && !st.supported.some((f) => l.moveReason(f) === null)) return "Calibrate the moving heads first (Lighting → Live Performance → Moving heads)";
       return null;
     },
     feedback: (ctx) => {
@@ -863,7 +863,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
     id: "lighting.fxPreset",
     label: "Lighting effect preset",
     group: "Lighting",
-    description: "A saved effect (type + settings) launched on the selection: press toggles it (at the launch timing). Mixer + EMPTY pad stores the focused effect into it; Mixer + saved pad runs it while held. Rename, replace, import and export presets in Lighting → Performance → Effects (importing never starts an effect).",
+    description: "A saved effect (type + settings) launched on the selection: press toggles it (at the launch timing). Mixer + EMPTY pad stores the focused effect into it; Mixer + saved pad runs it while held. Rename, replace, import and export presets in Lighting → Live Performance → Effects (importing never starts an effect).",
     params: [presetSlotSpec, presetModeSpec],
     behaviour: "momentary",
     padLabel: (ctx) => lx(ctx)?.effectPresetBySlot(Number(ctx.params.slot))?.name.slice(0, 6).toUpperCase() ?? "",
@@ -905,7 +905,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
     id: "lighting.positionPreset",
     label: "Moving head position preset",
     group: "Lighting",
-    description: "A saved position for moving heads (envelope-relative, per head): press recalls it at the launch timing (calibrated heads only, at their speed limit). Mixer + EMPTY pad stores where the selected heads are. Edit, import and export in Lighting → Performance → Moving heads (importing never moves anything).",
+    description: "A saved position for moving heads (envelope-relative, per head): press recalls it at the launch timing (calibrated heads only, at their speed limit). Mixer + EMPTY pad stores where the selected heads are. Edit, import and export in Lighting → Live Performance → Moving heads (importing never moves anything).",
     params: [presetSlotSpec, posModeSpec],
     behaviour: "press",
     padLabel: (ctx) => lx(ctx)?.positionPresetBySlot(Number(ctx.params.slot))?.name.slice(0, 6).toUpperCase() ?? "",

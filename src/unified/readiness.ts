@@ -21,7 +21,7 @@ export interface ReadinessInput {
 export function checkReadiness(i: ReadinessInput): Check[] {
   const out: Check[] = []; const add = (id: string, level: CheckLevel, message: string, fix?: string) => out.push({ id, level, message, ...(fix ? { fix } : {}) });
   const nonLaser = i.fixtures.filter((f) => f.type !== "laser");
-  if (!nonLaser.length) add("patch", "fail", "No lights are patched.", "Patch your fixtures in Lighting → Fixtures.");
+  if (!nonLaser.length) add("patch", "fail", "No lights are patched.", "Patch your fixtures in Lighting → Fixtures & Patch.");
   else add("patch", "ok", `${nonLaser.length} light(s) patched${i.fixtures.length > nonLaser.length ? " (lasers are excluded from colour sync)" : ""}.`);
   // address ranges and overlaps
   const used = new Map<string, string>(); let overlap = 0, range = 0;
@@ -34,7 +34,7 @@ export function checkReadiness(i: ReadinessInput): Check[] {
   const uni = new Set(nonLaser.map((f) => f.universe));
   for (const u of uni) {
     const io = i.universes.find((x) => x.universe === u);
-    if (!io || io.output === "none") add(`out:${u}`, "warn", `Universe ${u} has no output selected: nothing can reach the lights.`, "Choose Art-Net, sACN or USB for it in Lighting → Output (it still stays disarmed).");
+    if (!io || io.output === "none") add(`out:${u}`, "warn", `Universe ${u} has no output selected: nothing can reach the lights.`, "Choose Art-Net, sACN or USB for it in Lighting → Fixtures & Patch → Inputs & Outputs (it still stays disarmed).");
     else if (io.output === "artnet" && !io.host) add(`host:${u}`, "warn", `Universe ${u} Art-Net has no node address; it will broadcast.`, "Enter your node's IP address for a supervised test.");
     else add(`out:${u}`, "ok", `Universe ${u} outputs over ${io.output}.`);
   }

@@ -827,7 +827,7 @@ export function lightingScenesProfile(): LaunchpadProfile {
     colour: "#30e0ff",
     studio: null,
     description:
-      "64 scene pads (▼: scenes 65–128). Press = launch at the launch timing (queued = amber flashing; press again to cancel). Mixer + empty pad = capture the current look into it; Mixer + saved scene = preview it (never reaches the fixtures). Bright = active, red = it refers to fixtures that no longer exist. Rename, replace and delete in Lighting → Performance. Side: previous / next scene, restore, preview (Mixer: go live), timing, freeze, release all, blackout.",
+      "64 scene pads (▼: scenes 65–128). Press = launch at the launch timing (queued = amber flashing; press again to cancel). Mixer + empty pad = capture the current look into it; Mixer + saved scene = preview it (never reaches the fixtures). Bright = active, red = it refers to fixtures that no longer exist. Rename, replace and delete in Lighting → Live Performance. Side: previous / next scene, restore, preview (Mixer: go live), timing, freeze, release all, blackout.",
     banks: [bank("Scenes 1–64", 1), bank("Scenes 65–128", 65)],
   };
 }

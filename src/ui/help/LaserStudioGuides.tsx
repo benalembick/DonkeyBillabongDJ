@@ -172,7 +172,7 @@ export function LaserCompatHelpArticle() {
       <section>
         <h3>Troubleshooting</h3>
         <ul>
-          <li><b>"The Virtual Stage has no laser fixture"</b> — patch a laser on the Fixtures tab, then add it to the stage on the Virtual Stage tab.</li>
+          <li><b>"The Virtual Stage has no laser fixture"</b> — patch a laser under Fixtures & Patch, then add it to the stage on the Virtual Stage tab.</li>
           <li><b>No shape on a fixture pattern</b> — the geometry is unknown. Choose an approximate virtual stand-in in Patterns, or record an observation.</li>
           <li><b>"not beat-exact"</b> — the tempo is a manual BPM. Analyse the track in the library or Track Tracer for a real grid.</li>
           <li><b>Clipboard unavailable</b> — exports appear in a text box you can select and copy by hand.</li>

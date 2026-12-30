@@ -37,6 +37,12 @@ owner's decision to skip the rest: **the 30-minute soak and any scenario not lis
 | 04 + Lighting console, sound-to-light on | 0 | 0 | 32 | 67 | 898 / 85 ms | 66 | 67% / 109% | 24 |
 | 05 + Virtual Stage tab | 0 | 0 | 60 | 17 | 0 / 0 ms | 48 | 52% / 32% | 19 |
 
+**Do not use rows 02 and 04 as a baseline.** They show 118 audio underruns (02) and 898 long tasks (04). A short
+pass of about 7 s per scenario minutes earlier showed neither in the same scenarios, and system CPU was 50% during 02
+against 25% then, which points to outside load. This is unconfirmed: **repeat both, with nothing else running, before
+LUX-13**, because audio underruns with two decks playing would matter whatever the redesign does. The short pass also
+saw about 39 fps and repeated long tasks with the floating stage window open.
+
 Workspace switch (click to second frame), all tabs: 74 to 193 ms. Tabs had been visited before, so these
 are not cold-load figures.
 

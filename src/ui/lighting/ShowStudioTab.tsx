@@ -681,7 +681,7 @@ function ArrangementPanel({ s }: { s: ShowStudio }) {
             ))}
           </div>
         ) : (
-          <p className="hint">No show tracks drive fixtures right now. Manual overrides, the Director and reactive mappings show their ownership in Lighting → Performance.</p>
+          <p className="hint">No show tracks drive fixtures right now. Manual overrides, the Director and reactive mappings show their ownership in Lighting → Live Performance.</p>
         )}
       </Collapsible>
     </>

@@ -53,7 +53,7 @@ export function hardwareReadiness(inp: ReadinessInput): Readiness {
   add("colours", "identity", "Independently controllable colours confirmed", !!r?.hardware.controllableColours.trim(), r?.hardware.controllableColours || "Not recorded — not assumed");
   add("classification", "identity", "Classification and warning label text", !!r && !!r.hardware.classification.trim() && !!r.hardware.warningLabelText.trim(), r?.hardware.classification || "Not recorded");
   add("docs", "identity", "Manufacturer documentation and photographs referenced", !!r && r.hardware.documentation.length > 0, `${r?.hardware.documentation.length ?? 0} document(s), ${r?.hardware.photos.length ?? 0} photo(s)`);
-  add("patched", "dmx", "Fixture patched", !!patch, patch ? `Universe ${patch.universe}, address ${patch.address}, ${patch.channelCount} ch` : "Not patched (Lighting → Fixtures)");
+  add("patched", "dmx", "Fixture patched", !!patch, patch ? `Universe ${patch.universe}, address ${patch.address}, ${patch.channelCount} ch` : "Not patched (Lighting → Fixtures & Patch)");
   add("footprint", "dmx", "Channel footprint matches the profile", !!patch && patch.channelCount === profile.mode.channelCount, `Profile needs ${profile.mode.channelCount}`);
   add("conflicts", "dmx", "No address conflicts", !!patch && patch.conflicts.length === 0, patch?.conflicts.join(", ") || "None");
   const ifaceOk = !!patch && (patch.interface === "connected" || patch.interface === "sending");

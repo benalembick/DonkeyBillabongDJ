@@ -81,7 +81,7 @@ export function ShapeLab({ studio, cat, view, views, onSelect }: { studio: Laser
   useEffect(() => () => { driver.stop(); }, [driver]);
   const only = target === "all" ? undefined : [target];
   const start = () => {
-    if (!lasers.length) { setMsg("No laser using this catalogue's profile is patched (Lighting → Fixtures)."); return; }
+    if (!lasers.length) { setMsg("No laser using this catalogue's profile is patched (Lighting → Fixtures & Patch)."); return; }
     if (!lighting.isArmed()) lighting.arm();
     driver.startRaw(() => live.current, only);
     setOn(true);

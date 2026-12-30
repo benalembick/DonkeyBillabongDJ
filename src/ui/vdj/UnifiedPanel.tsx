@@ -41,7 +41,7 @@ export function UnifiedPanel() {
 
       <Sec id="u-status" icon="⛨" title="Status & safety" hint={st.armed ? "output ARMED" : "simulation only"} testid="un-status">
         <div className="un-chips">
-          {st.armed ? chip("warn", "DMX output ARMED", "Lighting is transmitting to your interfaces. Arming is done in Lighting → Inputs / Outputs, never here.") : chip("ok", "DMX output DISARMED — simulation", "Nothing is transmitted. The Virtual Stage and fixtures below show what would be sent.")}
+          {st.armed ? chip("warn", "DMX output ARMED", "Lighting is transmitting to your interfaces. Arming is done in Lighting → Fixtures & Patch → Inputs & Outputs, never here.") : chip("ok", "DMX output DISARMED — simulation", "Nothing is transmitted. The Virtual Stage and fixtures below show what would be sent.")}
           {st.visualBlackout || st.lightingBlackout ? chip("bad", `BLACKOUT${st.visualBlackout ? " visuals" : ""}${st.lightingBlackout ? " lighting" : ""}`) : chip("ok", "No blackout")}
           {chip(live.enabled ? "on" : "off", live.enabled ? "Colour sync ON" : "Colour sync off")}
         </div>
@@ -91,7 +91,7 @@ export function UnifiedPanel() {
             {map && <><button onClick={() => u.reassignMap(map.id)} title="Spread all colour fixtures over the regions again, in rig order">Auto-assign</button><button onClick={() => u.addRegion(map.id)}>+ Region</button><button onClick={() => u.deleteMap(map.id)}>Delete map</button></>}
           </div>
         )}
-        {colourFx.length === 0 && <p className="vml-msg warn">No colour-capable fixtures are patched yet. Patch fixtures in Lighting → Fixtures.</p>}
+        {colourFx.length === 0 && <p className="vml-msg warn">No colour-capable fixtures are patched yet. Patch fixtures in Lighting → Fixtures & Patch.</p>}
         {map ? <RegionEditor u={u} /> : <p className="vml-hint">Pick a layout above. Fixtures are spread over the regions in rig order (universe, address); then drag the boxes over the picture and tick which lights each region drives.</p>}
       </Sec>
 
@@ -101,7 +101,7 @@ export function UnifiedPanel() {
             const hex = st.fixtureColours[f.id]; const skipped = s.skipped.find((x) => x.id === f.id);
             return (<tr key={f.id} data-testid="un-fixture"><td><span className="un-sw" style={{ background: hex ?? "#1b2330" }} /></td><td>{f.name}<small> {f.type} · U{f.universe}.{f.address}</small></td><td>{regionOf.get(f.id) ?? <em>—</em>}</td><td>{f.type === "laser" ? "never driven" : skipped ? skipped.reason : !f.canColour ? "no colour channels" : hex ? (s.soundColour.includes(f.id) ? "colour from VDJ · intensity from sound" : "synced") : ""}</td></tr>);
           })}
-          {fixtures.length === 0 && <tr><td className="vml-hint">No fixtures patched. Open Lighting → Fixtures to patch your lights.</td></tr>}
+          {fixtures.length === 0 && <tr><td className="vml-hint">No fixtures patched. Open Lighting → Fixtures & Patch to patch your lights.</td></tr>}
         </tbody></table>
       </Sec>
 
@@ -289,7 +289,7 @@ function Hardware({ u }: { u: UnifiedControl }) {
   const cfg = l.getConfig();
   return (
     <div className="un-hw">
-      <p className="vml-hint">Unified Show Control reuses the existing DMX output. To test real lights, patch them in Lighting → Fixtures, configure the universe output in Lighting → Inputs / Outputs, and then — with you present — press <b>Arm</b> there. This panel can never arm output.</p>
+      <p className="vml-hint">Unified Show Control reuses the existing DMX output. To test real lights, patch them in Lighting → Fixtures & Patch, configure the universe output in Lighting → Fixtures & Patch → Inputs & Outputs, and then — with you present — press <b>Arm</b> there. This panel can never arm output.</p>
       <table className="un-table"><tbody>
         <tr><td>Output state</td><td>{st.armed ? "ARMED (transmitting)" : "DISARMED (nothing is sent)"}</td></tr>
         {l.engine.getUniverses().map((n) => { const io = cfg.universes?.find?.((x: { universe: number }) => x.universe === n); const s = l.statusOf(n); return (<tr key={n}><td>Universe {n}</td><td>{io?.output ?? "none"} · {s.output}{s.detail ? ` — ${s.detail}` : ""}</td></tr>); })}

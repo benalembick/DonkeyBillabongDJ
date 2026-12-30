@@ -71,7 +71,7 @@ export class VirtualStage extends Emitter<{ change: void }> {
   mode: StageMode = "design";
   view: StageView = "perspective";
   quality: "low" | "medium" | "high" = "medium";
-  /** Music analysis shared with Lighting → Performance (set by the app); Listen mode is unavailable without it. */
+  /** Music analysis shared with Lighting → Live Performance (set by the app); Listen mode is unavailable without it. */
   intel: IntelligentLighting | null = null;
   private listenSettings: StageListenSettings;
   private readonly keys: { layouts: string; listen: string; rigs: string; library: string };

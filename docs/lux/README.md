@@ -1,7 +1,7 @@
 # LUX discovery pack: LUX-00, LUX-01 and LUX-01A
 
-Date: 2026-12-30. Status: **LUX-01A done; LUX-02 in progress.** LUX-C0 was approved. The only application change is the
-laser safety wording (D-02) with tests; 
+Date: 2026-12-30. Status: **LUX-02 and LUX-03 built; stopped at review LUX-C1.** Screens: [screenshots/lux-c1](screenshots/lux-c1). LUX-01A done. LUX-C0 was approved. The only application change is the
+laser safety wording (D-02) with tests.
 
 | Document | Content |
 |---|---|

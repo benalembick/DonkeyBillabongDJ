@@ -73,7 +73,7 @@ export function LaunchpadLightingPanel() {
             <th>Groups</th>
             <td>
               {lx.groups().length === 0
-                ? "none yet (Lighting → Performance)"
+                ? "none yet (Lighting → Live Performance)"
                 : lx.groups().map((g) => {
                     const l = lx.groupLevel(g.id);
                     return (
