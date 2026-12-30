@@ -29,6 +29,7 @@ import { attachMediaProtocol, registerMediaIpc, registerMediaScheme } from "./me
 registerArtScheme();
 registerMediaScheme();
 import * as libraryDb from "./library/db";
+import { checkFiles } from "./library/fileCheck";
 import * as aiProvider from "./ai/complete";
 import * as musicBrainz from "./ai/musicbrainz";
 import { readTags } from "./library/tags";
@@ -215,6 +216,8 @@ function registerIpc(): void {
   ipcMain.handle("dbdj:library:load", () => libraryDb.loadTracks());
   ipcMain.handle("dbdj:library:upsert", (_e, rows: libraryDb.TrackRow[]) => libraryDb.upsertTracks(Array.isArray(rows) ? rows : []));
   ipcMain.handle("dbdj:library:remove", (_e, refs: string[]) => libraryDb.removeTracks(Array.isArray(refs) ? refs.map(String) : []));
+  // Which library files were deleted (or are on a drive that's gone)? Read-only: nothing on disk changes.
+  ipcMain.handle("dbdj:library:checkFiles", (_e, refs: unknown) => checkFiles(refs));
   ipcMain.handle("dbdj:playlists:load", () => libraryDb.loadPlaylists());
   ipcMain.handle("dbdj:playlists:save", (_e, p: libraryDb.PlaylistRow) => {
     if (!p || typeof p.id !== "string" || !Array.isArray(p.refs)) throw new Error("invalid playlist");
@@ -276,7 +279,7 @@ function registerIpc(): void {
     return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   });
 
-  // macOS: audio Chromium can't decode (Apple Lossless…) → WAV via afconvert. null elsewhere / on failure.
+  // macOS / Linux: audio Chromium can't decode (Apple Lossless…) → WAV. null on Windows / on failure.
   ipcMain.handle("dbdj:audio:transcode", async (_e, data: ArrayBuffer) => {
     const wav = await transcodeToWav(new Uint8Array(data));
     return wav ? wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) : null;

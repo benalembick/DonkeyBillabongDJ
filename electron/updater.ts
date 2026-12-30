@@ -5,21 +5,39 @@
  * Installed Windows app: electron-updater downloads the new installer in the
  * background; it installs when the user clicks "Restart & install" or quits.
  * It never restarts on its own, so a set is never interrupted.
+ * The Linux AppImage updates itself the same way. Linux packages (.deb, .rpm, .pacman, .tar.gz):
+ * the user is offered the new package as a browser download.
  * macOS / dev builds: unsigned Mac apps can't replace themselves, so the user
  * is offered the new .dmg as a browser download instead.
  */
 import { app, BrowserWindow, ipcMain, net, shell } from "electron";
 import { autoUpdater } from "electron-updater";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import pkg from "../package.json" with { type: "json" };
-import { isNewerVersion, type UpdateStatus } from "../src/platform/updates";
+import { isNewerVersion, linuxAssetName, type LinuxPackage, type UpdateStatus } from "../src/platform/updates";
 
 const REPO = /github\.com\/([^/]+\/[^/.]+)/.exec(pkg.repository.url)![1];
 const ASSET = { win32: "DonkeyBillabongDJ-Setup.exe", darwin: "DonkeyBillabongDJ-macOS.dmg" } as Record<string, string>;
+
+/** How this Linux copy was installed: the AppImage runtime sets APPIMAGE; packages carry resources/package-type. */
+function linuxPackage(): LinuxPackage {
+  if (process.env.APPIMAGE) return "AppImage";
+  try {
+    const t = readFileSync(path.join(process.resourcesPath, "package-type"), "utf8").trim();
+    if (t === "deb" || t === "rpm" || t === "pacman") return t;
+  } catch {
+    /* portable .tar.gz or a dev build */
+  }
+  return "tar.gz";
+}
+const assetName = () => (process.platform === "linux" ? linuxAssetName(linuxPackage(), process.arch) : ASSET[process.platform]);
+
 const FIRST_CHECK_MS = 15_000;
 const RECHECK_MS = 6 * 60 * 60 * 1000;
 
 const current = app.getVersion();
-const autoInstall = process.platform === "win32" && app.isPackaged;
+const autoInstall = app.isPackaged && (process.platform === "win32" || (process.platform === "linux" && !!process.env.APPIMAGE));
 let status: UpdateStatus = { state: "idle", current };
 
 function setStatus(s: UpdateStatus): void {
@@ -29,7 +47,7 @@ function setStatus(s: UpdateStatus): void {
 
 const busy = () => status.state === "checking" || status.state === "downloading" || status.state === "ready";
 
-/** Latest release via the GitHub API (macOS / dev builds). */
+/** Latest release via the GitHub API (macOS, Linux packages, dev builds). */
 async function checkGitHub(): Promise<void> {
   const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
     headers: { Accept: "application/vnd.github+json" },
@@ -40,7 +58,7 @@ async function checkGitHub(): Promise<void> {
   const version = String(j.tag_name ?? "").replace(/^v/i, "");
   const notesUrl = j.html_url ?? `https://github.com/${REPO}/releases/latest`;
   if (!version || !isNewerVersion(version, current)) return setStatus({ state: "none", current, checkedAt: Date.now() });
-  const asset = j.assets?.find((a) => a.name === ASSET[process.platform]);
+  const asset = j.assets?.find((a) => a.name === assetName());
   setStatus({ state: "available", current, version, mode: "manual", downloadUrl: asset?.browser_download_url ?? notesUrl, notesUrl });
 }
 

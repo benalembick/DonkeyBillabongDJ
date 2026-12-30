@@ -3,6 +3,7 @@
  * GitHub Release assets with stable names by .github/workflows/release.yml.
  */
 import { useEffect, useState } from "react";
+import { linuxAssetName } from "../platform/updates";
 
 declare const __GITHUB_REPO__: string;
 declare const __APP_VERSION__: string;
@@ -11,6 +12,8 @@ const REPO = __GITHUB_REPO__;
 const ASSETS = {
   windows: "DonkeyBillabongDJ-Setup.exe",
   mac: "DonkeyBillabongDJ-macOS.dmg",
+  linux: linuxAssetName("AppImage", "x64"),
+  linuxArm: linuxAssetName("AppImage", "arm64"),
 } as const;
 type Os = keyof typeof ASSETS;
 
@@ -20,6 +23,7 @@ export const assetUrl = (os: Os) => `https://github.com/${REPO}/releases/latest/
 export function detectOs(ua = navigator.userAgent): Os | "other" {
   if (/Windows/i.test(ua)) return "windows";
   if (/Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad/i.test(ua)) return "mac";
+  if (/Linux/i.test(ua) && !/Android/i.test(ua)) return /aarch64|arm64/i.test(ua) ? "linuxArm" : "linux";
   return "other";
 }
 
@@ -70,9 +74,9 @@ export function DownloadDesktopButton() {
 function DownloadDialog({ onClose }: { onClose: () => void }) {
   const os = detectOs();
   const release = useLatestRelease(true);
-  const primary: Os = os === "mac" ? "mac" : "windows";
-  const other: Os = primary === "mac" ? "windows" : "mac";
-  const label: Record<Os, string> = { windows: "Windows 10/11", mac: "macOS (Apple silicon & Intel)" };
+  const primary: Os = os === "other" ? "windows" : os;
+  const others = (Object.keys(ASSETS) as Os[]).filter((o) => o !== primary);
+  const label: Record<Os, string> = { windows: "Windows 10/11", mac: "macOS (Apple silicon & Intel)", linux: "Linux (64-bit Intel/AMD)", linuxArm: "Linux (64-bit ARM)" };
   const published = release !== "loading" && release !== null;
   const has = (o: Os) => published && (release as ReleaseInfo).assets[o] !== undefined;
 
@@ -118,13 +122,13 @@ function DownloadDialog({ onClose }: { onClose: () => void }) {
               {published && !has(primary) ? " · not built for this OS yet" : ""}
             </small>
           </a>
-          {has(other) && (
-            <a className="download-other" href={assetUrl(other)}>
+          {others.filter(has).map((other) => (
+            <a key={other} className="download-other" href={assetUrl(other)}>
               Also available for {label[other]}
               {mb((release as ReleaseInfo).assets[other])}
             </a>
-          )}
-          {os === "other" && <p className="hint">The desktop app runs on Windows and macOS.</p>}
+          ))}
+          {os === "other" && <p className="hint">The desktop app runs on Windows, macOS and Linux.</p>}
         </div>
 
         <details>
@@ -133,6 +137,11 @@ function DownloadDialog({ onClose }: { onClose: () => void }) {
             <p className="hint">
               Run <code>{ASSETS.windows}</code>. If Windows SmartScreen says "Windows protected your PC", choose{" "}
               <b>More info → Run anyway</b>. That appears until the app is code-signed.
+            </p>
+          ) : primary === "linux" || primary === "linuxArm" ? (
+            <p className="hint">
+              The AppImage runs on most distributions: make it executable (<code>chmod +x {ASSETS[primary]}</code>) and open it.
+              Packages for Debian/Ubuntu (.deb), Fedora/openSUSE (.rpm) and Arch (.pacman), and a portable .tar.gz, are under All releases.
             </p>
           ) : (
             <p className="hint">

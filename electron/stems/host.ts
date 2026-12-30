@@ -33,10 +33,10 @@ let config: StemConfig;
 let downloading: Promise<void> | null = null;
 let configPatched = false;
 
-/** ONNX Runtime ships native builds for Windows x64/arm64 and Apple Silicon only. */
+/** ONNX Runtime ships native builds for Windows and Linux (x64/arm64) and Apple Silicon only. */
 export function platformSupport(): { ok: boolean; reason?: string } {
   if (process.platform === "darwin" && process.arch !== "arm64") return { ok: false, reason: "STEMS need an Apple Silicon Mac (ONNX Runtime has no Intel macOS build)." };
-  if (process.platform !== "darwin" && process.platform !== "win32") return { ok: false, reason: "STEMS are supported on Windows and macOS." };
+  if (!["darwin", "win32", "linux"].includes(process.platform)) return { ok: false, reason: "STEMS are supported on Windows, macOS and Linux." };
   return { ok: true };
 }
 

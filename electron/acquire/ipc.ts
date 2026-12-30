@@ -16,7 +16,9 @@ import type { AcquireConfig, ConversionRequest, DownloadResult, SourceTrack, Wat
 import * as libraryDb from "../library/db";
 import { readTags } from "../library/tags";
 import { cleanPartials, downloadToFile, extFromContainer, extFromHeaders, finalizeFile, isAudioPath, PARTIAL_DIR, probeAudio, safeJoin, tempPath } from "./fileOps";
+import ffmpegPath from "ffmpeg-static";
 import { SpotDL, spotdlSongToSource } from "./spotdl";
+import { removeDir, safeId, YtDlp } from "./ytdlp";
 import { FolderWatcher, type StableFile } from "./watcher";
 import { cancelConversion, converterAvailable, convertFile } from "./converter";
 import { nativeRecorderAvailable, nativeRecordingActive, startNativeRecording, stopNativeRecording, stopNativeRecordingOnExit } from "./nativeRecorder";
@@ -31,6 +33,7 @@ const PROVIDER_RULES: Record<string, (u: URL, candidateId: string) => boolean> =
 };
 
 const spotdl = new SpotDL();
+const ytdlp = new YtDlp(typeof ffmpegPath === "string" && ffmpegPath ? ffmpegPath : null);
 
 /** Playlist track lists read via spotDL are cached for this long (they can take minutes to read). */
 const PLAYLIST_CACHE_MS = 12 * 60 * 60_000;
@@ -229,6 +232,51 @@ async function download(raw: unknown): Promise<DownloadResult> {
   }
 }
 
+/** yt-dlp: download one item's audio into the download folder (reusing an earlier download of it). */
+async function ytdlpDownload(raw: unknown): Promise<DownloadResult> {
+  const r = raw as { id?: unknown; url?: unknown; itemId?: unknown; title?: unknown };
+  const id = String(r?.id ?? "");
+  const itemId = safeId(r?.itemId);
+  const dest = config.destination;
+  if (!dest || !(await isDir(dest))) throw new Error("Choose a download folder first.");
+  const tag = itemId ? `[yt-dlp ${itemId}]` : null;
+  if (tag) {
+    for (const name of await fs.readdir(dest).catch(() => [] as string[])) {
+      if (!name.includes(tag) || !isAudioPath(name)) continue;
+      const existing = path.join(dest, name);
+      const q = await probeAudio(existing).catch(() => null);
+      if (q) return { path: existing, name, reused: true, quality: q };
+    }
+  }
+  await fs.mkdir(safeJoin(dest, PARTIAL_DIR), { recursive: true });
+  const tmp = tempPath(dest);
+  const workDir = `${tmp.slice(0, -".part".length)}-ytdlp`;
+  const ctl = new AbortController();
+  downloads.set(id, ctl);
+  let lastSent = 0;
+  try {
+    const file = await ytdlp.download(String(r?.url ?? ""), workDir, {
+      signal: ctl.signal,
+      onProgress: (p) => {
+        const now = Date.now();
+        if (now - lastSent > 250) {
+          lastSent = now;
+          broadcast("dbdj:acquire:progress", id, p);
+        }
+      },
+    });
+    const quality = await probeAudio(file);
+    const title = String(r?.title ?? "").trim() || "track";
+    const done = await finalizeFile(file, dest, `${title}${tag ? ` ${tag}` : ""}`, path.extname(file).toLowerCase());
+    return { path: done.path, name: path.basename(done.path), reused: done.reused, quality };
+  } finally {
+    downloads.delete(id);
+    await removeDir(workDir);
+  }
+}
+
+const ytSearches = new Map<string, AbortController>();
+
 export async function registerAcquireIpc(): Promise<void> {
   await loadConfig();
   if (config.destination) void cleanPartials(config.destination);
@@ -293,8 +341,25 @@ export async function registerAcquireIpc(): Promise<void> {
   // External download tools installed on this computer (detected, never installed by the app).
   ipcMain.handle("dbdj:acquire:toolStatus", (_e, id: unknown, force: unknown) => {
     if (id === "spotdl") return spotdl.check(!!force);
+    if (id === "ytdlp") return ytdlp.check(!!force);
     return { available: false, reason: `Unknown tool ${String(id)}` };
   });
+  // yt-dlp source: search / read a link / download. "reqId" lets the renderer cancel a slow read.
+  const ytRead = async <T,>(reqId: unknown, fn: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+    const key = String(reqId ?? "");
+    ytSearches.get(key)?.abort();
+    const ctl = new AbortController();
+    ytSearches.set(key, ctl);
+    try {
+      return await fn(ctl.signal);
+    } finally {
+      if (ytSearches.get(key) === ctl) ytSearches.delete(key);
+    }
+  };
+  ipcMain.handle("dbdj:ytdlp:search", (_e, reqId: unknown, query: unknown) => ytRead(reqId, (signal) => ytdlp.search(String(query ?? ""), { signal })));
+  ipcMain.handle("dbdj:ytdlp:resolve", (_e, reqId: unknown, url: unknown) => ytRead(reqId, (signal) => ytdlp.resolve(String(url ?? ""), { signal })));
+  ipcMain.handle("dbdj:ytdlp:cancelRead", (_e, reqId: unknown) => ytSearches.get(String(reqId ?? ""))?.abort());
+  ipcMain.handle("dbdj:ytdlp:download", (_e, req: unknown) => ytdlpDownload(req));
   ipcMain.handle("dbdj:acquire:cancelDownload", (_e, id: unknown) => {
     downloads.get(String(id))?.abort();
   });

@@ -3208,3 +3208,5 @@ button.status:focus-visible { outline: 2px solid #63bfff; outline-offset: 1px; }
 .vdj-form-tile img{width:96px;height:54px;object-fit:cover;border-radius:4px;background:#000}
 .vdj-form-tile.on{border-color:var(--accent,#a855f7);box-shadow:0 0 0 1px var(--accent,#a855f7)}
 .vdj-formations progress{width:100%;height:6px}
+/* Lite graphics (Settings): drop the effects that cost most on slow or missing GPUs. */
+.lite-graphics *, .lite-graphics *::before, .lite-graphics *::after { animation: none !important; transition: none !important; box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important; }

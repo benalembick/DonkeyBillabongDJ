@@ -98,9 +98,9 @@ function JogDisplay({ deck, size }: { deck: number; size: number }) {
   const engineState = useEngineState();
   const d = engineState.decks[deck];
   // Track artwork as the record label (Settings → Controllers / Jog); hidden if it fails to load.
-  const { jogArtwork } = useLayout();
+  const { jogArtwork, liteGraphics } = useLayout();
   const [artFailed, setArtFailed] = useState<string | null>(null);
-  const artUrl = jogArtwork && d.track?.artworkUrl && artFailed !== d.track.artworkUrl ? d.track.artworkUrl : null;
+  const artUrl = jogArtwork && !liteGraphics && d.track?.artworkUrl && artFailed !== d.track.artworkUrl ? d.track.artworkUrl : null;
   const auto = useAutoDJ();
   // Same checks AutoDJ.tick() itself uses, just to show a subtle "why is my tempo fader
   // moving" hint — recomputed on render (cheap), not on every animation frame.

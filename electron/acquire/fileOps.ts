@@ -234,7 +234,7 @@ export async function cleanPartials(destDir: string): Promise<number> {
     n += legacyEntries.length;
   }
   for (const name of await fs.readdir(dir).catch(() => [] as string[])) {
-    if (!name.endsWith(".part") && !name.endsWith("-spotdl")) continue;
+    if (!name.endsWith(".part") && !name.endsWith("-spotdl") && !name.endsWith("-ytdlp")) continue;
     await fs.rm(path.join(dir, name), { recursive: true, force: true }).catch(() => undefined);
     n++;
   }

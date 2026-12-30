@@ -10,8 +10,8 @@ export function sessionOptions(platform: NodeJS.Platform, provider: string, thre
     executionProviders: [provider === "sim-gpu" ? "cpu" : provider],
     graphOptimizationLevel: "all",
     ...(provider === "cpu" || provider === "sim-gpu" ? { intraOpNumThreads: threads } : {}),
-    // Electron's macOS allocator traps on the arena's 2 GiB growth allocation.
+    // Electron's allocator on macOS and Linux (PartitionAlloc) traps on the arena's 2 GiB growth allocation.
     // Allocate individual tensors and avoid large pooled buffers on later runs too.
-    ...(platform === "darwin" ? { enableCpuMemArena: false, enableMemPattern: false } : {}),
+    ...(platform === "darwin" || platform === "linux" ? { enableCpuMemArena: false, enableMemPattern: false } : {}),
   };
 }

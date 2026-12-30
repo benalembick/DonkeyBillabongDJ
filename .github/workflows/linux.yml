@@ -1,0 +1,88 @@
+# Builds every Linux package, then installs and starts the app on a range of distributions.
+name: Linux
+
+on:
+  push:
+    paths: ["package.json", "package-lock.json", "electron/**", "build/linux/**", "scripts/dist-linux.mjs", "scripts/linux-distro-check.sh", ".github/workflows/linux.yml"]
+  pull_request:
+    paths: ["package.json", "package-lock.json", "electron/**", "build/linux/**", "scripts/dist-linux.mjs", "scripts/linux-distro-check.sh", ".github/workflows/linux.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, cpu: x64 }
+          - { os: ubuntu-22.04-arm, cpu: arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update -q && sudo apt-get install -y -q rpm libarchive-tools
+      - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip # its extra download is for NVIDIA CUDA, which the app does not use
+      - run: npm run typecheck
+      - run: npm run dist:linux
+      - run: ls -la release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.cpu }}
+          if-no-files-found: error
+          path: |
+            release/DonkeyBillabongDJ-Linux-*
+            release/latest*.yml
+      - run: npm test
+
+  distros:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "debian:12", manager: apt, kind: deb }
+          - { image: "debian:13", manager: apt, kind: deb }
+          - { image: "ubuntu:22.04", manager: apt, kind: deb }
+          - { image: "fedora:latest", manager: dnf, kind: rpm }
+          - { image: "rockylinux/rockylinux:9", manager: dnf, kind: rpm }
+          - { image: "opensuse/tumbleweed", manager: zypper, kind: rpm }
+          - { image: "archlinux:latest", manager: pacman, kind: pacman }
+          - { image: "archlinux:latest", manager: pacman, kind: AppImage }
+          - { image: "debian:12", manager: apt, kind: AppImage }
+          - { image: "fedora:latest", manager: dnf, kind: tar.gz }
+          - { image: "debian:13", manager: apt, kind: deb, cpu: arm64 }
+          - { image: "fedora:latest", manager: dnf, kind: AppImage, cpu: arm64 }
+    name: ${{ matrix.image }} ${{ matrix.kind }} ${{ matrix.cpu || 'x64' }}
+    runs-on: ${{ matrix.cpu == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-${{ matrix.cpu || 'x64' }}
+          path: packages
+      - run: docker run --rm --shm-size=1g -v "$PWD:/src:ro" ${{ matrix.image }} sh /src/scripts/linux-distro-check.sh ${{ matrix.manager }} /src/packages ${{ matrix.kind }}
+
+  # A real (virtual) machine: checks the Ubuntu 24.04 AppArmor profile lets the sandbox work.
+  ubuntu-sandboxed:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: packages
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+      - run: sudo DBDJ_CHECK_ARGS= sh scripts/linux-distro-check.sh apt packages deb
+      - run: sudo sh scripts/linux-distro-check.sh apt packages AppImage
+      - run: sudo sh scripts/linux-distro-check.sh apt packages tar.gz

@@ -3,6 +3,7 @@
 #   git tag v0.1.1 && git push origin v0.1.1
 # The web app's "Get the desktop app" button links to the latest release assets:
 #   DonkeyBillabongDJ-Setup.exe (Windows) and DonkeyBillabongDJ-macOS.dmg (macOS, universal)
+# and DonkeyBillabongDJ-Linux-*.AppImage (Linux; also .deb, .rpm, .pacman and .tar.gz)
 #
 # Each OS builds without publishing; a final job creates the release and attaches
 # whatever was built, so one platform failing never blocks the other's download.
@@ -31,6 +32,12 @@ jobs:
           - os: macos-latest
             target: --mac
             artifact: macos
+          - os: ubuntu-22.04
+            target: --linux
+            artifact: linux-x64
+          - os: ubuntu-22.04-arm
+            target: --linux
+            artifact: linux-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -38,7 +45,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Linux packaging tools
+        if: matrix.target == '--linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q rpm libarchive-tools
       - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip # its extra download is for NVIDIA CUDA, which the app does not use
       - name: Test
         shell: bash
         run: |
@@ -67,7 +79,9 @@ jobs:
           # asks for the microphone again on every request ("Allow" never sticks).
           EXTRA=""
           if [ "${{ matrix.target }}" = "--mac" ] && [ -z "${CSC_LINK:-}" ]; then EXTRA="-c.mac.identity=-"; fi
-          if ! npx electron-builder ${{ matrix.target }} $EXTRA --publish never 2>&1 | tee "$LOG"; then
+          BUILD="npx electron-builder ${{ matrix.target }} $EXTRA --publish never"
+          if [ "${{ matrix.target }}" = "--linux" ]; then BUILD="node scripts/dist-linux.mjs"; fi
+          if ! $BUILD 2>&1 | tee "$LOG"; then
             # Surface the failure as public annotations (job logs need repo access to read).
             grep -E "⨯|rror|failed|Exception" "$LOG" | tail -25 | while IFS= read -r line; do echo "::error title=electron-builder::${line}"; done
             exit 1
@@ -100,6 +114,7 @@ jobs:
           path: |
             release/*.exe
             release/*.dmg
+            release/DonkeyBillabongDJ-Linux-*
             release/*.blockmap
             release/latest*.yml
 
@@ -125,5 +140,6 @@ jobs:
           body: |
             **Windows:** download `DonkeyBillabongDJ-Setup.exe`, run it — if SmartScreen appears choose *More info → Run anyway* (the app isn't code-signed yet).
             **macOS:** download `DonkeyBillabongDJ-macOS.dmg`, drag the app to Applications, then right-click → *Open* the first time (not notarised yet).
+            **Linux:** download the `.AppImage` for your CPU (`x86_64` for Intel/AMD, `arm64` for ARM), make it executable and open it — or use the `.deb` (Debian, Ubuntu, Mint), `.rpm` (Fedora, openSUSE), `.pacman` (Arch, Manjaro) or portable `.tar.gz`.
             **Already installed (0.1.9 or later)?** The app finds new versions itself (About → *Check for updates*). On Windows it downloads in the background and installs when you restart; on macOS it downloads the new `.dmg` for you.
             Close Serato / rekordbox / Mixxx before connecting a DDJ-SB.
