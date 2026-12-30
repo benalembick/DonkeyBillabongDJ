@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { useApp, useEngineState } from "../context";
 import { Collapsible } from "./ShowStudioTab";
-import { CombinedRecordingPanel, LatencyPanel, OwnershipPanel, RehearsalPanel } from "./DjIntegrationPanels";
+import { LatencyPanel, OwnershipPanel, RehearsalPanel } from "./DjIntegrationPanels";
 import { ALL_GROUP } from "../../lighting/performance/LightingPerformance";
 import { BUILT_IN_PALETTES } from "../../lighting/performance/colours";
 import { SECTION_LABELS } from "../../lighting/intelligence/types";
@@ -65,7 +65,7 @@ const TEMPLATES: { label: string; t: Partial<LightingTrigger> }[] = [
 
 export function DjIntegrationTab() {
   const dj = useIntegration();
-  const { lightingPerformance: lx, intelligentLighting: intel, autoDJ, lighting } = useApp();
+  const { lightingPerformance: lx, intelligentLighting: intel, autoDJ, lighting, unified, show } = useApp();
   const eng = useEngineState();
   const c = dj.config();
   const groups = [{ id: ALL_GROUP, name: "All fixtures" }, ...lx.groups().map((g) => ({ id: g.id, name: g.name }))];
@@ -75,27 +75,14 @@ export function DjIntegrationTab() {
   const auto = autoDJ.getState();
 
   return (
-    <div className="lx-dj">
-      <Collapsible id="dj-main" title="DJ ↔ LIGHTING INTEGRATION">
-        <div className="lx-row wrap">
-          <label className="lx-check">
-            <input type="checkbox" checked={c.enabled} onChange={(e) => dj.update({ enabled: e.target.checked })} /> Enable DJ lighting integration
-          </label>
-          <span className="hint">
-            Off by default. It never arms output{lighting.isArmed() ? "" : " (output is not armed — you'll see it in the preview / visualiser only)"} and switching it off never stops DJ audio.
-          </span>
-        </div>
-        <div className="lx-row wrap">
-          <span className={`lx-chip${t.state === "idle" ? "" : " on"}`}>Transition: {t.state}</span>
-          {t.state !== "idle" && <span className="hint">{t.message} · {Math.round(t.progress * 100)} % · {dj.preset(t.presetId).name}{t.lighting ? " (saved transition lighting)" : ""}</span>}
-          {dj.labPreviewActive() && <span className="lx-chip on">Transition Lab lighting preview (lighting preview only)</span>}
-          {health.errors > 0 && <span className="lss-warn">Integration errors caught: {health.errors} — last: {health.lastError}. DJ audio was not affected.</span>}
-        </div>
-        {dj.recentMessages()[0] && <p className="hint">{dj.recentMessages()[0]}</p>}
-      </Collapsible>
-
-      <OwnershipPanel />
-
+    <div className="lux-dj">
+      <aside className="lux-dj-col">
+        <OwnershipPanel />
+        <button disabled={!lx.overriddenFixtures().length} onClick={() => lx.releaseOverrides(null)}>
+          Release all manual overrides{lx.overriddenFixtures().length ? ` (${lx.overriddenFixtures().length})` : ""}
+        </button>
+      </aside>
+      <div className="lux-dj-col">
       <Collapsible id="dj-autodj" title="AUTO DJ LIGHTING">
         <div className="lx-row wrap">
           <label>
@@ -277,10 +264,37 @@ export function DjIntegrationTab() {
       </Collapsible>
 
       <RehearsalPanel dj={dj} />
-      <CombinedRecordingPanel />
-      <LatencyPanel dj={dj} />
-
       <TriggersPanel dj={dj} groups={groups} scenes={lx.scenes().map((s) => ({ id: s.id, name: s.name }))} palettes={[...BUILT_IN_PALETTES, ...lx.config.palettes].map((p) => ({ id: p.id, name: p.name }))} styles={intel.styles().map((s) => ({ id: s.id, name: s.name }))} mappings={intel.config.mappings.map((m) => ({ id: m.id, name: m.name }))} />
+      </div>
+      <aside className="lux-dj-col">
+      <Collapsible id="dj-main" title="INTEGRATION">
+        <div className="lx-row wrap">
+          <label className="lx-check">
+            <input type="checkbox" checked={c.enabled} onChange={(e) => dj.update({ enabled: e.target.checked })} /> Enable DJ lighting integration
+          </label>
+          <span className="hint">
+            Off by default. It never arms output{lighting.isArmed() ? "" : " (output is not armed — you'll see it in the preview / visualiser only)"} and switching it off never stops DJ audio.
+          </span>
+        </div>
+        <div className="lx-row wrap">
+          <span className={`lx-chip${t.state === "idle" ? "" : " on"}`}>Transition: {t.state}</span>
+          {t.state !== "idle" && <span className="hint">{t.message} · {Math.round(t.progress * 100)} % · {dj.preset(t.presetId).name}{t.lighting ? " (saved transition lighting)" : ""}</span>}
+          {dj.labPreviewActive() && <span className="lx-chip on">Transition Lab lighting preview (lighting preview only)</span>}
+          {health.errors > 0 && <span className="lss-warn">Integration errors caught: {health.errors} — last: {health.lastError}. DJ audio was not affected.</span>}
+        </div>
+        {dj.recentMessages()[0] && <p className="hint">{dj.recentMessages()[0]}</p>}
+      </Collapsible>
+
+        <section className="lx-panel">
+          <h4>CONNECTIONS</h4>
+          <label className="lx-check">
+            <input type="checkbox" checked={unified.sync.config.enabled} onChange={(e) => unified.setSync({ enabled: e.target.checked })} /> Follow VDJ screen colours
+          </label>
+          <p className="hint">{unified.sync.config.enabled ? unified.sync.status().message : "Off."} Screen regions are set up in VDJ Studio → Unified.</p>
+          <p className="hint">Performance Keys show control: <b>{show.isEnabled() ? "on" : "off"}</b>. It is set up under Performance Keys.</p>
+        </section>
+        <LatencyPanel dj={dj} />
+      </aside>
     </div>
   );
 }

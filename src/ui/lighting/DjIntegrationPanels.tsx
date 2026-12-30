@@ -137,9 +137,8 @@ export function RehearsalPanel({ dj }: { dj: DjLightingIntegration }) {
 
 /** §41–§43: combined DJ + lighting recordings, timeline inspection and preview replay. */
 export function CombinedRecordingPanel() {
-  const { combinedRecorder: rec, mixRecorder: mix, showStudio: shows } = useApp();
+  const { combinedRecorder: rec, mixRecorder: mix } = useApp();
   const [, setV] = useState(0);
-  const [open, setOpen] = useState<string | null>(null);
   const [name, setName] = useState("");
   useEffect(() => {
     const bump = () => setV((v) => v + 1);
@@ -150,14 +149,12 @@ export function CombinedRecordingPanel() {
       clearInterval(t);
     };
   }, [rec]);
-  const sessions = rec.sessions();
-  const sel = open ? rec.session(open) : null;
   const startCombined = async () => { await mix.start(name); rec.start(name); };
   const stopCombined = async () => { const audio = await mix.stop(); rec.stop(audio); };
   const pauseCombined = () => { rec.pause(); mix.pause(); };
   const resumeCombined = () => { rec.resume(); mix.resume(); };
   return (
-    <Collapsible id="dj-record" title="COMBINED DJ + LIGHTING RECORDING" defaultOpen={false}>
+    <Collapsible id="dj-record-studio" title="RECORD DJ + LIGHTING">
       <div className="lx-row wrap">
         {!rec.recording() ? (
           <>
@@ -188,38 +185,11 @@ export function CombinedRecordingPanel() {
       <p className="hint">
         Records the audience master as a recoverable WAV together with DJ events, audio-sample time references and a semantic lighting take — never headphone cue audio, raw DMX, output arming, blackout release or safety settings. Lighting timestamps are accurate to about one lighting tick (25 ms) plus configured output latency; physical fixtures are not sample-accurate.
       </p>
-      {sessions.length > 0 && (
-        <table className="lx-dj-table">
-          <tbody>
-            {sessions.map((s) => (
-              <tr key={s.id} className={open === s.id ? "sel" : ""}>
-                <td>{s.name}</td>
-                <td className="hint">
-                  {new Date(s.createdAt).toLocaleString()} · {fmt(s.durationMs)} · {s.events.length} event(s){s.truncated ? " (capped)" : ""}
-                </td>
-                <td className="hint">{s.audio.kind === "file" ? `WAV · ${s.audio.name}` : "No audio (legacy/event-only)"} · {s.lightingShowId ? (shows.show(s.lightingShowId)?.name ?? "lighting show deleted") : "DJ timeline only"}</td>
-                <td>
-                  <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)}>
-                    {open === s.id ? "Close" : "Timeline"}
-                  </button>{" "}
-                  <button type="button" disabled={!s.lightingShowId || !shows.show(s.lightingShowId)} onClick={() => rec.replay(s.id)} title="Replays the lighting take in the isolated PREVIEW (seek / pause in Show Studio)">
-                    ▶ Replay (preview)
-                  </button>{" "}
-                  <button type="button" onClick={() => window.confirm(`Delete the combined timeline “${s.name}”? Its WAV and lighting show are kept.`) && rec.remove(s.id)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {sel && <SessionTimeline s={sel} />}
     </Collapsible>
   );
 }
 
-function SessionTimeline({ s }: { s: CombinedSession }) {
+export function SessionTimeline({ s }: { s: CombinedSession }) {
   const { showStudio: shows } = useApp();
   const show = s.lightingShowId ? shows.show(s.lightingShowId) : null;
   const take = show?.recordings?.[0] ?? null;

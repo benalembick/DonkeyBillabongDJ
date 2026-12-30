@@ -625,7 +625,7 @@ export function LightingCreativeHelpArticle() {
         <p>Open <b>Lighting → DJ Integration → Rehearsal &amp; Recording</b>.</p>
         <ol className="help-steps">
           <li>
-            Record in <b>DJ Integration</b> (combined recording). Each take appears in the <b>Performance library</b>.
+            Record in <b>DJ Integration → Rehearsal &amp; Recording</b>. Each take appears in the <b>Performance library</b>.
           </li>
           <li>
             Select one to see its length, master WAV or event-only badge, a marker timeline, and counts of events, sync points and pauses.

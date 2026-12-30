@@ -223,3 +223,10 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 .lux-studio-rail select, .lux-studio-rail input[type="search"] { width: 100%; }
 .lux-studio-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .lux-studio-rail .hint { font-size: 11px; margin: 4px 0 0; }
+/* DJ Integration (mockup 06): ownership | automation | settings and status. */
+.lux-dj { display: grid; grid-template-columns: 250px minmax(0, 1fr) 280px; gap: 8px; align-items: start; }
+.lux-dj-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lux-dj .lx-owner-list { padding-left: 18px; }
+.lux-dj .lx-owner-list li { margin-bottom: 6px; }
+.lux-dj-col .lx-panel { overflow-x: auto; }
+@media (max-width: 1300px) { .lux-dj { grid-template-columns: 220px minmax(0, 1fr); } .lux-dj > :last-child { grid-column: 2; } }
