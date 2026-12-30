@@ -313,7 +313,7 @@ function RigPreview({ lx }: { lx: LightingPerformance }) {
   );
 }
 
-function Groups({ lx }: { lx: LightingPerformance }) {
+export function FixtureGroups({ lx }: { lx: LightingPerformance }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
   const groups = lx.groups();
@@ -628,7 +628,7 @@ export function LightingPerformanceTab(): ReactNode {
       </nav>
       {section === "looks" && (
         <>
-          <Groups lx={lx} />
+          <FixtureGroups lx={lx} />
           <Colours lx={lx} />
           <Scenes lx={lx} />
         </>

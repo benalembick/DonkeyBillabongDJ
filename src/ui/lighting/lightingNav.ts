@@ -26,7 +26,7 @@ export const WORKSPACES: [Workspace, string][] = [
 export const SUBVIEWS: Partial<Record<Workspace, [string, string][]>> = {
   live: [["console", "Console"], ["looks", "Looks, Heads & Mappings"]],
   dj: [["integration", "Integration"], ["recording", "Rehearsal & Recording"]],
-  fixtures: [["patch", "Fixtures & Patch"], ["io", "Inputs & Outputs"]],
+  fixtures: [["fixtures", "Fixtures"], ["patch", "Patch"], ["groups", "Groups"], ["profiles", "Profiles"], ["calibration", "Calibration"], ["io", "Inputs & Outputs"], ["diagnostics", "Diagnostics"]],
 };
 
 /** Tab ids used before the redesign. */
@@ -35,6 +35,7 @@ const ALIASES: Record<string, LightingTarget> = {
   performance: { ws: "live", sub: "looks" },
   review: { ws: "dj", sub: "recording" },
   io: { ws: "fixtures", sub: "io" },
+  fixtures: { ws: "fixtures", sub: "patch" },
 };
 
 export const NAV_KEY = "dbdj.ui.lightingNav";
@@ -65,7 +66,12 @@ const HELP: Record<string, string> = {
   pixel: "lighting-creative",
   laser: "laser-getting-started",
   desk: "lighting-fixtures-io",
+  "fixtures/fixtures": "lighting-fixtures-io",
   "fixtures/patch": "lighting-fixtures-io",
+  "fixtures/groups": "lighting-performance",
+  "fixtures/profiles": "lighting-fixtures-io",
+  "fixtures/calibration": "lighting-performance",
+  "fixtures/diagnostics": "lighting-fixtures-io",
   "fixtures/io": "lighting-fixtures-io",
   academy: "lighting-creative",
 };

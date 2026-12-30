@@ -645,7 +645,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
       if (!l) return NO_LIGHTING;
       const def = effectDef(ctx.params.effect as EffectType);
       if (!def) return "Unknown effect";
-      if (def.drives.position && !l.movingHeads().some((f) => l.moveReason(f) === null)) return "No calibrated moving heads — calibrate them in Lighting → Live Performance → Moving heads";
+      if (def.drives.position && !l.movingHeads().some((f) => l.moveReason(f) === null)) return "No calibrated moving heads — calibrate them in Lighting → Fixtures & Patch → Calibration";
       return noFixtures(l);
     },
     feedback: (ctx) => {
@@ -719,7 +719,7 @@ export function registerLightingActions(registry: PadActionRegistry): void {
       const st = l.paramStatus(id);
       if (!l.targets().length) return "Select fixtures or a group first";
       if (!st.supported.length) return `The selected fixtures have no ${paramMeta(id).label.toLowerCase()} in their definition`;
-      if ((id === "pan" || id === "tilt") && !st.supported.some((f) => l.moveReason(f) === null)) return "Calibrate the moving heads first (Lighting → Live Performance → Moving heads)";
+      if ((id === "pan" || id === "tilt") && !st.supported.some((f) => l.moveReason(f) === null)) return "Calibrate the moving heads first (Lighting → Fixtures & Patch → Calibration)";
       return null;
     },
     feedback: (ctx) => {

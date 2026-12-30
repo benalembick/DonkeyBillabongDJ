@@ -41,3 +41,20 @@
 .lux-bar { flex: 1; height: 6px; border-radius: 3px; background: #0c0f15; overflow: hidden; }
 .lux-bar i { display: block; height: 100%; background: var(--ok); }
 @media (max-width: 1100px) { .lux-overview { grid-template-columns: minmax(0, 1fr); } .lux-rail { flex-direction: row; flex-wrap: wrap; } .lux-rail-status { display: none; } }
+
+/* Fixtures & Patch (LUX-11) */
+.lux-stack { display: flex; flex-direction: column; gap: 10px; }
+.lux .lx-panel { background: var(--lux-card); border: 1px solid var(--lux-line); border-radius: 10px; }
+.lux .lx-fixtures.lux-patch { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "add map" "add list" "add ."; grid-template-rows: auto auto 1fr; gap: 10px; align-items: start; }
+.lux-patch > .lux-add { grid-area: add; }
+.lux-patch > .lux-add .lx-form { display: flex; flex-direction: column; align-items: stretch; }
+.lux-patch > .lux-add select, .lux-patch > .lux-add input { width: 100%; min-width: 0; }
+.lux-patch > .lux-mapbox { grid-area: map; min-width: 0; }
+.lux-patch > .lux-list { grid-area: list; min-width: 0; overflow-x: auto; }
+.lux-mapbox h4, .lux-list h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lux-universes button { font-size: 11px; padding: 2px 8px; }
+.lux-universes button.active { border-color: var(--lux-gold); color: var(--lux-gold); }
+.lux-mapbox .lx-map { grid-template-columns: repeat(32, minmax(0, 1fr)); width: 100%; }
+.lux-mapbox .lx-cell { position: relative; }
+.lux-map-name { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; display: flex; align-items: center; padding-left: 2px; overflow: hidden; white-space: nowrap; pointer-events: none; font-size: 9px; font-weight: 800; color: #fff; text-shadow: 0 0 3px #000; }
+@media (max-width: 1000px) { .lux .lx-fixtures.lux-patch { grid-template-columns: minmax(0, 1fr); grid-template-areas: "add" "map" "list"; } }

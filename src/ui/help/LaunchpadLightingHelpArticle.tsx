@@ -230,7 +230,7 @@ export function LaunchpadLightingHelpArticle() {
         </table>
         <ul className="help-list">
           <li>
-            <b>Moving heads never move until you calibrate them</b> (Lighting → Live Performance → Moving heads: the pan / tilt range, a speed limit and any restricted areas), and never while the output is disarmed or in preview.
+            <b>Moving heads never move until you calibrate them</b> (Lighting → Fixtures & Patch → Calibration: the pan / tilt range, a speed limit and any restricted areas), and never while the output is disarmed or in preview.
           </li>
           <li>A colour or level you set by hand takes over from an effect on those fixtures; a newer effect replaces an older one where they drive the same thing. Holding an effect ends when you let go, unplug the Launchpad or change profile.</li>
           <li>Effect and position presets can be exported and imported — importing never switches anything on.</li>

@@ -10,8 +10,10 @@ import { StageDemoWindow } from "./StageDemoWindow";
 import { useAnimationFrame } from "../hooks";
 import type { LightingConfig, LightingService, QlcImportReport, VcWidget } from "../../lighting/LightingService";
 import { VC_WIDGET_TYPES } from "../../lighting/LightingService";
-import { ArmOutputButton, LaunchpadLightingStrip, LightingPerformanceTab, LightingStateChips } from "./LightingPerformanceTab";
+import { ArmOutputButton, FixtureGroups, LaunchpadLightingStrip, LightingPerformanceTab, LightingStateChips, useLightingPerformance } from "./LightingPerformanceTab";
 import { LightingOverview } from "./LightingOverview";
+import { FixtureDefinitions, FixtureDiagnostics, FixtureInventory } from "./FixturesPatch";
+import { CalibrationPanel } from "./LightingAdvancedPanels";
 import { LEGACY_NAV_KEY, NAV_KEY, SUBVIEWS, WORKSPACES, helpFor, resolveTarget, targetId, type LightingTarget, type Workspace } from "./lightingNav";
 import "./lux.css";
 import { LAYER_DESK } from "../../lighting/DmxEngine";
@@ -99,7 +101,7 @@ export function LightingWorkspace() {
       <header className="lux-head">
         <nav className="lux-tabs" aria-label="Lighting">
           {WORKSPACES.map(([ws, label]) => (
-            <button key={ws} className={`lux-tab lux-tab-${ws}${view.ws === ws ? " active" : ""}`} aria-current={view.ws === ws ? "page" : undefined} onClick={() => go(resolveTarget(`${ws}/${lastSub.current[ws] ?? ""}`)!)}>
+            <button key={ws} className={`lux-tab lux-tab-${ws}${view.ws === ws ? " active" : ""}`} aria-current={view.ws === ws ? "page" : undefined} onClick={() => go(resolveTarget(`${ws}/${lastSub.current[ws] ?? (ws === "fixtures" ? "patch" : "")}`)!)}>
               {label}
             </button>
           ))}
@@ -134,13 +136,26 @@ export function LightingWorkspace() {
           {id === "pixel" && <PixelStudioTab />}
           {id === "laser" && <LaserStudioTab />}
           {id === "desk" && <DmxDesk l={lighting} />}
+          {id === "fixtures/fixtures" && <FixtureInventory />}
           {id === "fixtures/patch" && <Fixtures l={lighting} />}
+          {id === "fixtures/groups" && <GroupsView />}
+          {id === "fixtures/profiles" && <div className="lux-stack"><QlcImport l={lighting} /><FixtureDefinitions /></div>}
+          {id === "fixtures/calibration" && <CalibrationView />}
+          {id === "fixtures/diagnostics" && <div className="lux-stack"><FixtureDiagnostics /></div>}
           {id === "fixtures/io" && <InputsOutputs l={lighting} />}
           {id === "academy" && <LightingAcademyTab />}
         </Suspense>
       </div>
     </div>
   );
+}
+
+function GroupsView() {
+  return <div className="lux-stack"><FixtureGroups lx={useLightingPerformance()} /></div>;
+}
+
+function CalibrationView() {
+  return <div className="lux-stack"><CalibrationPanel lx={useLightingPerformance()} /></div>;
 }
 
 /**
@@ -920,9 +935,8 @@ function Fixtures({ l }: { l: LightingService }) {
   }, [cfg.fixtures, mapUniverse]);
 
   return (
-    <div className="lx-fixtures">
-      <QlcImport l={l} />
-      <section className="lx-panel">
+    <div className="lx-fixtures lux-patch">
+      <section className="lx-panel lux-add">
         <h4>{editing ? "Edit fixture" : "Add fixture"}</h4>
         <div className="lx-form">
           <label>
@@ -993,7 +1007,7 @@ function Fixtures({ l }: { l: LightingService }) {
         </div>
       </section>
 
-      <section className="lx-panel lx-grow">
+      <section className="lx-panel lux-list">
         <h4>Patched fixtures ({cfg.fixtures.length})</h4>
         <table className="lx-table">
           <thead>
@@ -1051,16 +1065,18 @@ function Fixtures({ l }: { l: LightingService }) {
         </table>
       </section>
 
-      <section className="lx-panel">
+      <section className="lx-panel lux-mapbox">
         <h4>
-          Address map — universe{" "}
-          <select value={mapUniverse} onChange={(e) => setMapU(Number(e.target.value))}>
+          Address map
+          <span className="lux-universes">
             {universes.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
+              <button key={u} className={u === mapUniverse ? "active" : ""} aria-pressed={u === mapUniverse} onClick={() => setMapU(u)}>
+                Universe {u}
+              </button>
             ))}
-          </select>
+          </span>
+          <span className="lx-spacer" />
+          <button className="tiny" onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures/profiles" }))}>QLC+ import…</button>
         </h4>
         <div className="lx-map" role="grid" aria-label="DMX address map">
           {Array.from({ length: 512 }, (_, i) => i + 1).map((a) => {
@@ -1073,7 +1089,8 @@ function Fixtures({ l }: { l: LightingService }) {
                 style={c.length && !clash ? { background: fixtureColour(c[0].f.id) } : undefined}
                 title={c.length ? `${a}: ${c.map((x) => x.f.name).join(" + ")}${clash ? " (overlap!)" : ""}` : `${a}: free`}
               >
-                {a % 32 === 1 ? a : ""}
+                {a}
+                {c.length === 1 && a === c[0].f.address && <span className="lux-map-name" style={{ width: `${Math.min(c[0].f.channelCount, 32 - ((a - 1) % 32)) * 100}%` }}>{c[0].f.name}</span>}
               </span>
             );
           })}

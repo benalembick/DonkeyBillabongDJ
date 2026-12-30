@@ -255,6 +255,27 @@ function CalibrationRow({ lx, id }: { lx: LightingPerformance; id: string }) {
 }
 
 /** Moving heads: calibration per head, position controls, position presets. */
+/** Calibration lives under Fixtures & Patch → Calibration (LUX-11). */
+export function CalibrationPanel({ lx }: { lx: LightingPerformance }) {
+  const heads = lx.movingHeads();
+  return (
+    <section className="lx-panel">
+      <h4>MOVING HEADS — CALIBRATION</h4>
+      {heads.length === 0 && <p className="hint">No patched fixture has pan and tilt channels in its definition.</p>}
+      <table className="lx-table">
+        <tbody>
+          {heads.map((f) => (
+            <CalibrationRow key={f.id} lx={lx} id={f.id} />
+          ))}
+        </tbody>
+      </table>
+      <p className="hint">
+        A head never moves from the Launchpad, effects, scenes or presets until its calibration is ENABLED. Limits are a fraction of the fixture's full pan / tilt range; every position and pattern stays inside them, at the speed limit (no jumps), and never enters a restricted area. Movement needs the output armed, and nothing moves while disarmed, during preview, on startup, when a profile is selected or when settings are imported. DMX gives no position feedback — positions shown are targets.
+      </p>
+    </section>
+  );
+}
+
 export function MovingHeadsPanel({ lx }: { lx: LightingPerformance }) {
   const [msg, setMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -269,20 +290,9 @@ export function MovingHeadsPanel({ lx }: { lx: LightingPerformance }) {
   const blocked = heads.filter((f) => lx.moveReason(f) !== null);
   return (
     <>
-      <section className="lx-panel">
-        <h4>MOVING HEADS — CALIBRATION</h4>
-        {heads.length === 0 && <p className="hint">No patched fixture has pan and tilt channels in its definition.</p>}
-        <table className="lx-table">
-          <tbody>
-            {heads.map((f) => (
-              <CalibrationRow key={f.id} lx={lx} id={f.id} />
-            ))}
-          </tbody>
-        </table>
-        <p className="hint">
-          A head never moves from the Launchpad, effects, scenes or presets until its calibration is ENABLED. Limits are a fraction of the fixture's full pan / tilt range; every position and pattern stays inside them, at the speed limit (no jumps), and never enters a restricted area. Movement needs the output armed, and nothing moves while disarmed, during preview, on startup, when a profile is selected or when settings are imported. DMX gives no position feedback — positions shown are targets.
-        </p>
-      </section>
+      <p className="hint">
+        <button className="tiny" onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures/calibration" }))}>Calibration…</button> Limits, inversion, speed and enabling movement are under Fixtures &amp; Patch → Calibration.
+      </p>
       <section className="lx-panel">
         <h4>POSITION — {sel.length} calibrated head(s) selected</h4>
         <Report msg={msg} />
@@ -291,7 +301,7 @@ export function MovingHeadsPanel({ lx }: { lx: LightingPerformance }) {
             {heads.length === 0 ? "No patched fixture has pan and tilt channels." : (
               <>
                 No head can be positioned yet. {blocked[0] ? `${blocked[0].name}: ${lx.moveReason(blocked[0])}` : "Select the heads you want to move."}{" "}
-                Enable movement for each head under <b>Calibration</b>, then select the heads here or in the Rig.
+                Enable movement for each head under <b>Fixtures &amp; Patch → Calibration</b>, then select the heads here or in the Rig.
               </>
             )}
           </div>
