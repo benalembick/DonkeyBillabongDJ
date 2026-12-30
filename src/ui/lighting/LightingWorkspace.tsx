@@ -363,7 +363,7 @@ function SoundWidget({ l }: { l: LightingService }) {
         </div>
         <div className="lx-controls">
           <Slider label="Sensitivity" value={s.sensitivity} onChange={(v) => set({ sensitivity: v })} />
-          <Slider label="Master brightness" value={s.brightness} onChange={(v) => set({ brightness: v })} />
+          <Slider label="Sound brightness" value={s.brightness} onChange={(v) => set({ brightness: v })} />
           <Slider label="Speed / response" value={s.speed} onChange={(v) => set({ speed: v })} left="Slow" right="Fast" />
           <Slider label="Bass response" value={s.bassResponse} onChange={(v) => set({ bassResponse: v })} />
           <Slider label="Mid response" value={s.midResponse} onChange={(v) => set({ midResponse: v })} />

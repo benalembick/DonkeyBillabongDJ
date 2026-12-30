@@ -296,7 +296,7 @@ export function LightingConsoleHelpArticle() {
           <li>
             Switch <b>Enable</b> on and play something. The live <b>BASS / MID / HIGH / BEAT</b> meters show what it hears, with the BPM and where the beats come from.
           </li>
-          <li>Tune <b>Sensitivity</b>, <b>Master Brightness</b>, <b>Speed</b> and the Bass / Mid / High response.</li>
+          <li>Tune <b>Sensitivity</b>, <b>Sound brightness</b> (separate from the Master at the top), <b>Speed</b> and the Bass / Mid / High response.</li>
         </ol>
       </section>
 

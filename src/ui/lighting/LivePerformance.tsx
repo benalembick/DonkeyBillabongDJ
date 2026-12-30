@@ -148,7 +148,8 @@ function ConsoleView() {
           <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>{s.enabled ? "SOUND CONTROL ON" : "ENABLE SOUND CONTROL"}</button>
           <Meters />
           {slider("Sensitivity", s.sensitivity, (v) => lighting.setSound({ sensitivity: v }))}
-          {slider("Master brightness", s.brightness, (v) => lighting.setSound({ brightness: v }))}
+          {slider("Sound brightness", s.brightness, (v) => lighting.setSound({ brightness: v }))}
+          <p className="hint">How bright sound-to-light drives the lights. The MASTER slider at the top then scales everything.</p>
           <button className="lux-link" onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "live/sound" }))}>All sound-to-light settings →</button>
         </section>
         <section className="lx-panel">
