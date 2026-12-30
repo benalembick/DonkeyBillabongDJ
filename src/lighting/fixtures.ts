@@ -117,6 +117,26 @@ export interface FixtureDef {
 
 const ch = (type: ChannelType, name = CHANNEL_LABELS[type]): FixtureChannelDef => ({ name, type });
 
+/** LightElf-app RGB laser, 16-channel mode: transcribed from its "DMX channels list 2024". Not yet checked on the fixture. */
+const LIGHTELF_CHANNELS: [name: string, ...ranges: [min: number, max: number, label: string][]][] = [
+  ["MAIN SWITCH / DIMMER", [0, 9, "Laser off (shutter)"], [10, 255, "Laser on, dimming"]],
+  ["COLOUR", [0, 69, "Fixed colour: white, red, blue, pink, cyan, yellow, green"], [70, 79, "Overall colour change (speed CH3)"], [80, 89, "Pattern's own colour (speed CH3)"], [90, 92, "Rainbow (speed CH3)"], [93, 110, "2-segment colour (speed CH3)"], [111, 131, "3-segment colour (speed CH3)"], [132, 149, "4-segment colour (speed CH3)"], [150, 182, "8-segment colour (speed CH3)"], [183, 218, "16-segment colour (speed CH3)"], [219, 253, "32-segment colour (speed CH3)"], [254, 255, "Colour gradation (speed CH3)"]],
+  ["COLOUR FLOW", [0, 1, "No flow"], [10, 127, "Flow forwards, slow to fast"], [128, 255, "Flow in reverse, slow to fast"]],
+  ["PATTERN GROUP", [0, 24, "Static 1: basic geometric"], [25, 49, "Static 2: basic geometric"], [50, 74, "Static 3: edge highlight"], [75, 99, "Static 4: punched graphics"], [100, 124, "Static 5: Christmas"], [125, 149, "Animation group 1"], [150, 174, "Animation group 2"], [175, 199, "Animation group 3"], [200, 224, "Animation group 4"], [225, 255, "Animation group 5"]],
+  ["PATTERN", [0, 255, "Pattern within the CH4 group"]],
+  ["BUILT-IN EFFECT", [0, 1, "Off"], [2, 206, "Choose an effect (one per 2 values)"], [207, 216, "Random: line effects"], [217, 226, "Random: animation effects"], [227, 236, "Random: Christmas effects"], [237, 246, "Random: outdoor effects"], [247, 255, "Random: all effects"]],
+  ["EFFECT SPEED", [0, 1, "Default speed"], [2, 255, "Slow to fast"]],
+  ["SIZE", [0, 255, "Pattern size"]],
+  ["AUTO ZOOM", [0, 15, "Size options"], [16, 55, "Zoom small to large"], [56, 95, "Zoom large to small"], [96, 135, "Size scaling speed"], [136, 175, "Irregular loop 1 (two-point)"], [176, 215, "Irregular loop 2 (three-quarter)"], [216, 255, "Irregular loop 3 (quadratic)"]],
+  ["ROTATION", [0, 127, "Rotation angle"], [128, 191, "Spin forwards (speed)"], [192, 255, "Spin in reverse (speed)"]],
+  ["X-AXIS FLIP", [0, 127, "Horizontal flip position"], [128, 255, "Horizontal flip speed"]],
+  ["Y-AXIS FLIP", [0, 127, "Vertical flip position"], [128, 255, "Vertical flip speed"]],
+  ["H MOVE", [0, 255, "Horizontal circular movement, fast to slow"]],
+  ["V MOVE", [0, 255, "Vertical cyclic movement, slow to fast"]],
+  ["WAVE", [0, 1, "No wave"], [2, 255, "Wave size and speed (8 steps of 32)"]],
+  ["GRADUAL DRAW", [0, 1, "Off"], [2, 63, "Manual drawing 1"], [64, 127, "Manual drawing 2"], [128, 153, "Auto draw, increasing"], [154, 179, "Auto draw, reducing"], [180, 205, "Auto draw in and out, reverse"], [206, 255, "Auto draw in and out, same direction"]],
+];
+
 /** Built-in generic fixtures. Real fixtures can be added in the same format later (or imported from QLC+/OFL). */
 export const GENERIC_FIXTURES: FixtureDef[] = [
   {
@@ -197,6 +217,21 @@ export const GENERIC_FIXTURES: FixtureDef[] = [
     model: "Generic single channel",
     category: "other",
     modes: [{ name: "1-channel", channels: [ch("generic")] }],
+  },
+  {
+    id: "lightelf/rgb-laser-16ch",
+    manufacturer: "LightElf",
+    model: "RGB Animation Laser",
+    category: "laser",
+    laser: true,
+    source: "Manufacturer's DMX channels list 2024 (not yet checked on the fixture)",
+    modes: [
+      {
+        name: "16-channel",
+        // Typed "laser": nothing automatic drives these, and blackout / disarm send 0, which shutters CH1.
+        channels: LIGHTELF_CHANNELS.map(([name, ...ranges]) => ({ name, type: "laser", capabilities: ranges.map(([min, max, label]) => ({ min, max, name: label })) })),
+      },
+    ],
   },
 ];
 
