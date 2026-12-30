@@ -23,7 +23,17 @@ export interface Take {
   input: TakeNote[];
   events: TakeEvent[];
   recovered?: boolean;
+  /** Audio recorded with this take, if any. */
+  audio?: AudioSession;
 }
+
+/**
+ * Audio recorded alongside a take (WP11). Every file is one tap of the Keys graph and says what it contains. All taps of a
+ * session started in the same JS task and carry the audio-clock frame of their first sample, so they share one timebase;
+ * `takeLeadSec` is how far into the audio the take's beat 0 falls (negative: the take began before the audio).
+ */
+export interface AudioFileRef { tap: string; label: string; includes: string; wet: "dry" | "wet" | "mixed"; fader: "pre" | "post"; recordingId: string; path: string; startFrame: number | null; frames: number; durationMs: number; peak: number; droppedSamples: number }
+export interface AudioSession { id: string; sampleRate: number; startedAt: number; takeLeadSec: number; files: AudioFileRef[]; warnings: string[] }
 
 export interface RecClock { beat(): number | null; bpm(): number | null; key(): string | null; deck(): number | null; instrument(): string }
 export interface RecSource { on(ev: "note", l: (e: { kind: "on" | "off"; voice: number; pitch: number; velocity: number; delayMs?: number; origin: string; target?: string }) => void): () => void; on(ev: "raw", l: (e: { deviceId: string; t: string; note?: number; vel?: number }) => void): () => void; on(ev: "param", l: (e: { target: string; value: number }) => void): () => void; on(ev: "panic", l: () => void): () => void }
@@ -112,6 +122,10 @@ export class PerformanceRecorder {
   // ───────────── takes ─────────────
   rename(id: string, name: string): void { const t = this.get(id); if (t) { t.name = name.trim().slice(0, 80) || t.name; this.persist(); this.touch(); } }
   remove(id: string): void { this.takes = this.takes.filter((t) => t.id !== id); this.persist(); this.touch(); }
+  /** Add a finished take (published resources, imports). */
+  importTake(t: Take): void { this.takes.unshift(t); this.takes = this.takes.slice(0, 30); this.persist(); this.touch(); }
+  /** Attach (or replace) the audio recorded with a take. */
+  attachAudio(id: string, audio: AudioSession | undefined): boolean { const t = this.get(id); if (!t) return false; if (audio) t.audio = audio; else delete t.audio; this.persist(); this.touch(); return true; }
   /** Replace a take's notes (after editing). */
   update(id: string, notes: TakeNote[]): void { const t = this.get(id); if (t) { t.notes = notes.map((n) => ({ ...n })); this.persist(); this.touch(); } }
   /** Import a MIDI file as a new take (never overwrites). */
@@ -148,7 +162,12 @@ export function sanitiseTake(x: unknown): Take | null {
   if (!x || typeof x !== "object") return null; const o = x as Record<string, unknown>;
   if (typeof o.id !== "string" || !o.id) return null;
   const events = (Array.isArray(o.events) ? o.events : []).slice(0, 20_000).flatMap((e): TakeEvent[] => { if (!e || typeof e !== "object") return []; const r = e as Record<string, unknown>; return typeof r.text === "string" ? [{ ms: num(r.ms, 0, 0, 1e9), kind: r.kind === "cc" ? "cc" : "marker", text: r.text.slice(0, 120), ...(typeof r.target === "string" ? { target: r.target.slice(0, 60) } : {}), ...(typeof r.value === "number" ? { value: r.value } : {}) }] : []; });
-  return { id: o.id.slice(0, 60), name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 80) : "Take", createdAt: num(o.createdAt, 0, 0, 1e15), durationMs: num(o.durationMs, 0, 0, 1e9), bpm: num(o.bpm, 120, 20, 400), barOffset: num(o.barOffset, 0, 0, 4), key: typeof o.key === "string" ? o.key.slice(0, 20) : null, instrument: typeof o.instrument === "string" ? o.instrument.slice(0, 60) : "", deck: typeof o.deck === "number" ? Math.round(num(o.deck, 0, 0, 3)) : null, notes: sanitiseNotes(o.notes), input: sanitiseNotes(o.input), events, ...(o.recovered === true ? { recovered: true } : {}) };
+  return { id: o.id.slice(0, 60), name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 80) : "Take", createdAt: num(o.createdAt, 0, 0, 1e15), durationMs: num(o.durationMs, 0, 0, 1e9), bpm: num(o.bpm, 120, 20, 400), barOffset: num(o.barOffset, 0, 0, 4), key: typeof o.key === "string" ? o.key.slice(0, 20) : null, instrument: typeof o.instrument === "string" ? o.instrument.slice(0, 60) : "", deck: typeof o.deck === "number" ? Math.round(num(o.deck, 0, 0, 3)) : null, notes: sanitiseNotes(o.notes), input: sanitiseNotes(o.input), events, ...(o.recovered === true ? { recovered: true } : {}), ...(sanitiseAudio(o.audio) ? { audio: sanitiseAudio(o.audio)! } : {}) };
+}
+function sanitiseAudio(a: unknown): AudioSession | null {
+  if (!a || typeof a !== "object") return null; const o = a as Record<string, unknown>; if (typeof o.id !== "string" || !Array.isArray(o.files)) return null;
+  const files = o.files.slice(0, 12).flatMap((f): AudioFileRef[] => { if (!f || typeof f !== "object") return []; const r = f as Record<string, unknown>; if (typeof r.recordingId !== "string" || typeof r.tap !== "string") return []; return [{ tap: r.tap.slice(0, 40), label: String(r.label ?? r.tap).slice(0, 80), includes: String(r.includes ?? "").slice(0, 300), wet: r.wet === "dry" || r.wet === "wet" ? r.wet : "mixed", fader: r.fader === "pre" ? "pre" : "post", recordingId: r.recordingId.slice(0, 80), path: typeof r.path === "string" ? r.path.slice(0, 500) : "", startFrame: typeof r.startFrame === "number" && Number.isFinite(r.startFrame) ? r.startFrame : null, frames: num(r.frames, 0, 0, 1e12), durationMs: num(r.durationMs, 0, 0, 1e10), peak: num(r.peak, 0, 0, 1), droppedSamples: num(r.droppedSamples, 0, 0, 1e12) }]; });
+  return { id: o.id.slice(0, 60), sampleRate: num(o.sampleRate, 48000, 8000, 192000), startedAt: num(o.startedAt, 0, 0, 1e15), takeLeadSec: num(o.takeLeadSec, 0, -3600, 3600), files, warnings: Array.isArray(o.warnings) ? o.warnings.filter((w): w is string => typeof w === "string").slice(0, 20).map((w) => w.slice(0, 200)) : [] };
 }
 
 // ───────────── piano-roll editing (pure; each returns new notes) ─────────────

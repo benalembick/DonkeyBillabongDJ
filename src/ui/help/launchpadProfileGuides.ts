@@ -378,6 +378,20 @@ export const PROFILE_GUIDES: Record<string, ProfileGuide> = {
     tips: ["The ARMED? side pad only shows whether lighting output is armed; no pad arms or disarms anything.", "Blackout always wins over automation, rules and show clips. Automatic mode and rules always start off after a restart."],
     needs: "VDJ Studio visuals running and a patched lighting rig. Output stays disarmed until you arm it in Lighting.",
   },
+  [PROFILE_IDS.keys]: {
+    summary: "Play Performance Keys from the Launchpad: chords and scale pads, drums, sample pads, arpeggio and backing styles, instruments and sessions, and macros, over seven pages.",
+    use: [
+      "Use the page buttons to move between the seven pages: Smart Chords, Scale Performance, Drum Pads, Samples, Arp & Patterns, Instruments & Sessions and Macros.",
+      "Smart Chords and Scale Performance: the top row picks the playing mode (the lit pad is in use); the pads below play keys through Smart Play and your keyboard profile, exactly like the keyboard.",
+      "Drum Pads: the first pad starts and stops the drum machine, the next three are fills, and the rest hit General MIDI drum sounds.",
+      "Samples: pad 1–32 of the sound set chosen in Keys → Sampler (kit pads, a pitched sound across the keys, or slices).",
+      "Arp & Patterns: pick the beat engine mode, an arpeggio pattern and a backing style. Nothing starts until you press a key.",
+      "Instruments & Sessions: the first two rows recall saved sessions; the rest choose instrument sounds. Recalling a session lets go of held notes first.",
+      "Macros: hold a pad to raise that macro to full; letting go restores everything it moved.",
+    ],
+    tips: ["The bottom-left pad and the last side button are Panic: they release every held note and restore every macro.", "A faint pad is available but idle; flashing or pulsing means active."],
+    needs: "Performance Keys running (the Keys tab). No keyboard is needed: the pads are another way to play.",
+  },
   [PROFILE_IDS.vdjPerformance]: {
     summary: "Run the VDJ visuals from the Launchpad: the clip / scene launcher on rows 1–4, then layer show/hide, looks, master intensity, TAKE, transitions and blackout.",
     use: [

@@ -14,6 +14,7 @@ import type { BlendGroupService } from "../setstudio/BlendGroups";
 import { migrateSet, type SetStore } from "../setstudio/SetStore";
 import { newId } from "../setstudio/editor";
 import { validateEvent, type EventService } from "../library/events/EventStore";
+import { validateBundle, type PkBundle, type ImportPreview as PkImportPreview, type ImportResult as PkImportResult, type ImportOptions as PkImportOptions } from "../performance-keys/packs/bundle";
 import {
   audioEntryName, closure, detokenise, emptyData, mentionedIds, mentionedRefs, PACKAGE_FORMAT, PACKAGE_VERSION, parseData, parseManifest, tokenise,
   type EntityRef, type PackageData, type PackageManifest, type PackedTrack, type Selected, type World,
@@ -39,6 +40,8 @@ export interface PackageDeps {
   /** Members of a crate / Smart Crate / playlist (Smart Crate rules already applied). */
   members: () => (id: string) => ReadonlySet<string> | undefined;
   log?: (level: "info" | "warn", message: string) => void;
+  /** Performance Keys resources travel with packages; absent in tests or builds without them. */
+  pk?: { preview(b: PkBundle): PkImportPreview; apply(b: PkBundle, o: PkImportOptions): PkImportResult };
 }
 
 export interface ExportPlan {
@@ -60,8 +63,10 @@ export interface ImportPreview {
   /** key → ref of a copy you already own (same audio content). */
   duplicates: Map<string, string>;
   newTracks: number; newBytes: number;
+  /** Performance Keys resources in the package, with what importing them would do. */
+  pk?: { bundle: PkBundle; preview: PkImportPreview };
 }
-export interface ImportResult { tracksAdded: number; tracksReused: number; playlists: number; crates: number; smartCrates: number; folders: number; blendGroups: number; sets: number; events: number; tagsCreated: number; warnings: string[] }
+export interface ImportResult { tracksAdded: number; tracksReused: number; playlists: number; crates: number; smartCrates: number; folders: number; blendGroups: number; sets: number; events: number; tagsCreated: number; warnings: string[]; /** What happened to the Performance Keys resources, when the package had any. */ pk?: PkImportResult }
 
 const INTEL_FIELDS = ["genre", "year", "energy", "danceability", "familiarity", "singalong", "contentStatus", "familySuitability", "trackVersion", "color", "notes", "reviewNotes", "reviewStatus"] as const;
 
@@ -103,7 +108,7 @@ export class PackageService {
     return { items, selected, refs, missing, streaming, bytes, warnings, summary, defaultName: items.length === 1 && first ? first : "Package" };
   }
 
-  async export(plan: ExportPlan): Promise<ExportResult | null> {
+  async export(plan: ExportPlan, opts: { pk?: PkBundle } = {}): Promise<ExportResult | null> {
     const bridge = this.bridge(), lib = new Map(this.d.library.getState().tracks.map((t) => [t.ref, t]));
     const missing = new Set(plan.missing), present = plan.refs.filter((r) => !missing.has(r));
     const knownId = (ref: string) => this.d.preparation.forRef(ref)?.trackId ?? lib.get(ref)?.trackId ?? null;
@@ -140,12 +145,14 @@ export class PackageService {
       tags: [...usedTags].map((id) => tokenise(tagById.get(id)! as unknown as Rec, maps)),
       collections: tokenise(plan.selected.collections as Rec[], maps), playlists: tokenise(plan.selected.playlists as Rec[], maps),
       blendGroups: tokenise(plan.selected.blendGroups as Rec[], maps), sets: tokenise(plan.selected.sets as Rec[], maps), events: tokenise(plan.selected.events as Rec[], maps),
+      ...(opts.pk && opts.pk.resources.length ? { pk: opts.pk } : {}),
     };
     const s = plan.summary, name = plan.defaultName;
     const manifest: PackageManifest = {
       format: PACKAGE_FORMAT, version: PACKAGE_VERSION, appVersion: this.d.appVersion, createdAt: Date.now(), name,
       counts: { tracks: tracks.length, audioFiles: files.length, audioBytes: [...sizes.values()].reduce((n, x) => n + x, 0), ...s, tags: data.tags.length },
-      warnings: plan.warnings,
+      warnings: [...plan.warnings, ...(opts.pk?.warnings ?? [])],
+      ...(opts.pk && opts.pk.resources.length ? { pk: { resources: opts.pk.resources.length, names: opts.pk.resources.slice(0, 12).map((r) => r.name) } } : {}),
       items: [
         ...(plan.selected.collections as unknown as Collection[]).map((c) => ({ kind: (c.kind === "folder" ? "folder" : c.smart ? "smart" : "collection") as "folder" | "smart" | "collection", name: c.name })),
         ...plan.selected.playlists.map((p) => ({ kind: "playlist" as const, name: String(p.name) })),
@@ -169,7 +176,9 @@ export class PackageService {
     const owned = this.ownedByContent(), duplicates = new Map<string, string>();
     for (const t of data.tracks) { const have = t.trackId ? owned.get(t.trackId) : undefined; if (have) duplicates.set(t.key, have); }
     const fresh = data.tracks.filter((t) => t.file && !duplicates.has(t.key));
-    return { path: raw.path, manifest, data, sizeBytes: raw.size, duplicates, newTracks: fresh.length, newBytes: fresh.reduce((n, t) => n + (t.size || 0), 0) };
+    let pk: ImportPreview["pk"];
+    if (data.pk && this.d.pk) { const v = validateBundle(data.pk); if (v.ok) pk = { bundle: v.bundle, preview: this.d.pk.preview(v.bundle) }; else this.d.log?.("warn", `Package: ${v.error}`); }
+    return { path: raw.path, manifest, data, sizeBytes: raw.size, duplicates, newTracks: fresh.length, newBytes: fresh.reduce((n, t) => n + (t.size || 0), 0), ...(pk ? { pk } : {}) };
   }
   pickFolder(): Promise<string | null> { return this.bridge().pickFolder(); }
 
@@ -181,7 +190,7 @@ export class PackageService {
     return out;
   }
 
-  async import(preview: ImportPreview, destDir: string): Promise<ImportResult> {
+  async import(preview: ImportPreview, destDir: string, opts: { pk?: PkImportOptions } = {}): Promise<ImportResult> {
     const bridge = this.bridge(), { data } = preview, warnings: string[] = [];
     const result: ImportResult = { tracksAdded: 0, tracksReused: preview.duplicates.size, playlists: 0, crates: 0, smartCrates: 0, folders: 0, blendGroups: 0, sets: 0, events: 0, tagsCreated: 0, warnings };
 
@@ -275,6 +284,7 @@ export class PackageService {
       const doc = detokenise(e, ctx) as Rec, id = eventIds.get(docId(e))!, now = Date.now();
       this.d.events.docs.save(validateEvent({ ...doc, id, createdAt: now, updatedAt: now })); result.events++;
     }
+    if (preview.pk && this.d.pk) { const r = this.d.pk.apply(preview.pk.bundle, opts.pk ?? { resolution: "keep-both" }); result.pk = r; warnings.push(...r.warnings); }
     this.d.log?.("info", `Imported package "${preview.manifest.name}": ${result.tracksAdded} new tracks, ${result.tracksReused} reused`);
     return result;
   }

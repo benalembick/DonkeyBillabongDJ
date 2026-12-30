@@ -21,6 +21,15 @@ export interface ShowLxDeps {
     isMovement(presetType: string): boolean;
     isArmed(): boolean;
   };
+  /** Performance Keys. These change what the keyboard plays, never lighting; a rehearsal only logs them. */
+  pk?: {
+    has(kind: "session" | "pattern" | "macro" | "instrument", id: string): boolean;
+    session(id: string): string;
+    /** Starts (on) or stops (off) a pattern on the beat engine. */
+    pattern(id: string, on: boolean): string;
+    macro(id: string): string;
+    instrument(id: string): string;
+  };
 }
 
 export function lxHas(d: ShowLxDeps, kind: string, ref: string): boolean {
@@ -30,11 +39,21 @@ export function lxHas(d: ShowLxDeps, kind: string, ref: string): boolean {
     case "leffect": case "move": return d.lx.effectPresets().some((p) => p.id === ref && d.lx.isMovement(p.type) === (kind === "move"));
     case "palette": return d.unified.hasPalette(ref);
     case "intensity": return d.lx.groups().some((g) => g.id === ref);
+    case "pksession": return d.pk?.has("session", ref) ?? false;
+    case "pkpattern": return d.pk?.has("pattern", ref) ?? false;
+    case "pkmacro": return d.pk?.has("macro", ref) ?? false;
+    case "pkinstrument": return d.pk?.has("instrument", ref) ?? false;
     default: return false;
   }
 }
 
 export function applyLx(d: ShowLxDeps, e: LxEvent, mode: "preview" | "live"): string {
+  if (e.op === "pksession" || e.op === "pkpattern" || e.op === "pkmacro" || e.op === "pkinstrument") {
+    const what = e.op === "pksession" ? "session" : e.op === "pkpattern" ? (e.value > 0 ? "pattern start" : "pattern stop") : e.op === "pkmacro" ? "macro" : "instrument";
+    if (mode === "preview") return `rehearsal: would run keys ${what} “${e.ref}”; the keys were not touched.`;
+    if (!d.pk) return "Performance Keys is not available: skipped.";
+    if (e.op === "pksession") return d.pk.session(e.ref); if (e.op === "pkpattern") return d.pk.pattern(e.ref, e.value > 0); if (e.op === "pkmacro") return d.pk.macro(e.ref); return d.pk.instrument(e.ref);
+  }
   const armed = d.lx.isArmed();
   if (mode === "preview") {
     if (e.op === "uscene") { d.unified.recallScene(e.ref, "prepare"); return "rehearsal: visual prepared in Next; lights untouched."; }

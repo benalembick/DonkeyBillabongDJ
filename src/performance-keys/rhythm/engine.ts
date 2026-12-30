@@ -164,6 +164,8 @@ export class RhythmEngine extends Emitter<{ change: RhythmState }> {
     this.update({ custom: [...rest, stored].slice(-100), patternId: stored.id });
     return stored;
   }
+  /** Install a pattern under its own id without selecting it (package import). */
+  putPattern(p: unknown): boolean { const c = sanitisePattern(p); if (!c || FACTORY_PATTERNS.some((f) => f.id === c.id)) return false; const stored: Pattern = { ...c, factory: false }; this.update({ custom: [...this.cfg.custom.filter((x) => x.id !== stored.id), stored].slice(-100) }); return true; }
   duplicatePattern(id: string): Pattern | null { const src = patternById(id, this.cfg.custom); return src ? this.savePattern({ ...src, id: "copy", name: `${src.name} (copy)`, steps: src.steps.map((x) => ({ ...x, tones: [...x.tones] })) }) : null; }
   deletePattern(id: string): void { this.update({ custom: this.cfg.custom.filter((p) => p.id !== id), patternId: this.cfg.patternId === id ? "stab-house" : this.cfg.patternId }); }
   exportPattern(id: string): string | null { const p = patternById(id, this.cfg.custom); return p ? JSON.stringify({ format: PATTERN_FORMAT, version: 1, pattern: { ...p, factory: undefined } }, null, 2) : null; }

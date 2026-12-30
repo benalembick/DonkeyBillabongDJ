@@ -283,6 +283,14 @@ export class ProductionStudio {
     if (max > 0) for (let b = 0; b < bins; b++) out[b] /= max;
     return out;
   }
+  /** A clip's audio as the project plays it (offset and length applied), for publishing to Performance Keys. Read-only. */
+  async clipAudio(clipId: string): Promise<{ sampleRate: number; channels: Float32Array[]; name: string } | null> {
+    for (const t of this.state.project.tracks) { const c = t.clips.find((x) => x.id === clipId); if (c && c.type === "audio") {
+      const b = await this.buffer(c.ref); const from = Math.max(0, Math.floor(c.offset * b.sampleRate)), to = Math.min(b.length, Math.floor((c.offset + c.duration) * b.sampleRate));
+      return { sampleRate: b.sampleRate, name: c.name, channels: Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i).slice(from, to)) };
+    } }
+    return null;
+  }
   async addAudio(trackId: string, item: Pick<TrackInfo, "ref" | "title">, start: number): Promise<void> {
     const target = this.state.project.tracks.find((t) => t.id === trackId); if (target && target.kind !== "audio") throw new Error(`${target.name} is an instrument track — drop audio on an audio track`);
     const buffer = await this.buffer(item.ref); const p = clone(this.state.project); const track = p.tracks.find((t) => t.id === trackId); if (!track) return;

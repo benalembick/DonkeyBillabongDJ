@@ -1,5 +1,5 @@
 /** Pure audio helpers: slice points, region capture and trimming. They only read the PCM they are given and always return copies. */
-import type { SampleData } from "./types";
+import { DEFAULT_PAD, emptySetup, type PadDef, type SampleData, type SamplerSetup } from "./types";
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
@@ -51,3 +51,31 @@ export function normalised(d: SampleData, target = 0.9): SampleData { const p = 
 /** Mono-ise for display/analysis only. */
 export function mono(d: SampleData): Float32Array { const a = d.channels[0]!; if (d.channels.length < 2) return a; const b = d.channels[1]!; const out = new Float32Array(a.length); for (let i = 0; i < a.length; i++) out[i] = (a[i]! + b[i]!) / 2; return out; }
 export function waveformPeaks(d: SampleData, buckets = 120): number[] { const x = mono(d), n = Math.max(1, Math.floor(x.length / buckets)); return Array.from({ length: buckets }, (_, i) => { let m = 0; for (let j = 0; j < n; j++) m = Math.max(m, Math.abs(x[i * n + j] ?? 0)); return m; }); }
+
+/**
+ * Turn a slicer into a drum-style kit: each slice becomes a one-shot pad on its own note (non-destructive: the pads only
+ * point at regions of the same sample). Slices follow the slicer's order if it has one.
+ */
+export function slicesToKit(slicer: SamplerSetup, id: string, name: string, firstNote = slicer.firstNote): SamplerSetup | null {
+  if (!slicer.sampleId) return null;
+  const pts = slicer.slices.length ? slicer.slices : [0]; const kit = emptySetup(id, name, "kit"); kit.sampleId = slicer.sampleId; kit.fold = false;
+  const pads: PadDef[] = [];
+  for (let k = 0; k < pts.length && k < 64; k++) {
+    const i = slicer.order && Number.isInteger(slicer.order[k]) && slicer.order[k]! >= 0 && slicer.order[k]! < pts.length ? slicer.order[k]! : k;
+    const from = pts[i]!, to = i + 1 < pts.length ? pts[i + 1]! : 1; if (!(to > from)) continue;
+    pads.push({ ...DEFAULT_PAD, note: firstNote + k, sampleId: slicer.sampleId, gain: slicer.gain, trim: [from, to], reverse: slicer.altReverse ? i % 2 === 1 : slicer.reverse, poly: 2, label: `Slice ${k + 1}` });
+  }
+  kit.pads = pads; kit.remix = slicer.remix ? { ...slicer.remix } : undefined; if (!kit.remix) delete kit.remix;
+  return pads.length ? kit : null;
+}
+/** Merge a slice boundary (0..1) into a slice list, snapping to the nearest zero crossing so the cut doesn't click. */
+export function snapToZeroCrossing(pcm: Float32Array, fraction: number, rate: number, windowMs = 4): number {
+  const c = Math.round(fraction * pcm.length), w = Math.round((rate * windowMs) / 1000); let best = c, bestAbs = Math.abs(pcm[c] ?? 0);
+  for (let d = 1; d <= w; d++) for (const i of [c - d, c + d]) { const a = Math.abs(pcm[i] ?? 1); if (a < bestAbs) { bestAbs = a; best = i; } }
+  return Math.max(0, Math.min(0.999, best / Math.max(1, pcm.length)));
+}
+/** Slice start points taken from a sample's own beats: a whole-beat grid from the first beat at the sample's bpm. */
+export function gridSlices(seconds: number, bpm: number, beatsPer: number, firstBeatSec = 0): number[] {
+  const out = beatSlices(seconds - firstBeatSec, bpm, beatsPer).map((p) => (firstBeatSec + p * (seconds - firstBeatSec)) / seconds);
+  return normaliseSlices(firstBeatSec > 0.005 ? [0, ...out] : out);
+}

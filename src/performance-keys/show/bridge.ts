@@ -42,6 +42,12 @@ export interface AvMapping {
   min: number; max: number; curve: Curve; invert: boolean; smoothing: number;
   /** At most one message per this many ms. */
   minIntervalMs: number;
+  /** Event filter: only react while the source value (0..1) is inside this range (default 0..1). */
+  lo?: number; hi?: number;
+  /** Pulse sources: wait for the next beat or bar before sending (default none). */
+  quant?: Quant;
+  /** Continuous sources: "stay" keeps the last value; "return" eases back to the lowest value this long after the source goes quiet. */
+  release?: "stay" | "return"; releaseMs?: number;
 }
 export const MAP_SOURCES: { id: MapSource; label: string; pulse: boolean }[] = [
   { id: "velocity", label: "Note velocity", pulse: false }, { id: "pitch", label: "Note pitch", pulse: false }, { id: "bend", label: "Pitch bend", pulse: false }, { id: "mod", label: "Modulation wheel", pulse: false },
@@ -73,7 +79,7 @@ export function sanitiseMapping(x: unknown): AvMapping | null {
   if (typeof o.id !== "string" || !o.id || typeof o.target !== "string" || !(o.target.startsWith("cmd:") || o.target.startsWith("vdj:"))) return null;
   if (o.target.startsWith("cmd:") && isForbiddenAction(o.target.slice(4))) return null;
   const src = MAP_SOURCES.find((m) => m.id === o.source)?.id; if (!src) return null;
-  return { id: o.id.slice(0, 60), name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : "Mapping", enabled: o.enabled === true, source: src, target: o.target.slice(0, 120), min: num(o.min, 0, 0, 1), max: num(o.max, 1, 0, 1), curve: o.curve === "ease-in" || o.curve === "ease-out" || o.curve === "s" ? o.curve : "linear", invert: o.invert === true, smoothing: num(o.smoothing, 150, 0, 5000), minIntervalMs: num(o.minIntervalMs, 80, 20, 5000) };
+  return { id: o.id.slice(0, 60), name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : "Mapping", enabled: o.enabled === true, source: src, target: o.target.slice(0, 120), min: num(o.min, 0, 0, 1), max: num(o.max, 1, 0, 1), curve: o.curve === "ease-in" || o.curve === "ease-out" || o.curve === "s" ? o.curve : "linear", invert: o.invert === true, smoothing: num(o.smoothing, 150, 0, 5000), minIntervalMs: num(o.minIntervalMs, 80, 20, 5000), lo: num(o.lo, 0, 0, 1), hi: num(o.hi, 1, 0, 1), quant: q(o.quant), release: o.release === "return" ? "return" : "stay", releaseMs: num(o.releaseMs, 1500, 100, 30000) };
 }
 
 const P = (id: string, name: string, description: string, steps: ShowStep[]): ShowPreset => ({ id, name, description, factory: true, steps });
@@ -117,6 +123,8 @@ export class ShowBridge {
   removePreset(id: string): void { this.user = this.user.filter((p) => p.id !== id); this.persist(); this.touch(); }
   updateMapping(id: string, patch: Partial<AvMapping>): void { const m = this.mappings.find((x) => x.id === id); if (!m) return; const n = sanitiseMapping({ ...m, ...patch }); if (n) Object.assign(m, n); this.persist(); this.touch(); }
   addMapping(m: Omit<AvMapping, "id">): AvMapping | null { const n = sanitiseMapping({ ...m, id: `map.u${Date.now().toString(36)}` }); if (!n) return null; this.mappings.push(n); this.persist(); this.touch(); return n; }
+  /** Install a mapping under its own id (package import); a forbidden action is refused. */
+  putMapping(m: unknown): boolean { const n = sanitiseMapping(m); if (!n) return false; const i = this.mappings.findIndex((x) => x.id === n.id); if (i >= 0) this.mappings[i] = n; else this.mappings.push(n); this.persist(); this.touch(); return true; }
   removeMapping(id: string): void { this.mappings = this.mappings.filter((m) => m.id !== id || FACTORY_MAPPINGS.some((f) => f.id === id)); this.persist(); this.touch(); }
   /** Anything an unavailable action would do is reported, so a preset never silently does nothing. */
   availability(p: ShowPreset): string[] {
@@ -163,8 +171,10 @@ export class ShowBridge {
     const now = this.host.now();
     for (const m of this.mappings) {
       if (!m.enabled || m.source !== source) continue;
+      const v01 = Math.max(0, Math.min(1, value01)); if (v01 < (m.lo ?? 0) || v01 > (m.hi ?? 1)) continue;
       const last = this.sentAt.get(m.id) ?? -1e9; if (now - last < m.minIntervalMs) continue;
-      if (isPulse(source)) { this.sentAt.set(m.id, now); this.send(m, 1, true); continue; }
+      this.heard.set(m.id, now);
+      if (isPulse(source)) { this.sentAt.set(m.id, now); if (m.quant === "beat" || m.quant === "bar") this.host.schedule(m.quant, () => { if (this.enabledFlag && m.enabled) this.send(m, 1, true); }); else this.send(m, 1, true); continue; }
       const want = m.min + (m.max - m.min) * shape(Math.max(0, Math.min(1, value01)), m.curve, m.invert);
       const cur = this.shown.get(m.id) ?? want; const k = m.smoothing > 0 ? 1 - Math.exp(-Math.max(1, now - (this.sentAt.get(m.id) ?? now - 100)) / m.smoothing) : 1;
       const next = cur + (want - cur) * k; this.shown.set(m.id, next);
@@ -179,7 +189,18 @@ export class ShowBridge {
       if (pulse) { this.host.dispatch(a, 1); this.host.dispatch(a, 0); } else this.host.dispatch(a, v);
     } catch { /* a failing show target never affects the music */ }
   }
-  reset(): void { this.shown.clear(); this.sentAt.clear(); this.lastSent.clear(); }
+  private heard = new Map<string, number>();
+  /** Call about every 100 ms: mappings set to "return" ease back to their lowest value once their source has been quiet for the release time. */
+  tick(): void {
+    if (!this.enabledFlag) return; const now = this.host.now();
+    for (const m of this.mappings) {
+      if (!m.enabled || m.release !== "return" || isPulse(m.source)) continue;
+      const heard = this.heard.get(m.id); if (heard === undefined || now - heard < (m.releaseMs ?? 1500)) continue;
+      const cur = this.shown.get(m.id); if (cur === undefined || Math.abs(cur - m.min) < 0.01) { this.heard.delete(m.id); continue; }
+      const next = cur + (m.min - cur) * 0.2; this.shown.set(m.id, next); this.lastSent.set(m.id, next); this.send(m, next, false);
+    }
+  }
+  reset(): void { this.heard.clear(); this.shown.clear(); this.sentAt.clear(); this.lastSent.clear(); }
 
   // ───────────── storage ─────────────
   private persist(): void { try { this.store?.set(JSON.stringify({ enabled: this.enabledFlag, presets: this.user, mappings: this.mappings })); } catch { /* ignore */ } }

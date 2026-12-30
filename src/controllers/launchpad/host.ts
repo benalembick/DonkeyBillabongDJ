@@ -21,6 +21,7 @@ import { samplerSlotLabel } from "./samplerActions";
 import type { LaserPerformance } from "../../laser/performance";
 import type { VisualControl } from "./visualActions";
 import type { UnifiedPadControl } from "./unifiedActions";
+import type { PkPadControl } from "./keysActions";
 
 export interface HostDeps {
   bus: CommandBus;
@@ -59,9 +60,11 @@ export interface HostDeps {
   visuals?: VisualControl;
   /** Unified Show Control. */
   unified?: UnifiedPadControl;
+  /** Performance Keys. */
+  keys?: PkPadControl;
 }
 
-export function createPerformanceHost({ bus, engine, production, workspace, outputLatency, now, stems, mixer, meters, fxOwner, lighting, intel, show, dj, autoDj, laser, visuals, unified }: HostDeps): PerformanceHost {
+export function createPerformanceHost({ bus, engine, production, workspace, outputLatency, now, stems, mixer, meters, fxOwner, lighting, intel, show, dj, autoDj, laser, visuals, unified, keys }: HostDeps): PerformanceHost {
   // The shared master clock (no Launchpad-specific clock): master deck playhead + beat grid.
   const clock = new PerformanceClock(engine, now, outputLatency);
   let slotsKey: [unknown, unknown] | null = null;
@@ -132,6 +135,7 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
     laser: laser ?? null,
     visuals: visuals ?? null,
     unified: unified ?? null,
+    keys: keys ?? null,
     fx(unit): FxUnitView | null {
       const f = engine.getState().fx[unit];
       if (!f) return null;
@@ -164,6 +168,7 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
       if (laser) offs.push(laser.on("change", () => listener()));
       if (visuals) offs.push(visuals.on("change", () => listener()));
       if (unified) offs.push(unified.on("change", () => listener()));
+      if (keys) offs.push(keys.on("change", () => listener()));
       return () => offs.forEach((off) => off());
     },
   };

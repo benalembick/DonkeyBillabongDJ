@@ -3,7 +3,8 @@
  * AudioBufferSourceNodes feeding the keys channel; it never reads or moves a deck. It has the same note interface as the
  * synth (noteOn / noteOff / panic), so Smart Play, quantising, arpeggios and drum patterns drive it unchanged.
  */
-import type { PadDef, SampleData, SamplerSetup } from "./types";
+import { DEFAULT_PAD, type PadDef, type SampleData, type SampleLayer, type SamplerSetup } from "./types";
+import { RemixPrep, type Variant } from "./variants";
 
 export const GLOBAL_SAMPLE_VOICES = 40;
 const CHOKE_FADE_S = 0.008;
@@ -11,7 +12,14 @@ const CHOKE_FADE_S = 0.008;
 export interface ResolvedHit { pad: PadDef; /** Slice region in 0..1 of the sample, or the pad's trim. */ from: number; to: number; rate: number; padKey: string }
 
 /** Which pad / slice / pitch a note plays. Pure, so it is tested without audio. */
-export function resolveHit(setup: SamplerSetup, note: number, rnd: () => number = Math.random): ResolvedHit | null {
+/** Picks the multisample layer for a note and velocity: the one whose ranges hold both (nearest root wins), else the nearest-root layer that matches the velocity. */
+export function pickLayer(layers: readonly SampleLayer[], note: number, velocity: number): SampleLayer | null {
+  const byVel = layers.filter((l) => velocity >= l.velLo && velocity <= l.velHi); if (!byVel.length) return null;
+  const inKey = byVel.filter((l) => note >= l.lo && note <= l.hi);
+  const pool = inKey.length ? inKey : byVel;
+  return pool.reduce((best, l) => (Math.abs(l.root - note) < Math.abs(best.root - note) ? l : best));
+}
+export function resolveHit(setup: SamplerSetup, note: number, rnd: () => number = Math.random, velocity = 100): ResolvedHit | null {
   if (setup.kind === "kit") {
     if (!setup.pads.length) return null;
     let pad = setup.pads.find((p) => p.note === note);
@@ -21,6 +29,11 @@ export function resolveHit(setup: SamplerSetup, note: number, rnd: () => number 
     }
     if (!pad) return null;
     return { pad, from: pad.trim[0], to: pad.trim[1], rate: Math.pow(2, pad.semis / 12), padKey: `${pad.note}` };
+  }
+  if (setup.kind === "pitch" && setup.layers?.length) {
+    const l = pickLayer(setup.layers, note, velocity); if (!l) return null;
+    const pad: PadDef = { ...DEFAULT_PAD, gain: setup.gain * l.gain, attack: setup.attack, release: setup.release, loop: setup.loop, reverse: setup.reverse, trim: setup.trim, hold: setup.hold, poly: setup.poly, note, sampleId: l.sampleId };
+    return { pad, from: setup.trim[0], to: setup.trim[1], rate: Math.pow(2, (note - l.root) / 12), padKey: "pitch" };
   }
   if (!setup.sampleId) return null;
   const base: Omit<PadDef, "note" | "sampleId"> = { gain: setup.gain, semis: 0, attack: setup.attack, release: setup.release, loop: setup.loop, reverse: setup.reverse, trim: setup.trim, choke: null, hold: setup.hold, poly: setup.poly, velocity: true };
@@ -49,12 +62,14 @@ export class SamplerInstrument {
   private buffers = new Map<string, AudioBuffer>();
   private lp: BiquadFilterNode;
   readonly out: GainNode;
+  /** Recording tap: the sampler output after its own low-pass, before the Keys strip. */
+  get tap(): AudioNode { return this.lp; }
   private setup: SamplerSetup;
   private disposed = false;
   private attackScale = 1; private releaseScale = 1;
-  readonly stats = { started: 0, stolen: 0, choked: 0, missed: 0 };
+  readonly stats = { started: 0, stolen: 0, choked: 0, missed: 0, variantPlays: 0, fallbacks: 0 };
 
-  constructor(private readonly ctx: BaseAudioContext, dest: AudioNode, setup: SamplerSetup, private readonly sample: (id: string, rate: number) => SampleData | null) {
+  constructor(private readonly ctx: BaseAudioContext, dest: AudioNode, setup: SamplerSetup, private readonly sample: (id: string, rate: number) => SampleData | null, private readonly prep: RemixPrep | null = null, private readonly deckBpm: () => number | null = () => null) {
     this.setup = setup;
     this.out = ctx.createGain();
     this.lp = ctx.createBiquadFilter(); this.lp.type = "lowpass"; this.lp.frequency.value = 20000; this.lp.Q.value = 0.7;
@@ -74,16 +89,39 @@ export class SamplerInstrument {
     this.buffers.set(k, buf); if (this.buffers.size > 64) { const first = this.buffers.keys().next().value; if (first !== undefined) this.buffers.delete(first); }
     return buf;
   }
+  private variantBuffer(key: string, v: Variant, reverse: boolean): AudioBuffer | null {
+    const k = `v|${key}|${reverse ? "r" : "f"}`;
+    const hit = this.buffers.get(k); if (hit) return hit;
+    const len = v.channels[0]?.length ?? 0; if (!len) return null;
+    const buf = this.ctx.createBuffer(Math.min(2, v.channels.length), len, v.rate);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const dst = buf.getChannelData(c), src = v.channels[c]!; if (reverse) for (let i = 0; i < len; i++) dst[i] = src[len - 1 - i]!; else dst.set(src); }
+    this.buffers.set(k, buf); if (this.buffers.size > 64) { const first = this.buffers.keys().next().value; if (first !== undefined) this.buffers.delete(first); }
+    return buf;
+  }
   /** Forget decoded copies of a sample (after it was edited or deleted). */
   invalidate(id?: string): void { if (id === undefined) this.buffers.clear(); else for (const k of [...this.buffers.keys()]) if (k.startsWith(`${id}|`)) this.buffers.delete(k); }
 
   noteOn(key: string, pitch: number, velocity: number, when?: number): void {
     if (this.disposed) return;
     const t = Math.max(when ?? 0, this.ctx.currentTime);
-    const hit = resolveHit(this.setup, pitch);
+    const hit = resolveHit(this.setup, pitch, Math.random, velocity);
     if (!hit) { this.stats.missed++; return; }
     const pad = hit.pad;
-    const buf = this.bufferFor(pad.sampleId, pad.reverse);
+    // Independent pitch and tempo: use a prepared variant at rate 1; until it is ready, play classic for this note.
+    let rate0 = hit.rate; let buf: AudioBuffer | null = null;
+    const rx = this.setup.remix;
+    if (rx && rx.mode === "independent" && this.prep) {
+      let semis = RemixPrep.semisFor(rx, 12 * Math.log2(hit.rate));
+      if (this.setup.kind === "slicer") semis = Math.round(semis * 2) / 2;
+      const stretch = RemixPrep.stretchFor(rx, this.deckBpm());
+      if (Math.abs(semis) > 1e-6 || Math.abs(stretch - 1) > 1e-4) {
+        const req = { id: pad.sampleId, semis, stretch, formant: rx.formant, quality: rx.quality };
+        const v = this.prep.get(req);
+        if (v) { buf = this.variantBuffer(`${pad.sampleId}|${semis}|${stretch}|${rx.formant ? 1 : 0}|${rx.quality}`, v, pad.reverse); if (buf) { rate0 = 1; this.stats.variantPlays++; } }
+        if (!buf) { rate0 = hit.rate * Math.pow(2, rx.fineCents / 1200); this.stats.fallbacks++; }
+      }
+    }
+    if (!buf) buf = this.bufferFor(pad.sampleId, pad.reverse);
     if (!buf) { this.stats.missed++; return; }
     const prev = this.byKey.get(key); if (prev !== undefined) this.kill(prev, t);
     if (pad.choke !== null) for (const v of [...this.voices.values()]) if (v.choke === pad.choke && !v.dying) { this.kill(v.id, t); this.stats.choked++; }
@@ -97,7 +135,7 @@ export class SamplerInstrument {
     // For a reversed buffer the region mirrors.
     const a = pad.reverse ? 1 - hit.to : hit.from, b = pad.reverse ? 1 - hit.from : hit.to;
     const off = Math.max(0, a * dur), len = Math.max(0.005, (b - a) * dur);
-    const rate = Math.max(0.05, Math.min(8, hit.rate));
+    const rate = Math.max(0.05, Math.min(8, rate0));
     const playLen = pad.loop ? Infinity : len / rate;
     const vel = pad.velocity ? Math.pow(Math.max(0.01, velocity / 127), 1.2) : 1;
     const peak = Math.max(0, Math.min(2, pad.gain * vel));

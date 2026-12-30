@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { useApp } from "./context";
+import { TargetPicker } from "./TargetPicker";
 import { FX_KEYS, FX_TARGETS, zoneOverlaps, type FxTargetKind, type Zone, type ZoneRole } from "../performance-keys/fx/zones";
 import type { Curve, Macro, MacroTarget, ReleaseMode } from "../performance-keys/fx/macros";
 import { noteName } from "../performance-keys";
@@ -44,7 +45,6 @@ export function ZonesPanel() {
 }
 
 const CURVES: Curve[] = ["linear", "ease-in", "ease-out", "s"];
-const PK_PARAMS = ["pk.filter.cutoff", "pk.filter.resonance", "pk.attack", "pk.release", "pk.reverb", "pk.delay", "pk.fx.mix", "pk.arp.rate", "pk.volume"];
 
 /** Macros: one control moves several things together, with ranges, curves, smoothing and staged actions. */
 export function MacrosPanel() {
@@ -81,7 +81,7 @@ export function MacrosPanel() {
                 <label>Dead zone <input type="range" min={0} max={0.3} step={0.01} value={x.activateAbove} onChange={(e) => edit(x, (c) => { c.activateAbove = Number(e.target.value); })} /></label>
                 {x.targets.map((t, i) => (
                   <div key={i} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 4 }}>
-                    <select value={t.target} onChange={(e) => edit(x, (c) => { c.targets[i]!.target = e.target.value; })}>{PK_PARAMS.map((p) => <option key={p} value={p}>{p}</option>)}{!PK_PARAMS.includes(t.target) && <option value={t.target}>{t.target}</option>}</select>
+                    <TargetPicker value={t.target} self={{ kind: "macro", id: x.id }} onChange={(v) => { if (v) edit(x, (c) => { c.targets[i]!.target = v; }); }} />
                     <label>from <input type="number" min={0} max={1} step={0.05} value={t.min} onChange={(e) => edit(x, (c) => { c.targets[i]!.min = Number(e.target.value); })} style={{ width: 60 }} /></label>
                     <label>to <input type="number" min={0} max={1} step={0.05} value={t.max} onChange={(e) => edit(x, (c) => { c.targets[i]!.max = Number(e.target.value); })} style={{ width: 60 }} /></label>
                     <select value={t.curve} onChange={(e) => edit(x, (c) => { c.targets[i]!.curve = e.target.value as MacroTarget["curve"]; })}>{CURVES.map((cv) => <option key={cv}>{cv}</option>)}</select>

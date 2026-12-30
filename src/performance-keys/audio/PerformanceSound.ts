@@ -3,6 +3,8 @@
  * and isolates faults: any error in here is caught, counted and — if it repeats — mutes ONLY the keys channel. The DJ decks, the master
  * and every other bus are never touched, and nothing here runs inside the MIDI handler's critical path beyond scheduling a note.
  */
+import { RemixPrep } from "../sampler/variants";
+import { workerRemixRunner } from "../sampler/remixRunner";
 import { Emitter } from "../../core/events";
 import type { PerformanceKeys } from "../PerformanceKeys";
 import { PresetLibrary } from "./library";
@@ -22,6 +24,21 @@ export interface SoundDeps {
   warn?(msg: string): void;
 }
 
+/**
+ * Where Performance Keys audio can be recorded from. `wet` says whether the instrument effects are included; `fader` whether
+ * the Keys channel volume/tone/limiter are. Accompaniment and arpeggios are notes, so they are inside whichever
+ * instrument plays them: there is no separate accompaniment tap.
+ */
+export interface KeysTap { id: KeysTapId; label: string; includes: string; wet: "dry" | "wet" | "mixed"; fader: "pre" | "post" }
+export type KeysTapId = "keys-post" | "keys-pre" | "synth-dry" | "synth-wet" | "sampler" | "drums";
+export const KEYS_TAPS: readonly KeysTap[] = [
+  { id: "keys-post", label: "Keys output (as sent to master)", includes: "Everything the Keys play: instruments, samples, drums, riser/impact sounds and their effects, after the Keys fader, tone and limiter", wet: "mixed", fader: "post" },
+  { id: "keys-pre", label: "Keys mix (before the fader)", includes: "The same, before the Keys fader, tone, pan and limiter", wet: "mixed", fader: "pre" },
+  { id: "synth-dry", label: "Instrument, dry", includes: "Synth instrument voices only, before filter and effects", wet: "dry", fader: "pre" },
+  { id: "synth-wet", label: "Instrument, with effects", includes: "Synth instrument voices after filter, reverb, delay and chorus", wet: "wet", fader: "pre" },
+  { id: "sampler", label: "Sampler", includes: "Sample kit, Pitch Play and slicer notes", wet: "dry", fader: "pre" },
+  { id: "drums", label: "Drum machine", includes: "The drum machine's own pattern", wet: "dry", fader: "pre" },
+];
 const FAULT_WINDOW_MS = 2000;
 const FAULT_LIMIT = 5;
 
@@ -32,6 +49,11 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
   private smp: SamplerInstrument | null = null;
   private drums: SamplerInstrument | null = null;
   private trans: SamplerInstrument | null = null; private transSeq = 0;
+  /** WP10: background preparation of time-stretched and pitch-shifted sample variants. */
+  readonly remix: RemixPrep | null;
+  private deckBpmFn: () => number | null = () => null;
+  /** Bumped whenever the audio graph is rebuilt, so a running recording tap can tell it went silent. */
+  graphGen = 0;
   private preparing: Promise<void> | null = null;
   private state: PerformanceSoundStatus["state"] = "idle";
   private message = "Sound is prepared the first time you play.";
@@ -44,6 +66,11 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
 
   constructor(private readonly deps: SoundDeps, private readonly pk: PerformanceKeys, readonly library: PresetLibrary, readonly samplers: SamplerLibrary | null = null) {
     super();
+    this.remix = samplers ? new RemixPrep((id, rate) => samplers.sample(id, rate)) : null;
+    if (this.remix) {
+      this.unsub.push(this.remix.on("ready", () => this.touch()));
+      const w = workerRemixRunner(); if (w) { this.remix.setRunner(w.run); this.unsub.push(w.dispose); }
+    }
     this.unsub.push(
       pk.on("note", (e) => this.guard(() => this.onNote(e.kind, `${e.deviceId}|${e.voice}|${e.pitch}`, e.pitch, e.velocity, e.delayMs, e.target))),
       pk.on("param", (e) => this.guard(() => this.onParam(e.target, e.value))),
@@ -67,10 +94,10 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
         const ctx = master.context;
         const mixer = new PerformanceMixer(ctx, master.input, null);
         const inst = new PerformanceInstrument(ctx, mixer.input, this.library.active());
-        this.ctx = ctx; this.mixer = mixer; this.inst = inst;
+        this.ctx = ctx; this.mixer = mixer; this.inst = inst; this.graphGen++;
         if (this.samplers) {
           const lib = this.samplers;
-          this.smp = new SamplerInstrument(ctx, mixer.input, lib.active() ?? performanceKit(), lib.sample);
+          this.smp = new SamplerInstrument(ctx, mixer.input, lib.active() ?? performanceKit(), lib.sample, this.remix, () => this.deckBpmFn());
           this.drums = new SamplerInstrument(ctx, mixer.input, drumMachineKit(), lib.sample);
           this.trans = new SamplerInstrument(ctx, mixer.input, transitionKit(), lib.sample);
         }
@@ -95,10 +122,24 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
     this.inst = null; this.mixer = null; this.ctx = null; this.cueNode = null;
   }
 
+  /** The audio context taps are built on, once the sound is prepared (null before). */
+  tapContext(): BaseAudioContext | null { return this.state === "ready" ? this.ctx : null; }
+  /** The node a recording taps. Reading it never changes the sound. Null when that source does not exist right now. */
+  tapNode(id: KeysTapId): AudioNode | null {
+    if (this.state !== "ready" || !this.mixer || !this.inst) return null;
+    switch (id) {
+      case "keys-post": return this.mixer.tapPost;
+      case "keys-pre": return this.mixer.tapPre;
+      case "synth-dry": return this.inst.fx.input;
+      case "synth-wet": return this.inst.fx.output;
+      case "sampler": return this.smp?.tap ?? null;
+      case "drums": return this.drums?.tap ?? null;
+    }
+  }
   /** After a fault or an audio-engine restart: rebuild cleanly. */
   async reset(): Promise<void> { this.faultTimes = []; this.state = "idle"; this.teardown(); await this.prepare(); }
 
-  dispose(): void { for (const u of this.unsub) u(); this.teardown(); }
+  dispose(): void { for (const u of this.unsub) u(); this.remix?.dispose(); this.teardown(); }
 
   private alive(): boolean {
     if (this.state !== "ready" || !this.inst || !this.ctx) return false;
@@ -165,7 +206,22 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
     return true;
   }
   /** Call after a setup or sample was edited so the next note uses the change. */
-  refreshSampler(sampleId?: string): void { const s = this.samplers?.active(); if (s) this.smp?.setSetup(s); this.smp?.invalidate(sampleId); this.drums?.invalidate(sampleId); this.touch(); }
+  refreshSampler(sampleId?: string): void {
+    const s = this.samplers?.active(); if (s) this.smp?.setSetup(s); this.smp?.invalidate(sampleId); this.drums?.invalidate(sampleId);
+    if (sampleId) this.remix?.invalidate(sampleId);
+    this.prepareRemix(); this.touch();
+  }
+  /** The tempo "follow the deck" variants stretch to. */
+  setDeckBpm(fn: () => number | null): void { this.deckBpmFn = fn; }
+  /** Queue the variants the active Pitch Play / slicer setup needs (nearest the root first). Returns how many were queued. */
+  prepareRemix(): number {
+    const s = this.samplers?.active(); if (!s || !this.remix || s.remix?.mode !== "independent") return 0;
+    const notes: number[] = []; if (s.kind === "pitch") for (let n = 36; n <= 84; n++) notes.push(n); else if (s.kind === "slicer") notes.push(s.firstNote);
+    return this.remix.prepareFor(s, notes, this.deckBpmFn());
+  }
+  remixStatus(): { pending: number; prepared: number; fallbacks: number; variantPlays: number; bytes: number } {
+    const st = this.smp?.stats; return { pending: this.remix?.pending() ?? 0, prepared: this.remix?.count() ?? 0, fallbacks: st?.fallbacks ?? 0, variantPlays: st?.variantPlays ?? 0, bytes: this.remix?.usedBytes() ?? 0 };
+  }
 
   /** Re-read the active preset after it was edited (layer level, pan, octave, enable…). Takes effect on the next note. */
   refreshPreset(): void { this.inst?.setPreset(this.library.active()); this.touch(); }

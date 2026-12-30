@@ -126,7 +126,13 @@ import { PerformanceSound } from "../performance-keys/audio/PerformanceSound";
 import { MusicalContextService, type DeckMusicInput } from "../performance-keys/music/context";
 import { SmartPlay } from "../performance-keys/music/smartplay";
 import { RhythmEngine } from "../performance-keys/rhythm/engine";
-import { LivePresets } from "../performance-keys/livepresets";
+import { LivePresets, type LiveDeps } from "../performance-keys/livepresets";
+import { PkRegistry, previewImport, applyImport, buildBundle, parseBundle, type PkBundle, type PackMeta, type ResRef, type ImportPreview, type ImportResult, type ImportOptions } from "../performance-keys/packs/bundle";
+import { makeAdapters } from "../performance-keys/packs/adapters";
+import { createPkPadControl } from "../controllers/launchpad/keysAdapter";
+import { STYLES } from "../performance-keys/rhythm/patterns";
+import { PackManager, indexedDbPackStore, memoryPackStore } from "../performance-keys/packs/manager";
+import { SessionLibrary, mergeLive, type SessionState } from "../performance-keys/packs/sessions";
 import { toCamelot } from "../performance-keys/music/theory";
 import { PresetLibrary } from "../performance-keys/audio/library";
 import { SamplerLibrary, indexedDbSampleStore } from "../performance-keys/sampler/library";
@@ -135,7 +141,12 @@ import { MacroEngine } from "../performance-keys/fx/macros";
 import { PerformanceRecorder } from "../performance-keys/record/recorder";
 import { ShowBridge } from "../performance-keys/show/bridge";
 import { ALL_GLOBAL_SPECS } from "../vdj/presets/registry";
-import { regionToSample } from "../performance-keys/sampler/slicing";
+import { KeysAudioRecorder } from "../performance-keys/record/audioRecorder";
+import { workletTapCapture } from "../performance-keys/record/tapCapture";
+import { PUBLISH_KINDS, PublishedLibrary, loadPublished, openTakeInProduction, publishAudio, publishSynth, type OpenOptions, type OpenResult, type PublishKind } from "../performance-keys/record/production";
+import { keyName } from "../performance-keys/music/theory";
+import { captureToSample, mixStemRegion, resolveRegion, type CaptureRegion, type DeckFacts } from "../performance-keys/sampler/capture";
+import type { StemPart } from "../production/stemTracks";
 import { DocStore, LocalStorageDocs, withLocalFallback } from "../setstudio/DocStore";
 import { DrumTranscriber } from "../production/drums/DrumTranscriber";
 import { TrackTracer } from "../tracer/TrackTracer";
@@ -178,12 +189,28 @@ export interface App {
   samplerLibrary: SamplerLibrary;
   zones: ZoneEngine;
   recorder: PerformanceRecorder;
+  /** Performance Keys audio recording: selected taps of the Keys graph written as WAV files (WP11). */
+  keysAudio: KeysAudioRecorder;
+  sessions: SessionLibrary;
+  /** Installed Performance Packs (WP14). */
+  packs: PackManager;
+  pkBundles: { registry: PkRegistry; build(roots: ResRef[], name: string, pack?: PackMeta): PkBundle; parse(text: string): ReturnType<typeof parseBundle>; preview(b: PkBundle): ImportPreview; apply(b: PkBundle, o: ImportOptions): ImportResult };
+  /** Resources published from Production Studio for the keys to load (WP11). */
+  published: PublishedLibrary;
+  /** Open a take (and its audio) as Production Studio content, with no MIDI file round trip. */
+  openTakeInStudio(takeId: string, opts: OpenOptions): Promise<OpenResult>;
+  /** Publish Studio material to Performance Keys. */
+  publishToKeys(what: { kind: PublishKind; clipId?: string; trackId?: string; name?: string }): Promise<{ ok: boolean; message: string }>;
+  loadPublishedResource(id: string): { ok: boolean; message: string };
   show: ShowBridge;
   macros: MacroEngine;
   /** Which macro the modulation wheel (pk.mod) drives; null = none. */
   wheelMacro: { get(): string | null; set(id: string | null): void };
   /** Copies the last N beats (snapped to the beat grid) of a deck into the sample library. Never changes the deck. */
-  captureSample(deck: number, beats: number): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
+  /** Copy a region of a deck's source audio (or its stems) into the sampler. Never changes the deck. */
+  captureSample(deck: number, beats: number, opts?: { region?: CaptureRegion; parts?: StemPart[] }): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
+  /** Stem availability for a deck's track: "complete" means a stem capture can be made now. */
+  stemCaptureStatus(deck: number): "complete" | "partial" | "none" | "no-track";
   /** Shared on-demand audio analysis registry (VDJ Studio V1.1). */
   sharedAnalysis: SharedAnalysis;
   /** VDJ Studio audio input adapter; inert until start(). */
@@ -371,6 +398,7 @@ const PK_WHEEL_KEY = "dbdj.performancekeys.wheelmacro.v1";
 const PK_TAKES_KEY = "dbdj.performancekeys.takes.v1";
 const PK_DRAFT_KEY = "dbdj.performancekeys.takedraft.v1";
 const PK_SHOW_KEY = "dbdj.performancekeys.show.v1";
+const PK_PUBLISHED_KEY = "dbdj.performancekeys.published.v1";
 const PK_SAMPLER_KEY = "dbdj.performancekeys.sampler.v1";
 const DEFAULT_PERFORMANCE: PerformancePrefs = { deferBackgroundAt: 1, clipGuard: true };
 
@@ -890,6 +918,7 @@ export function createApp(): App {
     library, persistTracks: (tracks) => platform.library ? platform.library.save(tracks) : Promise.resolve(), addFiles: (refs) => addFiles(refs),
     collections, playlists, intelligence: trackIntelligence, preparation, blendGroups, sets, events,
     members: () => buildContext({ tracks: library.getState().tracks, collections: collections.getState().collections, playlists: playlists.getState().playlists, intel: trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref) }).members,
+    pk: { preview: (b) => pkBundles.preview(b), apply: (b, o) => pkBundles.apply(b, o) },
     log: (level, message) => log[level]("library", message),
   });
   // Lighting Phase L5: DJ ↔ lighting integration. Reads DJ state through snapshots (never sends a DJ action);
@@ -1138,20 +1167,35 @@ export function createApp(): App {
   const samplerLibrary = new SamplerLibrary({ get: () => { try { return localStorage.getItem(PK_SAMPLER_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_SAMPLER_KEY, v); return true; } catch { return false; } }, quarantine: (raw) => { try { localStorage.setItem(`${PK_SAMPLER_KEY}.corrupt`, raw); } catch { /* best effort */ } } }, indexedDbSampleStore());
   void samplerLibrary.init().then(() => performanceSound.refreshSampler()).catch((e) => log.warn("audio", `Sampler library: ${String(e)}`));
   const performanceSound = new PerformanceSound({ openMaster: () => audio.createProductionOutput("keys"), openCue: () => audio.createMonitorOutput(), warn: (m) => log.warn("audio", m) }, performanceKeys, presetLibrary, samplerLibrary);
-  const captureSample = async (deck: number, beats: number): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
-    const d = engine.getState().decks[deck]; const g = d?.beatGrid;
-    if (!d || d.status !== "ready") return { ok: false, error: "That deck has no track loaded." };
-    if (!g || g.bpm <= 0) return { ok: false, error: "That track has no beat grid, so a whole number of beats can't be cut. Capture needs a grid." };
-    const spb = 60 / g.bpm, n = Math.max(1, Math.min(64, Math.round(beats)));
-    const nowBeat = (engine.getPosition(deck) - g.firstBeat) / spb, endBeat = Math.floor(nowBeat), startBeat = endBeat - n;
-    const start = g.firstBeat + startBeat * spb;
-    if (start < 0) return { ok: false, error: "Not enough track before this point to look back that far." };
-    const pcm = audio.exportRegion(deck, start, n * spb);
-    if (!pcm) return { ok: false, error: "The track audio isn't available to copy." };
-    const name = `${d.track?.title ?? "Deck " + String.fromCharCode(65 + deck)} · ${n} beats`;
-    const s = regionToSample(pcm, 0, n * spb, { id: "cap", name, origin: `Deck ${String.fromCharCode(65 + deck)}`, bpm: g.bpm });
-    if (!s) return { ok: false, error: "The captured part was too short." };
-    const stored = await samplerLibrary.addSample(s); performanceSound.refreshSampler();
+  performanceSound.setDeckBpm(() => musicalContext.tick().bpm);
+  const stemCaptureStatus = (deck: number): "complete" | "partial" | "none" | "no-track" => {
+    const ref = engine.getState().decks[deck]?.track?.ref; if (!ref) return "no-track";
+    return stems.index()[ref] ?? "none";
+  };
+  const captureSample = async (deck: number, beats: number, opts?: { region?: CaptureRegion; parts?: StemPart[] }): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
+    const d = engine.getState().decks[deck];
+    if (!d || d.status !== "ready" || !d.track) return { ok: false, error: "That deck has no track loaded." };
+    const g = d.beatGrid;
+    const facts: DeckFacts = { bpm: g && g.bpm > 0 ? g.bpm : null, firstBeat: g && g.bpm > 0 ? g.firstBeat : null, positionSec: engine.getPosition(deck), loop: d.loop && d.loop.active ? { start: d.loop.start, end: d.loop.end } : null, durationSec: d.duration };
+    const region = resolveRegion(opts?.region ?? { kind: "beats", beats }, facts);
+    if (typeof region === "string") return { ok: false, error: region };
+    const parts = opts?.parts && opts.parts.length ? opts.parts : undefined;
+    const original = audio.exportRegion(deck, region.startSec, region.durSec);
+    if (!original) return { ok: false, error: "The track audio isn't available to copy." };
+    let pcm: { sampleRate: number; channels: Float32Array[] } | string = original;
+    if (parts && parts.length < 5) {
+      const status = stems.index()[d.track.ref];
+      if (status !== "complete") return { ok: false, error: status === "partial" ? "This track's stems are only partly separated. Let the separation finish first, or capture the full mix." : "This track has no separated stems yet. Switch STEMS on for this deck to separate it, or capture the full mix." };
+      try {
+        const data = await stems.renderData(d.track.ref); const raw = new Int16Array(data.pcm);
+        // The "instruments" stem is the original minus the other three, so it needs the same region of the original.
+        pcm = mixStemRegion(raw, data.rate, parts, region.startSec, region.durSec, original);
+      } catch (e) { return { ok: false, error: `The stems couldn't be read: ${String(e)}` }; }
+      if (typeof pcm === "string") return { ok: false, error: pcm };
+    }
+    const sample = captureToSample(pcm, region, { title: d.track.title ?? `Deck ${String.fromCharCode(65 + deck)}`, deckLabel: `Deck ${String.fromCharCode(65 + deck)}`, bpm: facts.bpm, key: d.track.key ?? null, parts, srcRef: d.track.ref });
+    if (!sample) return { ok: false, error: "The captured part was too short." };
+    const stored = await samplerLibrary.addSample(sample); performanceSound.refreshSampler();
     return { ok: true, id: stored.id };
   };
   // Performance Keys WP6: zones / DJ FX keyboard and macros. Effects go through the existing app actions only.
@@ -1182,6 +1226,36 @@ export function createApp(): App {
     { beat: () => musicalContext.beatOf(musicalContext.get().deck), bpm: () => musicalContext.get().bpm, key: () => { const k = musicalContext.get().key; return k ? toCamelot(k) : null; }, deck: () => musicalContext.get().deck, instrument: () => presetLibrary.active().name },
     lsStore(PK_TAKES_KEY), lsStore(PK_DRAFT_KEY));
   recorder.recoverDraft();
+  // WP11: audio taps, Studio hand-off and publishing.
+  const keysAudio = new KeysAudioRecorder(performanceSound, platform.mixRecording, workletTapCapture);
+  const published = new PublishedLibrary(lsStore(PK_PUBLISHED_KEY));
+  const openTakeInStudio = async (takeId: string, opts: OpenOptions): Promise<OpenResult> => {
+    const t = recorder.get(takeId); if (!t) return { ok: false, created: [], notTransferred: [], warnings: ["That take no longer exists."] };
+    const read = platform.mixRecording?.read;
+    return openTakeInProduction(production, t, { ...opts, readAudio: read ? (id) => read.call(platform.mixRecording, id) : undefined });
+  };
+  const publishToKeys = async (what: { kind: PublishKind; clipId?: string; trackId?: string; name?: string }): Promise<{ ok: boolean; message: string }> => {
+    const proj = production.getState().project; const key = proj.key ? keyName({ root: proj.key.root, mode: proj.key.scale === "minor" ? "minor" : "major" }) : null;
+    const kindInfo = PUBLISH_KINDS.find((k) => k.id === what.kind); if (!kindInfo) return { ok: false, message: "Unknown kind." };
+    if (kindInfo.from === "synth") {
+      const tr = proj.tracks.find((t) => t.id === what.trackId); if (!tr?.instrument || tr.instrument.type !== "synth") return { ok: false, message: "Select a synth track." };
+      const r = publishSynth(presetLibrary, published, tr.instrument.synth, what.name ?? tr.name, { project: proj.name, trackId: tr.id }); return r.ok ? { ok: true, message: `Published “${r.resource.name}” as a Keys instrument.` } : { ok: false, message: r.error };
+    }
+    const clip = proj.tracks.flatMap((t) => t.clips).find((c) => c.id === what.clipId); if (!clip) return { ok: false, message: "Select a clip first." };
+    if (kindInfo.from === "midi") {
+      if (clip.type !== "midi") return { ok: false, message: "That kind needs a MIDI clip." };
+      const r = published.publishMidi(what.kind, what.name ?? clip.name, clip.notes, { bpm: proj.bpm, key, project: proj.name, clipId: clip.id }); return r.ok ? { ok: true, message: `Published “${r.resource.name}”. Load it from Performance Keys → Recorder → Published.` } : { ok: false, message: r.error };
+    }
+    if (clip.type !== "audio") return { ok: false, message: "That kind needs an audio clip." };
+    const pcm = await production.clipAudio(clip.id); if (!pcm) return { ok: false, message: "The clip's audio could not be read." };
+    const r = await publishAudio(what.kind as "audio-loop" | "sample-kit", samplerLibrary, published, pcm, { name: what.name ?? clip.name, bpm: proj.bpm, key, project: proj.name, clipId: clip.id, beats: (clip.duration * proj.bpm) / 60 });
+    if (r.ok) performanceSound.refreshSampler(); return r.ok ? { ok: true, message: `Published “${r.resource.name}”. It is in the sampler's sound sets.` } : { ok: false, message: r.error };
+  };
+  const loadPublishedResource = (id: string): { ok: boolean; message: string } => {
+    const r = published.get(id); if (!r) return { ok: false, message: "That resource no longer exists." };
+    const out = loadPublished(r, { savePattern: (p) => rhythm.savePattern(p), addTake: (t) => recorder.importTake(t), hasSample: (sid) => samplerLibrary.getSample(sid) !== null, hasPreset: (pid) => presetLibrary.get(pid) !== null, selectSource: (sid) => performanceSound.selectSource(sid), selectPreset: (pid) => performanceSound.selectPreset(pid) });
+    return out;
+  };
   performanceKeys.on("action", (e) => { if (e.pressed) recorder.mark(`Action ${e.id}`); });
   let lastMarkedPreset = presetLibrary.active().id; let lastMarkedKey = "";
   performanceSound.on("change", () => { const id = presetLibrary.active().id; if (id !== lastMarkedPreset) { lastMarkedPreset = id; recorder.mark(`Instrument: ${presetLibrary.active().name}`); } });
@@ -1196,7 +1270,7 @@ export function createApp(): App {
   performanceKeys.on("note", (e) => { if (e.kind !== "on") return; if (e.target === "drums") show.feed("drum", 1); else if (e.origin !== "generated") { show.feed("velocity", e.velocity / 127); show.feed("pitch", Math.max(0, Math.min(1, (e.pitch - 36) / 60))); } });
   performanceKeys.on("param", (e) => { if (e.target === "pk.bend") show.feed("bend", e.value); else if (e.target === "pk.mod") show.feed("mod", e.value); else if (e.target === "pk.arp.rate") show.feed("arp-rate", e.value); });
   let lastShowChord = "", lastShowKey = "";
-  const showTimer = setInterval(() => { if (!show.isEnabled()) return; const st = smartPlay.state(); const ch = st.last?.chord ?? ""; if (ch && ch !== lastShowChord) { lastShowChord = ch; show.feed("chord-change", 1); } const k = musicalContext.get().keyLabel; if (k !== lastShowKey) { if (lastShowKey) show.feed("key-change", 1); lastShowKey = k; } }, 250);
+  const showTimer = setInterval(() => { if (!show.isEnabled()) return; show.tick(); const st = smartPlay.state(); const ch = st.last?.chord ?? ""; if (ch && ch !== lastShowChord) { lastShowChord = ch; show.feed("chord-change", 1); } const k = musicalContext.get().keyLabel; if (k !== lastShowKey) { if (lastShowKey) show.feed("key-change", 1); lastShowKey = k; } }, 250);
   // Performance Keys Smart Play (WP3): read-only musical context from the decks' existing track intelligence. It never changes a deck.
   const keyCache = new Map<string, { at: number; key: string | null; conf: number | null; src: DeckMusicInput["keySource"] }>();
   const trackKey = (ref: string, fallback: string | null) => {
@@ -1235,10 +1309,41 @@ export function createApp(): App {
   });
   performanceKeys.setRhythm(rhythm);
   rhythm.start();
-  const livePresets = new LivePresets({
+  const liveDeps: LiveDeps = {
     capture: () => { const { custom: _c, ...r } = rhythm.config(); void _c; const mk = musicalContext.getManualKey(); return { smart: smartPlay.config(), rhythm: r, instrument: presetLibrary.active().id, follow: musicalContext.getFollow(), manualKey: mk ? toCamelot(mk) : null, timing: musicalContext.getTiming() }; },
     apply: (s) => { smartPlay.update(s.smart); rhythm.update({ ...s.rhythm, custom: rhythm.config().custom }); performanceSound.selectPreset(s.instrument); musicalContext.setTiming(s.timing); musicalContext.setManualKey(s.manualKey); musicalContext.setFollow(s.follow.kind === "deck" && s.follow.deck >= (workspace.get().deckMode === 4 ? 4 : 2) ? { kind: "master" } : s.follow); },
-  }, { get: () => { try { return localStorage.getItem(PK_LIVE_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_LIVE_KEY, v); return true; } catch { return false; } } });
+  };
+  const livePresets = new LivePresets(liveDeps, { get: () => { try { return localStorage.getItem(PK_LIVE_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_LIVE_KEY, v); return true; } catch { return false; } } });
+  // WP12/WP13: Performance Sessions and the portable resource registry.
+  const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.0.0";
+  const SESSIONS_KEY = "dbdj.performancekeys.sessions.v1";
+  const sessionHost = {
+    capture: (): SessionState => { const live = liveDeps.capture(); const pr = presetLibrary.prefs; return { live, sampler: samplerLibrary.activeId(), zones: zones.activeId(), macros: [], wheelMacro, mix: { pan: pr.pan, routing: pr.routing, lowDb: pr.lowDb, highDb: pr.highDb, volume: performanceKeys.getParam("pk.volume") ?? 0.5 }, mappings: show.maps().filter((m) => m.enabled).map((m) => m.id), showEnabled: show.isEnabled(), launchpad: null }; },
+    apply: (st: SessionState): string[] => {
+      const w: string[] = [];
+      try { liveDeps.apply(mergeLive(liveDeps.capture(), st.live)); } catch (e) { w.push(`Could not apply the playing setup: ${String(e)}`); }
+      if (st.sampler !== null) { if (samplerLibrary.select(st.sampler)) performanceSound.refreshSampler(); else w.push("The sound set could not be selected."); }
+      if (st.zones !== null && !zones.select(st.zones)) w.push("The keyboard profile could not be selected.");
+      if (st.wheelMacro !== null) { if (wheelMacro && wheelMacro !== st.wheelMacro) macros.release(wheelMacro); wheelMacro = macros.get(st.wheelMacro) ? st.wheelMacro : null; try { if (wheelMacro) localStorage.setItem(PK_WHEEL_KEY, wheelMacro); else localStorage.removeItem(PK_WHEEL_KEY); } catch { /* ignore */ } }
+      const m = st.mix; if (m.pan !== undefined) performanceSound.setPan(m.pan); if (m.lowDb !== undefined || m.highDb !== undefined) performanceSound.setTone(m.lowDb ?? presetLibrary.prefs.lowDb, m.highDb ?? presetLibrary.prefs.highDb); if (m.routing !== undefined) void performanceSound.setRouting(m.routing); if (m.volume !== undefined) performanceKeys.setParam("pk.volume", m.volume);
+      if (st.mappings) for (const mp of show.maps()) { const want = st.mappings.includes(mp.id); if (mp.enabled !== want) show.updateMapping(mp.id, { enabled: want }); }
+      if (st.showEnabled !== null && st.showEnabled !== show.isEnabled()) show.setEnabled(st.showEnabled);
+      return w;
+    },
+    has: (r: ResRef): boolean => pkRegistry.has(r),
+    releaseTransient: (): void => { performanceKeys.panic(); rhythm.stopAll(); },
+    schedule: (q: "beat" | "bar", fn: () => void): void => { waitForBoundary(q, fn); },
+  };
+  const sessions = new SessionLibrary(sessionHost, lsStore(SESSIONS_KEY), (st) => { const id = st.live.rhythm?.patternId; return id && id.startsWith("user.") ? [id] : []; });
+  const pkRegistry = new PkRegistry(makeAdapters({ presets: presetLibrary, sampler: samplerLibrary, rhythm, macros, zones, show, published, sessions }));
+  const packs = new PackManager(pkRegistry, lsStore("dbdj.performancekeys.packs.v1"), indexedDbPackStore() ?? memoryPackStore(), APP_VERSION, () => performanceSound.refreshSampler());
+  const pkBundles = {
+    registry: pkRegistry,
+    build: (roots: ResRef[], name: string, pack?: PackMeta): PkBundle => buildBundle(pkRegistry, roots, { name, appVersion: APP_VERSION, ...(pack ? { pack } : {}) }),
+    parse: (text: string) => parseBundle(text),
+    preview: (b: PkBundle): ImportPreview => previewImport(b, pkRegistry, APP_VERSION),
+    apply: (b: PkBundle, o: ImportOptions): ImportResult => { const r = applyImport(b, pkRegistry, o); performanceSound.refreshSampler(); return r; },
+  };
   // Only runs while Smart Play is in use: advances beat-timed chord progressions and delayed reference changes.
   const smartTimer = window.setInterval(() => {
     if (smartPlay.config().mode === "traditional" && !musicalContext.pendingChange()) return;
@@ -1259,7 +1364,13 @@ export function createApp(): App {
   mixer.register(vocalProvider({ getState: () => vocal.getState(), setSettings: (p) => vocal.setSettings(p), subscribe: (l) => vocal.subscribe(l) }));
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
-  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, laser: laserPerformance, visuals: createVisualControl(layerStudio, vdjStudio), unified: createUnifiedPadControl(unified, layerStudio, lightingPerformance), fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
+  const pkPads = createPkPadControl({
+    virtualNote: (down, n, v) => performanceKeys.virtualNote(down, n, v), playDrum: (pitch) => performanceKeys.playGenerated({ target: "drums", pitches: [pitch], velocity: 100, delayMs: 0, durMs: 120, tag: "launchpad" }), panic: () => performanceKeys.panic(),
+    smart: smartPlay as never, rhythm: rhythm as never, styles: () => STYLES.map((s) => ({ id: s.id, name: s.name })),
+    sampler: { active: () => samplerLibrary.active(), sampleName: (id) => (id ? samplerLibrary.listSamples().find((x) => x.id === id)?.name ?? "Sample" : "Sample") },
+    sessions, instruments: { all: () => presetLibrary.all(), activeId: () => presetLibrary.active().id, select: (id) => performanceSound.selectPreset(id) }, macros,
+  });
+  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ keys: pkPads, bus, engine, production, workspace, stems: stemPerformance, mixer, meters, laser: laserPerformance, visuals: createVisualControl(layerStudio, vdjStudio), unified: createUnifiedPadControl(unified, layerStudio, lightingPerformance), fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
   virtualStage.intel = intelligentLighting;
   const pixelStudio = new PixelStudio((frame, owner) => launchpad.setPixelDisplay(frame, owner === "editor" ? "hybrid" : "dedicated"));
   lighting.on("tick", () => {
@@ -1495,7 +1606,7 @@ export function createApp(): App {
   // Resilience: surface UI errors in the log; they never reach the audio thread.
   window.addEventListener("error", (e) => log.error("ui", e.message));
   window.addEventListener("unhandledrejection", (e) => log.error("ui", `Unhandled: ${String(e.reason)}`));
-  window.addEventListener("beforeunload", () => { window.clearInterval(smartTimer); clearInterval(macroTimer); clearInterval(markTimer); clearInterval(showTimer); show.reset(); macros.panic(); rhythm.dispose(); performanceKeys.shutdown(); controllers.shutdown(); });
+  window.addEventListener("beforeunload", () => { window.clearInterval(smartTimer); clearInterval(macroTimer); clearInterval(markTimer); clearInterval(showTimer); show.reset(); if (keysAudio.state().state === "recording") void keysAudio.stop(); macros.panic(); rhythm.dispose(); performanceKeys.shutdown(); controllers.shutdown(); });
   const kvOf = (key: string) => ({ get: () => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(key, v); } catch { /* ignore */ } } });
   const live = new LiveService({
     events, env: () => events.env(), collections: () => collections.getState().collections, tagInfo: (id) => trackIntelligence.getState().tags.find((t) => t.id === id),
@@ -1553,10 +1664,19 @@ export function createApp(): App {
     samplerLibrary,
     zones,
     recorder,
+    keysAudio,
+    sessions,
+    packs,
+    pkBundles,
+    published,
+    openTakeInStudio,
+    publishToKeys,
+    loadPublishedResource,
     show,
     macros,
     wheelMacro: { get: () => wheelMacro, set: (id) => { if (wheelMacro && wheelMacro !== id) macros.release(wheelMacro); wheelMacro = id && macros.get(id) ? id : null; try { if (wheelMacro) localStorage.setItem(PK_WHEEL_KEY, wheelMacro); else localStorage.removeItem(PK_WHEEL_KEY); } catch { /* ignore */ } } },
     captureSample,
+    stemCaptureStatus,
     launchpad,
     scheduler,
     stemPerformance,

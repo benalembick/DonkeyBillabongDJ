@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from "react";
 import { useApp } from "./context";
-import { MAP_SOURCES, describeStep } from "../performance-keys/show/bridge";
+import { describeStep } from "../performance-keys/show/bridge";
+import { MappingEditor } from "./PerformanceKeysMapping";
 
 const box: React.CSSProperties = { border: "1px solid var(--border, #444)", borderRadius: 6, padding: 10, marginBottom: 10 };
 
@@ -25,14 +26,7 @@ export function ShowPanel() {
           {issues.map((m, i) => <div key={i} style={{ color: "#e0b050" }}>⚠ {m}: that step will be skipped.</div>)}
         </div>); })}
       <p className="hint">Put presets on keys with a “Play + show keys” split in Keyboard zones.</p>
-      <h4 style={{ margin: "8px 0 4px" }}>Musical mappings (each starts off)</h4>
-      {s.maps().map((m) => (
-        <div key={m.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "2px 0" }}>
-          <label><input type="checkbox" checked={m.enabled} onChange={(e) => s.updateMapping(m.id, { enabled: e.target.checked })} /> {m.name}</label>
-          <span className="hint">{MAP_SOURCES.find((x) => x.id === m.source)?.label} → {m.target.replace(/^(cmd|vdj):/, "")}</span>
-          {!MAP_SOURCES.find((x) => x.id === m.source)?.pulse && <label className="hint">smooth {m.smoothing} ms <input type="range" min={0} max={1500} step={50} value={m.smoothing} onChange={(e) => s.updateMapping(m.id, { smoothing: Number(e.target.value) })} /></label>}
-        </div>
-      ))}
+      <MappingEditor />
       <h4 style={{ margin: "8px 0 4px" }}>Recent show events</h4>
       <ul style={{ listStyle: "none", padding: 0, margin: 0, maxHeight: 100, overflow: "auto" }}>{s.events().slice(-8).reverse().map((e, i) => <li key={i} className="hint" style={{ color: e.ok ? undefined : "#e0b050" }}>{new Date(e.at).toLocaleTimeString()} · {e.text}</li>)}{s.events().length === 0 && <li className="hint">Nothing sent yet.</li>}</ul>
     </div>

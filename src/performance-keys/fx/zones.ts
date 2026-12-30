@@ -116,6 +116,8 @@ export class ZoneEngine {
     this.user.push(s); this.select(s.id); return s;
   }
   update(zones: Zone[]): boolean { const a = this.active(); if (a.factory) return false; a.zones = zones.map(sanitiseZone).filter((z): z is Zone => z !== null).slice(0, 16); this.zones = a.zones.map((z) => ({ ...z })); this.save(); this.onChange(); return true; }
+  /** Install a profile under its own id (package import). Factory profiles are never overwritten. */
+  put(p: unknown): boolean { const c = sanitiseSplit(p); if (!c || FACTORY_SPLITS.some((f) => f.id === c.id)) return false; const n = { ...c, factory: false }; const i = this.user.findIndex((x) => x.id === n.id); if (i >= 0) this.user[i] = n; else this.user.push(n); this.save(); return true; }
   remove(id: string): void { this.user = this.user.filter((s) => s.id !== id); if (this.id === id) this.select("split.whole"); else this.save(); }
   current(): Zone[] { return this.zones; }
   /** What a physical key means now. With no zones every key plays normally. */

@@ -44,6 +44,8 @@ export interface PackageManifest {
   warnings: string[];
   /** Short names of what was exported (for the import preview). */
   items: { kind: EntityKind | "folder" | "smart"; name: string }[];
+  /** Present when the package carries Performance Keys resources. */
+  pk?: { resources: number; names: string[] };
 }
 
 export interface PackageData {
@@ -54,6 +56,8 @@ export interface PackageData {
   blendGroups: Record<string, unknown>[];
   sets: Record<string, unknown>[];
   events: Record<string, unknown>[];
+  /** Performance Keys resources (instruments, sound sets, samples, patterns, macros, sessions…): a PkBundle, validated when read. */
+  pk?: unknown;
 }
 export const emptyData = (): PackageData => ({ tracks: [], tags: [], collections: [], playlists: [], blendGroups: [], sets: [], events: [] });
 

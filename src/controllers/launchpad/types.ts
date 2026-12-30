@@ -15,6 +15,7 @@ import type { AutoDjControl } from "./integrationActions";
 import type { LaserPerformance } from "../../laser/performance";
 import type { VisualControl } from "./visualActions";
 import type { UnifiedPadControl } from "./unifiedActions";
+import type { PkPadControl } from "./keysActions";
 
 export type LedMode = "static" | "flash" | "pulse";
 
@@ -196,6 +197,8 @@ export interface PerformanceHost {
   readonly visuals?: VisualControl | null;
   /** Unified Show Control (combined scenes, palettes, direction, automation, blackout), when the app provides it. */
   readonly unified?: UnifiedPadControl | null;
+  /** Performance Keys (sessions, instruments, macros, beat engine, key pads), when the app provides it. */
+  readonly keys?: PkPadControl | null;
   /** A controller went away: cancel what it queued and release its momentary holds. */
   releaseOwner?(owner: string): void;
 }

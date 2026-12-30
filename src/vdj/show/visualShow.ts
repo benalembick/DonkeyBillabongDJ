@@ -20,9 +20,11 @@ const ID_RE = /^[A-Za-z0-9._:~-]{1,64}$/;
  * intensity ("intensity") or a movement preset ("move"). Lighting clips only ever go through the lighting performance
  * layer, so blackout, the output ARM gate, the rapid-flash guard and calibration rules all still apply.
  */
-export type ClipKind = "scene" | "trigger" | "uscene" | "lscene" | "leffect" | "palette" | "intensity" | "move";
-export const LX_KINDS: readonly ClipKind[] = ["uscene", "lscene", "leffect", "palette", "intensity", "move"];
-export const CLIP_KIND_LABEL: Record<ClipKind, string> = { scene: "Visual scene", trigger: "Trigger", uscene: "Combined scene", lscene: "Lighting scene", leffect: "Lighting effect", palette: "Shared palette", intensity: "Group intensity", move: "Movement preset" };
+export type ClipKind = "scene" | "trigger" | "uscene" | "lscene" | "leffect" | "palette" | "intensity" | "move" | "pksession" | "pkpattern" | "pkmacro" | "pkinstrument";
+/** Performance Keys clips: they act on the keys (never on lighting outputs) and are only run live, never in a rehearsal. */
+export const PK_KINDS: readonly ClipKind[] = ["pksession", "pkpattern", "pkmacro", "pkinstrument"];
+export const LX_KINDS: readonly ClipKind[] = ["uscene", "lscene", "leffect", "palette", "intensity", "move", "pksession", "pkpattern", "pkmacro", "pkinstrument"];
+export const CLIP_KIND_LABEL: Record<ClipKind, string> = { scene: "Visual scene", trigger: "Trigger", uscene: "Combined scene", lscene: "Lighting scene", leffect: "Lighting effect", palette: "Shared palette", intensity: "Group intensity", move: "Movement preset", pksession: "Keys session", pkpattern: "Keys pattern (start/stop)", pkmacro: "Keys macro", pkinstrument: "Keys instrument" };
 export const isLx = (k: ClipKind): boolean => (LX_KINDS as readonly string[]).includes(k);
 /** Per-clip transition for scene-like clips (visual cut/fade/… and its length). */
 export interface ClipTransition { kind: "cut" | "fade" | "dissolve" | "wipe" | "slide" | "zoom"; ms: number }
@@ -53,7 +55,7 @@ export function sanitiseShow(x: unknown): VisualShow | null {
     const out: ShowClip[] = [];
     for (const c of (Array.isArray(t.clips) ? t.clips : [])) {
       if (clips >= MAX_CLIPS) break; const k = c as Record<string, unknown>; if (!k || typeof k !== "object") continue;
-      const kind: ClipKind = k.kind === "trigger" ? "trigger" : (["uscene", "lscene", "leffect", "palette", "intensity", "move"] as string[]).includes(String(k.kind)) ? (k.kind as ClipKind) : "scene"; let id = idOr(k.id, "c"); if (seen.has(id)) id = newShowId("c"); seen.add(id);
+      const kind: ClipKind = k.kind === "trigger" ? "trigger" : (LX_KINDS as readonly string[]).includes(String(k.kind)) ? (k.kind as ClipKind) : "scene"; let id = idOr(k.id, "c"); if (seen.has(id)) id = newShowId("c"); seen.add(id);
       const ref = typeof k.ref === "string" && ID_RE.test(k.ref) ? k.ref : null;
       out.push({ id, kind, t: Math.round(clamp(k.t, 0, durMs, 0)), dur: Math.round(clamp(k.dur, 100, durMs, 5000)), label: str(k.label, 60, kind === "trigger" ? "Trigger" : CLIP_KIND_LABEL[kind]), ref: kind === "trigger" ? (TRIGGERS as readonly string[]).includes(String(k.ref)) ? ref : "cue" : ref, ...(typeof k.value === "number" && Number.isFinite(k.value) ? { value: Math.max(0, Math.min(1, k.value)) } : {}), ...trOf(k.tr) }); clips++;
     }
@@ -69,7 +71,7 @@ export function sanitiseShow(x: unknown): VisualShow | null {
 // ── validation + immutable snapshot ───────────────────────────────────────────────────────────────────────────────────
 export interface ShowIssue { level: "error" | "warning"; message: string; clipId?: string }
 export interface ValidationCtx { hasScene(id: string): boolean; /** Lighting-side references (combined / lighting scene, effect preset, palette, group, movement preset). Omitted = not checked. */ has?(kind: ClipKind, ref: string): boolean; /** live requires every scene clip to be assigned */ live: boolean }
-export type LxEvent = { t: number; kind: "lx"; op: "uscene" | "lscene" | "leffect" | "palette" | "intensity" | "move"; clipId: string; ref: string; value: number; fadeMs: number; label: string; tr?: ClipTransition };
+export type LxEvent = { t: number; kind: "lx"; op: "uscene" | "lscene" | "leffect" | "palette" | "intensity" | "move" | "pksession" | "pkpattern" | "pkmacro" | "pkinstrument"; clipId: string; ref: string; value: number; fadeMs: number; label: string; tr?: ClipTransition };
 export type ShowEvent = { t: number; kind: "scene"; clipId: string; sceneId: string; label: string; tr?: ClipTransition } | LxEvent | { t: number; kind: "trigger"; clipId: string; trigger: TriggerName; label: string } | { t: number; kind: "marker"; markerId: string; name: string; hold: boolean };
 export interface ShowSnapshot { readonly showId: string; readonly name: string; readonly durMs: number; readonly events: readonly ShowEvent[]; readonly takeTimes: readonly number[] }
 
@@ -115,6 +117,7 @@ export function prepareShow(show: VisualShow, ctx: ValidationCtx): { ok: true; s
   for (const tr of show.tracks) for (const c of tr.clips) {
     if (c.kind === "scene" && c.ref) events.push({ t: c.t, kind: "scene", clipId: c.id, sceneId: c.ref, label: c.label, ...(c.tr ? { tr: c.tr } : {}) });
     else if (isLx(c.kind) && c.ref) events.push({ t: c.t, kind: "lx", op: c.kind as LxEvent["op"], clipId: c.id, ref: c.ref, value: c.value ?? 1, fadeMs: c.kind === "intensity" ? Math.min(5000, c.dur) : c.tr?.ms ?? 0, label: c.label, ...(c.tr ? { tr: c.tr } : {}) });
+    if (c.kind === "pkpattern" && c.ref) events.push({ t: Math.min(show.durMs, c.t + c.dur), kind: "lx", op: "pkpattern", clipId: `${c.id}:stop`, ref: c.ref, value: 0, fadeMs: 0, label: `${c.label} (stop)` });
     else if (c.kind === "trigger") events.push({ t: c.t, kind: "trigger", clipId: c.id, trigger: (c.ref as TriggerName) ?? "cue", label: c.label });
   }
   for (const m of show.markers) events.push({ t: m.t, kind: "marker", markerId: m.id, name: m.name, hold: m.hold });

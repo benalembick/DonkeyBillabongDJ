@@ -173,6 +173,7 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
     status: (id: string) => ipcRenderer.invoke("dbdj:mixrec:status", id),
     stop: (id: string, metadata: unknown) => ipcRenderer.invoke("dbdj:mixrec:stop", id, metadata),
     list: () => ipcRenderer.invoke("dbdj:mixrec:list"),
+    read: (id: string) => ipcRenderer.invoke("dbdj:mixrec:read", id),
     remove: (id: string) => ipcRenderer.invoke("dbdj:mixrec:remove", id),
     reveal: (id?: string) => ipcRenderer.invoke("dbdj:mixrec:reveal", id),
   },

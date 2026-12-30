@@ -283,3 +283,156 @@ Whether Pitch Play needs real time-stretching (a larger piece of work); whether 
 3. Whether the keys-bus audio should be recordable (adds an audio tap).
 4. Virtual Stage live view and portable-package references for Performance Keys resources.
 5. Commit, version number and release.
+
+---
+
+# PK10 — Advanced Live Remix (WP10)
+
+| Status | Implemented | Automated | Run in app | Hardware | Audible acceptance |
+|---|---|---|---|---|---|
+| Independent pitch / tempo | yes | yes (measured) | not yet | n/a | **no** |
+| Stem and region capture | yes | yes (pure paths) | not yet | n/a | **no** |
+| Formant preservation | yes (voiced mono) | yes | not yet | n/a | **no** |
+| Root detection, slices-to-kit, remix UI | yes | yes | not yet | n/a | **no** |
+
+**Implemented.** `sampler/stretch.ts` (WSOLA time-stretch, Catmull-Rom resample, pitch shift = stretch then resample, `processFormant`, `detectRoot`, byte-bounded `VariantCache`); `sampler/variants.ts` (`RemixPrep`: queue, prepared variants, nearest-the-root-first keyboard preparation); `remix.worker.ts` + `remixRunner.ts` (DSP off the scheduling thread, inline fallback); `sampler/capture.ts` (region resolution for beats, bars, loop and manual; stem summing from the cache layout; provenance); `RemixPanel` UI. `SamplerSetup.remix` (mode, sample/target BPM or "deck", stretch, fine cents, formant, quality). Classic resampling remains the default and the fallback.
+
+**Reused.** Existing pitch tracker (`production/vocal/pitchTrack.ts`) for root detection and PSOLA (`psola.ts`) for formants; `stemTracks` layout and `StemService.renderData` for stems; `WebAudioEngine.exportRegion`; the shared sampler library, IndexedDB store, setups and `musicalContext` tempo. The deck's key-lock is a WSOLA worklet with no imports, so it cannot be called offline: `stretch.ts` is the same technique, written separately. No new dependencies.
+
+**Decisions.**
+1. A note whose variant is not ready plays classic (pitch and speed together) for that note only and queues the variant; `stats.fallbacks` counts these. Pitch Play queues keys 36–84 as soon as a setup is selected or edited.
+2. Formant preservation is TD-PSOLA: genuine for one voice; polyphonic material or unvoiced noise (<20 % voiced) falls back to a plain shift and the result reports that.
+3. "Source" vs "output": every capture is tagged `captureKind: "source"` (copy of the track or stems, before faders/effects). WP11 output recordings are tagged `"output"`.
+4. Stem capture never starts a separation; it needs a complete cache entry and says so otherwise.
+5. Slices → kit creates pads pointing at regions of the same sample (no audio copied).
+
+**Targeted tests.** 25 new tests in `tests/performance-keys-remix.test.ts`: measured duration and frequency for stretch ×0.6/1.25/1.8, shifts −5/+3/+7/+12, combined +12 & ×2, channel alignment, root detection (220 Hz → A3, low confidence on noise), formant shift to +5 semitones, cache bounds, instrument fallback then variant at rate 1, deck-tempo following (120 → 90 BPM gives ×1.33 length), region resolution, stem summing (instruments + three = original), provenance, slice-to-kit. All 313 Performance Keys tests pass; `tsc` clean.
+
+**Limitations.** Not auditioned by ear: stretch artefacts on drums/transients ("fast" quality in particular) and PSOLA artefacts on breathy vocals are expected and unjudged. No whole-chain run in the real app yet. Variant preparation cost grows with sample length (≈14 ms per 0.4 s of stereo audio in the inline path); very long samples are LRU-evicted at 96 MB. Pitch Play beyond ±12 semitones from the root will sound processed. No transient-preserving mode. Capture of *processed output* (what the DJ hears) needs the WP11 taps. A stem capture of a loop longer than the cached stem region is refused rather than padded.
+
+---
+
+# PK11 — Recording and Production Integration (WP11)
+
+| Status | Implemented | Automated | Run in app | Hardware | Audible acceptance |
+|---|---|---|---|---|---|
+| Keys audio taps and multitrack WAV | yes | yes (fake taps and writer) | **no** | n/a | **no** |
+| Open in Production Studio | yes | yes (fake studio port) | **no** | n/a | n/a |
+| Publish to Performance Keys | yes | yes | **no** | n/a | **no** |
+
+**Implemented.**
+- *Taps* (`PerformanceSound.tapNode`, `KEYS_TAPS`): Keys output after the fader/tone/limiter; Keys mix before the fader; synth dry (before filter and effects); synth with effects; sampler; drum machine. Each tap lists what it contains, whether effects are included and whether it is before/after the Keys fader.
+- *Recorder* (`record/audioRecorder.ts`): starts one WAV per chosen tap together under one session; each file carries its first audio-clock frame, and the take stores `takeLeadSec` (where the take's beat 0 falls in the audio) so MIDI, audio and automation markers share one timebase. Warns if the sound graph was rebuilt mid-recording, a tap is unavailable, or samples were dropped.
+- *Existing infrastructure reused:* the master recorder class (now over an injectable `CaptureSource`), its bounded queue, `dbdj-mix-capture` worklet (one extra instance per tap, idle until started), the desktop WAV writer with `.partial.wav` recovery. The main-process writer now allows several concurrent tap recordings (up to 12 per window; the master mix stays single) and has a `read` IPC limited to files in its own recordings folder. **This needs a normal build (`dist-electron`) and restart; it was type-checked, not run.**
+- *Master inclusion:* the Keys feed the studio bus into the master, so the existing DJ master recording already includes them (unless routing is "headphones only").
+- *Open in Production Studio* (`record/production.ts`, per-take button): new project (tempo, key, name) or add after existing material; editable MIDI of what sounded and/or what was pressed (pressed is muted); each recorded file as an aligned audio track; provenance marker plus context markers. It lists what it could not carry: knob/macro automation (no Studio equivalent), the Keys instrument (plays on a Studio synth), generated-note provenance, tempo mismatch in "add" mode, dropped samples.
+- *Publish to Performance Keys* (Production Studio inspector, `PublishToKeys`): MIDI clip, chord progression, melody, drum pattern, arpeggio, accompaniment pattern (→ Rhythm patterns and an editable take), audio loop (→ Pitch Play set that follows the deck tempo using WP10), sample kit (→ pad kit cut at the audio's hits), instrument from a synth track (→ Keys preset). Metadata, resource dependencies and provenance are stored; loading refuses when a dependency was removed.
+
+**Targeted tests.** `tests/performance-keys-studio.test.ts` (16): multitrack start/stop, shared timebase, unavailable taps, second start, rebuilt graph, take persistence, project tempo/key/markers/MIDI/audio alignment, unsupported-information report, add mode, dropped audio, chord/drum/arp publishing, load and missing dependencies, audio loop and kit publishing, synth → instrument. All 354 related tests pass; `tsc` clean.
+
+**Limitations.** Not run in the real app: taps were exercised against fakes, so worklet connection, the multi-file writer and WAV read-back are unverified. Accompaniment/arpeggio audio is not a separate tap (it is inside the instrument that plays it). Published chord progressions load as a chord *pattern* plus a take; the Keys have no chord-sequence player. Production Studio cannot hold Keys knob automation. Opening audio in "add" mode at a different tempo drifts (warned). Recordings are 16-bit WAV at the engine rate.
+
+---
+
+# PK12 — Audiovisual integration (WP12)
+
+| Status | Implemented | Automated | Run in app | Hardware | Audible acceptance |
+|---|---|---|---|---|---|
+| Portable resource bundles and `.dbdjpack` carriage | yes | yes | yes (isolated Electron: install/remove) | n/a | n/a |
+| Show Designer keys clips | yes | yes | not run (Show Designer not opened) | n/a | n/a |
+| Mapping editor (filter, quantise, release) | yes | yes | panel renders | n/a | n/a |
+| Live Virtual Stage link | yes (existing stage window) | not unit-testable | opens, canvas draws | n/a | n/a |
+
+**Implemented.**
+- *One resource model* (`packs/bundle.ts`): a bundle is JSON resources (`instrument, sampler, sample, pattern, macro, zones, mapping, showpreset, published, session, launchpad`), each with an id and the resources it needs. Samples are 16-bit WAV (base64) with a content hash, so the same sound is stored and imported once. Built-in resources are never packaged. `buildBundle` walks needs and lists anything that no longer exists as a warning; `previewImport` says new / same / conflict / incompatible without changing anything; `applyImport` keeps both by default (the incoming copy gets a fresh id and everything pointing at it is repointed), or replaces, or skips, per resource.
+- *Adapters* (`packs/adapters.ts`) are thin views over the existing libraries. Each library gained a small `put` that keeps the incoming id and refuses factory ids (`PresetLibrary.put`, `SamplerLibrary.put`, `ZoneEngine.put`, `RhythmEngine.putPattern`, `ShowBridge.putMapping`, `PublishedLibrary.put`, `SessionLibrary.put`). `putMapping` still refuses forbidden lighting actions.
+- *Portable packages*: `PackageData.pk` and `PackageManifest.pk` carry a bundle inside the existing `.dbdjpack` (no second format, no main-process change). `PackageService.export(plan, {pk})`, `open()` returns a preview with the bundle's import preview, `import(preview, dir, {pk})` applies it. Share and import panel in the Keys tab.
+- *Show Designer*: four new clip kinds (`pksession, pkpattern, pkmacro, pkinstrument`) in the existing timeline. A pattern clip schedules a start and a stop at `t + dur`. A **rehearsal only logs** them; the keys are touched only live. Missing references are reported by the existing validation. They never reach lighting.
+- *Mapping editor* (`PerformanceKeysMapping.tsx`): per-mapping source, searchable target picker, value filter range, output range, curve, invert, smoothing, release behaviour (hold or ease back), pulse quantisation (event / beat / bar) and rate limit. New `AvMapping` fields are optional, so saved mappings load unchanged. `ShowBridge.tick()` runs the release easing from the existing show timer.
+- *Virtual Stage*: a panel that opens the existing floating, read-only stage window. It follows the lighting engine's ticks; the keys reach it through show control mappings. It cannot arm an output.
+
+**Reused.** `.dbdjpack` format and service, `ShowBridge` and its forbidden-action guard, Show Designer timeline and validation, `StageDemoWindow`, action catalogue.
+
+**Targeted tests.** `performance-keys-packs.test.ts` (11): export closure and missing needs, round trip, malformed and duplicate resources, newer format, preview, keep-both repointing, replace/skip, no duplicate install, missing needs and too-new packs, hashing, versions, WAV round trip. `performance-keys-sessions.test.ts` (10) covers the registry over the *real* libraries (instrument + zones + macro + session across two fresh installs; sample + sound set without duplication; forbidden mapping refused). `performance-keys-av.test.ts` (11): filter, quantised pulses, release easing, forbidden targets, keys clips (sanitise, start+stop events, missing reference, rehearsal vs live).
+
+**Limitations.** Unified (`dbdj-unified-show-package`) show packages do **not** embed Keys resources: a show that uses a session needs that session on the other machine (Show Designer reports it). Show Designer was not driven in the isolated app. No cross-machine import was done (one machine). Samples travel inside JSON (base64), so very large sample sets make big packages; the existing 4 GB package audio path is not used for them.
+
+---
+
+# PK13 — Advanced performance control (WP13)
+
+| Status | Implemented | Automated | Run in app | Hardware | Audible acceptance |
+|---|---|---|---|---|---|
+| Shared target selector, conflicts | yes | yes | panel renders | n/a | n/a |
+| Performance Sessions | yes | yes | yes (recall, save, restore) | n/a | not judged |
+| Launchpad MK2 Keys profile (7 pages) | yes | yes (fake host) | profile loads (7 banks) | **no** | n/a |
+
+**Implemented.**
+- *Shared target list* (`performance-keys/targets.ts`, `ui/TargetPicker.tsx`): one searchable list built from the app's own action catalogue (implemented actions only), the Keys parameters and the VDJ global parameters; grouped; continuous-only for macros; forbidden lighting actions never listed. It shows who else already drives a chosen target (other macros, enabled mappings). Used by the macro editor and the mapping editor. MIDI Learn for assigning a *control* to a target remains the existing Learn button on the Keys controller profile page.
+- *Performance Sessions* (`packs/sessions.ts`, Sessions panel): a session stores the live setup (Smart Play, beat engine, instrument, follow, key, timing), sound set, keyboard profile, wheel macro, mix (pan, routing, tone, volume), switched-on show mappings and a Launchpad layout name, plus the resources it needs. Save, overwrite, duplicate, rename, favourite, tags, search, export/import, validation, and recall **now / next beat / next bar**. Recall first releases held notes (panic, which also restores macros) and stops running patterns; a missing resource is reported and that part is left alone (never faked); a newer choice cancels a pending one. Six factory sessions: Festival Keys, Vocal Remix, Disco Keys, Ambient Breakdown, Drum Performance, Beginner Easy Play (small patches over the current setup). A recall never starts a sound and never touches lighting outputs; it can switch show control on/off only if the session was saved that way.
+- *Launchpad MK2 Keys profile* (`keysActions.ts`, `keysAdapter.ts`, `keysPerformanceProfile`): seven pages (banks) Smart Chords, Scale Performance, Drum Pads, Samples, Arp & Patterns, Instruments & Sessions, Macros; pads call the same Smart Play, zones, beat engine, sessions and macros as the keyboard; LED state shows held, active mode, session, instrument, macro level; Panic on every page (bottom-left pad and last side button). New category "Performance Keys", a written guide, and a factory-list entry (the one existing test that lists every factory profile gained the new id at the end; no other expectation changed). Existing Launchpad profiles and the DDJ-SB layer are untouched.
+
+**Macros.** The existing engine already has several targets per macro, ranges, curves, invert, smoothing, restore/hold/spring release, staged actions with beat/bar quantisation, ownership and conflict reporting, and the corrected overlapping-macro restore. **No toggle mode was added.**
+
+**Targeted tests.** `performance-keys-sessions.test.ts` (sessions: factory needs exist, CRUD/search, release-before-apply, missing parts reported, beat/bar and "newer wins", file export/import, partial live merge, needs listed once); `performance-keys-av.test.ts` (target list safe/searchable, claimants); `launchpad-keys.test.ts` (9: pads, availability without the service, profile shape and registered actions, no lighting actions, adapter and held-note tracking); existing Launchpad suites re-run.
+
+**Limitations.** No Launchpad hardware, and no simultaneous DDJ-SB + UMX25 + Launchpad session was run (the three use separate MIDI owners and the existing tests exercise Launchpad beside a simulated DDJ-SB; nothing ran all three). The on-screen Launchpad shows the new profile through the existing renderer (no separate extended display was built). Session recall timing on the beat uses the existing 15 ms poll for the bar line, like macros.
+
+---
+
+# PK14 — Instrument and Performance Pack manager (WP14)
+
+| Status | Implemented | Automated | Run in app | Hardware | Audible acceptance |
+|---|---|---|---|---|---|
+| Pack install / update / switch off-on / remove | yes | yes | yes (isolated Electron, macro pack) | n/a | n/a |
+| Licence, provenance, compatibility, pack dependencies | yes | yes | not run | n/a | n/a |
+| Multisample instruments | yes (engine + editor) | yes (pure choice) | editor renders | n/a | **no** |
+
+**Implemented.**
+- `PackManager` (`packs/manager.ts`): a pack is a bundle with `PackMeta` (id, name, version, author, description, licence name/text/url, provenance, `minApp`, `dependsOn`). Preview says install / update / same / downgrade / incompatible and lists missing pack dependencies and resources. A licence must be accepted before install. The bundle is kept in an **IndexedDB pack store (user data, not the app install)**, so a pack can be switched off (its resources leave every list; edited ones stay) and on again, and large packs never enlarge the install. Update removes what the pack installed, then installs the new version under the same ids, so sessions that use them keep working. Remove keeps anything you changed and refuses (listing what needs it) while another resource still depends on the pack's items, unless forced. Identical resources you already had are not owned by the pack, so removal never deletes them. Storage is reported per pack and in total; the same sample content is never imported twice.
+- *Packs panel* and *"As a pack"* option in Share and import (author, version, licence for a pack of your own).
+- *Multisample instruments*: Pitch Play sets can have layers `{sample, root, key range, velocity range, gain}`. The engine picks by velocity then key range, nearest root; with no layer in range it uses the nearest-root layer for that velocity; a note with no layer for its velocity is silent. Layers replace the single sample. Editor in the Keys → Remix area (user sound sets only). Independent time/pitch (WP10) is not prepared for layers; they play classic.
+- *No marketplace*: only local files. Size on disk: none added to the install (see PK15).
+
+**Targeted tests.** `performance-keys-packmanager.test.ts` (10): install and ownership, licence/plain-bundle/newer-app/pack-dependency refusals, action kinds, in-place update, switch off/on and blocking, removal keeping edits and blocked by dependants, persistence, layer choice, layer playback rate, layer cleaning.
+
+**Limitations.** Pack **signing and checksum verification are not implemented**: provenance and licence are what the author wrote, not verified. No pack browser online. Switching a pack off while a session using it is saved is blocked, not worked around. Pack store (IndexedDB) was exercised only through the in-memory fake in tests and through the isolated app in the same Electron process; a restart round trip of the store was not run. No real third-party pack exists to try.
+
+---
+
+# PK15 — Final consolidated report (WP10–WP15)
+
+Written for review. Nothing below is committed, pushed, tagged, released or built over `dist/`.
+
+## Status in four parts
+| | Result |
+|---|---|
+| **Implementation** | WP10–WP14 are built (see PK10–PK14). WP15 (acceptance, measurements, build, documentation) is done as far as it can be without hardware or listening. |
+| **Automated verification** | `tsc --noEmit` clean. Full Vitest run (PowerShell, once): **290 of 291 files passed, 4098 tests passed, 4 skipped**. The one file, `remote-r21.test.ts`, lost its worker process mid-run (exit code 3221226505, a native crash under full-suite load, not a test failure); it **passes alone (10/10)** on re-run. New this extension: 97 tests in 8 files (remix 25, studio 16, packs 11, sessions 10, av 11, launchpad-keys 9, packmanager 10, short perf group 5). One existing test's expected list gained the new Launchpad profile id at the end; no test was removed, weakened or disabled. |
+| **Physical verification** | No keyboard, Launchpad, DDJ-SB or lighting hardware was used for WP10–WP14. In a **throwaway Electron** (new main process bundled to a scratch folder, scratch user data, Vite on another port; your running app, `dist/` and `dist-electron/` untouched): all new panels render without error; Keys audio recording wrote two valid 48 kHz 16-bit stereo WAVs through the new main-process writer, read back through the new read IPC and opened in Production Studio with aligned audio, MIDI and markers; remix prepared 49 pitch variants in the Worker in ~3.6 s and a played note used one; sessions recalled, saved and restored; a pack installed, switched off, on and removed; the Launchpad Keys profile loaded with 7 banks; the Virtual Stage window opened and drew. My two probe recordings were removed from the Recordings folder again afterwards. |
+| **Audible acceptance** | **None.** Nothing was judged by ear. Measured only: stretch/shift output duration and frequency within tolerance (tests), and that sounds were non-silent (peaks 0.09–0.30). |
+
+## Completed / incomplete features
+* Complete in code: WP10 remix, stem/region capture; WP11 audio recording, Studio hand-off and publishing; WP12 bundles/packages, Show Designer clips, mapping editor, Virtual Stage link; WP13 sessions, shared target list, Launchpad Keys profile; WP14 pack manager, multisample layers.
+* **Not done / only partly:** macro toggle mode; MIDI Learn is the existing control-learn (no new learn for macro targets); no separate extended on-screen Launchpad display (the existing virtual Launchpad shows the new profile); Unified show packages do not embed Keys resources; pack signing/verification; independent time/pitch is not applied to multisample layers; real stem capture not exercised; no cross-machine import; Show Designer UI not driven by hand.
+
+## Version, Git, checkpoint
+Version stays **0.1.84** (no `package.json` change since the checkpoint). Checkpoint commit for WP0–WP9: `8f9f744` on `main`. Uncommitted now: 34 modified tracked files and the new files for WP10–WP14 (sources under `src/performance-keys/{packs,record,sampler}`, `src/controllers/launchpad/keys*.ts`, `src/ui/PerformanceKeys{Audio,Mapping,Packs,Remix,Sessions}.tsx`, `PublishToKeys.tsx`, `TargetPicker.tsx`, eight test files, four new docs). Unrelated untracked `docs/testing/*` folders were left alone. Nothing is staged.
+
+## Size and build
+* Isolated renderer build: `C:\Users\balembic\AppData\Local\Temp\claude\s\432031762384\scratchpad\pk-build-final` — **37.6 MB** vs 37.1 MB for the WP0–WP9 build (+0.5 MB, including the remix Worker). The main process was bundled to a scratch folder for the in-app check only and is not a deliverable.
+* No new npm dependencies, no licence changes. Packs, samples and the pack store live in user data (IndexedDB/localStorage), not in the install.
+* Windows only was exercised. The new code uses no OS-specific API (Electron path/IPC, IndexedDB, Web Audio, Worker); macOS is untested.
+
+## Short measurements (software only; no audio device, no MIDI hardware)
+Single pass, serial perf group: offline stretch + shift of 5 s stereo: 347 ms (14× real time); show mappings, 8 per event: p95 0.004 ms; multisample choice over 64 layers: p95 0.003 ms; 500-resource bundle build + preview + install: 10 ms; Launchpad pad note on+off: p95 0.0004 ms. All far inside the 2 ms processing budget. **Physical and audio-output latency were not measured**; the earlier measured output latency of about 50 ms still misses the 20 ms goal.
+
+## Defects found and fixed during this run
+* WAV payload round trip was not stable (quantising twice drifted by one step, so re-importing a sample looked "different" and duplicated it): encode now rounds and decode is symmetric.
+* An early draft of the show timer would have been declared twice; merged into the existing show timer.
+* `keysAudio` is now stopped on window unload.
+
+## Remaining acceptance and next steps
+See `docs/PERFORMANCE_KEYS_ACCEPTANCE_REGISTER.md`. Highest value next: (1) a normal build and restart so your app has the new main process, (2) a hardware pass with the UMX25 and Launchpad, (3) a listening pass on stretch/pitch/formant, (4) your decisions on the open items there (pack signing, Unified show package embedding, macro toggle mode).
+
+**Not ready for release.** I have stopped here for your review, as instructed: no commit of the extension, no production build, no release.

@@ -20,6 +20,13 @@ const lxDeps = (app: App): ShowLxDeps => ({
     launchScene: (n) => app.lightingPerformance.launchScene(n), automate: (p) => app.lightingPerformance.automate(p), setGroupLevel: (g, v) => app.lightingPerformance.setGroupLevel(g, v),
     moveReason: (id) => { const f = app.lightingPerformance.fixtures().find((x) => x.id === id); return f ? app.lightingPerformance.moveReason(f) : "unknown fixture"; },
     isMovement: (t) => EFFECTS.find((e) => e.type === t)?.family === "movement", isArmed: () => app.lighting.isArmed() },
+  pk: {
+    has: (k, id) => k === "session" ? !!app.sessions.get(id) : k === "pattern" ? app.rhythm.allPatterns().some((p) => p.id === id) : k === "macro" ? !!app.macros.get(id) : app.performanceSound.library.get(id) !== null,
+    session: (id) => { const r = app.sessions.activate(id, "now"); return r.ok ? `session “${app.sessions.get(id)?.name ?? id}” recalled${r.warnings.length ? `; ${r.warnings.length} note(s)` : ""}.` : r.warnings[0] ?? "session not recalled."; },
+    pattern: (id, on) => { app.rhythm.update(on ? { mode: "pattern", patternId: id } : { mode: "off" }); return on ? "pattern started." : "pattern stopped."; },
+    macro: (id) => { app.macros.trigger(id); return "macro fired."; },
+    instrument: (id) => { app.performanceSound.selectPreset(id); return "instrument selected."; },
+  },
 });
 function ctxFor(studio: LayerStudio, vdj: VdjStudio, app: App): Ctx {
   let c = ctxs.get(studio);
@@ -261,6 +268,10 @@ function LxPicker({ clip, running, dep, app, patch }: { clip: ShowClip; running:
     : clip.kind === "lscene" ? dep.lx.scenes().map((x) => ({ id: x.id, name: x.name }))
     : clip.kind === "palette" ? app.unified.doc.palettes.map((x) => ({ id: x.id, name: x.name }))
     : clip.kind === "intensity" ? dep.lx.groups().map((x) => ({ id: x.id, name: x.name }))
+    : clip.kind === "pksession" ? app.sessions.list().map((x) => ({ id: x.id, name: x.name }))
+    : clip.kind === "pkpattern" ? app.rhythm.allPatterns().map((x) => ({ id: x.id, name: x.name }))
+    : clip.kind === "pkmacro" ? app.macros.list().map((x) => ({ id: x.id, name: x.name }))
+    : clip.kind === "pkinstrument" ? app.performanceSound.library.all().map((x) => ({ id: x.id, name: x.name }))
     : dep.lx.effectPresets().filter((p) => dep.lx.isMovement(p.type) === (clip.kind === "move")).map((x) => ({ id: x.id, name: x.name }));
   const heads = clip.kind === "move" ? dep.lx.fixtures().filter((f) => f.type !== "laser" && dep.lx.moveReason(f.id) === null).length : null;
   return (<>

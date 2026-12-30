@@ -13,6 +13,8 @@ export interface MixRecordingEntry {
   peak: number;
   droppedSamples: number;
   recovered?: boolean;
+  /** Set for Performance Keys tap recordings: which tap this file is. */
+  tap?: { id: string; label: string; group: string };
 }
 
 export interface MixRecordingStatus {
@@ -35,11 +37,13 @@ export interface MixRecordingStatus {
 }
 
 export interface MixRecordingBridge {
-  start(config: { name: string; sampleRate: number; channels: 2 }): Promise<{ id: string; path: string; destination: string; availableBytes: number | null }>;
+  start(config: { name: string; sampleRate: number; channels: 2; /** A tap recording (Performance Keys): several can run at once, grouped by `group`. */ tap?: { id: string; label: string; group: string } }): Promise<{ id: string; path: string; destination: string; availableBytes: number | null }>;
   chunk(id: string, pcm16: ArrayBuffer, frames: number): void;
   status(id: string): Promise<{ bufferedBytes: number; droppedSamples: number; error: string | null; availableBytes: number | null }>;
   stop(id: string, metadata: { durationMs: number; peak: number; droppedSamples: number }): Promise<MixRecordingEntry>;
   list(): Promise<MixRecordingEntry[]>;
+  /** The finished WAV file (for hand-off to Production Studio). Only files in the recordings folder. */
+  read?(id: string): Promise<ArrayBuffer>;
   remove(id: string): Promise<boolean>;
   reveal(id?: string): Promise<void>;
 }

@@ -6,7 +6,7 @@
  */
 import { Emitter } from "../../core/events";
 import { FACTORY_SAMPLES, factorySample, factorySetups } from "./kits";
-import { DEFAULT_PAD, emptySetup, type PadDef, type SampleData, type SampleMeta, type SamplerKind, type SamplerSetup } from "./types";
+import { DEFAULT_PAD, DEFAULT_REMIX, MAX_LAYERS, emptySetup, type SampleLayer, type PadDef, type RemixSettings, type SampleInfo, type SampleData, type SampleMeta, type SamplerKind, type SamplerSetup } from "./types";
 
 export interface SampleStore {
   put(s: SampleData): Promise<void>;
@@ -32,6 +32,13 @@ export function sanitisePad(p: unknown): PadDef | null {
     ...(typeof o.label === "string" ? { label: o.label.slice(0, 40) } : {}),
   };
 }
+export function sanitiseRemix(r: unknown): RemixSettings | undefined {
+  if (!r || typeof r !== "object") return undefined;
+  const o = r as Record<string, unknown>;
+  const q = o.quality === "fast" || o.quality === "high" ? o.quality : "balanced";
+  const bpm = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 20 && v <= 400 ? v : null);
+  return { mode: o.mode === "independent" ? "independent" : "classic", sampleBpm: bpm(o.sampleBpm), targetBpm: o.targetBpm === "deck" ? "deck" : bpm(o.targetBpm), stretch: numOr(o.stretch, 0.25, 4, DEFAULT_REMIX.stretch), fineCents: numOr(o.fineCents, -100, 100, 0), formant: o.formant === true, quality: q };
+}
 export function sanitiseSetup(s: unknown): SamplerSetup | null {
   if (!s || typeof s !== "object") return null;
   const o = s as Record<string, unknown>;
@@ -49,7 +56,19 @@ export function sanitiseSetup(s: unknown): SamplerSetup | null {
     slices: slices.length ? (slices[0]! > 0 ? [0, ...slices] : slices) : [0], ...(order && order.length ? { order } : {}), firstNote: Math.round(numOr(o.firstNote, 0, 120, 48)),
     gain: numOr(o.gain, 0, 2, 1), attack: numOr(o.attack, 0, 5, d.attack), release: numOr(o.release, 0, 10, d.release), loop: o.loop === true, reverse: o.reverse === true, hold: o.hold === true,
     poly: Math.round(numOr(o.poly, 1, 16, 8)), pitchVar: numOr(o.pitchVar, 0, 12, 0), altReverse: o.altReverse === true, trim: trim[1] > trim[0] ? trim : [0, 1],
+    ...(sanitiseRemix(o.remix) ? { remix: sanitiseRemix(o.remix)! } : {}),
+    ...(kind === "pitch" && sanitiseLayers(o.layers).length ? { layers: sanitiseLayers(o.layers) } : {}),
   };
+}
+export function sanitiseLayers(x: unknown): SampleLayer[] {
+  if (!Array.isArray(x)) return [];
+  const out: SampleLayer[] = [];
+  for (const l of x.slice(0, MAX_LAYERS)) {
+    if (!l || typeof l !== "object") continue; const o = l as Record<string, unknown>; if (typeof o.sampleId !== "string" || !o.sampleId) continue;
+    const lo = Math.round(numOr(o.lo, 0, 127, 0)), hi = Math.round(numOr(o.hi, 0, 127, 127)), vl = Math.round(numOr(o.velLo, 1, 127, 1)), vh = Math.round(numOr(o.velHi, 1, 127, 127));
+    out.push({ sampleId: o.sampleId.slice(0, 80), root: Math.round(numOr(o.root, 0, 127, 60)), lo: Math.min(lo, hi), hi: Math.max(lo, hi), velLo: Math.min(vl, vh), velHi: Math.max(vl, vh), gain: numOr(o.gain, 0, 2, 1) });
+  }
+  return out;
 }
 
 interface Saved { setups: SamplerSetup[]; active: string | null; favourites: string[]; meta: Record<string, { name: string; source: "imported" | "captured"; origin?: string; bpm?: number | null }> }
@@ -93,7 +112,7 @@ export class SamplerLibrary extends Emitter<{ change: null }> {
   listSamples(query = ""): SampleMeta[] {
     const q = query.trim().toLowerCase();
     const fs: SampleMeta[] = FACTORY_SAMPLES.map((f) => ({ id: f.id, name: f.name, source: "factory", origin: "Built-in (synthesised)", rate: 48000, frames: 0, seconds: 0, favourite: this.favs.has(f.id) }));
-    const us: SampleMeta[] = [...this.cache.values()].map((s) => ({ id: s.id, name: this.meta.get(s.id)?.name ?? s.name, source: s.source, origin: s.origin, bpm: s.bpm ?? null, rate: s.rate, frames: s.channels[0]?.length ?? 0, seconds: (s.channels[0]?.length ?? 0) / s.rate, favourite: this.favs.has(s.id) }));
+    const us: SampleMeta[] = [...this.cache.values()].map((s) => ({ id: s.id, name: this.meta.get(s.id)?.name ?? s.name, source: s.source, origin: s.origin, bpm: s.bpm ?? null, ...(s.info ? { info: s.info } : {}), rate: s.rate, frames: s.channels[0]?.length ?? 0, seconds: (s.channels[0]?.length ?? 0) / s.rate, favourite: this.favs.has(s.id) }));
     return [...us, ...fs].filter((m) => !q || m.name.toLowerCase().includes(q)).sort((a, b) => Number(b.favourite) - Number(a.favourite));
   }
   getSample(id: string, rate = 48000): SampleData | null { return this.sample(id, rate); }
@@ -104,6 +123,11 @@ export class SamplerLibrary extends Emitter<{ change: null }> {
     this.save(); return d;
   }
   async deleteSample(id: string): Promise<void> { this.cache.delete(id); this.meta.delete(id); this.favs.delete(id); try { await this.samples?.delete(id); } catch { /* ok */ } this.save(); }
+  /** Set or clear the root note of a sample (manual override of the detector). */
+  setSampleInfo(id: string, patch: Partial<SampleInfo>): boolean {
+    const s = this.cache.get(id); if (!s) return false;
+    s.info = { captureKind: "file", ...s.info, ...patch }; void this.samples?.put(s).catch(() => undefined); this.emit("change", null); return true;
+  }
   renameSample(id: string, name: string): void { const m = this.meta.get(id), s = this.cache.get(id); if (m && s) { m.name = name.slice(0, 80) || m.name; s.name = m.name; void this.samples?.put(s).catch(() => undefined); this.save(); } }
   setFavourite(id: string, on: boolean): void { if (on) this.favs.add(id); else this.favs.delete(id); this.save(); }
   isFavourite(id: string): boolean { return this.favs.has(id); }
@@ -130,6 +154,8 @@ export class SamplerLibrary extends Emitter<{ change: null }> {
     this.save(); return s;
   }
   duplicate(id: string): SamplerSetup | null { const src = this.setup(id); if (!src) return null; const c = { ...JSON.parse(JSON.stringify(src)) as SamplerSetup, id: `user.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, name: `${src.name} (copy)`, factory: false }; this.user.push(c); this.save(); return c; }
+  /** Install a sound set under its own id (package import). Factory ids are never overwritten. */
+  put(s: unknown): boolean { const c = sanitiseSetup(s); if (!c || this.factory.some((f) => f.id === c.id)) return false; const i = this.user.findIndex((x) => x.id === c.id); if (i >= 0) this.user[i] = c; else this.user.push(c); this.save(); return true; }
   delete(id: string): void { this.user = this.user.filter((s) => s.id !== id); if (this.active_ === id) this.active_ = null; this.save(); }
   export(id: string): string | null { const s = this.setup(id); return s ? JSON.stringify({ format: SETUP_FORMAT, version: 1, note: "Samples are referenced by id and are not included in this file.", setup: s }, null, 2) : null; }
   import(text: string): { ok: true; setup: SamplerSetup } | { ok: false; error: string } {

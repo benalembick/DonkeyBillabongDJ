@@ -63,6 +63,9 @@ export class PerformanceMixer {
     this.apply();
   }
   getRouting(): Routing { return this.routing; }
+  /** Recording taps: before the strip (instrument sum) and after the fader, tone, pan and limiter (what is sent to master/cue). */
+  get tapPre(): AudioNode { return this.input; }
+  get tapPost(): AudioNode { return this.limiter; }
 
   /** Peak 0..1 since last call and a clip flag that holds ~1.5 s. */
   level(): { peak: number; clipped: boolean } {

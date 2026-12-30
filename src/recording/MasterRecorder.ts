@@ -1,8 +1,16 @@
 import { Emitter } from "../core/events";
-import type { WebAudioEngine } from "../audio/WebAudioEngine";
 import type { MixRecordingBridge, MixRecordingEntry, MixRecordingStatus } from "./types";
 
 const EMPTY: MixRecordingStatus = { state: "idle", elapsedMs: 0, recordedMs: 0, level: 0, peak: 0, bufferedBytes: 0, droppedSamples: 0, destination: null, availableBytes: null, message: "Ready", currentId: null, recordedFrames: 0, sampleRate: null, contextFrame: null };
+
+/** What a recorder needs from an audio tap: the master tap on the engine, or any extra tap (Performance Keys). */
+export interface CaptureSource {
+  getStatus(): { sampleRate: number };
+  startMasterCapture(listener: (data: Float32Array, firstFrame: number) => void): void;
+  pauseMasterCapture(): void;
+  resumeMasterCapture(): void;
+  stopMasterCapture(): Promise<void>;
+}
 
 /** Coordinates the master AudioWorklet tap with bounded, asynchronous desktop file writing. */
 export class MasterRecorder extends Emitter<{ change: MixRecordingStatus; history: readonly MixRecordingEntry[] }> {
@@ -18,8 +26,11 @@ export class MasterRecorder extends Emitter<{ change: MixRecordingStatus; histor
   private rendererDropped = 0;
   private writerDropped = 0;
   private readonly maxQueuedBytes = 16 * 1024 * 1024;
+  private firstFrame: number | null = null;
+  /** Audio-clock frame of the first sample written to this recording (null before any audio arrived). */
+  firstContextFrame(): number | null { return this.firstFrame; }
 
-  constructor(private audio: WebAudioEngine, private bridge: MixRecordingBridge | null, private now: () => number = () => performance.now()) {
+  constructor(private audio: CaptureSource, private bridge: MixRecordingBridge | null, private now: () => number = () => performance.now()) {
     super();
     if (bridge) void this.refreshHistory();
   }
@@ -32,15 +43,15 @@ export class MasterRecorder extends Emitter<{ change: MixRecordingStatus; histor
   history(): readonly MixRecordingEntry[] { return this.entries; }
   private update(patch: Partial<MixRecordingStatus>): void { this.statusValue = { ...this.statusValue, ...patch }; this.emit("change", this.status()); }
 
-  async start(name?: string): Promise<string | null> {
+  async start(name?: string, tap?: { id: string; label: string; group: string }): Promise<string | null> {
     if (this.statusValue.state !== "idle" && this.statusValue.state !== "failed") return "A mix recording is already active";
     if (!this.bridge) return "DJ mix recording requires the desktop app";
     const sampleRate = this.audio.getStatus().sampleRate;
     if (!(sampleRate > 0)) return "Start the audio engine before recording";
     const cleanName = name?.trim().slice(0, 100) || `DJ Mix ${new Date().toISOString().replace(/[:.]/g, "-")}`;
     try {
-      const started = await this.bridge.start({ name: cleanName, sampleRate, channels: 2 });
-      this.startedAt = this.now(); this.pausedAt = 0; this.pausedMs = 0; this.writeQueue = []; this.queuedBytes = 0; this.rendererDropped = 0; this.writerDropped = 0;
+      const started = await this.bridge.start({ name: cleanName, sampleRate, channels: 2, ...(tap ? { tap } : {}) });
+      this.firstFrame = null; this.startedAt = this.now(); this.pausedAt = 0; this.pausedMs = 0; this.writeQueue = []; this.queuedBytes = 0; this.rendererDropped = 0; this.writerDropped = 0;
       this.update({ ...EMPTY, state: "recording", currentId: started.id, destination: started.destination, availableBytes: started.availableBytes, sampleRate, message: `Recording WAV to ${started.destination}` });
       this.audio.startMasterCapture((data, firstFrame) => this.onAudio(data, firstFrame));
       this.poll = setInterval(() => void this.pollStatus(), 1000);
@@ -93,6 +104,7 @@ export class MasterRecorder extends Emitter<{ change: MixRecordingStatus; histor
   }
 
   private onAudio(float: Float32Array, firstFrame: number): void {
+    if (this.firstFrame === null) this.firstFrame = firstFrame;
     const pcm = new Int16Array(float.length); let level = 0;
     for (let i = 0; i < float.length; i++) { const v = Math.max(-1, Math.min(1, float[i])); level = Math.max(level, Math.abs(v)); pcm[i] = v < 0 ? Math.round(v * 32768) : Math.round(v * 32767); }
     const data = pcm.buffer; const frames = pcm.length / 2;

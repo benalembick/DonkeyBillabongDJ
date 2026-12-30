@@ -91,6 +91,12 @@ export class PresetLibrary {
     return p;
   }
 
+  /** Install a preset under its own id (package import). Factory presets are never overwritten. */
+  put(raw: unknown): boolean {
+    const v = validatePreset(raw); if (!v.ok || this.factory.some((f) => f.id === v.preset.id)) return false;
+    const p = { ...v.preset, factory: false }; const i = this.user.findIndex((x) => x.id === p.id); if (i >= 0) this.user[i] = p; else this.user.push(p); this.save(); return true;
+  }
+
   delete(id: string): boolean {
     const i = this.user.findIndex((p) => p.id === id); if (i < 0) return false;
     this.user.splice(i, 1); this.favourites.delete(id); if (this.prefs.active === id) this.prefs.active = DEFAULT_PRESET_ID; this.save(); return true;

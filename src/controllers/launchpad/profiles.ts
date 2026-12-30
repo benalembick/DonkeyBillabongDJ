@@ -66,6 +66,8 @@ export const PROFILE_IDS = {
   laserPerformance: "laser-performance",
   vdjPerformance: "vdj-performance",
   unifiedShow: "unified-show-control",
+  // Performance Keys (WP13)
+  keys: "keys-performance",
 } as const;
 
 /**
@@ -126,6 +128,7 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.laserPerformance]: 1,
   [PROFILE_IDS.vdjPerformance]: 1,
   [PROFILE_IDS.unifiedShow]: 1,
+  [PROFILE_IDS.keys]: 1,
 };
 
 /** Loop lengths on DJ Performance rows 3–4 (⅛ … 16 beats) — also the roll row lengths. */
@@ -1757,11 +1760,42 @@ export function unifiedShowProfile(): LaunchpadProfile {
   return lpHybrid(PROFILE_IDS.unifiedShow, "Unified Show Control", TEAL, "Run visuals and lights together: take or prepare combined scenes, shared palettes, combined intensity, lighting effect and movement presets, automation hold / resume, sync direction and one BLACKOUT for both. Pads call the same services as the Unified tab: blackout always wins, movement runs only on calibrated heads, output is never armed by a pad and lasers are never touched.", banks);
 }
 
+/**
+ * Performance Keys on the Launchpad (WP13): seven pages (banks). 1 Smart Chords, 2 Scale Performance, 3 Drum Pads, 4 Samples / Pitch Play,
+ * 5 Arpeggiator / Patterns, 6 Instruments / Sessions, 7 Macros. Pads call the same Performance Keys services as the keyboard.
+ */
+const KEYS_WHITE = [0, 2, 4, 5, 7, 9, 11] as const;
+const keysWhite = (base: number, idx: number): number => base + 12 * Math.floor(idx / 7) + KEYS_WHITE[idx % 7]!;
+export function keysPerformanceProfile(): LaunchpadProfile {
+  const PINK = "#e040a0";
+  const side = (): (PadAssignment | null)[] => { const s = emptySide(); s[7] = { action: "pk.panic" }; return s; };
+  const bank = (name: string, fill: (p: (PadAssignment | null)[]) => void, rows: string[]): ProfileBank => { const pads = emptyPads(); fill(pads); pads[56] = { action: "pk.panic" }; return { name, pads, side: side(), rows }; };
+  const modes = (p: (PadAssignment | null)[], at: number, list: readonly string[], action: string) => list.forEach((value, i) => { p[at + i] = { action, params: { value } }; });
+  const keyRows = (p: (PadAssignment | null)[], firstRow: number, bases: number[], offsets: readonly number[] = [0, 2, 4, 5, 7, 9, 11, 12]) => bases.forEach((base, r) => offsets.forEach((o, c) => { p[(firstRow + r) * 8 + c] = { action: "pk.note", params: { note: base + o } }; }));
+  const banks: ProfileBank[] = [
+    bank("Smart Chords", (p) => { modes(p, 0, ["one-finger", "progression", "chord-tone", "easy-play", "pentatonic", "scale-lock", "root", "traditional"], "pk.smartmode"); keyRows(p, 1, [72, 60, 48, 36]); },
+      ["Playing mode", "Keys C5–C6", "Keys C4–C5", "Keys C3–C4", "Keys C2–C3", "", "", "Panic"]),
+    bank("Scale Performance", (p) => { modes(p, 0, ["easy-play", "pentatonic", "scale-lock", "chord-tone", "root"], "pk.smartmode"); for (let r = 0; r < 6; r++) for (let c = 0; c < 8; c++) p[(1 + r) * 8 + c] = { action: "pk.note", params: { note: keysWhite(36, (5 - r) * 3 + c) } }; },
+      ["Playing mode", "Scale ladder, top", "", "", "", "", "Scale ladder, bottom", "Panic"]),
+    bank("Drum Pads", (p) => { p[0] = { action: "pk.drums" }; ["fill-snare", "fill-toms", "fill-sync"].forEach((fill, i) => { p[1 + i] = { action: "pk.fill", params: { fill } }; }); [0, 1, 2].forEach((r) => { for (let c = 0; c < 8; c++) p[(1 + r) * 8 + c] = { action: "pk.drum", params: { pitch: 36 + (2 - r) * 8 + c }, colour: ["#ff8040", "#ffb040", "#ffd860"][2 - r] ?? null }; }); },
+      ["Drum machine · fills", "Drums 52–59", "Drums 44–51", "Drums 36–43 (kick, snare, hats…)", "", "", "", "Panic"]),
+    bank("Samples", (p) => { for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) p[r * 8 + c] = { action: "pk.sample", params: { index: (3 - r) * 8 + c + 1 } }; },
+      ["Sound set pads 25–32", "Pads 17–24", "Pads 9–16", "Pads 1–8", "", "", "", "Panic"]),
+    bank("Arp & Patterns", (p) => { modes(p, 0, ["off", "arp", "pattern", "accompaniment"], "pk.rhythmmode"); p[4] = { action: "pk.drums" }; modes(p, 8, ["up", "down", "updown", "downup", "random", "played", "chord", "octaves"], "pk.arpmode"); for (let i = 0; i < 16; i++) p[16 + i] = { action: "pk.style", params: { index: i + 1 } }; },
+      ["Beat engine mode · drums", "Arpeggio pattern", "Backing styles 1–8", "Backing styles 9–16", "", "", "", "Panic"]),
+    bank("Instruments & Sessions", (p) => { for (let i = 0; i < 16; i++) p[i] = { action: "pk.session", params: { index: i + 1 } }; for (let i = 0; i < 32; i++) p[16 + i] = { action: "pk.instrument", params: { index: i + 1 } }; },
+      ["Sessions 1–8", "Sessions 9–16", "Instruments 1–8", "Instruments 9–16", "Instruments 17–24", "Instruments 25–32", "", "Panic"]),
+    bank("Macros", (p) => { for (let i = 0; i < 16; i++) p[i] = { action: "pk.macro", params: { index: i + 1 } }; modes(p, 24, ["off", "arp", "pattern", "accompaniment"], "pk.rhythmmode"); p[32] = { action: "pk.drums" }; },
+      ["Macros 1–8 (hold)", "Macros 9–16 (hold)", "", "Beat engine mode", "Drums", "", "", "Panic"]),
+  ];
+  return lpProfile(PROFILE_IDS.keys, "Performance Keys", PINK, "Play and steer Performance Keys from the pads: Smart Chords, a scale ladder, drum pads, sample pads, arpeggio and backing styles, instruments and sessions, and macros. Pads use the same Smart Play, zones and beat engine as the keyboard. The bottom-left pad and the last side button are Panic.", banks);
+}
+
 const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });
 
 /** Profile categories (selector pages and the profile list): page 1 = DJ, Sampler and Stems; page 2 = Mixer, Hardware and Lighting Diagnostics; page 3 = Lighting. */
-export type ProfileCategory = "dj" | "sampler" | "stems" | "mixer" | "lighting" | "hybrid" | "production" | "diagnostics";
-export const CATEGORY_LABELS: Record<ProfileCategory, string> = { dj: "DJ", sampler: "Sampler", stems: "Stems", mixer: "Mixer", lighting: "Lighting", hybrid: "Hybrid DJ + lighting", production: "Production", diagnostics: "Diagnostics" };
+export type ProfileCategory = "dj" | "sampler" | "stems" | "mixer" | "lighting" | "hybrid" | "production" | "keys" | "diagnostics";
+export const CATEGORY_LABELS: Record<ProfileCategory, string> = { dj: "DJ", sampler: "Sampler", stems: "Stems", mixer: "Mixer", lighting: "Lighting", hybrid: "Hybrid DJ + lighting", production: "Production", keys: "Performance Keys", diagnostics: "Diagnostics" };
 const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.dj]: "dj",
   [PROFILE_IDS.fourDeck]: "dj",
@@ -1814,6 +1848,7 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.virtualStage]: "lighting",
   [PROFILE_IDS.avPerformance]: "hybrid",
   [PROFILE_IDS.laserPerformance]: "lighting",
+  [PROFILE_IDS.keys]: "keys",
 };
 
 /** Phase L4: lighting profiles split further for filtering (the selector pages and categories don't change). */
@@ -1924,6 +1959,7 @@ export function factoryProfiles(): LaunchpadProfile[] {
     vdjPerformanceProfile(),
     // Unified Show Control: combined scenes, palettes, direction, automation, intensity, presets, blackout.
     unifiedShowProfile(),
+    keysPerformanceProfile(),
   ];
 }
 

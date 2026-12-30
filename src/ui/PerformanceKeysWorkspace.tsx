@@ -3,9 +3,14 @@ import { useApp } from "./context";
 import { SoundPanel, SoundDiagnostics } from "./PerformanceKeysSound";
 import { MusicalContextCard, SmartPlayPanel } from "./PerformanceKeysSmart";
 import { ShowPanel } from "./PerformanceKeysShow";
+import { StageLinkPanel } from "./PerformanceKeysMapping";
 import { RecorderPanel } from "./PerformanceKeysRecord";
 import { MacrosPanel, ZonesPanel } from "./PerformanceKeysFx";
 import { DrumMachinePanel, SamplerPanel } from "./PerformanceKeysSampler";
+import { RemixPanel } from "./PerformanceKeysRemix";
+import { SessionsPanel, SharePanel } from "./PerformanceKeysSessions";
+import { LayersPanel, PacksPanel } from "./PerformanceKeysPacks";
+import { AudioRecordPanel, PublishedPanel } from "./PerformanceKeysAudio";
 import { LivePresetsPanel, PatternEditor, RhythmPanel } from "./PerformanceKeysRhythm";
 import { describeSelector, isBlackKey, noteName, PK_TARGETS, targetMeta, type ControlDef, type KeyboardProfile } from "../performance-keys";
 
@@ -101,15 +106,23 @@ export function PerformanceKeysWorkspace() {
           ))}
         </div>
         <MusicalContextCard />
+        <SessionsPanel />
         <LivePresetsPanel />
         <SmartPlayPanel />
         <RhythmPanel />
         <DrumMachinePanel />
         <SamplerPanel />
+        <RemixPanel />
+        <LayersPanel />
         <ZonesPanel />
         <MacrosPanel />
         <RecorderPanel />
+        <AudioRecordPanel />
+        <PublishedPanel />
+        <SharePanel />
+        <PacksPanel />
         <ShowPanel />
+        <StageLinkPanel />
         <PatternEditor />
         <SoundPanel />
         <div style={box}>

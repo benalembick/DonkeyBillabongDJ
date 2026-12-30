@@ -29,6 +29,7 @@ import { registerShowActions } from "./showActions";
 import { registerLaserActions } from "./laserActions";
 import { registerVisualActions } from "./visualActions";
 import { registerUnifiedActions } from "./unifiedActions";
+import { registerKeysActions } from "./keysActions";
 import { registerIntegrationActions } from "./integrationActions";
 import { DEFAULT_MODIFIER_BUTTON, FACTORY_VERSIONS, PROFILE_IDS, defaultNavigation, exportProfileJson, factoryProfile, factoryProfileList, importProfileJson, isValidButtonId, migrateProfile, slugify, uniqueId, validateAssignment, validateProfile, type ImportResult } from "./profiles";
 import { liveFxFor, type LiveFx } from "./liveFx";
@@ -301,6 +302,7 @@ export class LaunchpadPerformance extends Emitter<{ change: void; frame: LedFram
       registerLaserActions(this.registry);
       registerVisualActions(this.registry);
       registerUnifiedActions(this.registry);
+      registerKeysActions(this.registry);
     }
     const stored = this.storage.load();
     this.prefs = migratePrefs(stored);

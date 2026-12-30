@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useApp } from "./context";
 import { GRID_BEATS, NoteHistory, addNote, bakeGenerated, deleteNotes, loopNotes, moveNotes, notesToPattern, quantiseLengths, quantiseNotes, scaleVelocity, transposeNotes, type Take, type TakeNote } from "../performance-keys/record/recorder";
 import { noteName } from "../performance-keys";
+import { StudioOpen } from "./PerformanceKeysAudio";
 
 const box: React.CSSProperties = { border: "1px solid var(--border, #444)", borderRadius: 6, padding: 10, marginBottom: 10 };
 const download = (name: string, bytes: Uint8Array | string, type: string) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
@@ -67,7 +68,7 @@ export function RecorderPanel() {
       <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
         <b>Record a performance</b>
         {rec ? <><span role="status" style={{ color: "#e05050", fontWeight: 700 }}>● Recording {mmss(r.elapsedMs())} · {r.noteCount()} notes</span><button onClick={() => { const t = r.stop(); if (t) { setOpen(t.id); setMsg(""); } }}>Stop and keep</button><button onClick={() => r.discard()}>Discard</button></>
-          : <><button onClick={() => r.start()} style={{ fontWeight: 700 }}>● Record</button><span className="hint">Captures the keys you press, what sounded (played, generated), knob moves and markers. Audio is not recorded here.</span></>}
+          : <><button onClick={() => r.start()} style={{ fontWeight: 700 }}>● Record</button><span className="hint">Captures the keys you press, what sounded (played, generated), knob moves and markers. To record audio too, use “Record audio with a take” below.</span></>}
         <button onClick={() => file.current?.click()}>Import MIDI…</button>
         <input ref={file} type="file" accept=".mid,.midi,audio/midi" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const res = r.importMidi(new Uint8Array(await f.arrayBuffer()), f.name.replace(/\.[^.]+$/, "")); if (res.ok) { setOpen(res.take.id); setMsg(""); } else setMsg(res.error); }} />
       </div>
@@ -78,7 +79,7 @@ export function RecorderPanel() {
           <li key={t.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "2px 0" }}>
             <input defaultValue={t.name} onBlur={(e) => r.rename(t.id, e.target.value)} aria-label="Take name" style={{ width: 200 }} />
             <span className="hint">{mmss(t.durationMs)} · {t.notes.length} notes ({t.notes.filter((n) => n.src === "generated").length} generated){t.recovered ? " · recovered" : ""}</span>
-            <button onClick={() => setOpen(open === t.id ? null : t.id)}>{open === t.id ? "Close" : "Edit"}</button><button onClick={() => { r.remove(t.id); if (open === t.id) setOpen(null); }}>Delete</button>
+            {t.audio && <span className="hint">+ {t.audio.files.length} audio</span>}<button onClick={() => setOpen(open === t.id ? null : t.id)}>{open === t.id ? "Close" : "Edit"}</button><StudioOpen take={t} /><button onClick={() => { r.remove(t.id); if (open === t.id) setOpen(null); }}>Delete</button>
           </li>
         ))}
         {r.list().length === 0 && <li className="hint">No takes yet.</li>}

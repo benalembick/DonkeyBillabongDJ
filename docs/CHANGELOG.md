@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.84 — 2026-12-30 (development; not released)
+
+- **Performance Keys** (UMX25 keyboard instrument): Smart Play, synth and sampler instruments, beat engine and drum machine, keyboard splits, macros, take recording, show control. Hardware, listening and release acceptance are **not** complete.
+- **Extension (WP10–WP14, uncommitted):** independent pitch/tempo and formant-aware remix with stem/region capture; multitrack audio recording of the keys and hand-off to Production Studio; resource bundles in portable packages; Show Designer keys clips; mapping editor and Virtual Stage link; Performance Sessions; Launchpad MK2 Keys profile (7 pages); shared target selector; Performance Pack manager; multisample layers.
+- **Known limitations:** nothing here has been judged by ear; Launchpad and show features have not run on real hardware; pack signing is not implemented; Unified show packages do not embed Keys resources.
+
 ## 0.1.83 — 2026-12-29
 
 - **Much smaller app package.** The `docs`, `tests`, `src`, `scripts`, `.tmp` folders and source maps were being packed into the app archive on every build. They are now excluded (Windows archive measured 1,718 MB → 44 MB; macOS not yet measured). A release size report script (`scripts/release-size-report.mjs`) fails if development files are packed and warns on growth.
