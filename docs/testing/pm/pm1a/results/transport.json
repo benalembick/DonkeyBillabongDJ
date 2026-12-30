@@ -1,0 +1,644 @@
+{
+ "seconds": 10,
+ "source": {
+  "w": 1920,
+  "h": 1080,
+  "fps": 60,
+  "mode": 3,
+  "iters": 24,
+  "surfaces": 12
+ },
+ "rows": [
+  {
+   "name": "baseline: render only, one window",
+   "cpuPctOfOneCore": 22.5,
+   "workingSetMB": 504,
+   "gpu": {
+    "gpuMemMB": 70,
+    "samples": 1,
+    "util3dMean": 25,
+    "util3dMax": 25
+   },
+   "producer": {
+    "frames": 602,
+    "intervalMs": {
+     "n": 601,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.9
+    },
+    "submitMs": {
+     "n": 602,
+     "mean": 0.12,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.3,
+     "max": 0.3
+    },
+    "gpuMs": {
+     "n": 602,
+     "mean": 4.31,
+     "p50": 4.37,
+     "p95": 4.82,
+     "p99": 5.03,
+     "max": 5.46
+    },
+    "captureMs": null,
+    "latencyMs": null,
+    "sent": 0,
+    "dropped": 0,
+    "received": 0,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": null
+  },
+  {
+   "name": "A state messages, consumer re-renders (current audience method)",
+   "cpuPctOfOneCore": 45.9,
+   "workingSetMB": 682,
+   "gpu": {
+    "gpuMemMB": 133,
+    "samples": 2,
+    "util3dMean": 45.9,
+    "util3dMax": 46
+   },
+   "producer": {
+    "frames": 602,
+    "intervalMs": {
+     "n": 601,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.9
+    },
+    "submitMs": {
+     "n": 602,
+     "mean": 0.13,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.3,
+     "max": 0.3
+    },
+    "gpuMs": {
+     "n": 602,
+     "mean": 3.94,
+     "p50": 4.42,
+     "p95": 5.04,
+     "p99": 5.27,
+     "max": 5.5
+    },
+    "captureMs": null,
+    "latencyMs": null,
+    "sent": 602,
+    "dropped": 0,
+    "received": 0,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": {
+    "frames": 602,
+    "intervalMs": null,
+    "submitMs": null,
+    "gpuMs": {
+     "n": 602,
+     "mean": 3.48,
+     "p50": 3.26,
+     "p95": 4.82,
+     "p99": 5.16,
+     "max": 9.11
+    },
+    "captureMs": null,
+    "latencyMs": {
+     "n": 602,
+     "mean": 0.42,
+     "p50": 0.4,
+     "p95": 0.6,
+     "p99": 0.9,
+     "max": 1.7
+    },
+    "sent": 0,
+    "dropped": 0,
+    "received": 602,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "deliveredFps": 60.2
+  },
+  {
+   "name": "B2 ImageBitmap to second process",
+   "cpuPctOfOneCore": 60.8,
+   "workingSetMB": 681,
+   "gpu": {
+    "gpuMemMB": 118,
+    "samples": 1,
+    "util3dMean": 35.4,
+    "util3dMax": 35.4
+   },
+   "producer": {
+    "frames": 602,
+    "intervalMs": {
+     "n": 601,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 17.2
+    },
+    "submitMs": {
+     "n": 602,
+     "mean": 0.14,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.3,
+     "max": 0.4
+    },
+    "gpuMs": {
+     "n": 602,
+     "mean": 3.59,
+     "p50": 3.91,
+     "p95": 4.38,
+     "p99": 4.63,
+     "max": 5.87
+    },
+    "captureMs": {
+     "n": 602,
+     "mean": 0.11,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.3,
+     "max": 0.6
+    },
+    "latencyMs": null,
+    "sent": 602,
+    "dropped": 0,
+    "received": 0,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": {
+    "frames": 602,
+    "intervalMs": null,
+    "submitMs": null,
+    "gpuMs": null,
+    "captureMs": null,
+    "latencyMs": {
+     "n": 602,
+     "mean": 0.98,
+     "p50": 1,
+     "p95": 1.2,
+     "p99": 1.4,
+     "max": 1.8
+    },
+    "sent": 0,
+    "dropped": 0,
+    "received": 602,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "deliveredFps": 60.2
+  },
+  {
+   "name": "D raw pixel readback to second process",
+   "cpuPctOfOneCore": 116.4,
+   "workingSetMB": 846,
+   "gpu": {
+    "gpuMemMB": 145,
+    "samples": 1,
+    "util3dMean": 30.4,
+    "util3dMax": 30.4
+   },
+   "producer": {
+    "frames": 603,
+    "intervalMs": {
+     "n": 602,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.9
+    },
+    "submitMs": {
+     "n": 603,
+     "mean": 0.13,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.3,
+     "max": 0.3
+    },
+    "gpuMs": {
+     "n": 603,
+     "mean": 3.22,
+     "p50": 2.93,
+     "p95": 4.36,
+     "p99": 4.64,
+     "max": 4.92
+    },
+    "captureMs": {
+     "n": 253,
+     "mean": 10.85,
+     "p50": 10.4,
+     "p95": 13.5,
+     "p99": 15,
+     "max": 22
+    },
+    "latencyMs": null,
+    "sent": 253,
+    "dropped": 350,
+    "received": 0,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": {
+    "frames": 253,
+    "intervalMs": null,
+    "submitMs": null,
+    "gpuMs": null,
+    "captureMs": null,
+    "latencyMs": {
+     "n": 253,
+     "mean": 32.23,
+     "p50": 31.6,
+     "p95": 38.7,
+     "p99": 44.4,
+     "max": 45.7
+    },
+    "sent": 0,
+    "dropped": 0,
+    "received": 253,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "deliveredFps": 25.3
+  },
+  {
+   "name": "B1 one renderer, 1 same-process output window(s), GPU canvas copy",
+   "cpuPctOfOneCore": 40.2,
+   "workingSetMB": 576,
+   "gpu": {
+    "gpuMemMB": 126,
+    "samples": 2,
+    "util3dMean": 32.3,
+    "util3dMax": 32.3
+   },
+   "producer": {
+    "frames": 602,
+    "intervalMs": {
+     "n": 601,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 17
+    },
+    "submitMs": {
+     "n": 602,
+     "mean": 0.13,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.2,
+     "max": 0.3
+    },
+    "gpuMs": {
+     "n": 602,
+     "mean": 3.79,
+     "p50": 4.02,
+     "p95": 4.53,
+     "p99": 4.9,
+     "max": 5.45
+    },
+    "captureMs": null,
+    "latencyMs": null,
+    "sent": 0,
+    "dropped": 0,
+    "received": 0,
+    "idChecked": 20,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": null,
+   "copies": [
+    {
+     "n": 1080,
+     "mean": 0.11,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.3,
+     "max": 0.5
+    }
+   ],
+   "skewSourceToOutput": [
+    {
+     "matched": 272,
+     "ofB": 600,
+     "medianAbsMs": 0.1,
+     "p95AbsMs": 0.2,
+     "maxAbsMs": 0.5
+    }
+   ],
+   "skewBetweenOutputs": null
+  },
+  {
+   "name": "B1 one renderer, 2 same-process output window(s), GPU canvas copy",
+   "cpuPctOfOneCore": 49.8,
+   "workingSetMB": 624,
+   "gpu": {
+    "gpuMemMB": 174,
+    "samples": 2,
+    "util3dMean": 35.4,
+    "util3dMax": 35.7
+   },
+   "producer": {
+    "frames": 603,
+    "intervalMs": {
+     "n": 602,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.9
+    },
+    "submitMs": {
+     "n": 603,
+     "mean": 0.15,
+     "p50": 0.1,
+     "p95": 0.3,
+     "p99": 0.3,
+     "max": 0.8
+    },
+    "gpuMs": {
+     "n": 603,
+     "mean": 2.88,
+     "p50": 2.7,
+     "p95": 3.88,
+     "p99": 4.45,
+     "max": 4.73
+    },
+    "captureMs": null,
+    "latencyMs": null,
+    "sent": 0,
+    "dropped": 0,
+    "received": 0,
+    "idChecked": 40,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": null,
+   "copies": [
+    {
+     "n": 1186,
+     "mean": 0.12,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.3,
+     "max": 0.5
+    },
+    {
+     "n": 1186,
+     "mean": 0.02,
+     "p50": 0,
+     "p95": 0.1,
+     "p99": 0.1,
+     "max": 0.2
+    }
+   ],
+   "skewSourceToOutput": [
+    {
+     "matched": 167,
+     "ofB": 600,
+     "medianAbsMs": 0.1,
+     "p95AbsMs": 0.3,
+     "maxAbsMs": 0.4
+    },
+    {
+     "matched": 167,
+     "ofB": 600,
+     "medianAbsMs": 0.2,
+     "p95AbsMs": 0.4,
+     "maxAbsMs": 7.2
+    }
+   ],
+   "skewBetweenOutputs": {
+    "matched": 600,
+    "ofB": 600,
+    "medianAbsMs": 0,
+    "p95AbsMs": 0.1,
+    "maxAbsMs": 7.4
+   }
+  },
+  {
+   "name": "C shared GPU texture, offscreen source to 1 process(es)",
+   "cpuPctOfOneCore": 74.1,
+   "workingSetMB": 728,
+   "gpu": {
+    "gpuMemMB": 203,
+    "samples": 1,
+    "util3dMean": 39.2,
+    "util3dMax": 39.2
+   },
+   "producer": {
+    "frames": 602,
+    "intervalMs": {
+     "n": 601,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    "submitMs": {
+     "n": 602,
+     "mean": 0.11,
+     "p50": 0.1,
+     "p95": 0.2,
+     "p99": 0.2,
+     "max": 0.3
+    },
+    "gpuMs": {
+     "n": 602,
+     "mean": 2.8,
+     "p50": 2.79,
+     "p95": 3.07,
+     "p99": 3.34,
+     "max": 3.73
+    },
+    "captureMs": null,
+    "latencyMs": null,
+    "sent": 0,
+    "dropped": 0,
+    "received": 0,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": {
+    "frames": 40,
+    "intervalMs": null,
+    "submitMs": null,
+    "gpuMs": null,
+    "captureMs": null,
+    "latencyMs": {
+     "n": 602,
+     "mean": 2.36,
+     "p50": 2.35,
+     "p95": 2.62,
+     "p99": 2.77,
+     "max": 3.59
+    },
+    "sent": 0,
+    "dropped": 0,
+    "received": 602,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "paints": 603,
+   "sent": 602,
+   "skipped": 1,
+   "errors": [],
+   "deliveredFps": 60.2,
+   "skewBetweenOutputs": null
+  },
+  {
+   "name": "C shared GPU texture, offscreen source to 2 process(es)",
+   "cpuPctOfOneCore": 98.1,
+   "workingSetMB": 880,
+   "gpu": {
+    "gpuMemMB": 267,
+    "samples": 1,
+    "util3dMean": 45.4,
+    "util3dMax": 45.4
+   },
+   "producer": {
+    "frames": 602,
+    "intervalMs": {
+     "n": 601,
+     "mean": 16.67,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    "submitMs": {
+     "n": 602,
+     "mean": 0.15,
+     "p50": 0.1,
+     "p95": 0.3,
+     "p99": 0.3,
+     "max": 0.5
+    },
+    "gpuMs": {
+     "n": 602,
+     "mean": 3.02,
+     "p50": 2.72,
+     "p95": 4.19,
+     "p99": 4.4,
+     "max": 4.97
+    },
+    "captureMs": null,
+    "latencyMs": null,
+    "sent": 0,
+    "dropped": 0,
+    "received": 0,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "consumer": {
+    "frames": 40,
+    "intervalMs": null,
+    "submitMs": null,
+    "gpuMs": null,
+    "captureMs": null,
+    "latencyMs": {
+     "n": 602,
+     "mean": 2.56,
+     "p50": 2.55,
+     "p95": 2.78,
+     "p99": 2.96,
+     "max": 3.18
+    },
+    "sent": 0,
+    "dropped": 0,
+    "received": 602,
+    "idChecked": 0,
+    "idMismatch": 0,
+    "error": null,
+    "late": 0,
+    "restored": 0,
+    "recoveryMs": null,
+    "lost": false
+   },
+   "paints": 603,
+   "sent": 602,
+   "skipped": 1,
+   "errors": [],
+   "deliveredFps": 60.2,
+   "skewBetweenOutputs": {
+    "matched": 40,
+    "ofB": 40,
+    "medianAbsMs": 0.1,
+    "p95AbsMs": 0.2,
+    "maxAbsMs": 0.2
+   }
+  }
+ ]
+}

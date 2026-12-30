@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>PM1b physical display validation</title>
+<style>body{font:14px system-ui;background:#111;color:#eee;margin:14px}button,select,input{font:inherit;padding:6px 10px;margin:2px;background:#2a2a2a;color:#eee;border:1px solid #555;border-radius:4px}
+h3{margin:14px 0 4px}td{border-bottom:1px solid #333;padding:4px;vertical-align:top}#log{font:12px monospace;white-space:pre-wrap;max-height:160px;overflow:auto;background:#000;padding:6px}.sel{background:#1d5}</style>
+<div id="status"></div>
+<h3>Output</h3><select id="disp"></select><button onclick="send({cmd:'start',id:+disp.value})">Start output</button><button onclick="send({cmd:'stop'})">Stop</button>
+<button onclick="send({cmd:'blackout'})" style="background:#600">Blackout</button><button onclick="send({cmd:'freeze'})">Freeze</button><button onclick="send({cmd:'resume'})">Resume</button>
+<h3>Pattern</h3><span id="pats"></span>
+<h3>Corner warp (grid, bars, timing)</h3>Corner <select id="corner"><option value="0">top left</option><option value="1">top right</option><option value="2">bottom right</option><option value="3">bottom left</option></select> then use the arrow keys (Shift = 10×). <button onclick="send({cmd:'nudge',reset:true})">Reset corners</button>
+<h3>Failure tests</h3><button onclick="send({cmd:'close-window'})">Close output window</button><button onclick="send({cmd:'crash'})">Crash output renderer</button> &nbsp;Cable: unplug it, watch this screen, plug it back.
+<h3>Results (record what you see)</h3><table id="tests"></table>
+<h3>Events</h3><div id="log"></div>
+<p><button onclick="send({cmd:'quit'})">Close test tool</button></p>
+<script>
+const { ipcRenderer } = require("electron"); const send = (m) => ipcRenderer.send("panel", m);
+for (const n of ["identify", "grid", "bars", "timing", "surfaces"]) { const b = document.createElement("button"); b.textContent = n; b.id = "p-" + n; b.onclick = () => send({ cmd: "pattern", name: n }); pats.appendChild(b); }
+const TESTS = [["PH-01", "The list above shows the projector/monitor with the right size and refresh rate"], ["PH-02a", "Fullscreen output appears on the correct display, filling it, no borders or cursor"], ["PH-02b", "This operator screen is unaffected and stays usable"],
+  ["PH-03a", "Grid: all edges visible, lines straight, circle round"], ["PH-03b", "Colour bars and greyscale steps look right"], ["PH-03c", "Timing bar moves smoothly (note any stutter)"], ["PH-04", "Corner warp moves each corner; grid lines stay straight"], ["PH-04b", "Three surfaces show with correct perspective"],
+  ["PH-05a", "Blackout is fully black; Resume restores"], ["PH-05b", "Freeze holds the picture; Resume continues"], ["PH-06a", "Unplug: nothing appears on this operator screen"], ["PH-06b", "Replug: output does NOT restart by itself; Start restores it on the same display"],
+  ["PH-09", "Close output window: it goes, and Start reopens it"], ["PH-10", "Crash renderer: output closes, this screen unaffected, Start recovers"]];
+const results = {};
+for (const [id, label] of TESTS) { const tr = tests.insertRow(); tr.insertCell().textContent = id; tr.insertCell().textContent = label; const c = tr.insertCell(), note = document.createElement("input"); note.placeholder = "note";
+  for (const v of ["Pass", "Fail", "Not tested"]) { const b = document.createElement("button"); b.textContent = v; b.onclick = () => { results[id] = { verdict: v, note: note.value, at: new Date().toISOString() }; [...c.querySelectorAll("button")].forEach((x) => x.classList.toggle("sel", x === b)); send({ cmd: "result", id, results }); }; c.appendChild(b); }
+  c.appendChild(note); note.onchange = () => { if (results[id]) { results[id].note = note.value; send({ cmd: "result", id, results }); } }; }
+ipcRenderer.on("state", (_e, s) => {
+  const keep = +disp.value || null;
+  disp.replaceChildren(...s.displays.map((d) => { const o = new Option(`${d.label || "Display"} · ${d.nativePx.join("×")} @ ${d.hz} Hz · scale ${d.scale} · at ${d.bounds.x},${d.bounds.y}${d.primary ? " · OPERATOR (refused)" : ""}`, d.id); return o; }));
+  const second = s.displays.find((d) => !d.primary); disp.value = s.displays.some((d) => d.id === keep && !d.primary) ? keep : (second ?? s.displays[0]).id;
+  status.innerHTML = `<b>${s.live ? (s.blackout ? "BLACKOUT" : s.frozen ? "FROZEN" : "LIVE") : "Stopped"}</b> · ${s.displays.length} display(s)${second ? "" : " · <b>No second display detected</b>"}${s.dryRun ? " · SIMULATED self-check" : ""}`;
+  for (const b of pats.children) b.classList.toggle("sel", b.id === "p-" + s.pattern);
+});
+ipcRenderer.on("log", (_e, e) => { if (e.type !== "output-report") log.textContent = `${e.t.slice(11, 19)} ${e.type} ${e.reason ?? e.why ?? e.name ?? ""}\n` + log.textContent; });
+addEventListener("keydown", (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); const k = e.shiftKey ? 10 : 1; send({ cmd: "nudge", corner: +corner.value, dx: d[0] * k, dy: d[1] * k }); });
+send({ cmd: "ready" });
+</script>

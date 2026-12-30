@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8">
+<body style="margin:0;background:#000;overflow:hidden;cursor:none"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>
+<script>
+// PM1b output: a 2D test source mapped onto perspective-correct quads with WebGL2. Harness only.
+const { ipcRenderer } = require("electron");
+const cv = document.getElementById("c"), gl = cv.getContext("webgl2", { antialias: true });
+const src = document.createElement("canvas"), g = src.getContext("2d");
+let state = { pattern: "identify", blackout: false, frozen: false }, frame = 0, late = 0, last = 0, hz = 60;
+const resize = () => { cv.width = Math.round(innerWidth * devicePixelRatio); cv.height = Math.round(innerHeight * devicePixelRatio); src.width = cv.width; src.height = cv.height; };
+addEventListener("resize", resize); resize();
+// corners in 0..1, top-left, top-right, bottom-right, bottom-left
+const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]];
+let warped = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const SURFACES = [ [[.04, .12], [.3, .2], [.3, .82], [.04, .9]], [[.35, .2], [.65, .2], [.65, .8], [.35, .8]], [[.7, .2], [.96, .12], [.96, .9], [.7, .82]] ];
+const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, "#version 300 es\nin vec2 p; in vec3 q; out vec3 v; void main(){ v=q; gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1); }"));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float; in vec3 v; out vec4 o; uniform sampler2D s; void main(){ o=texture(s,v.xy/v.z); }"));
+gl.linkProgram(prog); gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+const aP = gl.getAttribLocation(prog, "p"), aQ = gl.getAttribLocation(prog, "q");
+gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(aQ); gl.vertexAttribPointer(aQ, 3, gl.FLOAT, false, 20, 8);
+const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+function quad(c) {   // perspective-correct weights from the diagonal intersection
+  const [a, b, cc, d] = c, den = (cc[0] - a[0]) * (d[1] - b[1]) - (cc[1] - a[1]) * (d[0] - b[0]);
+  if (Math.abs(den) < 1e-6) return;
+  const t = ((b[0] - a[0]) * (d[1] - b[1]) - (b[1] - a[1]) * (d[0] - b[0])) / den, m = [a[0] + t * (cc[0] - a[0]), a[1] + t * (cc[1] - a[1])];
+  const dist = c.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1])), uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const v = [0, 1, 3, 2].flatMap((i) => { const w = (dist[i] + dist[(i + 2) % 4]) / dist[(i + 2) % 4]; return [c[i][0], c[i][1], uv[i][0] * w, uv[i][1] * w, w]; });
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function paint(t) {
+  const W = src.width, H = src.height, p = state.pattern;
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  const text = (s, x, y, size, col = "#fff") => { g.fillStyle = col; g.font = `700 ${size}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s, x, y); };
+  const grid = () => { g.strokeStyle = "#fff"; g.lineWidth = 2; for (let i = 0; i <= 16; i++) { const x = Math.min(W - 1, Math.max(1, i * W / 16)); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let i = 0; i <= 9; i++) { const y = Math.min(H - 1, Math.max(1, i * H / 9)); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } };
+  if (p === "grid") { grid(); g.beginPath(); g.arc(W / 2, H / 2, H * .4, 0, 7); g.moveTo(0, 0); g.lineTo(W, H); g.moveTo(W, 0); g.lineTo(0, H); g.stroke(); }
+  else if (p === "bars") { ["#fff", "#ff0", "#0ff", "#0f0", "#f0f", "#f00", "#00f", "#000"].forEach((c, i) => { g.fillStyle = c; g.fillRect(i * W / 8, 0, W / 8 + 1, H * .75); }); for (let i = 0; i < 16; i++) { const v = i * 17; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(i * W / 16, H * .75, W / 16 + 1, H * .25); } }
+  else if (p === "timing") { g.fillStyle = "#fff"; g.fillRect((frame % 120) / 120 * W, 0, W / 120, H); text("frame " + frame, W / 2, H * .35, H * .12, "#0f0"); text(`late ${late} · ${W}×${H}`, W / 2, H * .6, H * .07, "#0f0"); }
+  else if (p === "surfaces") { grid(); text("SURFACE", W / 2, H / 2, H * .2, "#ffb000"); }
+  else { grid(); text("OUTPUT", W / 2, H * .35, H * .2); text(`${W}×${H} · ${Math.round(hz)} Hz`, W / 2, H * .62, H * .07); text("▲ top", W / 2, H * .1, H * .06, "#0f0"); text("◀ left", W * .1, H / 2, H * .05, "#0f0"); }
+}
+function loop(t) {
+  requestAnimationFrame(loop);
+  if (last) { const d = t - last; hz = hz * .98 + (1000 / d) * .02; if (d > 1500 / hz) late++; }
+  last = t; frame++;
+  if (!state.frozen || state.blackout) { if (!state.frozen) paint(t); }
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (state.blackout) return;
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D);
+  (state.pattern === "surfaces" ? SURFACES : state.pattern === "identify" ? [FULL] : [warped]).forEach(quad);
+}
+ipcRenderer.on("state", (_e, s) => { state = s; });
+ipcRenderer.on("nudge", (_e, m) => { if (m.reset) { warped = FULL.map((p) => [...p]); return; } const p = warped[m.corner]; p[0] += m.dx / cv.width; p[1] += m.dy / cv.height; });
+setInterval(() => ipcRenderer.send("output-report", { frame, late, hz: +hz.toFixed(1), px: [cv.width, cv.height], pattern: state.pattern }), 10000);
+requestAnimationFrame(loop);
+</script></body>

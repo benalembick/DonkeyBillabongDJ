@@ -1,0 +1,175 @@
+{
+ "secondsPerSample": 60,
+ "minutes": [
+  {
+   "i": 1,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17.3,
+   "gpuMsP95": 2.47,
+   "cpuPctOfOneCore": 56.3,
+   "workingSetMB": 754,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 236,
+    "samples": 10,
+    "util3dMean": 30.3,
+    "util3dMax": 30.8
+   }
+  },
+  {
+   "i": 2,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17,
+   "gpuMsP95": 2.34,
+   "cpuPctOfOneCore": 54.5,
+   "workingSetMB": 759,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 238,
+    "samples": 11,
+    "util3dMean": 30.3,
+    "util3dMax": 30.7
+   }
+  },
+  {
+   "i": 3,
+   "fps": 57.8,
+   "late": 90,
+   "p99": 33.5,
+   "max": 120.3,
+   "gpuMsP95": 5.39,
+   "cpuPctOfOneCore": 66.9,
+   "workingSetMB": 788,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 266,
+    "samples": 9,
+    "util3dMean": 30.5,
+    "util3dMax": 31.2
+   }
+  },
+  {
+   "i": 4,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17.8,
+   "gpuMsP95": 4.87,
+   "cpuPctOfOneCore": 55.3,
+   "workingSetMB": 789,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 266,
+    "samples": 11,
+    "util3dMean": 30.9,
+    "util3dMax": 32
+   }
+  },
+  {
+   "i": 5,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17.2,
+   "gpuMsP95": 4.26,
+   "cpuPctOfOneCore": 54.9,
+   "workingSetMB": 790,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 266,
+    "samples": 11,
+    "util3dMean": 30.8,
+    "util3dMax": 31.4
+   }
+  },
+  {
+   "i": 6,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 18,
+   "gpuMsP95": 4.95,
+   "cpuPctOfOneCore": 56.1,
+   "workingSetMB": 792,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 266,
+    "samples": 10,
+    "util3dMean": 30.8,
+    "util3dMax": 31.1
+   }
+  },
+  {
+   "i": 7,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17.2,
+   "gpuMsP95": 4.78,
+   "cpuPctOfOneCore": 55,
+   "workingSetMB": 791,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 267,
+    "samples": 11,
+    "util3dMean": 30.8,
+    "util3dMax": 31.1
+   }
+  },
+  {
+   "i": 8,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17.3,
+   "gpuMsP95": 4.37,
+   "cpuPctOfOneCore": 59.2,
+   "workingSetMB": 793,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 267,
+    "samples": 10,
+    "util3dMean": 30.7,
+    "util3dMax": 31.5
+   }
+  },
+  {
+   "i": 9,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17,
+   "gpuMsP95": 2.25,
+   "cpuPctOfOneCore": 57.2,
+   "workingSetMB": 793,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 267,
+    "samples": 10,
+    "util3dMean": 30.6,
+    "util3dMax": 31.1
+   }
+  },
+  {
+   "i": 10,
+   "fps": 60,
+   "late": 0,
+   "p99": 16.8,
+   "max": 17.3,
+   "gpuMsP95": 2.21,
+   "cpuPctOfOneCore": 55.5,
+   "workingSetMB": 795,
+   "processes": 4,
+   "gpu": {
+    "gpuMemMB": 267,
+    "samples": 10,
+    "util3dMean": 30.3,
+    "util3dMax": 30.6
+   }
+  }
+ ]
+}

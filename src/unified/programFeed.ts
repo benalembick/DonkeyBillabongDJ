@@ -13,16 +13,22 @@ export class ProgramFeed {
   /** Notified when the number of retaining consumers changes (the app keeps the Program engine alive while any exist). */
   onUsers(fn: (users: number) => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
   private notify(): void { for (const l of [...this.listeners]) { try { l(this.users); } catch { /* a listener never affects the feed */ } } }
-  retain(): () => void { this.users++; this.notify(); let done = false; return () => { if (!done) { done = true; this.users = Math.max(0, this.users - 1); this.notify(); } }; }
+  private demands = new Set<{ maxW: number; maxFps: number }>();
+  /** Keep the feed running. A consumer may ask for a sharper or faster picture; one copy is made, at the highest demand, only while it is held. */
+  retain(want?: { maxW: number; maxFps: number }): () => void {
+    this.users++; if (want) this.demands.add(want); this.notify(); let done = false;
+    return () => { if (!done) { done = true; if (want) this.demands.delete(want); this.users = Math.max(0, this.users - 1); this.notify(); } };
+  }
   /** ms since the last picture was captured (Infinity if none): lets the UI say when the Program is not being rendered. */
   ageMs(): number { return this.w > 0 ? this.now() - this.last : Infinity; }
   get active(): boolean { return this.users > 0; }
   aspect(): number { return this.w > 0 && this.h > 0 ? this.w / this.h : 16 / 9; }
   private onFrame(f: CanvasImageSource | null): void {
     if (!f || !this.users || !this.canvas) return;
-    const t = this.now(); if (t - this.last < 1000 / this.maxFps - 1) return; this.last = t;
+    let fps = this.maxFps, maxW = this.maxW; for (const d of this.demands) { fps = Math.max(fps, d.maxFps); maxW = Math.max(maxW, d.maxW); }
+    const t = this.now(); if (t - this.last < 1000 / fps - 1) return; this.last = t;
     const sw = (f as HTMLCanvasElement).width || 0, sh = (f as HTMLCanvasElement).height || 0; if (!sw || !sh) return;
-    const w = Math.min(this.maxW, sw), h = Math.max(1, Math.round((w * sh) / sw));
+    const w = Math.min(maxW, sw), h = Math.max(1, Math.round((w * sh) / sw));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.ctx = null; }
     this.ctx ??= this.canvas.getContext("2d"); if (!this.ctx) return;
     try { this.ctx.drawImage(f, 0, 0, w, h); this.w = w; this.h = h; this.version++; } catch { /* a lost frame is fine */ }

@@ -1,0 +1,18 @@
+{
+ "seconds": 20.015,
+ "independentRenderers": {
+  "nearestPresentOffset": {
+   "medianMs": 0,
+   "p95Ms": 0.1
+  },
+  "frameCounters": [
+   1331,
+   1322
+  ],
+  "fps": [
+   60,
+   60
+  ]
+ },
+ "note": "rAF callback timestamps, not physical scan-out; one physical display, so refresh synchronisation between displays cannot be tested"
+}

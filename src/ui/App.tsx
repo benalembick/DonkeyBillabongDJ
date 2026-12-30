@@ -32,6 +32,7 @@ import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
 import { useConsolePrefs } from "./minidj/MiniConsole";
 import { FloatingMiniConsole } from "./minidj/FloatingConsole";
 const PerformanceKeysWorkspace = lazy(() => import("./PerformanceKeysWorkspace").then((m) => ({ default: m.PerformanceKeysWorkspace })));
+const MappingStudio = lazy(() => import("./mapping/MappingStudio").then((m) => ({ default: m.MappingStudio })));
 const VdjStudioWorkspace = lazy(() => import("./vdj/VdjStudioWorkspace").then((m) => ({ default: m.VdjStudioWorkspace })));
 import { CompactDeck, DeckModeSwitch, FourDeckBar, MicroDeck, useWorkspace } from "./FourDeck";
 import { useMediaQuery } from "./workspaceHooks";
@@ -780,9 +781,9 @@ function Shell() {
     return () => window.removeEventListener("dbdj:show-decks", show);
   }, []);
   // `open: "all-tracks"` (DJ Deck) skips the Collections home and opens All Tracks directly.
-  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio" | "vdj" | "keys"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
+  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio" | "vdj" | "keys" | "mapping"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
   const libraryNavigation = useRef<{ area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
-  if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio" && navigation.area !== "vdj" && navigation.area !== "keys") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
+  if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio" && navigation.area !== "vdj" && navigation.area !== "keys" && navigation.area !== "mapping") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
   /**
    * Library view mode. The dedicated Music Library module always lays out like Prepare (without touching the saved choice);
    * everywhere else the saved choice applies. Presentation only: the decks, mixer and engine stay mounted in every mode.
@@ -867,7 +868,7 @@ function Shell() {
         <nav className="main-navigation" aria-label="Main browser areas">
           <button title="DJ Deck" className={`nav-decks ${navigation.area === "collections" || navigation.area === "playlists" ? "active" : ""}`} onClick={openDjDeck}><NavIcon area="decks"/><span className="nav-label">DJ Deck</span></button>
           <button title="Music Library" className={`nav-musiclibrary ${inModule ? "active" : ""}`} onClick={openMusicLibrary}><NavIcon area="musiclibrary"/><span className="nav-label">Music Library</span></button>
-          {([["mashups","Mashup Projects"],["setstudio","AI Set Studio"],["production","Production Studio"],["practice","Learn"],["streaming","Audio Sources"],["lighting","Lighting"],["vdj","VDJ Studio"],["keys","Performance Keys"]] as const).map(([area,label])=><button key={area} title={label} className={`nav-${area} ${navigation.area===area||(area==="practice"&&(navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"))?"active":""}`} onClick={()=>{ if(area==="practice"||area==="lighting"||area==="vdj"||area==="keys") setLowerMaximized(true); /* Learn, Lighting, VDJ Studio and Performance Keys open with the lower pane expanded ("Show decks" restores) */ setNavigation(n=>({area,id:n.id+1})); }}><NavIcon area={area}/><span className="nav-label">{label}</span></button>)}
+          {([["mashups","Mashup Projects"],["setstudio","AI Set Studio"],["production","Production Studio"],["practice","Learn"],["streaming","Audio Sources"],["lighting","Lighting"],["vdj","VDJ Studio"],["mapping","Mapping"],["keys","Performance Keys"]] as const).map(([area,label])=><button key={area} title={area==="mapping"?"Projection Mapping":label} className={`nav-${area} ${navigation.area===area||(area==="practice"&&(navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"))?"active":""}`} onClick={()=>{ if(area==="practice"||area==="lighting"||area==="vdj"||area==="keys") setLowerMaximized(true); /* Learn, Lighting, VDJ Studio and Performance Keys open with the lower pane expanded ("Show decks" restores) */ setNavigation(n=>({area,id:n.id+1})); }}><NavIcon area={area}/><span className="nav-label">{label}</span></button>)}
         </nav>
         <LayoutSwitch />
         <div className="statuses">
@@ -879,7 +880,7 @@ function Shell() {
           <UtilityMenu onOpen={setTool} />
         </div>
       </header>
-      {navigation.area === "production" ? <Boundary name="Production Studio"><ProductionStudioWorkspace /></Boundary> : <>
+      {navigation.area === "mapping" ? <Boundary name="Projection Mapping"><Suspense fallback={<div className="hint" style={{ padding: 12 }}>Loading Projection Mapping…</div>}><MappingStudio /></Suspense></Boundary> : navigation.area === "production" ? <Boundary name="Production Studio"><ProductionStudioWorkspace /></Boundary> : <>
       <TopTools />
       <Stage mode={layout.mode} />
       <Splitter mode={layout.mode} viewMode={libraryViewMode} onViewMode={setLibraryViewMode} maximized={stageHidden} raise={lowerRaise} onRaise={setLowerRaise} onToggleMaximize={() => (stageHidden ? showDecks() : setLibraryViewMode("prepare"))} />

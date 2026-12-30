@@ -1,0 +1,17 @@
+{
+ "contextLoss": {
+  "restored": 1,
+  "recoveryMsIncludingForced800": 807.9000000953674,
+  "stillLost": false
+ },
+ "closeOneOutputWindow": {
+  "sourceFps": 60,
+  "error": null
+ },
+ "rendererCrash": {
+  "reason": "crashed",
+  "windowsLeft": 2,
+  "note": "same-process output windows are part of the renderer that crashed"
+ },
+ "coldRestartToFirstFrameMs": 1067
+}

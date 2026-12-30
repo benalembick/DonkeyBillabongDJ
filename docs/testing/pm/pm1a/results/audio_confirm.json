@@ -1,0 +1,512 @@
+{
+ "rounds": 4,
+ "measureS": 30,
+ "settleS": 8,
+ "phases": [
+  {
+   "id": "A",
+   "name": "DJ only",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 1,
+   "decks": 2,
+   "secs": 31,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "longTasks": 0,
+   "longTaskMs": 0,
+   "appCpuPct": 94.6,
+   "appWsMB": 1614,
+   "harnessCpuPct": null,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "D",
+   "name": "dual 1080p projection (harness)",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 1,
+   "decks": 2,
+   "secs": 36,
+   "underrunEvents": 154,
+   "underrunMs": 1563.4,
+   "clockStalls": 3,
+   "clockStallMs": 421,
+   "longTasks": 78,
+   "longTaskMs": 9626,
+   "appCpuPct": 179.2,
+   "appWsMB": 1651,
+   "harnessCpuPct": 56.7,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "H",
+   "name": "GPU saturation (4K heavy shader, separate process) + VDJ audience",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 1,
+   "decks": 2,
+   "secs": 44,
+   "underrunEvents": 70,
+   "underrunMs": 722.9,
+   "clockStalls": 2,
+   "clockStallMs": 219,
+   "longTasks": 17,
+   "longTaskMs": 1158,
+   "appCpuPct": 99,
+   "appWsMB": 1782,
+   "harnessCpuPct": 5.8,
+   "disruptions": 0,
+   "previewFps": 30.4,
+   "audience": {
+    "status": "active",
+    "view": "live",
+    "fps": 18.7,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "D",
+   "name": "dual 1080p projection (harness)",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 2,
+   "decks": 2,
+   "secs": 33,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "longTasks": 0,
+   "longTaskMs": 0,
+   "appCpuPct": 122.3,
+   "appWsMB": 1669,
+   "harnessCpuPct": 39.5,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "H",
+   "name": "GPU saturation (4K heavy shader, separate process) + VDJ audience",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 2,
+   "decks": 2,
+   "secs": 41,
+   "underrunEvents": 48,
+   "underrunMs": 490.9,
+   "clockStalls": 1,
+   "clockStallMs": 97,
+   "longTasks": 6,
+   "longTaskMs": 392,
+   "appCpuPct": 103.3,
+   "appWsMB": 1919,
+   "harnessCpuPct": 6.8,
+   "disruptions": 0,
+   "previewFps": 57.1,
+   "audience": {
+    "status": "active",
+    "view": "live",
+    "fps": 30,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "A",
+   "name": "DJ only",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 2,
+   "decks": 2,
+   "secs": 31,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "longTasks": 0,
+   "longTaskMs": 0,
+   "appCpuPct": 83,
+   "appWsMB": 1764,
+   "harnessCpuPct": null,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "H",
+   "name": "GPU saturation (4K heavy shader, separate process) + VDJ audience",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 3,
+   "decks": 2,
+   "secs": 40,
+   "underrunEvents": 26,
+   "underrunMs": 279.1,
+   "clockStalls": 1,
+   "clockStallMs": 107,
+   "longTasks": 10,
+   "longTaskMs": 684,
+   "appCpuPct": 104.1,
+   "appWsMB": 1797,
+   "harnessCpuPct": 5.5,
+   "disruptions": 0,
+   "previewFps": 46.3,
+   "audience": {
+    "status": "active",
+    "view": "live",
+    "fps": 27.5,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "A",
+   "name": "DJ only",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 3,
+   "decks": 2,
+   "secs": 31,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "longTasks": 0,
+   "longTaskMs": 0,
+   "appCpuPct": 87.4,
+   "appWsMB": 1690,
+   "harnessCpuPct": null,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "D",
+   "name": "dual 1080p projection (harness)",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 3,
+   "decks": 2,
+   "secs": 33,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "longTasks": 0,
+   "longTaskMs": 0,
+   "appCpuPct": 119.5,
+   "appWsMB": 1689,
+   "harnessCpuPct": 36.3,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "A",
+   "name": "DJ only",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 4,
+   "decks": 2,
+   "secs": 31,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "longTasks": 0,
+   "longTaskMs": 0,
+   "appCpuPct": 93.5,
+   "appWsMB": 1669,
+   "harnessCpuPct": null,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "D",
+   "name": "dual 1080p projection (harness)",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 4,
+   "decks": 2,
+   "secs": 35,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "longTasks": 0,
+   "longTaskMs": 0,
+   "appCpuPct": 120.9,
+   "appWsMB": 1687,
+   "harnessCpuPct": 35,
+   "disruptions": 0,
+   "previewFps": 0,
+   "audience": {
+    "status": "stopped",
+    "view": null,
+    "fps": null,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "id": "H",
+   "name": "GPU saturation (4K heavy shader, separate process) + VDJ audience",
+   "keylock": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "round": 4,
+   "decks": 2,
+   "secs": 50,
+   "underrunEvents": 44,
+   "underrunMs": 437.1,
+   "clockStalls": 1,
+   "clockStallMs": 152,
+   "longTasks": 2,
+   "longTaskMs": 154,
+   "appCpuPct": 97.1,
+   "appWsMB": 1811,
+   "harnessCpuPct": 4.6,
+   "disruptions": 0,
+   "previewFps": 60,
+   "audience": {
+    "status": "active",
+    "view": "live",
+    "fps": 29.5,
+    "w": 1920
+   },
+   "sync": {
+    "running": false,
+    "frames": 0,
+    "driven": 0,
+    "armed": false
+   },
+   "playing": [
+    true,
+    true,
+    false,
+    false
+   ]
+  }
+ ],
+ "rendererErrors": []
+}

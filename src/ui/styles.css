@@ -91,6 +91,7 @@ select { padding: 2px 4px; }
 .main-navigation .nav-production { --nav-c: #ff5bbd; }
 .main-navigation .nav-setstudio { --nav-c: #38c8ff; }
 .main-navigation .nav-vdj { --nav-c: #ff5fd2; }
+.main-navigation .nav-mapping { --nav-c: #00d0ff; }
 .main-navigation button:hover { color: #fff; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.22); }
 .main-navigation button.active .nav-icon { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nav-c, #53b8ff) 55%, transparent)); }
 .main-navigation button.active { color: #fff; background: linear-gradient(180deg, #17466e, #102c47); border-color: #4cb5ff; box-shadow: 0 0 0 1px #4cb5ff66, 0 0 16px #2d8cff40; }
@@ -680,6 +681,12 @@ button.linklike { background: none; border: none; padding: 0; color: var(--deck-
 .mashup-wizard { width:min(780px,calc(100vw - 30px)); }.mashup-wizard h2 { display:flex;align-items:center;gap:8px; }.mashup-wizard-picks { display:grid;grid-template-columns:1fr 36px 1fr;align-items:end;gap:10px;margin:18px 0; }.mashup-wizard-picks label { display:flex;flex-direction:column;gap:7px;color:#9eabc0; }.mashup-wizard-picks select { width:100%;padding:9px;background:#101722;color:#fff;border:1px solid #3c4b60; }.mashup-wizard-cross { font-size:26px;text-align:center;color:#d16cff; }.mashup-wizard-score { display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid #2e8a69;border-radius:6px;background:#123025; }.mashup-wizard-score b { color:#8ff0c7;font-size:16px; }.mashup-wizard-score span { color:#b8c7d8; }.modal-actions { display:flex;justify-content:flex-end;gap:8px;margin-top:18px; }.create-mashup-confirm { min-height:36px;font-weight:900; }
 @media (max-width: 1100px) { .playlist-featured-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 1700px) { .brand-logo { width: 180px; } }
+/* Twelve modules: tighten the buttons before the labels have to go. */
+@media (min-width: 1500px) and (max-width: 1799px) {
+  .main-navigation { gap: 4px; }
+  .main-navigation button { min-width: 0; padding: 7px 4px 6px; }
+  .main-navigation .nav-label { font-size: 10.5px; }
+}
 /* Narrower screens: icons only; the name stays for screen readers and the tooltip. */
 @media (max-width: 1499px) {
   .main-navigation button { min-width: 0; padding: 7px 10px; }
