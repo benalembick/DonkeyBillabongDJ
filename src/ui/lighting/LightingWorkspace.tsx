@@ -10,9 +10,10 @@ import { StageDemoWindow } from "./StageDemoWindow";
 import { useAnimationFrame } from "../hooks";
 import type { LightingConfig, LightingService, QlcImportReport, VcWidget } from "../../lighting/LightingService";
 import { VC_WIDGET_TYPES } from "../../lighting/LightingService";
-import { ArmOutputButton, FixtureGroups, LaunchpadLightingStrip, LightingPerformanceTab, LightingStateChips, useLightingPerformance } from "./LightingPerformanceTab";
+import { ArmOutputButton, FixtureGroups, LaunchpadLightingStrip, LightingStateChips, useLightingPerformance } from "./LightingPerformanceTab";
 import { LightingOverview } from "./LightingOverview";
 import { PatchView } from "./PatchView";
+import { LivePerformance } from "./LivePerformance";
 import { FixtureDefinitions, FixtureDiagnostics, FixtureInventory } from "./FixturesPatch";
 import { CalibrationPanel } from "./LightingAdvancedPanels";
 import { LEGACY_NAV_KEY, NAV_KEY, SUBVIEWS, WORKSPACES, helpFor, resolveTarget, targetId, type LightingTarget, type Workspace } from "./lightingNav";
@@ -128,8 +129,7 @@ export function LightingWorkspace() {
       <div className="lx-body">
         <Suspense fallback={<p className="hint">Loading…</p>}>
           {id === "overview" && <LightingOverview go={go} />}
-          {id === "live/console" && <VirtualConsole l={lighting} />}
-          {id === "live/looks" && <LightingPerformanceTab />}
+          {view.ws === "live" && <LivePerformance view={view.sub} sound={<VirtualConsole l={lighting} />} />}
           {id === "stage" && <VirtualStageTab />}
           {id === "studio" && <ShowStudioTab />}
           {id === "dj/integration" && <DjIntegrationTab />}

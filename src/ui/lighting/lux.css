@@ -124,3 +124,38 @@
 .lux-cancel:hover { background: #ff6b6b; color: #1a0505; }
 .lux-list tr.sel { background: color-mix(in srgb, var(--lux-gold) 22%, transparent); }
 .lux-list tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--lux-gold); }
+
+/* Live Performance, mockup 02 */
+.lux-live { display: grid; grid-template-columns: 240px minmax(0, 1fr) 250px; gap: 10px; align-items: start; }
+.lux-checks { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.lux-checks label { display: flex; align-items: center; gap: 6px; }
+.lux-fixlist { display: flex; flex-direction: column; gap: 3px; max-height: 320px; overflow: auto; }
+.lux-fixlist button { display: flex; flex-direction: column; align-items: stretch; text-align: left; font-size: 12px; padding: 4px 8px; }
+.lux-fixlist button span { display: flex; justify-content: space-between; gap: 6px; }
+.lux-fixlist small { color: var(--muted); white-space: nowrap; }
+.lux-fixlist em { font-style: normal; font-size: 10px; color: var(--lux-gold); }
+.lux-fixlist button.active { border-color: var(--lux-gold); background: color-mix(in srgb, var(--lux-gold) 12%, transparent); }
+.lux-warn { color: var(--lux-gold); font-size: 12px; font-weight: 800; }
+.lux-wide { width: 100%; margin-top: 5px; }
+.lux-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.lux-quick button { padding: 8px 4px; font-weight: 800; touch-action: none; }
+.lux-quick .lx-blackout { grid-column: 1 / -1; }
+.lux-output .lx-panel { border: none; background: none; padding: 0; }
+.lux-output .lx-panel h4 { display: none; }
+.lux-output .lx-row { flex-direction: column; align-items: stretch; gap: 6px; margin: 6px 0; font-size: 11px; }
+.lux-output input[type="range"] { width: 100%; }
+.lux-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
+.lux-modes { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.lux-modes button { font-size: 11px; }
+.lux-modes button.active { border-color: var(--lux-gold); color: var(--lux-gold); }
+.lux-meters { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 11px; }
+.lux-meters div { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 6px; }
+.lux-meters .lux-bar i { background: var(--lux-gold); width: 0; }
+.lux-slider { display: grid; grid-template-columns: 110px minmax(0, 1fr) 38px; align-items: center; gap: 6px; font-size: 12px; }
+.lux-pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; max-height: 250px; overflow: auto; }
+.lux-pads button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; text-align: left; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 24%, var(--lux-card)); color: #fff; }
+.lux-pads button.active { box-shadow: 0 0 0 2px #fff inset; }
+.lux-pads small { font-size: 10px; opacity: 0.75; }
+.lux-sync label { font-size: 12px; }
+@media (max-width: 1400px) { .lux-live { grid-template-columns: 220px minmax(0, 1fr); } .lux-live > .lux-right { grid-column: 2; } }
+@media (max-width: 900px) { .lux-live { grid-template-columns: minmax(0, 1fr); } .lux-live > .lux-right { grid-column: 1; } }

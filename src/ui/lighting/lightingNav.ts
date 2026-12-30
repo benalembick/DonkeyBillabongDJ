@@ -24,7 +24,7 @@ export const WORKSPACES: [Workspace, string][] = [
 ];
 
 export const SUBVIEWS: Partial<Record<Workspace, [string, string][]>> = {
-  live: [["console", "Console"], ["looks", "Looks, Heads & Mappings"]],
+  live: [["console", "Console"], ["sound", "Sound to Light"], ["looks", "Looks"], ["effects", "Effects"], ["heads", "Moving Heads"], ["params", "Parameters"], ["music", "Music Reactive"], ["mappings", "Mappings"], ["director", "Director"]],
   dj: [["integration", "Integration"], ["recording", "Rehearsal & Recording"]],
   fixtures: [["fixtures", "Fixtures"], ["patch", "Patch"], ["groups", "Groups"], ["profiles", "Profiles"], ["calibration", "Calibration"], ["io", "Inputs & Outputs"], ["diagnostics", "Diagnostics"]],
 };
@@ -59,6 +59,13 @@ const HELP: Record<string, string> = {
   overview: "lighting-console",
   "live/console": "lighting-console",
   "live/looks": "lighting-performance",
+  "live/effects": "lighting-performance",
+  "live/heads": "lighting-performance",
+  "live/params": "lighting-performance",
+  "live/music": "lighting-performance",
+  "live/mappings": "lighting-performance",
+  "live/director": "lighting-performance",
+  "live/sound": "lighting-console",
   stage: "virtual-stage",
   studio: "lighting-show-studio",
   "dj/integration": "lighting-dj-integration",

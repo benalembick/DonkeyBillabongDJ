@@ -16,9 +16,8 @@ import { SCENE_CATEGORIES, rgbToHex, type LightingScene, type SceneCategory } fr
 import { CAPABILITIES } from "../../lighting/performance/registry";
 import { PROFILE_IDS, profileCategory } from "../../controllers/launchpad/profiles";
 import type { FixtureInfo } from "../../lighting/performance/registry";
-import { EffectsPanel, MovingHeadsPanel, ParametersPanel } from "./LightingAdvancedPanels";
 import { effectDef } from "../../lighting/performance/effects";
-import { DirectorPanel, MusicReactivePanel, ReactiveBadges, ReactiveMappingsPanel } from "./LightingReactivePanels";
+import { ReactiveBadges } from "./LightingReactivePanels";
 import { useShowStudio } from "./ShowStudioTab";
 
 /** Re-render when the lighting performance state changes (at most once a frame). */
@@ -157,14 +156,13 @@ export function ArmOutputButton() {
   );
 }
 
-function OutputControls({ lx }: { lx: LightingPerformance }) {
+export function OutputControls({ lx }: { lx: LightingPerformance }) {
   const { lighting } = useApp();
   const cfg = lighting.getConfig();
   return (
     <section className="lx-panel">
       <h4>OUTPUT &amp; SAFETY</h4>
       <div className="lx-row wrap">
-        <ArmOutputButton />
         <label title="Off (recommended): the app starts with output disarmed. Setups saved before this option existed start armed, as they always did.">
           <input type="checkbox" checked={cfg.armAtStart} onChange={(e) => lighting.setArmAtStart(e.target.checked)} /> Arm at start
         </label>
@@ -172,13 +170,6 @@ function OutputControls({ lx }: { lx: LightingPerformance }) {
           {lx.isPreview() ? "Leave preview (discard)" : "Preview mode"}
         </button>
         {lx.isPreview() && <button onClick={() => lx.applyPreview()}>Go live with the preview</button>}
-        <button className={lx.manualOverride() ? "lit" : ""} onClick={() => lx.setManualOverride(!lx.manualOverride())} title="Take fixtures from sound-to-light (off: give them back)">
-          MANUAL {lx.manualOverride() ? "ON" : "off"}
-        </button>
-        <button className={lx.isFrozen() ? "lit" : ""} onClick={() => lx.control("freeze")}>
-          FREEZE {lx.isFrozen() ? "ON" : "off"}
-        </button>
-        <button onClick={() => lx.release("all")}>Release all (back to desk / sound)</button>
         <button onClick={() => lx.restorePrevious()}>Restore previous look</button>
       </div>
       <div className="lx-row wrap">
@@ -228,7 +219,7 @@ function OutputControls({ lx }: { lx: LightingPerformance }) {
 }
 
 /** 2D rig preview: each fixture's live output colour, and its preview colour while previewing. */
-function RigPreview({ lx }: { lx: LightingPerformance }) {
+export function RigPreview({ lx }: { lx: LightingPerformance }) {
   const { lighting, virtualStage: stage } = useApp();
   /** Patched ids the virtual stage should show: the explicit selection plus selected groups' members (all lights when nothing is selected). */
   const rigTargets = () => [...new Set([...lx.selection().fixtures, ...lx.targets().map((f) => f.id)])];
@@ -402,7 +393,7 @@ export function FixtureGroups({ lx }: { lx: LightingPerformance }) {
   );
 }
 
-function Colours({ lx }: { lx: LightingPerformance }) {
+export function Colours({ lx }: { lx: LightingPerformance }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [hex, setHex] = useState("#ff00aa");
   const [name, setName] = useState("");
@@ -471,7 +462,7 @@ function Colours({ lx }: { lx: LightingPerformance }) {
   );
 }
 
-function Scenes({ lx }: { lx: LightingPerformance }) {
+export function Scenes({ lx }: { lx: LightingPerformance }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [filter, setFilter] = useState<SceneCategory | "All">("All");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -570,7 +561,7 @@ function Scenes({ lx }: { lx: LightingPerformance }) {
   );
 }
 
-function Capabilities({ lx }: { lx: LightingPerformance }) {
+export function Capabilities({ lx }: { lx: LightingPerformance }) {
   const unsupported = CAPABILITIES.filter((c) => !c.controlled);
   const used = new Set(lx.fixtures().flatMap((f) => f.capabilities));
   return (
@@ -581,65 +572,5 @@ function Capabilities({ lx }: { lx: LightingPerformance }) {
         {unsupported.filter((c) => used.has(c.id)).map((c) => c.label).join(", ") || "none"}. Not expressible in fixture definitions yet: {CAPABILITIES.filter((c) => !c.modelled).map((c) => c.label).join(", ")}.
       </p>
     </details>
-  );
-}
-
-const SECTIONS = [
-  { id: "looks", label: "Looks" },
-  { id: "effects", label: "Effects" },
-  { id: "moving", label: "Moving heads" },
-  { id: "params", label: "Fixture parameters" },
-  { id: "music", label: "Music reactive" },
-  { id: "mappings", label: "Reactive mappings" },
-  { id: "director", label: "Director" },
-] as const;
-type Section = (typeof SECTIONS)[number]["id"];
-
-export function LightingPerformanceTab(): ReactNode {
-  const lx = useLightingPerformance();
-  const [section, setSection] = useState<Section>(() => {
-    try {
-      const s = localStorage.getItem("dbdj.ui.lightingSection");
-      return SECTIONS.some((x) => x.id === s) ? (s as Section) : "looks";
-    } catch {
-      return "looks";
-    }
-  });
-  const pick = (s: Section) => {
-    setSection(s);
-    try {
-      localStorage.setItem("dbdj.ui.lightingSection", s);
-    } catch {
-      /* storage unavailable */
-    }
-  };
-  return (
-    <div className="lx-perf">
-      <OutputControls lx={lx} />
-      <RigPreview lx={lx} />
-      {lx.recentMessages().length > 0 && <p className="hint">{lx.recentMessages()[0]}</p>}
-      <nav className="lx-subnav" role="tablist">
-        {SECTIONS.map((s) => (
-          <button key={s.id} role="tab" aria-selected={section === s.id} className={section === s.id ? "on" : ""} onClick={() => pick(s.id)}>
-            {s.label}
-            {s.id === "effects" && lx.runningEffects().length > 0 && <span className="lx-badge fx">{lx.runningEffects().length}</span>}
-          </button>
-        ))}
-      </nav>
-      {section === "looks" && (
-        <>
-          <FixtureGroups lx={lx} />
-          <Colours lx={lx} />
-          <Scenes lx={lx} />
-        </>
-      )}
-      {section === "effects" && <EffectsPanel lx={lx} />}
-      {section === "moving" && <MovingHeadsPanel lx={lx} />}
-      {section === "params" && <ParametersPanel lx={lx} />}
-      {section === "music" && <MusicReactivePanel lx={lx} />}
-      {section === "mappings" && <ReactiveMappingsPanel lx={lx} />}
-      {section === "director" && <DirectorPanel lx={lx} />}
-      <Capabilities lx={lx} />
-    </div>
   );
 }
