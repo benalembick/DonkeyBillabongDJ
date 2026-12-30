@@ -25,12 +25,17 @@ Four separate questions per item: **Implemented** (code exists) · **Automated**
 | 13 | DDJ-SB + UMX25 + Launchpad together | n/a | no | **not run** | n/a |
 | 14 | Pack manager | yes | yes | in-app install/off/on/remove; **no real third-party pack, no restart round trip of the pack store** | n/a |
 | 14 | Multisample layers | yes | yes (choice, rate) | editor renders | **no** |
+| 16–18 | Per-source mixer, modulation + tempo-synced LFOs, comping with lane volume/punch-in, OS-window pop-outs | yes | yes | in the throwaway app (pop-out window, punch-in recording, take comping); **no second monitor** | **no** |
+| 18 | Live streaming stretch engine | yes | yes (worklet in OfflineAudioContext) | worklet loads and plays in the app | **no** |
+| 19 | Hardware Acceptance workspace, diagnostics, pop-out test, monitor recovery | yes | yes | in the throwaway app; **UMX25 seen as connected, nothing else tried** | n/a |
+| 19 | Quick start, accessibility fixes | yes | partly | in the throwaway app | n/a |
 
 ## Open before any release
 1. UMX25 + Launchpad hardware pass for WP3–WP14 (note feel, pad feedback, Panic).
 2. Listening pass: stretch (drums, vocals, pads), pitch shift ±12, formant on a real vocal, multisample layer joins, stem-captured loops.
 3. Real stem capture from a prepared track; a cross-machine package/pack import (Windows→macOS).
-4. Audio output latency was measured at about 50 ms earlier against a 20 ms goal (output path of this machine, not software processing): not re-measured, not met.
+4. Audio output latency: the browser reports about 50 ms against a 20 ms goal (output path of this machine). A real loopback measurement has not been made; do it in Settings → Hardware acceptance. Not met until measured otherwise.
 5. macOS, soak, accessibility, beginner usability.
 6. Decide: pack signing, Unified show packages carrying Keys resources, macro toggle mode.
 7. A normal build and restart is required for the main-process changes (mix recorder, `read` IPC) to reach your app.
+8. Work down Settings → Hardware acceptance (`docs/testing/pk/HARDWARE_TESTING.md`) with your equipment; nothing is accepted until you mark it.

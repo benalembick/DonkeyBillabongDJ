@@ -18,6 +18,8 @@ import { StageLinkPanel } from "../PerformanceKeysMapping";
 import { SessionsPanel, SharePanel } from "../PerformanceKeysSessions";
 import { SessionCards } from "./SessionCards";
 import { CompEditor } from "./CompEditor";
+import { HardwareAcceptance } from "./HardwareAcceptance";
+import { QuickStart, quickStartHidden, setQuickStartHidden } from "./QuickStart";
 import { KeyboardDiagram, LaunchpadDiagram } from "./HardwareMap";
 import { LayersPanel, PacksPanel } from "../PerformanceKeysPacks";
 import { MacrosPanel, ZonesPanel } from "../PerformanceKeysFx";
@@ -101,6 +103,7 @@ function LiveWorkspace() {
   };
   return (
     <>
+      <QuickStart />
       <div className="pkx-toolbar">
         <Seg<LiveLayout> value={lay.liveLayout} label="Live layout" options={[{ id: "easy", label: "Easy", title: "Instrument, chord pads, drums and macros only" }, { id: "pro", label: "Professional", title: "Every Live panel" }, { id: "custom", label: "Custom", title: "Choose which panels to show" }]} onChange={(v) => store.patch({ liveLayout: v })} tone="pink" />
         {lay.liveLayout === "custom" && <span className="pkx-checks" role="group" aria-label="Panels to show">{LIVE_PANELS.map((p) => <label key={p.id}><input type="checkbox" checked={lay.livePanels.includes(p.id)} onChange={(e) => store.patch({ livePanels: e.target.checked ? [...lay.livePanels, p.id] : lay.livePanels.filter((x) => x !== p.id) })} /> {p.label}</label>)}</span>}
@@ -220,10 +223,11 @@ function SettingsWorkspace() {
   const [lay, store] = usePkLayout();
   return (
     <PanelGrid cols={2}>
+      <PkPanel id="set.accept" title="Hardware acceptance" tone="grey" className="pkx-span2"><L><HardwareAcceptance /></L></PkPanel>
       <PkPanel id="set.dev" title="Connected devices" tone="grey"><DevicesPanel /></PkPanel>
       <PkPanel id="set.ui" title="Workspace" tone="grey">
         <div className="pkx-row"><label>Interface scale <input type="range" min={80} max={140} step={5} value={Math.round(lay.scale * 100)} onChange={(e) => store.patch({ scale: Number(e.target.value) / 100 })} aria-label="Interface scale" /> {Math.round(lay.scale * 100)}%</label>
-          <button onClick={() => store.reset()}>Reset layout</button></div>
+          <button onClick={() => store.reset()}>Reset layout</button> <button onClick={() => setQuickStartHidden(!quickStartHidden())} title="Shows or hides the four-step Quick start at the top of the Live workspace">Quick start on Live: show / hide</button></div>
         <small className="hint">Panel sizes, which side panels are open and collapsed sections are remembered on this computer.</small>
       </PkPanel>
       <PkPanel id="set.zones" title="Keyboard split zones" tone="grey"><L><ZonesPanel /></L></PkPanel>

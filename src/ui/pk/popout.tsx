@@ -2,6 +2,21 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { createPortal } from "react-dom";
 import { usePkLayout, type FloatRect, type LayoutStore } from "./layout";
 import type { Tone } from "./widgets";
+import { fitToScreens, nextScreen, type Screen } from "../../performance-keys/acceptance/monitors";
+
+type ScreenApi = { getScreenDetails?: () => Promise<{ screens: Screen[] }> };
+/** The screens the app last learned about (the primary one until the browser's multi-screen list has been read). */
+let knownScreens: Screen[] | null = null;
+const primaryScreen = (): Screen => { const s = window.screen as unknown as { availLeft?: number; availTop?: number; availWidth: number; availHeight: number }; return { left: s.availLeft ?? 0, top: s.availTop ?? 0, width: s.availWidth, height: s.availHeight }; };
+/** Reads every connected screen when the browser allows it (needs the multi-screen permission); falls back to the primary screen. */
+export async function readScreens(): Promise<{ screens: Screen[]; multi: boolean; extended: boolean; note: string }> {
+  const extended = (window.screen as unknown as { isExtended?: boolean }).isExtended === true; const get = (window as unknown as ScreenApi).getScreenDetails;
+  // The desktop app can list every display itself (read-only, no permission prompt); prefer that.
+  const bridge = (window as unknown as { dbdjDesktop?: { audience?: { displays(): Promise<{ displays: { bounds: { x: number; y: number; width: number; height: number } }[] }> } } }).dbdjDesktop?.audience;
+  if (bridge) { try { const l = await bridge.displays(); if (l.displays.length) { knownScreens = l.displays.map((d) => ({ left: d.bounds.x, top: d.bounds.y, width: d.bounds.width, height: d.bounds.height })); return { screens: knownScreens, multi: knownScreens.length > 1, extended: extended || knownScreens.length > 1, note: `${knownScreens.length} display${knownScreens.length === 1 ? "" : "s"} reported by the desktop app.` }; } } catch { /* fall through */ } }
+  if (get) { try { const d = await get.call(window); if (d.screens.length) { knownScreens = d.screens.map((x) => ({ left: x.left, top: x.top, width: x.width, height: x.height })); return { screens: knownScreens, multi: knownScreens.length > 1, extended, note: `${knownScreens.length} screen${knownScreens.length === 1 ? "" : "s"} reported.` }; } } catch { /* denied */ } }
+  knownScreens = [primaryScreen()]; return { screens: knownScreens, multi: false, extended, note: get ? "The screen list was not allowed; only the primary screen is known." : "This build cannot list screens; only the primary screen is known." };
+}
 
 /**
  * Detached panels (WP18A). A panel can be docked in its workspace, floating inside the Performance Keys window, or popped out into its own
@@ -31,7 +46,9 @@ class Popouts {
   /** Must be called from a click (the browser decides whether to allow a new window from that). Returns an error message or null. */
   open(id: string, title: string, rect: FloatRect | undefined, store: LayoutStore): string | null {
     const old = this.wins.get(id); if (old && !old.closed) { old.focus(); return null; }
-    const r = rect ?? { x: window.screenX + 80, y: window.screenY + 80, w: 560, h: 420 };
+    const want = rect ?? { x: window.screenX + 80, y: window.screenY + 80, w: 560, h: 420 };
+    // A window remembered on a monitor that is no longer there comes back onto a connected one.
+    const r = fitToScreens(want, knownScreens ?? [primaryScreen()]).rect;
     const w = window.open("about:blank", `pkx-panel-${id}`, `popup=yes,width=${Math.round(r.w)},height=${Math.round(r.h)},left=${Math.round(r.x)},top=${Math.round(r.y)}`);
     if (!w) return "The window could not be opened.";
     try {
@@ -58,13 +75,8 @@ class Popouts {
   /** Move a pop-out to the next monitor (uses the Window Management API when the app offers it; otherwise says so). */
   async nextMonitor(id: string): Promise<string | null> {
     const w = this.wins.get(id); if (!w) return "That panel is not in its own window.";
-    const get = (window as unknown as { getScreenDetails?: () => Promise<{ screens: { left: number; top: number; width: number; height: number }[] }> }).getScreenDetails;
-    if (!get) return "This computer's screen list is not available to the app. Drag the window to the other monitor instead; its position is remembered.";
-    try {
-      const { screens } = await get.call(window); if (screens.length < 2) return "Only one monitor was found.";
-      const cx = w.screenX + w.outerWidth / 2; const i = Math.max(0, screens.findIndex((s) => cx >= s.left && cx < s.left + s.width)); const t = screens[(i + 1) % screens.length]!;
-      w.moveTo(t.left + 40, t.top + 40); return null;
-    } catch { return "Moving between monitors was not allowed. Drag the window instead."; }
+    const { screens, multi, note } = await readScreens(); if (!multi) return `Only one monitor is available to the app (${note}) Drag the window to another monitor instead; its position is remembered.`;
+    try { const t = screens[nextScreen({ x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight }, screens)]!; w.moveTo(t.left + 40, t.top + 40); return null; } catch { return "Moving between monitors was not allowed. Drag the window instead."; }
   }
 }
 export const popouts = new Popouts();

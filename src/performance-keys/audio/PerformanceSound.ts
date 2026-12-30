@@ -62,6 +62,8 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
   private preparing: Promise<void> | null = null;
   /** True when the live time-stretch worklet loaded on the current audio context. */
   liveStretch = false;
+  /** The last completed loopback measurement (kept so Hardware Acceptance can capture it). */
+  lastLoopback: { roundTripMs: number; oneWayMs: number; at: number } | null = null;
   private state: PerformanceSoundStatus["state"] = "idle";
   private message = "Sound is prepared the first time you play.";
   private dropped = 0;
@@ -256,7 +258,9 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
     await this.prepare();
     const ctx = this.ctx as AudioContext | null; if (!ctx || !this.mixer || this.state !== "ready") throw new Error("The instrument audio is not ready.");
     if (this.library.prefs.muted) throw new Error("The Keys channel is muted: unmute it so the test clicks can be heard.");
-    return runLoopback(ctx, this.mixer.input);
+    const r = await runLoopback(ctx, this.mixer.input);
+    if (r.roundTripMs && r.oneWayEstimateMs !== null) this.lastLoopback = { roundTripMs: r.roundTripMs.median, oneWayMs: r.oneWayEstimateMs, at: Date.now() };
+    return r;
   }
 
   // ── per-source strips (WP17C) ──

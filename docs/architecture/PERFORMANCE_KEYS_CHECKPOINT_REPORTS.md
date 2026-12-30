@@ -581,3 +581,36 @@ Interactive checklist: `docs/testing/pk/wp18/HARDWARE_ACCEPTANCE.md` (UMX25, DDJ
 
 ## Screenshots
 `docs/testing/pk/wp18/`: `pk-live|smart|instruments|rhythm|remix|recording|visuals|sessions|packs|settings.png`, `pk-narrow-1.4.png` (1100×700 at 140 %), `pk-lfo-sync.png`, `pk-comp-punch.png`.
+
+# PK19 – WP19 hardware acceptance and final refinement (built 2026-12-30; uncommitted on top of local checkpoint e6f9d72 / 0.1.87)
+
+**Status in four parts.** *Implementation:* every WP19 item that does not need physical hardware is built. *Automated verification:* tsc clean; Performance Keys tests 27 files / 440 passed (new: acceptance 7, monitors 5); isolated renderer build 38.2 MB (+0.1 MB), `dist/` untouched; no full-suite repeat (WP18's full run was 301 files / 4164 passed; since then only Performance Keys files changed). *Physical verification:* none. *Audible acceptance:* none. **Not release-ready**; no acceptance is claimed.
+
+## Accept WP18 and checkpoint
+Repository checked (28 changed paths as reported, tsc clean). Version bumped to 0.1.87 and committed locally as **e6f9d72** (not tagged, not pushed). WP19 work is uncommitted on top of it.
+
+## Reconciliation of WP0–WP18 reports
+Closed since the original reports: no streaming stretch (WP18), floating panels not OS windows (WP18), no punch-in / lane volume (WP18), no LFO tempo sync (WP18), "Performance audio is not recorded" (WP11), "Virtual Stage not live" (WP17), "Show Designer clips not driven in the UI" (**driven now**, below), page scaling (WP18/19). Still open and **needing you**: all hardware passes (UMX25 feel, DDJ-SB, Launchpad, combined), headphone cue, measured latency, listening (stretch, instruments, LFO sync, comp, punch-in), real fixtures, second monitor, macOS, a cross-machine pack import, real stem capture. Still open by design: accompaniment plays on one instrument (no per-part instruments), Smart Play follows "master"/named deck (no "selected deck"), phrase = 16 beats from grid start, per-source cue is post-fader only, no pack signing. The consolidated register is updated (`docs/PERFORMANCE_KEYS_ACCEPTANCE_REGISTER.md`).
+
+## What was built
+- **Hardware Acceptance workspace** (Settings, top): 30 guided tests in 12 sections (UMX25, DDJ-SB, Launchpad MK2, combined controllers, MIDI mapping, headphone routing, audio latency, instrument quality, time-stretch, recording/comping, audiovisual integration, windows/monitors) reusing the WP18 checklist, each with **Do / Expect**, automatic readings beside it, and manual **Pass / Fail / Skip + Notes**, kept on this computer, with Copy / Save report. **Run diagnostics** captures: UMX25 / DDJ / Launchpad by port name, keyboard profile (warns if a UMX25 is not on its profile), audio state and sample rate, reported latency plus the saved loopback measurement, live-stretch worklet, desktop recorder, screens, pop-out test result, fixture count, lighting armed state (read only), show control, Production Studio items. **Test pop-out window now** opens a throw-away window, checks content, copied styles and linkage to the app, and closes it. Automatic readings never tick a physical or listening test (tested). Lighting is never armed or changed.
+- **Pop-out recovery and monitors:** window position is checked against the connected screens (`monitors.ts`, tested incl. a left monitor with negative coordinates, a disconnected monitor and oversize windows); a window remembered on a missing monitor opens on the primary one. The screen list comes from the desktop app's read-only display list (the browser multi-screen permission is refused in the app). ⇄ cycles monitors, or says plainly that only one is available.
+- **Cosmetics:** keyboard side controls (pitch/mod wheels, OCTAVE, computer-keys, key count) no longer overlap at 140 % in a 700 px window (screenshot `keyboard-1100x700-140.png`); dock has a minimum height.
+- **Beginner usability:** a dismissible four-step **Quick start** strip on Live with live ticks (keyboard found, sound ready) and buttons to the right tabs, restorable in Settings. An accessibility audit of all ten workspaces found five unnamed or untooltipped controls (waveform "Sq"/"Tri" buttons, two root-note −/+ buttons, three search boxes); fixed, and segmented controls now show their label as a tooltip. Factory content reviewed: 28 instruments, seven sessions (including **Beginner Easy Play**), UMX25 profile auto-selected (confirmed on the connected UMX25: "factory.behringer-umx25").
+- **Documentation:** `docs/PERFORMANCE_KEYS_USER_GUIDE.md` has a new five-minute quick start and workspace map; `docs/testing/pk/HARDWARE_TESTING.md` is the step-by-step hardware instruction sheet.
+
+## Verification in the throwaway Electron (isolated profile; not your app)
+- Hardware acceptance panel renders; Run diagnostics saved 15 readings (the UMX25 plugged into this PC was seen as connected with its factory profile; DDJ-SB and Launchpad correctly "not found"; audio ready 48 kHz; live-stretch worklet loaded; recorder available; 3 fixtures, not armed); results persist.
+- **Pop-out test passed:** window opened, drew content, styles copied, linked to the app, closed. **Multi-monitor not verified: this PC reports one display.** The placement and recovery logic is unit-tested only.
+- **Show Designer:** a Keys session clip was added to the timeline in the UI and assigned (7 sessions offered; "Festival Keys" selected). First time this was driven in the UI.
+- **Production Studio:** "Open in Production Studio" on a take with audio opened it ("Opened… Keys output (as sent to master)").
+- Every top-level area, all ten workspaces at three window sizes and three scales: no errors (WP18); Lighting, VDJ and Virtual Stage hand-offs were exercised in WP12/WP17 and not re-driven physically.
+
+## Low-latency options (investigated again, no engine change)
+The output path is the limit: Web Audio reports 10 ms base + 40 ms output ≈ 50 ms here and no `latencyHint` improves it. Practical options, in order: (1) a USB audio interface or the DDJ-SB's own driver with a small buffer, then re-measure with the loopback test; (2) set the device to 48 kHz and turn off Windows audio enhancements (the diagnostics now say this); (3) avoid Bluetooth; (4) a native exclusive-mode (WASAPI/ASIO) output would be the real fix but means a native addon (install size, risk): **not undertaken**; worth deciding only if the measured figure is too high on your best device.
+
+## Remaining gaps
+All physical and listening acceptance (see above), second monitor, macOS, real fixtures. The installed app has none of WP17–WP19 until rebuilt. Nothing committed for WP19; no push, tag or release.
+
+## Screenshots
+`docs/testing/pk/wp19/`: `hardware-acceptance.png`, `quick-start.png`, `keyboard-1100x700-140.png`, `show-designer-keys-clip.png`, `production-studio-from-take.png`.

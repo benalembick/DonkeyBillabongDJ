@@ -39,7 +39,7 @@ export function ZonesPanel() {
         </div>
       ))}
       {zoneOverlaps(cur).map((m, i) => <p key={i} role="alert" style={{ color: "#e0b050", margin: "4px 0" }}>⚠ {m}</p>)}
-      <div style={{ display: "flex", gap: 6, marginTop: 6 }}><input placeholder="Name for a copy to edit" value={name} onChange={(e) => setName(e.target.value)} /><button onClick={() => { z.saveAs(name || `${act.name} (mine)`, cur); setName(""); }}>Save a copy</button></div>
+      <div style={{ display: "flex", gap: 6, marginTop: 6 }}><input aria-label="Name for a copy to edit" placeholder="Name for a copy to edit" value={name} onChange={(e) => setName(e.target.value)} /><button onClick={() => { z.saveAs(name || `${act.name} (mine)`, cur); setName(""); }}>Save a copy</button></div>
     </div>
   );
 }

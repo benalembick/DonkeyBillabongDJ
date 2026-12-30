@@ -113,7 +113,7 @@ export function useInterval(ms: number): number {
 }
 
 export function Seg<T extends string>({ value, options, onChange, label, tone }: { value: T; options: { id: T; label: string; title?: string }[]; onChange: (v: T) => void; label: string; tone?: Tone }) {
-  return <div className={`pkx-seg ${tone ? `tone-${tone}` : ""}`} role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.id} role="radio" aria-checked={value === o.id} title={o.title} className={value === o.id ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>;
+  return <div className={`pkx-seg ${tone ? `tone-${tone}` : ""}`} role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.id} role="radio" aria-checked={value === o.id} title={o.title ?? o.label} className={value === o.id ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>;
 }
 
 export const grid = (cols: string): CSSProperties => ({ display: "grid", gridTemplateColumns: cols, gap: 10, alignItems: "start" });

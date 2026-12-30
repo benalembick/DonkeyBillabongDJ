@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.88 — 2026-12-30 (not committed) — Performance Keys WP19
+
+- Hardware Acceptance workspace in Performance Keys Settings (30 guided tests, automatic readings, Pass/Fail/Notes, report export, pop-out test); pop-out windows recover onto a connected monitor; Quick start strip; keyboard-control overlap fixed; accessibility names and tooltips; quick-start guide and hardware testing instructions. Version number not bumped yet.
+
 ## 0.1.87 â€” 2026-12-30 (not committed) â€” Performance Keys WP18
 
 - Live streaming time-stretch engine (worklet) alongside the prepared WSOLA path; panels can open in their own OS windows; take comping gets per-lane volume/mute and punch-in recording; LFOs can sync to the beat engine's tempo; loopback latency results come with plain-language advice; fixed the workspace not filling its area at interface scales other than 100 %.

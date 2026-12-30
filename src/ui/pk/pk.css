@@ -185,3 +185,19 @@
 
 /* WP18B: on a short or heavily scaled window the keyboard strip never takes more than about a quarter of the workspace, so the panels keep room. */
 .pkx-dock{max-height:28%}
+
+/* WP19: keyboard side controls never overlap, at any scale or window height. */
+.pkx-dock{min-height:140px}
+.pkx-dock-side{width:132px;gap:3px;overflow:hidden}
+.pkx-wheels{min-height:58px;flex:1 1 58px}
+.pkx-wheel{line-height:1.1}.pkx-wheel .track{min-height:44px}.pkx-wheel>span{flex:none;white-space:nowrap}
+.pkx-octave{display:flex;align-items:center;gap:4px;flex:none}.pkx-octave small{display:inline;font-size:9px}.pkx-octave div{gap:3px}
+.pkx-ck{white-space:nowrap;flex:none}.pkx-dock-side select{flex:none;max-width:100%}
+
+/* WP19: Hardware Acceptance */
+.pkx-accept .pkx-accept-sec{border:1px solid var(--pk-edge);border-radius:6px;margin:6px 0;padding:2px 8px;background:#0f141c}.pkx-accept summary{cursor:pointer;padding:4px 0}
+.pkx-accept-step{border-top:1px solid #1d2535;padding:6px 0;display:flex;flex-direction:column;gap:3px}.pkx-accept-step.pass{border-left:3px solid #3ddc97;padding-left:6px}.pkx-accept-step.fail{border-left:3px solid #ff5a5a;padding-left:6px}
+.pkx-accept-step button.on.pass{background:#1f6b4a}.pkx-accept-step button.on.fail{background:#7a2b2b}.pkx-accept-notes{flex:1;min-width:120px}
+.pkx-accept-diag{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11px}.pkx-diag{padding:1px 6px;border-radius:10px;background:#162033;color:var(--pk-dim)}.pkx-diag.ok{color:#3ddc97}.pkx-diag.warn{color:#ffb020}.pkx-diag.missing{color:#ff8a8a}
+.pkx-grid > .pkx-span2{grid-column:1/-1}
+.pkx-quick{margin:0 0 8px;padding:8px 12px;border:1px solid #28406a;border-radius:8px;background:#0f1a2c}.pkx-quick ol{margin:4px 0 6px 20px;padding:0;display:flex;flex-direction:column;gap:3px}.pkx-quick .ok{color:#3ddc97}

@@ -4,7 +4,7 @@ import type { LayerDef, Wave } from "../../performance-keys/audio/types";
 import { Knob, Seg } from "./widgets";
 import { DEST_LABEL, LFO_DIVISIONS, LFO_WAVES, MAX_ROUTES, MOD_DESTS, MOD_SOURCES, SRC_LABEL, defaultMod, type LfoDivision, type ModDest, type ModMatrix, type ModSource } from "../../performance-keys/audio/mod";
 
-const WAVES: { id: Wave; label: string }[] = [{ id: "sine", label: "Sine" }, { id: "triangle", label: "Tri" }, { id: "sawtooth", label: "Saw" }, { id: "square", label: "Sq" }, { id: "noise", label: "Noise" }];
+const WAVES: { id: Wave; label: string; title?: string }[] = [{ id: "sine", label: "Sine" }, { id: "triangle", label: "Tri", title: "Triangle" }, { id: "sawtooth", label: "Saw" }, { id: "square", label: "Sq", title: "Square" }, { id: "noise", label: "Noise" }];
 const FILTERS: { id: BiquadFilterType; label: string }[] = [{ id: "lowpass", label: "Low-pass" }, { id: "highpass", label: "High-pass" }, { id: "bandpass", label: "Band-pass" }];
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 

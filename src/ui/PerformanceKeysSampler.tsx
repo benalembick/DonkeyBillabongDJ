@@ -111,7 +111,7 @@ export function SamplerPanel() {
       <details open>
         <summary>Sample library ({samples.length})</summary>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "6px 0" }}>
-          <input placeholder="Search samples" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search samples" placeholder="Search samples" value={q} onChange={(e) => setQ(e.target.value)} />
           <button onClick={() => file.current?.click()}>Import audio file…</button>
           <input ref={file} type="file" accept="audio/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const d = await lib.addSample(await decodeFile(f)); setSel(d.id); setMsg(`Imported “${d.name}”.`); } catch (err) { setMsg(`Could not read that file: ${String(err)}`); } }} />
           <span>Capture last</span>

@@ -1,8 +1,21 @@
 # Performance Keys: user guide
 
-**Status:** every feature below is built and tested by software tests, but most have **not yet been tried with real hardware or judged by ear**. Treat sound quality of the time-stretch, pitch and formant features as unjudged until you listen.
+**Status (0.1.87):** every feature below is built and covered by software tests, and most have been driven in the real app, but **none has been accepted on your hardware or by ear yet**. Use **Settings → Hardware acceptance** to do that (see `docs/testing/pk/HARDWARE_TESTING.md`).
 
-Open the **Keys** tab. Nothing makes sound, records or changes lights until you press a key or a button.
+## Quick start (five minutes)
+1. **Connect and open.** Plug the UMX25 in by USB, open **Performance Keys**. The device chip at the top right shows it. No keyboard? Click the on-screen keyboard at the bottom. Nothing sounds, records or changes lights until you press a key.
+2. **Make a sound.** Press a key. Pick a different sound in **Instruments** (list on the left), or the **Instrument** panel on Live. Volume is the **Keys master** fader on the right.
+3. **Keep it in key.** Start a track on a deck, leave **Key source** on *Follow Master*, open **Smart Play**: choose Easy Play or Scale Lock. The keys marked on the keyboard are the notes that fit.
+4. **Add rhythm.** **Rhythm**: start the drum machine or an arpeggio; they follow the deck's tempo.
+5. **Save it.** **Sessions** → *Save current setup*. Recall it with one press, on the next beat or bar. **Beginner Easy Play** is a ready-made starting point.
+6. **Something wrong?** Press **Panic** (red, top right): it lets go of every note and restores the macros. Then open **Settings → Hardware acceptance** and press **Run diagnostics**.
+
+The **Quick start** strip at the top of Live shows the same steps with live ticks. Hide it with *Got it, hide*; bring it back in Settings → Workspace.
+
+## The ten workspaces
+**Live** (play now) · **Smart Play** (key, chords, play modes) · **Instruments** (sound, modulation, tempo-synced LFOs) · **Rhythm** (drums, patterns, arpeggio) · **Remix** (sampler, pitch and time-stretch) · **Recording** (MIDI takes, audio, comping, punch-in) · **Visuals** (lights, VDJ, Virtual Stage) · **Sessions** · **Packs** · **Settings** (devices, maps, profiles, diagnostics, Hardware acceptance).
+
+Any panel can open in its own window (**↗**), float inside the window (**⧉**) or dock (**⤓**); **⇄** sends a window to the next monitor. Interface scale is in Settings → Workspace (80–140 %).
 
 ## Playing
 * **Smart Play** makes every key fit the track (Easy Play, Scale Lock, One-Finger Chords…). Set what to follow (a deck, the master, or your own key).

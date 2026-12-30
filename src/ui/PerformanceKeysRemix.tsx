@@ -72,8 +72,8 @@ export function RemixPanel() {
                 if (r.confidence >= 0.5) edit((s) => { s.rootNote = r.note; if (s.remix) s.remix = { ...s.remix, fineCents: -r.cents }; });
               }}>Find the note</button>
               <span>Root: {noteName(active.rootNote)}{sample.info?.root ? ` · ${sample.info.root.manual ? "set by you" : `detected ${(sample.info.root.confidence * 100).toFixed(0)}%`}` : ""}</span>
-              <button onClick={() => { edit((s) => { s.rootNote = Math.max(0, s.rootNote - 1); }); lib.setSampleInfo(sample.id, { root: { note: active.rootNote - 1, cents: 0, confidence: 1, manual: true } }); }}>−</button>
-              <button onClick={() => { edit((s) => { s.rootNote = Math.min(127, s.rootNote + 1); }); lib.setSampleInfo(sample.id, { root: { note: active.rootNote + 1, cents: 0, confidence: 1, manual: true } }); }}>+</button>
+              <button aria-label="Root note down one semitone" title="Root note down one semitone" onClick={() => { edit((s) => { s.rootNote = Math.max(0, s.rootNote - 1); }); lib.setSampleInfo(sample.id, { root: { note: active.rootNote - 1, cents: 0, confidence: 1, manual: true } }); }}>−</button>
+              <button aria-label="Root note up one semitone" title="Root note up one semitone" onClick={() => { edit((s) => { s.rootNote = Math.min(127, s.rootNote + 1); }); lib.setSampleInfo(sample.id, { root: { note: active.rootNote + 1, cents: 0, confidence: 1, manual: true } }); }}>+</button>
             </div>
           )}
           {active.kind === "slicer" && (
