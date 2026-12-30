@@ -429,3 +429,10 @@ button.lux-stat:hover { border-color: #4aa3ff; }
 .lux-art-grid span.on { background: color-mix(in srgb, #3d8bff calc(25% + var(--v) * 70%), #11151d); color: #fff; font-weight: 700; }
 .lux-overview button.lux-go .lux-art-line { flex: 1 1 100%; font-style: normal; font-size: 11px; color: var(--muted); }
 .lux-overview button.lux-go:has(.lux-art-line) { flex-wrap: wrap; }
+
+.lux-art-checks { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.lux-art-checks li { display: grid; grid-template-columns: 16px minmax(150px, max-content) 1fr; gap: 8px; align-items: baseline; }
+.lux-art-checks i { font-style: normal; font-weight: 700; color: #8b93a1; }
+.lux-art-checks li.ok i { color: #4ade80; }
+.lux-art-checks li.bad i { color: #f87171; }
+.lux-art-checks small { color: #aab2c0; }

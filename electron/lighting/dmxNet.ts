@@ -13,11 +13,45 @@
  */
 import dgram from "node:dgram";
 import net from "node:net";
+import http from "node:http";
+import os from "node:os";
+import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { ARTNET_PORT, SACN_PORT, artDmx, artPoll, e131Data, parseArtDmx, parseArtPollReply, sacnMulticast, DMX_SLOTS } from "../../src/lighting/protocol";
-import type { UniverseIo, IoStatus, ArtNode, NetInfo } from "../../src/lighting/io";
+import type { UniverseIo, IoStatus, ArtNode, NetInfo, ReachChecks } from "../../src/lighting/io";
 
 type Listener = (u: number, s: IoStatus) => void;
+
+/** Run a system tool and return what it printed ("" if it could not run). */
+const run = (cmd: string, args: string[]) =>
+  new Promise<string>((resolve) => execFile(cmd, args, { timeout: 2500, windowsHide: true }, (_err, out) => resolve(String(out ?? ""))));
+
+/** One ICMP ping. Windows exits 0 for "host unreachable" too, so only a reply carrying a TTL counts. */
+async function pingHost(host: string): Promise<ReachChecks["ping"]> {
+  const started = Date.now();
+  const args = process.platform === "win32" ? ["-n", "1", "-w", "1000", host] : process.platform === "darwin" ? ["-c", "1", "-W", "1000", host] : ["-c", "1", "-W", "1", host];
+  const out = await run("ping", args);
+  const time = /time[=<]\s*([\d.]+)/i.exec(out);
+  return { ok: /ttl=/i.test(out), ms: time ? Math.round(Number(time[1])) : Date.now() - started };
+}
+
+async function arpMac(host: string): Promise<string | undefined> {
+  const out = await run("arp", [process.platform === "win32" ? "-a" : "-n", host]);
+  const line = out.split("\n").find((l) => l.split(/[\s()]+/).includes(host));
+  const mac = /(?:[0-9a-f]{1,2}[:-]){5}[0-9a-f]{1,2}/i.exec(line ?? "")?.[0];
+  return mac?.split(/[:-]/).map((p) => p.padStart(2, "0")).join(":").toUpperCase();
+}
+
+/** The broadcast address of every local IPv4 network: a plain 255.255.255.255 only leaves by one adapter. */
+function subnetBroadcasts(): string[] {
+  const out: string[] = [];
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list ?? []) {
+    if (a.family !== "IPv4" || a.internal) continue;
+    const mask = a.netmask.split(".").map(Number);
+    out.push(a.address.split(".").map((p, i) => Number(p) | (~mask[i]! & 255)).join("."));
+  }
+  return out;
+}
 
 export interface NetOptions {
   /** Local port Art-Net replies/input are received on (6454; tests use another). */
@@ -27,7 +61,7 @@ export interface NetOptions {
   sacnPort?: number;
   pollIntervalMs?: number;
   keepAliveMs?: number;
-  /** Web-page port and interval used to see whether a node's address answers at all. */
+  /** Web-page port, and how often the ping / web page / ARP checks run. */
   probePort?: number;
   probeIntervalMs?: number;
   sourceName?: string;
@@ -49,7 +83,7 @@ export class NetDmx {
   /** Every node that has ever answered; one that goes quiet is kept and shown as offline. */
   private nodes = new Map<string, ArtNode>();
   private polledAt = 0;
-  private reach = new Map<string, { ok: boolean; ms: number; at: number }>();
+  private reach = new Map<string, ReachChecks>();
   private sent = new Map<number, number[]>();
   private received = new Map<number, number[]>();
   private sendErrors = new Map<number, string>();
@@ -261,7 +295,7 @@ export class NetDmx {
     this.pollTimer = true;
     const poll = () => {
       if (!this.art || this.artError) return;
-      const hosts = new Set<string>(["255.255.255.255"]);
+      const hosts = new Set<string>(["255.255.255.255", ...subnetBroadcasts()]);
       for (const c of this.cfg.values()) if (c.output === "artnet" && c.artnet.host) hosts.add(c.artnet.host);
       this.polledAt = Date.now();
       for (const h of hosts) this.art.send(artPoll(), this.opts.artnetDestPort, h, () => undefined);
@@ -279,24 +313,40 @@ export class NetDmx {
     this.timers.push(setInterval(() => this.probeAll(), this.opts.probeIntervalMs));
   }
 
-  /** Many simple nodes never answer ArtPoll but do serve a settings page: a bare TCP connect (nothing is sent) says they are there. */
+  /** Many simple nodes never answer ArtPoll, so their address is also checked directly. Nothing here sends lighting data. */
   private probeAll(): void {
     for (const c of this.cfg.values()) if (c.output === "artnet") this.probe(c.artnet.host?.trim() ?? "");
   }
 
   private probe(host: string): void {
-    if (!host || host.endsWith(".255")) return;
-    const started = Date.now();
-    const s = net.connect({ host, port: this.opts.probePort });
-    const done = (ok: boolean) => {
-      s.destroy();
-      this.reach.set(host, { ok, ms: Date.now() - started, at: Date.now() });
+    if (!net.isIPv4(host) || host.endsWith(".255")) return;
+    void Promise.all([pingHost(host), this.webCheck(host)]).then(async ([ping, web]) => {
+      // ARP is read after the ping, so the entry has just been refreshed if the device is there.
+      const mac = await arpMac(host);
+      this.reach.set(host, { at: Date.now(), ping, web, mac });
       for (const u of this.cfg.keys()) this.refreshStatus(u);
-    };
-    s.setTimeout(2500, () => done(false));
-    s.once("connect", () => done(true));
-    // A refusal is still an answer: something is at that address.
-    s.once("error", (err: NodeJS.ErrnoException) => done(err.code === "ECONNREFUSED"));
+    });
+  }
+
+  private webCheck(host: string): Promise<ReachChecks["web"]> {
+    const started = Date.now();
+    return new Promise((resolve) => {
+      const done = (ok: boolean, answered: boolean, status?: number) => resolve({ ok, answered, ms: Date.now() - started, status });
+      const req = http.get({ host, port: this.opts.probePort, path: "/", timeout: 2500, agent: false }, (res) => {
+        done(true, true, res.statusCode);
+        req.destroy();
+      });
+      req.on("timeout", () => {
+        done(false, false);
+        req.destroy();
+      });
+      req.on("error", (err: NodeJS.ErrnoException) => {
+        // A refusal, or a reply too odd to parse, still means something is at that address.
+        const refused = err.code === "ECONNREFUSED";
+        const garbled = !!err.code?.startsWith("HPE_");
+        done(garbled, refused || garbled);
+      });
+    });
   }
 
   private refreshStatus(u: number): void {

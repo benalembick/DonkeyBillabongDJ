@@ -50,11 +50,22 @@ export interface ArtNode {
   outputs?: { portAddress: number; active: boolean }[];
 }
 
+/** Checks of a node's address that do not rely on Art-Net. Each is run separately and reported by name. */
+export interface ReachChecks {
+  at: number;
+  /** ICMP ping. */
+  ping: { ok: boolean; ms: number };
+  /** A request for the node's web page. `answered` is true even if the connection was refused: something is there. */
+  web: { ok: boolean; answered: boolean; ms: number; status?: number };
+  /** Hardware address in this computer's ARP table. It can linger after a device leaves, so it never counts on its own. */
+  mac?: string;
+}
+
 /** Live Art-Net figures for one universe, measured by the sender. */
 export interface NetInfo {
   host: string;
-  /** Does the address answer on the network at all (a connection to its web page)? Not set for broadcast. */
-  reach?: { ok: boolean; ms: number; at: number };
+  /** Ping, web page and ARP results. Not set for broadcast. */
+  reach?: ReachChecks;
   nodes: ArtNode[];
   sentPerSec: number;
   lastSentAt: number | null;

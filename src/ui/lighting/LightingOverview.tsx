@@ -3,6 +3,7 @@
  * patch, the outputs or a service's own state; nothing claims a fixture is working (DMX has no reply). Its buttons only
  * navigate: nothing here arms output, starts a show or changes a value.
  */
+import { reached } from "./ArtNetMonitor";
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../context";
 import { WORKSPACES, resolveTarget, type LightingTarget, type Workspace } from "./lightingNav";
@@ -77,7 +78,8 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
     const net = lighting.statusOf(universe).net;
     if (!net) return "Starting…";
     const node = net.nodes.find((n) => n.online) ?? net.nodes[0];
-    const who = node?.online ? `${node.name} online` : net.reach ? `${net.host} ${net.reach.ok ? "reachable" : "not reachable"}` : node ? `${node.name} stopped answering` : `${net.host}: no reply`;
+    const by = reached(net);
+    const who = by ? `${node?.online ? node.name : net.host} online (${by})` : net.reach ? `${net.host} not reachable` : node ? `${node.name} stopped answering` : `${net.host}: no reply`;
     return `${who} · ${net.sentPerSec} packets/s`;
   };
   const failing = withOutput.filter((u) => u.status === "error" || u.status === "disconnected" || u.status === "unavailable");

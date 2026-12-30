@@ -2,12 +2,54 @@
 import { useEffect, useState } from "react";
 import type { LightingService } from "../../lighting/LightingService";
 import { channelMap } from "../../lighting/fixtures";
-import type { UniverseIo } from "../../lighting/io";
+import type { NetInfo, UniverseIo } from "../../lighting/io";
 
 const ago = (at: number) => {
   const s = Math.max(0, Math.round((Date.now() - at) / 1000));
   return s < 2 ? "just now" : s < 120 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
 };
+
+/** The checks that got an answer, by name. ARP is left out: its entry can outlive the device. */
+export const reached = (net: NetInfo): string => {
+  const by = [net.nodes.some((n) => n.online) && "Art-Net reply", net.reach?.ping.ok && "ping", net.reach?.web.answered && "web page"];
+  return by.filter(Boolean).join(", ");
+};
+
+function NodeChecks({ net }: { net: NetInfo }) {
+  const r = net.reach;
+  const node = net.nodes.find((n) => n.online);
+  const by = reached(net);
+  const rows: [name: string, ok: boolean | null, result: string][] = [
+    ["Art-Net discovery (ArtPoll)", node ? true : false, node ? `${node.name} replied` : "No reply (many nodes never do)"],
+  ];
+  if (r) {
+    rows.push(
+      ["Ping (ICMP)", r.ping.ok, r.ping.ok ? `Replied in ${r.ping.ms} ms` : "No reply"],
+      ["Web page (HTTP)", r.web.answered, r.web.ok ? `Answered${r.web.status ? ` ${r.web.status}` : ""} in ${r.web.ms} ms` : r.web.answered ? "Refused: no web page, but a device is there" : "No answer"],
+      ["MAC address (ARP table)", r.mac ? true : null, r.mac ?? "Not listed"],
+    );
+  }
+  return (
+    <>
+      {(r || node) && (
+        <p className={`lux-art-state ${by ? "ok" : "bad"}`}>
+          <i /> {by ? "Online" : "Not reachable"}
+          <small>{by ? `confirmed by ${by}` : "Check it is powered, on the same network, and that the address is right."}</small>
+        </p>
+      )}
+      <ul className="lux-art-checks">
+        {rows.map(([name, ok, result]) => (
+          <li key={name} className={ok === null ? "none" : ok ? "ok" : "bad"}>
+            <i aria-hidden>{ok === null ? "–" : ok ? "✓" : "✕"}</i>
+            <span>{name}</span>
+            <small>{result}</small>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">{r ? `Last checked ${ago(r.at)}, repeated every 10 seconds.` : net.host.endsWith(".255") ? "Sending to everyone on the network. Enter the node's own IP address to run ping, web page and ARP checks." : "Running the ping, web page and ARP checks…"}</p>
+    </>
+  );
+}
 
 export function ArtNetMonitor({ l, io }: { l: LightingService; io: UniverseIo }) {
   const [open, setOpen] = useState(false);
@@ -30,20 +72,8 @@ export function ArtNetMonitor({ l, io }: { l: LightingService; io: UniverseIo })
         {io.output === "artnet" && (
           <section>
             <h5>Node at {net.host}</h5>
-            {net.reach && (
-              <p className={`lux-art-state ${net.reach.ok ? "ok" : "bad"}`}>
-                <i /> {net.reach.ok ? "Reachable on the network" : "Not reachable"}
-                <small>
-                  {net.reach.ok ? `${net.reach.ms} ms · checked ${ago(net.reach.at)}` : "Check it is powered, on the same network, and that the address is right."}
-                </small>
-              </p>
-            )}
-            {!net.nodes.length && (
-              <p className="hint">
-                {net.reach ? "No answer to Art-Net discovery, so its name and universe can't be read. Many nodes never answer." : "No answer to Art-Net discovery yet. Many nodes never answer, so this alone does not mean it is off."}
-              </p>
-            )}
-            {net.reach?.ok && <p className="hint">Reachable means the device answers; it does not prove your lights received anything. Its settings page is at http://{net.host}</p>}
+            <NodeChecks net={net} />
+            {reached(net) && <p className="hint">These checks show the device is on the network; they do not prove your lights received anything. Its settings page is at http://{net.host}</p>}
             {net.nodes.map((n) => {
               const ports = n.outputs?.map((o) => o.portAddress) ?? [];
               return (
