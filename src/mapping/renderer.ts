@@ -11,6 +11,8 @@ export interface FrameInput {
   time: number; beat: number; programCanvas: HTMLCanvasElement | null; programVersion: number; media: MediaPool | null;
   /** Music signals for effects and per-surface reactions, and the show intensity that scales the reactions. */
   signals?: Signals; spectrum?: number[]; intensity?: number;
+  /** Saved VDJ visuals chosen for individual shapes. */
+  visual?: (id: string) => { canvas: HTMLCanvasElement; version: number } | null;
 }
 interface Picture { w: number; h: number }
 const SIZE = 512, FX_SIZE = 384;
@@ -68,7 +70,8 @@ void main(){
 
 function sourceKey(s: Surface): string {
   const c = s.source;
-  if (c.type === "vdj" || c.type === "cutout") return c.type;
+  if (c.type === "vdj") return `vdj:${c.visual ?? ""}`;
+  if (c.type === "cutout") return c.type;
   if (c.type === "media") return "media-empty";
   return `${c.type}|${c.color}|${c.color2}|${c.speed}|${c.type === "number" ? s.name : ""}`;
 }
@@ -264,9 +267,10 @@ export class MappingRenderer {
     if (media) {
       if (fresh || e.stamp !== media.version) { upload(media.el, !media.video); e.stamp = media.version; e.w = media.w; e.h = media.h; }
     } else if (s.source.type === "vdj") {
-      const c = input.programCanvas;
-      if (c && c.width && (fresh || e.stamp !== input.programVersion)) { upload(c); e.stamp = input.programVersion; e.w = c.width; e.h = c.height; }
-      else if (!c && (fresh || e.stamp !== -2)) { const p = placeholder(); upload(p); e.stamp = -2; e.w = p.width; e.h = p.height; }
+      const own = s.source.visual ? input.visual?.(s.source.visual) ?? null : null;
+      const c = s.source.visual ? own?.canvas ?? null : input.programCanvas, version = own ? own.version : input.programVersion;
+      if (c && c.width && (fresh || e.stamp !== version)) { upload(c); e.stamp = version; e.w = c.width; e.h = c.height; }
+      else if (!c && (fresh || e.stamp !== -2)) { const p = s.source.visual ? placeholder("VDJ visual", "loading or unavailable") : placeholder("VDJ Program", "not running"); upload(p); e.stamp = -2; e.w = p.width; e.h = p.height; }
     } else if (fresh || (ANIMATED.has(s.source.type) && s.source.speed > 0)) {
       drawSource(e.canvas!.getContext("2d")!, s, input.time * s.source.speed, input.beat); upload(e.canvas!);
     }
@@ -330,12 +334,12 @@ export class MappingRenderer {
   }
 }
 
-let holder: HTMLCanvasElement | null = null;
-/** What a VDJ surface shows before the Program has produced a picture. */
-function placeholder(): HTMLCanvasElement {
-  if (holder) return holder;
-  holder = document.createElement("canvas"); holder.width = 640; holder.height = 360;
+const holders = new Map<string, HTMLCanvasElement>();
+/** What a VDJ surface shows before there is a picture for it. */
+function placeholder(title: string, detail: string): HTMLCanvasElement {
+  const had = holders.get(title); if (had) return had;
+  const holder = document.createElement("canvas"); holders.set(title, holder); holder.width = 640; holder.height = 360;
   const x = holder.getContext("2d")!; x.fillStyle = "#10131c"; x.fillRect(0, 0, 640, 360); x.strokeStyle = "#2d8cff"; x.lineWidth = 6; x.strokeRect(3, 3, 634, 354);
-  x.fillStyle = "#e8ebf1"; x.textAlign = "center"; x.font = "bold 46px system-ui"; x.fillText("VDJ Program", 320, 170); x.font = "26px system-ui"; x.fillStyle = "#8a93a4"; x.fillText("not running", 320, 220);
+  x.fillStyle = "#e8ebf1"; x.textAlign = "center"; x.font = "bold 46px system-ui"; x.fillText(title, 320, 170); x.font = "26px system-ui"; x.fillStyle = "#8a93a4"; x.fillText(detail, 320, 220);
   return holder;
 }

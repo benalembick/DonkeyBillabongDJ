@@ -24,6 +24,7 @@ import { SmartCrateEditor, TemplateGallery, type EditorSeed } from "./SmartCrate
 import { SmartOptions } from "./SmartOptions";
 import { useSmartClock, useSmartCounts } from "./smartHooks";
 import { AssistantPanel } from "./AssistantPanel";
+import { FileLocationsPanel, MissingFilesPanel, useMissingFiles } from "./FilePanels";
 import { DuplicatesPanel, useDuplicateCount } from "./DuplicatesPanel";
 import { EventsPanel, type EventsRoute } from "./EventsPanel";
 import { ActiveEventBar } from "./EventBar";
@@ -40,6 +41,8 @@ type View =
   | { kind: "queue" }
   | { kind: "manage" }
   | { kind: "duplicates" }
+  | { kind: "missing" }
+  | { kind: "locations" }
   | { kind: "assistant"; tab: AssistantTab }
   | { kind: "events"; route: EventsRoute }
   /** The active event's current stage candidates, in the shared browser. */
@@ -101,6 +104,7 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
   const eventDocs = useEventDocs();
   const smartCounts = useSmartCounts();
   const duplicateCount = useDuplicateCount();
+  const missingCount = useMissingFiles().missing.length;
   useSmartClock();
   const root = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -235,6 +239,8 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
       {section === "review" && <>
         <div className="lib-heading-row">REVIEW QUEUES</div>
         <Item source="local-duplicates" icon="⧉" label="Duplicates" title="The same track imported more than once: remove or rename a copy" count={duplicateCount} active={view.kind === "duplicates"} onClick={() => setView({ kind: "duplicates" })} />
+        <Item source="local-missing-files" icon="⚠" label="Missing Files" title="Tracks whose file has been moved, renamed or deleted: locate them again" count={missingCount} active={view.kind === "missing"} onClick={() => setView({ kind: "missing" })} />
+        <Item source="local-locations" icon="▣" label="File Locations" title="Where your files are stored, your home music folder, and tidying up" active={view.kind === "locations"} onClick={() => setView({ kind: "locations" })} />
         {REVIEW_QUEUES.map((q) => <Item key={q.id} source={`local-${q.id}`} icon={q.icon} label={q.label} title={q.hint} count={counts[q.id]} active={view.kind === "collection" && view.key === q.id} onClick={() => openCollection(q.id)} />)}
       </>}
     </nav>
@@ -252,6 +258,8 @@ export function MusicBrowser({ onOpenSpotifyLocal, onToggleExpanded, expanded = 
   else if (view.kind === "queue") centre = <div className="lib-pane"><AutoDJQueue /></div>;
   else if (view.kind === "manage") centre = <div className="lib-pane"><PlaylistManagement onOpen={openPlaylist} /></div>;
   else if (view.kind === "duplicates") centre = <div className="lib-pane"><DuplicatesPanel /></div>;
+  else if (view.kind === "missing") centre = <div className="lib-pane"><MissingFilesPanel /></div>;
+  else if (view.kind === "locations") centre = <div className="lib-pane"><FileLocationsPanel /></div>;
   else if (view.kind === "playlist") centre = view.id && playlistState.playlists.some((p) => p.id === view.id)
     ? <TrackBrowser scope={{ kind: "playlist", playlistId: view.id }} sidebarOpen={!prefs.sidebarCollapsed} queueOpen={!prefs.queueCollapsed} onToggleSidebar={() => setLibraryPrefs({ sidebarCollapsed: !prefs.sidebarCollapsed })} onToggleQueue={() => setLibraryPrefs({ queueCollapsed: !prefs.queueCollapsed })} onManageTags={() => setTagsOpen(true)} searchRef={searchRef} onOpenEditor={setEditor}
         heading={<>▤ {playlistState.playlists.find((p) => p.id === view.id)?.name}</>}

@@ -179,6 +179,13 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
     reveal: (id?: string) => ipcRenderer.invoke("dbdj:mixrec:reveal", id),
   },
   readTags: (paths: string[]) => ipcRenderer.invoke("dbdj:tags:read", paths),
+  moveToDelete: (file: string, keep: string) => ipcRenderer.invoke("dbdj:library:moveToDelete", file, keep),
+  fileSizes: (paths: string[]) => ipcRenderer.invoke("dbdj:library:fileSizes", paths),
+  files: {
+    exists: (paths: string[]) => ipcRenderer.invoke("dbdj:files:exists", paths),
+    relink: (links: { from: string; to: string }[]) => ipcRenderer.invoke("dbdj:files:relink", links),
+    transfer: (items: { from: string; subfolder?: string }[], folder: string, mode: "copy" | "move", record: boolean) => ipcRenderer.invoke("dbdj:files:transfer", items, folder, mode, record),
+  },
   writeTags: (filePath: string, patch: Record<string, unknown>) => ipcRenderer.invoke("dbdj:tags:write", filePath, patch),
   cues: {
     read: (filePath: string) => ipcRenderer.invoke("dbdj:cues:read", filePath),

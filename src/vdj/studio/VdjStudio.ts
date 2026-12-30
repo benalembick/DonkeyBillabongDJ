@@ -24,7 +24,7 @@ import { factoryPalette, FACTORY_PALETTES, type Palette } from "../palette/palet
 import { BOOSTABLE_PARAM_IDS, ALL_GLOBAL_SPECS, FACTORY_PRESETS, effectiveMax, presetById, variationById } from "../presets/registry";
 import { CLASSIC_DEMOS, DEMO_CONFIGS } from "../presets/creative";
 import { deleteVariant, factoryLook, renameVariant, saveAsNew, type UserVariant } from "../presets/library";
-import type { ParamSpec, ParamValues, PresetDef } from "../presets/types";
+import type { Mapping, TimingMode, ParamSpec, ParamValues, PresetDef } from "../presets/types";
 import { allowedBoost, boostLimits, describeAdjustment, firstAvailableVariation, setAllowFlashRestricted, validateConfig, variationAvailability, variationForVariant, type Adjustment, type Availability } from "../safety/configGuard";
 import { cameraCapabilities, CAMERA_MODES, CAMERA_MODE_LABELS, type CameraCapabilities } from "../camera/cameraService";
 import { FRAMING_PARAM_IDS, FRAMING_STYLES, FRAMING_STYLE_FIELDS } from "../camera/framing";
@@ -151,6 +151,13 @@ export interface StudioDeps {
 }
 
 const DEFAULT_PRESET_ID = "factory.spectrum-bars";
+
+/** One visual as engine input, for drawers other than the Program (Projection Mapping shapes). */
+export type ShapeLook =
+  | { ok: true; presetId: string; look: { params: ParamValues; variant: number; reactivityId: string; mappings: Mapping[] | null; timing: TimingMode }; palette: Palette; profile: SafetyProfileId; custom: VdjSettings["custom"]; brightness: number; intensity: number; seed: number }
+  | { ok: false; reason: string };
+export interface VisualChoice { id: string; name: string }
+export interface VisualChoices { saved: VisualChoice[]; factory: { name: string; items: VisualChoice[] }[] }
 
 export class VdjStudio {
   private settings: VdjSettings;
@@ -550,6 +557,29 @@ export class VdjStudio {
     vis.presetId = u.parent; vis.variationId = u.basedOn; vis.variant = u.variant; vis.params = { ...u.params }; vis.paletteId = u.paletteId; vis.reactivityId = u.reactivityId; vis.mappings = u.mappings; vis.timing = u.timing;
     this.notice = verdict.adjustments.length ? `Loaded "${u.name}"; ${verdict.adjustments.length} value(s) were limited to the operating envelope.` : null;
     return this.commit();
+  }
+  /** Saved presets and the factory looks the current safety profile allows. */
+  visualChoices(): VisualChoices {
+    return {
+      saved: this.vis.userVariants.map((u) => ({ id: u.id, name: u.name })),
+      factory: FACTORY_PRESETS.map((p) => ({ name: p.name, items: p.variations.filter((v) => this.availability(v.id).state !== "restricted").map((v) => ({ id: v.id, name: v.name })) })).filter((g) => g.items.length),
+    };
+  }
+  /** Resolve a saved preset or factory variation through the same guard as loading it. Changes nothing here. */
+  lookFor(id: string): ShapeLook {
+    const u = this.vis.userVariants.find((x) => x.id === id);
+    const f = u ? undefined : variationById(id);
+    const presetId = u?.parent ?? f?.parent, p = presetId ? presetById(presetId) : undefined;
+    if (!p) return { ok: false, reason: "That saved visual no longer exists." };
+    const variant = u ? u.variant : f!.variant;
+    const params = { ...(u ? variationForVariant(p, variant)?.params : f!.params), ...u?.params };
+    const verdict = validateConfig({ presetId: p.id, variant, params, profile: this.settings.profile });
+    if (!verdict.ok) return { ok: false, reason: verdict.reason ?? "Restricted under the current safety profile." };
+    return {
+      ok: true, presetId: p.id, palette: this.paletteById(u?.paletteId ?? f!.paletteId),
+      look: { params: verdict.params, variant, reactivityId: u?.reactivityId ?? f!.reactivityId, mappings: u?.mappings ?? null, timing: u?.timing ?? "free" },
+      profile: this.settings.profile, custom: this.settings.custom, brightness: this.vis.brightness, intensity: this.vis.intensity, seed: this.settings.seed,
+    };
   }
   setPalette(id: string): void {
     if (!this.allPalettes().some((p) => p.id === id)) return;

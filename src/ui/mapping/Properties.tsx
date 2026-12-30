@@ -10,6 +10,7 @@ import type { MediaAsset } from "../../vdj/layers/mediaTypes";
 import { NameField, NumberField, Slider } from "./fields";
 import { MaskEditor, starterMask } from "./MaskEditor";
 import { ColourControls, EffectControls, ReactControls } from "./Music";
+import { VisualSelect, withVisual } from "./VisualPicker";
 
 interface Props { surfaces: Surface[]; output: { width: number; height: number }; assets: MediaAsset[]; player: PlayerInfo | null }
 
@@ -66,6 +67,7 @@ export function Properties({ surfaces, output, assets, player }: Props) {
       <label className="pm-field">Picture
         <select value={type} onChange={(e) => { const next = e.target.value as SourceType; src({ type: next, fit: next === "media" || next === "vdj" ? "fill" : "stretch" }); }}>{SOURCE_TYPES.map((t) => <option key={t} value={t}>{SOURCE_LABELS[t]}</option>)}</select>
       </label>
+      {type === "vdj" && <VisualSelect value={s.source.visual ?? ""} onChange={(id) => set((v) => withVisual(v, id))} />}
       <EffectControls s={s} set={set} />
       {type === "effect" && <p className="pm-note">Choose a different effect in the Effects tab on the left.</p>}
       {type === "media" && <>

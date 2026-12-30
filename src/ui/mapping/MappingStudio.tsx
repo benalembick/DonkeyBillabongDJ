@@ -16,6 +16,8 @@ import { ProjectorControl } from "./ProjectorControl";
 import { ProjectsView } from "./ProjectsView";
 import { EffectLibrary } from "./EffectLibrary";
 import { LiveView } from "./LiveView";
+import { withVisual } from "./VisualPicker";
+import { MAX_SHAPE_VISUALS, VisualBank } from "../../mapping/visualBank";
 import type { MediaAsset } from "../../vdj/layers/mediaTypes";
 import { NameField, Slider } from "./fields";
 import { InputEditor, type Picture } from "./InputEditor";
@@ -83,7 +85,9 @@ export function MappingStudio() {
   useEffect(() => { if (picked && store.getState().tool !== "photo") setRightTab((t) => (t === "project" ? "surface" : t)); }, [picked, store]);
 
   // ───────────── VDJ Program ─────────────
-  const usesVdj = project.surfaces.some((s) => s.visible && s.source.type === "vdj");
+  const usesVdj = project.surfaces.some((s) => s.visible && s.source.type === "vdj" && !s.source.visual);
+  const [bank] = useState(() => new VisualBank((id) => app.vdjStudio.lookFor(id), async (c) => new (await import("../../vdj/engine/ThreeRenderer")).ThreeRenderer(c)));
+  const shapeVisuals = [...new Set(project.surfaces.flatMap((s) => (s.visible && s.source.type === "vdj" && s.source.visual ? [s.source.visual] : [])))];
   // Under audio protection the sharper feed is given up first.
   const quality: FeedQuality = stats.protecting ? "standard" : prefs.feed;
   useEffect(() => (usesVdj ? app.programFeed.retain(FEEDS[quality]) : undefined), [app, usesVdj, quality]);
@@ -136,7 +140,9 @@ export function MappingStudio() {
       if (canvas !== bound) { renderer?.dispose(); renderer = null; bound = canvas; try { renderer = new MappingRenderer(canvas); setError(null); } catch (e) { setError((e as Error).message); } }
       if (!renderer) return;
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const frameInput = { time: clock, beat: beats, programCanvas: feed.w > 0 ? feed.canvas : null, programVersion: feed.version, media: pool, signals: runner.signals, spectrum: music.spectrum, intensity: s.project.show.intensity };
+      // Saved visuals chosen for individual shapes; a frozen output holds their last frame.
+      if (!s.frozen || !primed) bank.sync([...s.project.surfaces, ...(transition?.from.surfaces ?? [])].flatMap((x) => (x.visible && x.source.type === "vdj" && x.source.visual ? [x.source.visual] : [])), app.mappingMusic.frame(), now);
+      const frameInput = { visual: (id: string) => bank.picture(id), time: clock, beat: beats, programCanvas: feed.w > 0 ? feed.canvas : null, programVersion: feed.version, media: pool, signals: runner.signals, spectrum: music.spectrum, intensity: s.project.show.intensity };
       const onBlack = (target: HTMLCanvasElement) => { if (target.width !== w || target.height !== h) { target.width = w; target.height = h; } const x = target.getContext("2d")!; x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.drawImage(canvas, 0, 0); };
       // The output buffer is what a projector would receive: surfaces on black, never the photo guide. Freeze stops it updating.
       const update = !s.frozen || !primed || buffer.width !== w || buffer.height !== h;
@@ -168,8 +174,8 @@ export function MappingStudio() {
     raf = requestAnimationFrame(tick);
     const hidden = () => { if (document.hidden && !projectorOutput.isOpen()) pool.pauseAll(); };
     document.addEventListener("visibilitychange", hidden);
-    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", hidden); renderer?.dispose(); pool.pauseAll(); app.mappingMusic.stop(); runner.cancel(); store.end(); store.flush(); };
-  }, [app, store, pool, library, runner]);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", hidden); renderer?.dispose(); bank.dispose(); pool.pauseAll(); app.mappingMusic.stop(); runner.cancel(); store.end(); store.flush(); };
+  }, [app, store, pool, library, runner, bank]);
 
   // ───────────── media ─────────────
   const withMedia = (s: Surface, assetId: string): Surface => ({ ...s, source: { ...s.source, type: "media", assetId, fit: "fill", input: fullInput(), start: 0, end: 0, paused: false, speed: Math.max(0.25, s.source.speed) } });
@@ -190,9 +196,10 @@ export function MappingStudio() {
 
   const picture = useCallback((s: Surface): Picture => {
     if (s.source.type === "media") { const f = pool.frame(s.id); return f ? { el: f.el as CanvasImageSource, w: f.w, h: f.h } : { el: null, w: 512, h: 512 }; }
+    if (s.source.type === "vdj" && s.source.visual) { const v = bank.picture(s.source.visual); return v ? { el: v.canvas, w: v.canvas.width, h: v.canvas.height } : { el: null, w: 512, h: 512 }; }
     if (s.source.type === "vdj" && app.programFeed.w > 0) return { el: app.programFeed.canvas, w: app.programFeed.w, h: app.programFeed.h };
     return { el: null, w: 512, h: 512 };
-  }, [app, pool]);
+  }, [app, pool, bank]);
 
   // ───────────── keyboard ─────────────
   const onKey = (e: ReactKeyboardEvent) => {
@@ -272,6 +279,11 @@ export function MappingStudio() {
     else store.add(paintIt(makeSurface("rect", defaultPoints("rect"), EFFECTS.find((e) => e.id === effect)?.name ?? "Effect", defaultSource("effect"))));
     setRightTab("surface");
   };
+  const pickVisual = (visual: string | null) => {
+    if (selection.length) store.update(selection, (s) => withVisual(s, visual));
+    else store.add(withVisual(makeSurface("rect", defaultPoints("rect"), "VDJ visual", defaultSource("vdj")), visual));
+    setRightTab("surface");
+  };
   const thumbnail = (): string | null => {
     const from = output.current; if (!from || !from.width) return null;
     const c = document.createElement("canvas"); c.width = 192; c.height = 108;
@@ -329,7 +341,7 @@ export function MappingStudio() {
       {/* The editing columns stay mounted while Live is shown: the canvas being drawn into lives there. */}
       <aside className={`pm-left ${workspace !== "edit" ? "pm-hidden" : ""}`} aria-label="Surfaces, media and effects">
         <div className="pm-tabs" role="tablist">{tab("surfaces", leftTab, `Surfaces (${project.surfaces.length})`, setLeftTab)}{tab("media", leftTab, "Media", setLeftTab)}{tab("effects", leftTab, "Effects", setLeftTab)}</div>
-        {leftTab === "effects" ? <EffectLibrary current={single?.source.type === "effect" ? single.source.effect : null} palette={fxPalette} onPalette={(p) => { setFxPalette(p); if (selection.length) store.update(selection, (s) => (s.source.type === "effect" ? { ...s, source: { ...s.source, palette: p } } : s)); }} onPick={pickEffect} />
+        {leftTab === "effects" ? <EffectLibrary current={single?.source.type === "effect" ? single.source.effect : null} palette={fxPalette} onPalette={(p) => { setFxPalette(p); if (selection.length) store.update(selection, (s) => (s.source.type === "effect" ? { ...s, source: { ...s.source, palette: p } } : s)); }} onPick={pickEffect} visual={single?.source.type === "vdj" ? single.source.visual ?? "" : null} onVisual={pickVisual} />
           : leftTab === "media" ? <MediaPanel library={library} onUse={(a) => useAsset(a, selection[0] ?? null)} onReference={useAsReference} /> : <>
           <div className="pm-add">
             <button type="button" onClick={() => addSurface("rect")}>▭ Rectangle</button>
@@ -382,6 +394,7 @@ export function MappingStudio() {
           : <>
             <Stage st={st} view={view} setView={setView} sel={sel} setSel={setSel} panKey={panKey} glRef={glRef} projectorRef={projectorRef} projector={projector} error={error} asset={(id) => library.byId(id)} onFiles={onDropFiles} onAsset={onDropAsset}>
               {(st.blackout || st.frozen) && !projector && <div className="pm-badge">{st.blackout ? "OUTPUT BLACKED OUT" : "OUTPUT FROZEN"} · editing view stays live</div>}
+              {shapeVisuals.length > MAX_SHAPE_VISUALS && <div className="pm-badge">Only {MAX_SHAPE_VISUALS} different saved visuals run at once</div>}
               {help && <Shortcuts />}
             </Stage>
             <footer className="pm-status">

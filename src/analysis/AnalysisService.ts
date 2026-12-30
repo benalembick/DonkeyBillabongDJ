@@ -14,6 +14,8 @@ interface Options {
   onError: (e: unknown) => void;
   /** Per-track details for Diagnostics (no notification). */
   onInfo?: (message: string) => void;
+  /** The key in the file's own tags (null: none), so re-analysis can replace an earlier estimate but not a tag. */
+  readTagKey?: (ref: string) => Promise<string | null | undefined>;
   /** Duration in seconds from the file header (tags), for tracks whose tags weren't read yet. */
   probeDuration?: (ref: string) => Promise<number | null>;
   /** Where the crash guard is kept (localStorage by default; absent in tests). */
@@ -126,7 +128,10 @@ export class AnalysisService extends Emitter<{ overview: { deck: number; overvie
       });
       this.set({ runs: this.state.runs + 1 });
       const analysis = await result;
-      if (trackId && this.options) await this.options.preparation.saveAnalysis(trackId, analysis, duration, track, resuggest);
+      if (trackId && this.options) {
+        const tagKey = await this.options.readTagKey?.(track.ref).catch(() => undefined);
+        await this.options.preparation.saveAnalysis(trackId, analysis, duration, track, resuggest, tagKey);
+      }
       return analysis;
     })();
     this.inflight.set(key, work);
@@ -312,8 +317,8 @@ export class AnalysisService extends Emitter<{ overview: { deck: number; overvie
             this.options.onInfo?.(`Skipped ${name(track)}: ${e.message}. It's analysed when loaded onto a deck.`);
           } else {
             const reason = e instanceof Error ? `${e.name === "Error" ? "" : `${e.name}: `}${e.message}` : String(e);
-            this.set({ errors: [...this.state.errors, `${name(track)}: ${reason}`] });
-            this.options.onInfo?.(`Couldn't analyse ${name(track)} (${track.ref}): ${reason}`);
+            this.set({ errors: [...this.state.errors, `${name(track)}: ${reason || "no reason given"}`] });
+            this.options.onInfo?.(`Couldn't analyse ${name(track)} (${track.ref}): ${reason || "no reason given"}`);
           }
         } finally {
           this.unguard();
@@ -369,7 +374,8 @@ export class AnalysisService extends Emitter<{ overview: { deck: number; overvie
         job.resolve(overview as never);
       };
       this.worker.onerror = (e) => {
-        for (const p of this.pending.values()) p.reject(new Error(e.message));
+        // A worker that never loads reports no message at all, typically because the app was rebuilt while open.
+        for (const p of this.pending.values()) p.reject(new Error(e.message || "The analysis engine couldn't start. Restart the app and try again."));
         this.pending.clear(); this.worker?.terminate(); this.worker = null;
       };
     }

@@ -6,6 +6,8 @@
 import { app } from "electron";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { rmSync } from "node:fs";
+import { rewriteRefs } from "./relocate";
 import type { TrackPreparation, WaveformRecord } from "../../src/preparation/types";
 import type { MashupRecipe } from "../../src/mashup/types";
 
@@ -267,6 +269,16 @@ export function upsertTracks(rows: TrackRow[]): void {
     d.exec("ROLLBACK");
     throw err;
   }
+}
+
+/** Point everything that names the old paths at the new ones, after saving a copy of the database. */
+export function relocateRefs(map: Map<string, string>): void {
+  if (!map.size) return;
+  const d = open(), backup = path.join(app.getPath("userData"), "library.before-file-move.sqlite");
+  rmSync(backup, { force: true });
+  d.exec(`VACUUM INTO '${backup.replace(/'/g, "''")}'`);
+  d.exec("BEGIN");
+  try { rewriteRefs(d, map); d.exec("COMMIT"); } catch (e) { d.exec("ROLLBACK"); throw e; }
 }
 
 export function removeTracks(refs: string[]): void {

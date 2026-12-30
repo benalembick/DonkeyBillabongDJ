@@ -9,6 +9,7 @@
 import { EventVisuals } from "../vdj/layers/eventVisuals";
 import { createUnifiedPadControl } from "../controllers/launchpad/unifiedAdapter";
 import { createVisualControl } from "../controllers/launchpad/visualAdapter";
+import { LibraryFiles } from "../library/LibraryFiles";
 import { AnalysisService } from "../analysis/AnalysisService";
 import { LaserOutputPolicy } from "../laser/policy";
 import { WebAudioEngine } from "../audio/WebAudioEngine";
@@ -352,11 +353,14 @@ export interface App {
    * Removes a duplicate from the library (never deletes the audio file). Anywhere it sat in a crate or playlist, the
    * kept track takes its place, so nothing disappears from your lists.
    */
-  removeDuplicateTrack(removeRef: string, keepRef: string): Promise<{ ok: boolean; error?: string; crates: number; playlists: number }>;
+  /** `moveFile`: also move the removed copy's audio file into the "ToDelete" folder. */
+  removeDuplicateTrack(removeRef: string, keepRef: string, moveFile?: boolean): Promise<{ ok: boolean; error?: string; crates: number; playlists: number }>;
   /** Renames/retags/re-covers a local track, writing the change into the file itself (desktop only). */
   updateTrackMetadata(ref: string, patch: TagPatch): Promise<{ ok: boolean; error?: string; artworkUrl?: string | null }>;
   /** Add files to the library and optionally load the first one into a deck. */
   addFiles(refs: AudioFileRef[], loadIntoDeck?: number): Promise<number>;
+  /** Home music folder, missing files and tidying. */
+  files: LibraryFiles;
   saveAudioConfig(c: AudioConfig): void;
   saveEngineSettings(s: Partial<EngineSettings>): void;
   /** Overwrites a deck's loaded track's embedded hot cues with its currently suggested ones. Desktop + MP3/WAV only. */
@@ -470,6 +474,7 @@ export function createApp(): App {
     readAudio: (ref) => platform.readAudio(ref),
     onError: (err) => log.warn("analysis", err instanceof Error ? err.message : String(err)),
     onInfo: (message) => log.info("analysis", message),
+    readTagKey: async (ref) => { const tags = (await platform.readTags([ref]))[0]; return tags?.ok ? tags.key ?? null : undefined; },
     probeDuration: async (ref) => ((await platform.readTags([ref]))[0]?.durationMs ?? 0) / 1000 || null,
     deferWhile: deferBackground,
   });
@@ -1665,6 +1670,19 @@ export function createApp(): App {
   // Sync phase lock (and other time-based engine work) runs off the UI frame loop.
   setInterval(() => { engine.tick(); autoDJ.tick(); liveMashup.tick(); practice.tick(); }, 40);
 
+  const files = new LibraryFiles({
+    ops: platform.libraryFiles ?? null,
+    tracks: () => library.getState().tracks,
+    has: (ref) => !!library.getByRef(ref),
+    known: (ref) => { const p = preparation.forRef(ref); return { size: p?.fileSize ?? null, contentId: p?.trackId ?? null }; },
+    readAudio: (ref) => platform.readAudio(ref),
+    blocked: () => engine.getState().decks.some((d) => d.playing) ? "Stop the decks first." : analysis.getState().busy ? "Wait for track analysis to finish first." : null,
+    flush: () => Promise.all([playlists.flush(), collections.flush(), preparation.flush(), trackIntelligence.flush(), events.flush()]),
+    reload: () => window.location.reload(),
+    warn: (message) => log.warn("library", message),
+    storage: (() => { try { return localStorage; } catch { return null; } })(),
+  });
+
   const built: App = {
     bus,
     service,
@@ -1775,8 +1793,14 @@ export function createApp(): App {
       const t = library.setRating(ref, rating);
       if (t) await platform.library?.save([t]).catch((err) => log.warn("library", `Library database: ${String(err)}`));
     },
-    removeDuplicateTrack: async (removeRef, keepRef) => {
-      if (removeRef === keepRef || !library.getByRef(removeRef) || !library.getByRef(keepRef)) return { ok: false, error: "Those tracks are no longer in the library.", crates: 0, playlists: 0 };
+    removeDuplicateTrack: async (removeRef, keepRef, moveFile) => {
+      const refuse = (error: string) => ({ ok: false, error, crates: 0, playlists: 0 });
+      if (removeRef === keepRef || !library.getByRef(removeRef) || !library.getByRef(keepRef)) return refuse("Those tracks are no longer in the library.");
+      if (moveFile) {
+        if (engine.getState().decks.some((d) => d.track?.ref === removeRef)) return refuse("That copy is loaded on a deck. Unload it first.");
+        const moved = await platform.moveToDelete?.(removeRef, keepRef) ?? { ok: false, error: "Moving files is only available in the desktop app." };
+        if (!moved.ok) return refuse(moved.error ?? "Couldn't move the file.");
+      }
       const crates = collections.replaceTrack(removeRef, keepRef), lists = playlists.replaceTrack(removeRef, keepRef);
       library.removeTracks([removeRef]);
       await platform.library?.remove([removeRef]).catch((err) => log.warn("library", `Library database: ${String(err)}`));
@@ -1802,7 +1826,9 @@ export function createApp(): App {
       }
       return result;
     },
-    addFiles,
+    // Only music you add yourself follows the home-folder choice; downloads and imports keep the paths they recorded.
+    addFiles: async (refs, loadIntoDeck) => { await libraryReady; await files.intake(refs); return addFiles(refs, loadIntoDeck); },
+    files,
     saveAudioConfig: (c) => save(AUDIO_KEY, c),
     saveEngineSettings: (s) => {
       engine.updateSettings(s);
