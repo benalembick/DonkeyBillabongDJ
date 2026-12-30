@@ -1,6 +1,7 @@
-# LUX discovery pack: LUX-00 and LUX-01
+# LUX discovery pack: LUX-00, LUX-01 and LUX-01A
 
-Date: 2026-12-30. Status: **stopped at checkpoint LUX-C0.** No application code was changed.
+Date: 2026-12-30. Status: **LUX-01A done; LUX-02 in progress.** LUX-C0 was approved. The only application change is the
+laser safety wording (D-02) with tests; 
 
 | Document | Content |
 |---|---|
@@ -15,13 +16,16 @@ Date: 2026-12-30. Status: **stopped at checkpoint LUX-C0.** No application code 
 | [Safety and output](LUX_SAFETY_OUTPUT.md) | Output path, gates, concerns |
 | [Data compatibility](LUX_DATA_COMPATIBILITY.md) | Persisted formats, migration and rollback |
 | [Implementation plan](LUX_IMPLEMENTATION_PLAN.md) | Sequence, complexity, navigation mapping |
-| [Decisions and questions](LUX_DECISIONS.md) | What needs your approval |
+| [Decisions](LUX_DECISIONS.md) | Approvals and clarifications |
+| [Backlog](LUX_BACKLOG.md) | The 16 deferred capabilities |
+| [screenshots/current/](screenshots/current) | The UI before the redesign, from an isolated profile with a simulated rig |
 | [mockups/](mockups) | The ten supplied mockups, copied for reference (about 9 MB, excluded from installers) |
 
 ## Evidence limits
 
-- Findings come from reading source, running the automated tests and building the renderer. The running
-  application was **not** driven, so no control is marked "verified".
+- Findings come from reading source, running the automated tests and building the renderer. At LUX-01A an isolated
+  copy of the app was driven for screenshots and performance figures; no control has been acceptance-tested, so none
+  is marked "verified".
 - No hardware was used. Nothing was armed.
 - Line-level reading covered the Lighting shell in full; other panels were inventoried from their JSX controls
   plus targeted reading of the services behind them.

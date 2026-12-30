@@ -27,19 +27,31 @@ process) or USB.
 ### S1. Laser gate is in operator-managed mode
 `createApp.ts` builds `LaserOutputPolicy({ emissionSupported: true, operatorManaged: true })`. Per the owner
 decision of 2026-12-20 recorded in `laser/policy.ts`, physical safety is provided outside the software: once output
-is armed and the universe has an output, **any layer (desk, sound-to-light, scenes, shows) may drive laser
-channels**, with no verification record, authorisation or interlock check.
+is armed and the universe has an output, the gate passes whatever the layers have written to a patched laser, with no
+verification record, authorisation or interlock check.
+
+| Source | Can it drive a patched laser once armed? |
+|---|---|
+| Laser Studio (test, effects, shows, Perform) | Yes |
+| DMX Desk faders | Yes (Full On skips lasers) |
+| Sound-to-light and its channel links | Only with "Allow lasers" switched on |
+| Incoming Art-Net | Yes, when external input is enabled |
+| Performance controls, scenes, effects, Launchpad lighting pads | No: the fixture registry excludes lasers |
+| VDJ colour sync, Unified hardware test | No: lasers are skipped |
+
+Desk, input and exclusion behaviour are covered by `tests/laser-live.test.ts`. (An earlier version of this page said
+scenes and shows could drive lasers; that was wrong.)
 
 The redesign keeps this as it is. The consequence for the UI: it must not show "interlock confirmed", "authorised",
 safety zones or anything similar. It should say plainly that the software does not sense or enforce physical laser
 safety. The LUX prompt's wording about an independently validated safety architecture does not describe anything the
 software itself does.
 
-### S2. Incorrect safety text (recommend fixing first)
-`src/ui/lighting/LightingWorkspace.tsx`, the "Allow lasers" confirmation, says: "the Laser Studio output gate still
-holds every laser dark in this build, whatever you choose here." In operator-managed mode that is false: with output
-armed, sound-to-light can light a patched laser once this box is ticked. An operator could tick it believing nothing
-can emit. It is a one-line wording change with no logic change, and needs your approval (D-02).
+### S2. Incorrect safety text (fixed on `lux/redesign`)
+The "Allow lasers" confirmation, the Laser Studio hardware panel and the Laser help articles said laser channels were
+held dark or that the build could not emit. In operator-managed mode that is false. Under D-02 the wording now follows
+the gate's mode; no output logic changed. The fix is **not in `main` or the installed/running app** until it is merged
+or cherry-picked.
 
 ### S3. Arm control placement
 The mockups put "Output Armed" in the header of every workspace. Keep disarm one click; make arming an explicit,

@@ -11,7 +11,7 @@
    online/fault health, kWh, temperature, maintenance, calendar schedules, ILDA output, pixel-to-DMX output,
    Academy auto-validation.
 4. **One existing safety message is wrong.** The "Allow lasers" dialog says every laser is held dark in this
-   build. It is not (see [safety S2](LUX_SAFETY_OUTPUT.md)).
+   build. It is not (see [safety S2](LUX_SAFETY_OUTPUT.md); corrected at LUX-01A).
 5. **VDJ colour sync and Unified Show Control have no presence in Lighting today.** Performance Keys lighting
    controls live only in Performance Keys.
 6. **Another session is editing this working tree**, so implementation cannot safely start yet.

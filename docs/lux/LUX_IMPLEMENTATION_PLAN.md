@@ -1,11 +1,28 @@
-# Implementation plan (proposed, not authorised)
+# Implementation plan (approved; LUX-02 started 2026-12-30)
 
 ## Before LUX-02
 
-1. Commit or park the Performance Keys WP19 and Projection Mapping work; create a LUX branch or worktree from that
-   commit.
-2. Approve the S2 wording fix (can ship on its own).
-3. Record the runtime performance baseline and screenshots of the current tabs.
+| Item | State at LUX-01A |
+|---|---|
+| Discovery documentation committed | Done |
+| Screenshots of the current UI ([screenshots/current](screenshots/current)) | Done |
+| Runtime performance baseline | Partial, no soak (owner chose to skip the rest): [performance baseline](LUX_PERFORMANCE_BASELINE.md) |
+| Laser safety wording (D-02) | Done on `lux/redesign`, not yet in `main` |
+| Performance Keys WP19 and Projection Mapping committed (D-10) | Done: released as 0.1.88; LUX branch rebased onto it |
+
+## Design rules that apply to every package
+
+- The ten mockups are the visual contract; the traceability matrix is the preservation contract. A package fails if
+  either is unmet.
+- Screens and states with no mockup (editors, dialogs, empty, disconnected, error, narrow layouts) use the same
+  visual language. Nothing is dropped for lack of a mockup.
+- **Height is the tightest constraint.** At 1280×720 the current Lighting body is 505 px tall: app header, tabs and
+  Launchpad strip use about 215 px. LUX-02 must compact this chrome before any panel layout is judged. Tab labels
+  already truncate at 1920, and Fixtures overflows horizontally at 1280.
+- DJ Integration panels for VDJ Colour Sync, Performance Keys and Unified Show Control must show live state and offer
+  operational controls (enable/disable, select, take or release, recover) through the existing services. Authoring
+  stays in VDJ Studio and Performance Keys.
+- No screen may claim a sensed physical state.
 
 ## Sequence and relative complexity
 
