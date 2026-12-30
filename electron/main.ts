@@ -35,6 +35,8 @@ import * as musicBrainz from "./ai/musicbrainz";
 import { readTags } from "./library/tags";
 import { readEmbeddedCues, writeEmbeddedCues } from "./library/cueTags";
 import { writeTags } from "./library/tagWrite";
+import { moveToDelete } from "./library/toDelete";
+import { transferFiles, type TransferItem } from "./library/relocate";
 import type { TagPatch } from "../src/library/tags";
 import { autoDJFixtures, runAutoDJSmoke } from "./autodjSmoke";
 import { runLightingSmoke } from "./lightingSmoke";
@@ -109,6 +111,8 @@ async function scanFolder(root: string, maxDepth = 6): Promise<{ path: string; n
     for (const e of entries) {
       if (e.name.startsWith(".")) continue;
       const full = path.join(dir, e.name);
+      // Rejected duplicates are parked in "ToDelete" folders; scanning a parent must not bring them back.
+      if (e.isDirectory() && e.name === "ToDelete") continue;
       if (e.isDirectory()) await walk(full, depth + 1);
       else if (e.isFile() && isAudioFile(e.name)) {
         try {
@@ -216,6 +220,27 @@ function registerIpc(): void {
   ipcMain.handle("dbdj:library:load", () => libraryDb.loadTracks());
   ipcMain.handle("dbdj:library:upsert", (_e, rows: libraryDb.TrackRow[]) => libraryDb.upsertTracks(Array.isArray(rows) ? rows : []));
   ipcMain.handle("dbdj:library:remove", (_e, refs: string[]) => libraryDb.removeTracks(Array.isArray(refs) ? refs.map(String) : []));
+  ipcMain.handle("dbdj:library:moveToDelete", (_e, file: string, keep: string) => {
+    if (!isAudioFile(String(file)) || !isAudioFile(String(keep))) return { ok: false, error: "Not a supported audio file" };
+    return moveToDelete(String(file), String(keep), path.join(app.getPath("music"), "ToDelete"));
+  });
+  ipcMain.handle("dbdj:library:fileSizes", (_e, paths: string[]) => Promise.all((Array.isArray(paths) ? paths : []).map(String).map((p) => (isAudioFile(p) ? fs.stat(p).then((s) => s.size, () => null) : null))));
+  // Home music folder: check for missing files, reconnect moved ones, and gather files into one place.
+  ipcMain.handle("dbdj:files:exists", (_e, paths: string[]) => Promise.all((Array.isArray(paths) ? paths : []).map((p) => fs.stat(String(p)).then((s) => s.isFile(), () => false))));
+  ipcMain.handle("dbdj:files:relink", async (_e, links: { from: string; to: string }[]) => {
+    const map = new Map<string, string>();
+    for (const l of Array.isArray(links) ? links : []) {
+      const from = String(l.from), to = String(l.to);
+      if (!isAudioFile(to) || !(await fs.stat(to).then((s) => s.isFile(), () => false))) throw new Error(`Not an audio file: ${to}`);
+      map.set(from, to);
+    }
+    libraryDb.relocateRefs(map);
+  });
+  ipcMain.handle("dbdj:files:transfer", (_e, items: TransferItem[], folder: string, mode: string, record: boolean) => {
+    if (!path.isAbsolute(String(folder))) throw new Error("Choose a home music folder first.");
+    const safe = (Array.isArray(items) ? items : []).map((i) => ({ from: String(i.from), subfolder: i.subfolder ? String(i.subfolder) : undefined })).filter((i) => isAudioFile(i.from));
+    return transferFiles(safe, String(folder), mode === "move" ? "move" : "copy", record ? libraryDb.relocateRefs : null);
+  });
   ipcMain.handle("dbdj:playlists:load", () => libraryDb.loadPlaylists());
   ipcMain.handle("dbdj:playlists:save", (_e, p: libraryDb.PlaylistRow) => {
     if (!p || typeof p.id !== "string" || !Array.isArray(p.refs)) throw new Error("invalid playlist");

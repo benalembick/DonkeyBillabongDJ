@@ -44,6 +44,8 @@ export interface SurfaceSource {
   assetId: string | null; loop: boolean; paused: boolean; start: number; end: number; restart: number;
   /** Effects only: the library entry, its two adjustable values (0..1) and a palette id ("custom" uses color/color2). */
   effect: string; p1: number; p2: number; palette: string;
+  /** VDJ only: a saved preset or factory look to run in this shape. Absent: whatever the VDJ Program is showing. */
+  visual?: string;
 }
 export interface Surface {
   id: string; name: string; kind: SurfaceKind; points: Pt[]; visible: boolean; locked: boolean; source: SurfaceSource; opacity: number; blend: BlendMode;
@@ -63,7 +65,7 @@ export interface MappingProject { v: 1; id: string; name: string; output: { widt
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
   solid: "Solid colour", gradient: "Gradient flow", grid: "Calibration grid", checker: "Checkerboard", bars: "Colour bars", sweep: "Moving sweep",
-  rings: "Pulse rings", plasma: "Plasma", beat: "Beat pulse", number: "Name card", effect: "Effect (library)", vdj: "VDJ Program", media: "Media (image / video / GIF)", cutout: "Cut-out (black)",
+  rings: "Pulse rings", plasma: "Plasma", beat: "Beat pulse", number: "Name card", effect: "Effect (library)", vdj: "VDJ visual", media: "Media (image / video / GIF)", cutout: "Cut-out (black)",
 };
 export const SOURCE_TYPES = Object.keys(SOURCE_LABELS) as SourceType[];
 export const OUTPUT_SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 1920, height: 1200 }, { width: 1024, height: 768 }] as const;
@@ -292,7 +294,8 @@ function sanitiseSource(src: Record<string, any>): SurfaceSource {
     assetId: typeof src.assetId === "string" && /^[A-Za-z0-9._-]{1,64}$/.test(src.assetId) ? src.assetId : null, loop: src.loop !== false, paused: src.paused === true,
     start: num(src.start, 0, 0, 86400), end: num(src.end, 0, 0, 86400), restart: num(src.restart, 0, 0, 1e9),
     effect: typeof src.effect === "string" && /^[a-z0-9-]{1,32}$/.test(src.effect) ? src.effect : base.effect, p1: unit(src.p1, 0.5), p2: unit(src.p2, 0.5),
-    palette: typeof src.palette === "string" && /^[a-z0-9-]{1,32}$/.test(src.palette) ? src.palette : "custom" };
+    palette: typeof src.palette === "string" && /^[a-z0-9-]{1,32}$/.test(src.palette) ? src.palette : "custom",
+    ...(typeof src.visual === "string" && /^[A-Za-z0-9._:-]{1,64}$/.test(src.visual) ? { visual: src.visual } : {}) };
 }
 function sanitiseMask(m: any): Mask {
   const points = Array.isArray(m?.points) ? m.points.slice(0, MAX_MASK_POINTS).filter((p: any) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p: any) => ({ x: unit(p.x, 0), y: unit(p.y, 0) })) : [];

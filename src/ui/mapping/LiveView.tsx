@@ -8,6 +8,7 @@ import { addScene, captureScene, duplicateScene, lookOf, scopeOf } from "../../m
 import type { RunnerStatus, ShowRunner } from "../../mapping/showRunner";
 import type { MappingState, MappingStore } from "../../mapping/store";
 import { EffectLibrary } from "./EffectLibrary";
+import { withVisual } from "./VisualPicker";
 import { ConfirmButton, NameField, Slider } from "./fields";
 import { ColourControls, EffectControls, ReactControls } from "./Music";
 import { sceneThumbs } from "./thumbs";
@@ -41,6 +42,10 @@ export function LiveView({ st, store, runner, status, screen, music, thumbnail, 
   const pick = (effect: string) => {
     const by = new Set(ids);
     runner.perform((p) => ({ ...p, surfaces: p.surfaces.map((s) => (by.has(s.id) ? { ...s, visible: true, source: { ...s.source, type: "effect", effect, palette } } : s)) }));
+  };
+  const pickVisual = (visual: string | null) => {
+    const by = new Set(ids);
+    runner.perform((p) => ({ ...p, surfaces: p.surfaces.map((s) => (by.has(s.id) ? withVisual(s, visual) : s)) }));
   };
   const saveScene = () => {
     const scene = captureScene(project, `Scene ${project.scenes.length + 1}`, selectionOnly ? ids : undefined);
@@ -128,7 +133,8 @@ export function LiveView({ st, store, runner, status, screen, music, thumbnail, 
               {project.surfaces.filter((s) => s.source.type !== "cutout").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
-          <EffectLibrary compact current={lead?.source.type === "effect" ? lead.source.effect : null} palette={palette} onPalette={(p) => { setPalette(p); if (lead) set((s) => (s.source.type === "effect" ? { ...s, source: { ...s.source, palette: p } } : s)); }} onPick={pick} />
+          <EffectLibrary compact current={lead?.source.type === "effect" ? lead.source.effect : null} palette={palette} onPalette={(p) => { setPalette(p); if (lead) set((s) => (s.source.type === "effect" ? { ...s, source: { ...s.source, palette: p } } : s)); }} onPick={pick}
+            visual={lead?.source.type === "vdj" ? lead.source.visual ?? "" : null} onVisual={pickVisual} />
           {lead && <details><summary>Adjust {ids.length > 1 ? `${ids.length} surfaces` : lead.name}{lead.source.type === "effect" ? ` · ${effectById(lead.source.effect).name}` : ""}</summary>
             <div className="pm-stack"><EffectControls s={lead} set={set} /><ReactControls s={lead} set={set} /><details><summary>Colour</summary><div className="pm-stack"><ColourControls s={lead} set={set} /></div></details></div>
           </details>}

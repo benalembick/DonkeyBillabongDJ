@@ -7,6 +7,29 @@ let win: Window | null = null;
 let canvas: HTMLCanvasElement | null = null;
 let size = { w: 1920, h: 1080 };
 let watch = 0;
+/** Drawing aid shown on the output while shapes are being set up. Points are 0..1 of the frame. */
+export interface SetupGuide { points: { x: number; y: number }[]; closed: boolean; cursor: { x: number; y: number } }
+let guide: SetupGuide | null = null;
+
+function drawGuide(x: CanvasRenderingContext2D, w: number, h: number, g: SetupGuide): void {
+  const u = Math.max(1, w / 960);
+  const at = (p: { x: number; y: number }) => [p.x * w, p.y * h] as const;
+  const [cx, cy] = at(g.cursor);
+  x.save();
+  x.strokeStyle = "rgba(255,255,255,0.45)"; x.lineWidth = u;
+  x.beginPath(); x.moveTo(0, cy); x.lineTo(w, cy); x.moveTo(cx, 0); x.lineTo(cx, h); x.stroke();
+  const shape = g.closed ? g.points : g.points.length ? [...g.points, g.cursor] : [];
+  if (shape.length > 1) {
+    x.strokeStyle = "#ffd34d"; x.lineWidth = 3 * u; x.beginPath();
+    shape.forEach((p, i) => (i ? x.lineTo(...at(p)) : x.moveTo(...at(p))));
+    if (g.closed) x.closePath();
+    x.stroke();
+  }
+  x.fillStyle = "#ffd34d";
+  for (const p of g.points) { x.beginPath(); x.arc(...at(p), 5 * u, 0, Math.PI * 2); x.fill(); }
+  x.strokeStyle = "#fff"; x.lineWidth = 2 * u; x.beginPath(); x.arc(cx, cy, 10 * u, 0, Math.PI * 2); x.stroke();
+  x.restore();
+}
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 
@@ -23,6 +46,7 @@ export const projector = {
   /** Pixel size of the display being sent to; frames need not be drawn any larger. */
   target: (): { w: number; h: number } => size,
   close,
+  setGuide(next: SetupGuide | null): void { guide = next; },
   open(display: { id: number; pixelWidth: number; pixelHeight: number } | null): boolean {
     close();
     const w = window.open("about:blank", `pm-output-${display?.id ?? "window"}`);
@@ -44,7 +68,10 @@ export const projector = {
     if (!canvas || win?.closed) return;
     if (canvas.width !== frame.width || canvas.height !== frame.height) { canvas.width = frame.width; canvas.height = frame.height; }
     const x = canvas.getContext("2d"); if (!x) return;
-    if (black) { x.fillStyle = "#000"; x.fillRect(0, 0, canvas.width, canvas.height); } else x.drawImage(frame, 0, 0);
+    if (black) { x.fillStyle = "#000"; x.fillRect(0, 0, canvas.width, canvas.height); } else {
+      x.drawImage(frame, 0, 0);
+      if (guide) drawGuide(x, canvas.width, canvas.height, guide);
+    }
   },
 };
 

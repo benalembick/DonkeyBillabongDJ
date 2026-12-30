@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Projection Mapping: any shape can run a VDJ visual of its own, either one you saved in VDJ Studio or a built-in look (up to 4 different ones at once). Choose it under Effects › VDJ visuals, or from the shape's "VDJ visual" list.
+- Projection Mapping: a crosshair and live outline while drawing a polygon or moving warp points, shown in the editor and on the projector.
+
 ## 0.1.89 — 2026-12-30
 
 ### Projection Mapping (prototype)

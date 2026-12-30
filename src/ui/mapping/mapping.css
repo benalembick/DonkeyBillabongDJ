@@ -179,3 +179,13 @@
 .pm-cards small { color: var(--muted); }
 .pm-cards .pm-row { margin-top: auto; }
 .pm-hidden { display: none !important; }
+
+/* Cursor while drawing a shape, and the saved VDJ visual list. */
+.pm .pm-cursor { pointer-events: none; }
+.pm .pm-cursor line { stroke: rgba(255, 255, 255, 0.4); stroke-width: 1; }
+.pm .pm-cursor circle { fill: none; stroke: var(--accent); stroke-width: 2; }
+.pm .pm-cursor text { fill: #fff; font-size: 12px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.75); stroke-width: 3px; }
+.pm .pm-visuals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow: auto; min-height: 0; }
+.pm .pm-visuals button { width: 100%; text-align: left; }
+.pm .pm-visuals li.sel button { border-color: var(--accent); color: var(--accent); }
+.pm .pm-visuals li.pm-visual-group { margin-top: 6px; font-size: 11px; text-transform: uppercase; opacity: 0.6; }

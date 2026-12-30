@@ -10,6 +10,7 @@
 
 import { EQ_HIGH_HZ, EQ_LOW_HZ } from "../core/engine/mixerMath";
 import { fitGrid, gridEnvelope, GRID_FIT_VERSION } from "./gridFit";
+import { detectKey } from "./keyDetect";
 
 export const WAVE_FPS = 150;
 /** Display crossovers for the waveform styles = the channel EQ's low-shelf / high-shelf corners. */
@@ -183,36 +184,6 @@ export function analyzeTrack(channels: Float32Array[], sampleRate: number, bucke
   return { peaks, rms, low, mid, high, bands, fps: WAVE_FPS, ...beat,
     key: musicalKey.key, keyConfidence: musicalKey.confidence, energy: structure.energy, energyConfidence: structure.confidence,
     gainDb, peak, sections: structure.sections, recommendedCues: structure.cues, hotCueSuggestions };
-}
-
-/** Lightweight chroma estimate. Low-confidence or tonally ambiguous audio remains unknown. */
-export function detectKey(channels: Float32Array[], sampleRate: number): { key: string | null; confidence: number } {
-  const left = channels[0]; if (!left || left.length < sampleRate * 8) return { key: null, confidence: 0 };
-  const right = channels[1] ?? left, chroma = new Float64Array(12);
-  const semitone = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-  const windows = 18, size = 4096;
-  for (let w = 0; w < windows; w++) {
-    const start = Math.floor((left.length - size) * (w + 1) / (windows + 1));
-    for (let pc = 0; pc < 12; pc++) for (const midi of [48 + pc, 60 + pc]) {
-      const omega = 2 * Math.PI * semitone(midi) / sampleRate; let re = 0, im = 0;
-      for (let i = 0; i < size; i += 2) {
-        const x = (left[start + i] + right[start + i]) * 0.5 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / size));
-        re += x * Math.cos(omega * i); im -= x * Math.sin(omega * i);
-      }
-      chroma[pc] += Math.sqrt(re * re + im * im);
-    }
-  }
-  const major = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
-  const minor = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
-  const names = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
-  const scores: { key: string; score: number }[] = [];
-  for (let root = 0; root < 12; root++) for (const [profile, suffix] of [[major, ""], [minor, "m"]] as const) {
-    let score = 0; for (let pc = 0; pc < 12; pc++) score += chroma[(pc + root) % 12] * profile[pc];
-    scores.push({ key: `${names[root]}${suffix}`, score });
-  }
-  scores.sort((a, b) => b.score - a.score);
-  const confidence = scores[0].score ? Math.max(0, Math.min(1, (scores[0].score - scores[1].score) / scores[0].score * 5)) : 0;
-  return confidence >= 0.12 ? { key: scores[0].key, confidence } : { key: null, confidence };
 }
 
 /** Conservative structure estimates from smoothed energy. Labels other than intro/outro/build/drop need strong contrast. */

@@ -227,8 +227,11 @@ export class PreparationStore extends Emitter<{ change: PreparationStatus; recor
     this.waveformMemory.delete(record.trackId); this.waveformMemory.set(record.trackId, record);
     while (this.waveformMemory.size > 4) this.waveformMemory.delete(this.waveformMemory.keys().next().value!);
   }
-  /** `resuggest`: replace the auto-suggested hot cues with fresh ones even if some already exist — but never a cue the user placed or edited. */
-  async saveAnalysis(id: string, a: TrackAnalysis, duration: number, track: TrackInfo, resuggest = false): Promise<void> {
+  /** `resuggest`: replace the auto-suggested hot cues with fresh ones even if some already exist — but never a cue the user placed or edited.
+   * `tagKey`: the key read from the file's own tags (null: the file has none), which wins over the estimate.
+   * Left out when the tags couldn't be read, so the track's current key is kept.
+   */
+  async saveAnalysis(id: string, a: TrackAnalysis, duration: number, track: TrackInfo, resuggest = false, tagKey?: string | null): Promise<void> {
     const cache = packWaveform(id, a);
     await this.persistence.saveWaveform(cache); this.cache(cache);
     const r = this.get(id);
@@ -248,8 +251,10 @@ export class PreparationStore extends Emitter<{ change: PreparationStatus; recor
         cues = [...keep, ...suggested.filter((c) => !keptSlots.has(c.slot))];
       }
     }
+    // `track.key` is the library's copy, which already carries any earlier estimate, so it only stands in for unread tags.
+    const fixedKey = tagKey === undefined ? track.key : tagKey;
     this.commit({ ...r, title: track.title, artist: track.artist, album: track.album, isrc: track.isrc ?? r.isrc,
-      duration, bpm: grid?.bpm ?? a.bpm, key: track.key ?? a.key ?? r.key, keyConfidence: track.key ? 0.4 : a.keyConfidence,
+      duration, bpm: grid?.bpm ?? a.bpm, key: fixedKey ?? a.key ?? r.key, keyConfidence: fixedKey ? 0.4 : a.key ? a.keyConfidence : r.keyConfidence,
       energy: a.energy, energyConfidence: a.energyConfidence, sections: a.sections, recommendedCues: a.recommendedCues,
       gain: a.gainDb === null ? r.gain : { gainDb: a.gainDb, peak: a.peak, method: "rms-v1" },
       cues, beatGrid: grid, analysisVersion: ANALYSIS_VERSION, analysedAt: cache.analysedAt, gridFitVersion: a.gridFitVersion ?? 0 });

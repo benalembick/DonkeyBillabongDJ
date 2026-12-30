@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { bounds, defaultSource, fitTo, hitTest, makeSurface, meshPoint, outline, rectPoints, rotate, translate, type Pt, type Surface } from "../../mapping/model";
 import { mappingStore, type MappingState } from "../../mapping/store";
+import { projector as projectorOutput } from "../../mapping/projector";
 import { thumbUrl, mediaUrl } from "../../vdj/layers/mediaRuntime";
 import type { MediaAsset } from "../../vdj/layers/mediaTypes";
 import { ASSET_DRAG } from "./MediaPanel";
@@ -93,6 +94,14 @@ export function Stage({ st, view, setView, sel, setSel, panKey, glRef, projector
   const capture = (e: ReactPointerEvent, d: Drag, history = true) => { drag.current = d; if (history) store.begin(); boxRef.current!.setPointerCapture(e.pointerId); };
   const originals = () => new Map(editable.map((s) => [s.id, s.points]));
 
+  // The cursor and the shape being drawn also go to the projector, so real objects can be traced.
+  useEffect(() => {
+    if (!hover || projector || (tool !== "draw" && tool !== "points")) { projectorOutput.setGuide(null); return; }
+    projectorOutput.setGuide(tool === "draw" ? { points: sel.draft, closed: false, cursor: hover } : { points: single?.points ?? [], closed: !!single, cursor: hover });
+  }, [hover, sel.draft, tool, single, projector]);
+  useEffect(() => () => projectorOutput.setGuide(null), []);
+  const closing = tool === "draw" && !!hover && sel.draft.length >= 3 && Math.hypot((hover.x - sel.draft[0]!.x) * w, (hover.y - sel.draft[0]!.y) * h) < 10;
+
   const finishDraft = (points: Pt[] = sel.draft) => {
     if (points.length >= 3) {
       const n = project.surfaces.length;
@@ -132,7 +141,8 @@ export function Stage({ st, view, setView, sel, setSel, panKey, glRef, projector
   const apply = (next: Map<string, Pt[]>) => store.update([...next.keys()], (s) => ({ ...s, points: next.get(s.id)! }));
   const onMove = (e: ReactPointerEvent) => {
     const p = toNorm(e); const d = drag.current;
-    if (tool === "draw") setHover(p);
+    if (tool === "draw" && !d) setHover(snapPoint(p, [], e.altKey));
+    else if (tool === "points") setHover(p);
     if (!d) return;
     if (d.kind === "pan") setView({ ...d.view, x: d.view.x + e.clientX - d.x, y: d.view.y + e.clientY - d.y });
     else if (d.kind === "marquee") setMarquee({ a: d.start, b: p });
@@ -203,6 +213,7 @@ export function Stage({ st, view, setView, sel, setSel, panKey, glRef, projector
 
   return (
     <div ref={boxRef} className={`pm-stage ${tool}${dropping ? " dropping" : ""}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+      onPointerLeave={() => { setHover(null); if (!drag.current) setGuides({}); }}
       onDoubleClick={(e) => { if (tool === "draw") finishDraft(); else if (tool === "transform" && hitTest(toNorm(e), project.surfaces)) store.setTool("points"); }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes(ASSET_DRAG) || e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDropping(true); } }} onDragLeave={() => setDropping(false)}
       onDrop={(e) => { setDropping(false); e.preventDefault(); const { p, at } = dropAt(e); const id = e.dataTransfer.getData(ASSET_DRAG); if (id) onAsset(id, at, p); else if (e.dataTransfer.files.length) onFiles(e, at, p); }}>
@@ -227,6 +238,12 @@ export function Stage({ st, view, setView, sel, setSel, panKey, glRef, projector
               <circle className={sel.points.includes(i) ? "pm-vertex sel" : "pm-vertex"} cx={q.x} cy={q.y} r={single.mesh ? 6 : 8} onPointerDown={(e) => startPoints(e, single, i)} onDoubleClick={(e) => removePoint(e, single, i)} />
               {!single.mesh && <text x={q.x + 11} y={q.y - 9}>{i + 1}</text>}
             </g>); })}
+        </g>}
+        {tool === "draw" && hover && <g className="pm-cursor">
+          <line x1={0} x2={box.w} y1={S(hover).y} y2={S(hover).y} />
+          <line y1={0} y2={box.h} x1={S(hover).x} x2={S(hover).x} />
+          <circle cx={S(closing ? sel.draft[0]! : hover).x} cy={S(closing ? sel.draft[0]! : hover).y} r={closing ? 13 : 6} />
+          <text x={S(hover).x + 12} y={S(hover).y - 10}>{closing ? "Click to finish" : `${Math.round(hover.x * project.output.width)}, ${Math.round(hover.y * project.output.height)}`}</text>
         </g>}
         {tool === "draw" && sel.draft.length > 0 && <g>
           <polyline className="pm-draft" points={path(hover ? [...sel.draft, hover] : sel.draft)} />

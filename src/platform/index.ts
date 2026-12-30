@@ -113,6 +113,9 @@ export interface DesktopBridge {
   /** Save dialog + binary write of a WAV / MP3; resolves to the saved path, or null when cancelled. */
   saveAudioFile?(name: string, data: ArrayBuffer, ext: string): Promise<string | null>;
   readTags(paths: string[]): Promise<TagResult[]>;
+  moveToDelete?(file: string, keep: string): Promise<{ ok: boolean; path?: string; error?: string }>;
+  fileSizes?(paths: string[]): Promise<(number | null)[]>;
+  files?: Pick<LibraryFileOps, "exists" | "relink" | "transfer">;
   /** Writes title/artist/album/genre/year/artwork back into the file itself. */
   writeTags(filePath: string, patch: TagPatch): Promise<{ ok: boolean; error?: string; artworkUrl?: string | null }>;
   /** A track's own embedded hot cues (ID3v2 TXXX frame; MP3/WAV; desktop only). */
@@ -342,6 +345,18 @@ export interface AudioFileRef {
   name: string;
 }
 
+export interface LibraryFileOps {
+  exists(refs: string[]): Promise<boolean[]>;
+  /** Point library references at files that have already been moved. */
+  relink(links: { from: string; to: string }[]): Promise<void>;
+  /** `record`: also update library references (false for files not yet in the library). */
+  transfer(items: { from: string; subfolder?: string }[], folder: string, mode: "copy" | "move", record: boolean): Promise<{ from: string; to?: string; error?: string; warning?: string }[]>;
+  pickFolder(): Promise<string | null>;
+  pickFile(): Promise<string | null>;
+  scan(folder: string): Promise<{ path: string; name: string; size: number }[]>;
+  artists(refs: string[]): Promise<(string | null)[]>;
+}
+
 export interface Platform {
   preparation: PreparationPersistence;
   mashups: MashupPersistence;
@@ -361,6 +376,11 @@ export interface Platform {
   readTags(refs: string[]): Promise<TagResult[]>;
   /** Writes title/artist/album/genre/year/artwork back into the file itself (desktop only: the browser can't write back to a picked file). */
   writeTags: ((ref: string, patch: TagPatch) => Promise<{ ok: boolean; error?: string; artworkUrl?: string | null }>) | null;
+  /** Moves a rejected duplicate's file into the "ToDelete" folder (desktop only). */
+  moveToDelete?(ref: string, keepRef: string): Promise<{ ok: boolean; path?: string; error?: string }>;
+  fileSizes?(refs: string[]): Promise<(number | null)[]>;
+  /** Moving, finding and gathering library files (desktop only). */
+  readonly libraryFiles?: LibraryFileOps;
   /** Lets the user pick an image file for new cover art (desktop only); returns its path and bytes. */
   pickArtworkFile: (() => Promise<{ path: string; data: ArrayBuffer } | null>) | null;
   /** A track's own embedded hot cues (desktop only: the browser can't write back to a picked file). */
@@ -565,6 +585,23 @@ class DesktopPlatform implements Platform {
   }
   writeTags(ref: string, patch: TagPatch): Promise<{ ok: boolean; error?: string; artworkUrl?: string | null }> {
     return this.bridge.writeTags(ref, patch);
+  }
+  async moveToDelete(ref: string, keepRef: string): Promise<{ ok: boolean; path?: string; error?: string }> {
+    return this.bridge.moveToDelete ? this.bridge.moveToDelete(ref, keepRef) : { ok: false, error: "Restart the app to finish updating, then try again." };
+  }
+  get libraryFiles(): LibraryFileOps | undefined {
+    const b = this.bridge, f = b.files;
+    if (!f) return undefined;
+    return {
+      ...f,
+      pickFolder: () => b.openFolder(),
+      pickFile: async () => (await b.openAudioFiles())[0] ?? null,
+      scan: (folder) => b.scanFolder(folder),
+      artists: async (refs) => { const tags = await b.readTags(refs); return refs.map((ref) => tags.find((t) => t.ref === ref)?.artist ?? null); },
+    };
+  }
+  async fileSizes(refs: string[]): Promise<(number | null)[]> {
+    return this.bridge.fileSizes ? this.bridge.fileSizes(refs) : refs.map(() => null);
   }
   pickArtworkFile(): Promise<{ path: string; data: ArrayBuffer } | null> {
     return this.bridge.pickArtworkFile();
