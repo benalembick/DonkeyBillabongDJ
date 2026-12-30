@@ -27,10 +27,17 @@ export function findOnline(text: string) {
   setKept("search.more", false);
   setKept("search.error", null);
   setKept("tab", "discover");
-  window.dispatchEvent(new Event("dbdj:open-online-media"));
+  openOnlineMedia();
 }
 
-export type Tab = "discover" | "url" | "playlists" | "clip" | "queue" | "history" | "settings";
+/** Goes to Audio Sources → Online Media from any part of the app. */
+export function openOnlineMedia() {
+  window.dispatchEvent(new CustomEvent("dbdj:navigate", { detail: "streaming" }));
+  // After the navigation has rendered, or it would reset the pane to the section's home.
+  setTimeout(() => window.dispatchEvent(new Event("dbdj:open-online-media")), 60);
+}
+
+export type Tab = "discover" | "url" | "playlists" | "clip" | "live" | "queue" | "history" | "settings";
 export interface TabProps { bridge: MediaStudioBridge; go: (tab: Tab) => void }
 
 export const duration = (s: number | null) => {
@@ -99,6 +106,12 @@ export function ChoiceFields({ value, onChange }: { value: OutputChoice; onChang
             <option value={2160}>4K</option>
           </select>
         </label>
+      )}
+      {value.kind === "audio" && (
+        <label className="ms-check"><input type="checkbox" checked={!!value.subtitles} onChange={(e) => onChange({ ...value, subtitles: e.target.checked ? "en" : undefined })} /> Get lyrics from subtitles (karaoke)</label>
+      )}
+      {value.kind === "audio" && value.subtitles && (
+        <label>Language code<input defaultValue={value.subtitles} maxLength={10} onBlur={(e) => onChange({ ...value, subtitles: e.target.value.trim() || "en" })} /></label>
       )}
       {(value.format === "flac" || value.format === "wav") && <small className="ms-hint">Converting compressed audio to {value.format.toUpperCase()} doesn't restore lost quality; it only makes a larger file.</small>}
     </>

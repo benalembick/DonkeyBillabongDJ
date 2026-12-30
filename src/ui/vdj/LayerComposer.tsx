@@ -13,6 +13,7 @@ import {
   ANCHORS, ASPECTS, BLEND_LABELS, BLEND_MODES, EFFECTS, FITS, KIND_ICONS, KIND_LABELS, LAYER_KINDS, REACT_SOURCES, REACT_TARGETS, TARGET_RANGE, MAX_LAYERS, PLACEMENTS, PLACEMENT_LABELS,
   type AspectId, type Layer, type ReactiveMapping,
 } from "../../vdj/layers/types";
+import { openOnlineMedia } from "../media-studio/shared";
 
 const PLACE_LIST = PLACEMENTS.map((id) => ({ id, label: PLACEMENT_LABELS[id] }));
 
@@ -316,6 +317,7 @@ function MediaPanel({ studio }: { studio: LayerStudio }) {
       <Sec id="m-import" icon="⤓" title="Import" hint="files · folders · drag & drop">
       <div className="row">
         <button onClick={() => void studio.media.import("files", managed)} disabled={!lib.available || !!lib.busy} data-testid="vml-import-files">Import files…</button>
+        {window.dbdjDesktop && <button onClick={openOnlineMedia} title="Find and import video or images through Online Media Studio. Video downloads are added to this Media library.">☁ Get from Online Media…</button>}
         <button onClick={() => void studio.media.import("folder", managed)} disabled={!lib.available || !!lib.busy}>Import folder…</button>
         <button onClick={() => void studio.media.relinkFolder()} disabled={!lib.available || !!lib.busy || !lib.assets.some((a) => a.missing)} title="Choose the folder your files were moved to: every missing file found there by name is relinked." data-testid="vml-relink-folder">Relink missing from folder…</button>
         <label className="vml-chk" title="Off: the library refers to your original files. On: copies are stored in the app's data folder."><input type="checkbox" checked={managed} onChange={(e) => setManaged(e.target.checked)} /> Copy into app</label>

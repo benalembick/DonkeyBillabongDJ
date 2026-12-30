@@ -20,6 +20,7 @@ import { SetLightingPanel } from "./SetLightingPanel";
 import { TrackIntelligenceEditor } from "../TrackIntelligence";
 import type { PreparedSetValidationReport } from "../../setstudio/PreparedSetValidation";
 import type { EventStageSnapshot, SnapshotComparison } from "../../library/events/snapshot";
+import { findOnline } from "../media-studio/shared";
 
 export function SetBuilder({ onClose }: { onClose: () => void }) {
   const app = useApp(), studio = useStudio(), svc = app.setStudio;
@@ -255,7 +256,7 @@ function SlotRow({ sv, groupColour, selected, dragOver, onSelect, onDragStart, o
       {slot.track ? <>
         <ArtTile track={{ title: title ?? "", artist: artist ?? "", album: "", artworkUrl: track?.artworkUrl }} size={32} />
         <div className="ss-slot-main"><b>{title}</b><small>{artist}{track?.genre ? ` · ${track.subgenre ?? track.genre}` : ""}{sv.status === "moved" ? " · relinked (file moved)" : ""}</small>
-          {sv.status === "missing" && <small className="warn">File missing{sv.suggestion ? <> — <button className="tiny" onClick={(e) => { e.stopPropagation(); svc.edit((s) => ops.assign(s, slot.id, svc.toRef(sv.suggestion!), sv.suggestion!.energy)); }}>relink to “{sv.suggestion.title}”</button></> : " — reconnect it in the library"}</small>}
+          {sv.status === "missing" && <small className="warn">File missing{sv.suggestion ? <> — <button className="tiny" onClick={(e) => { e.stopPropagation(); svc.edit((s) => ops.assign(s, slot.id, svc.toRef(sv.suggestion!), sv.suggestion!.energy)); }}>relink to “{sv.suggestion.title}”</button></> : " — reconnect it in the library"}{window.dbdjDesktop && title ? <> <button className="tiny" title="Search for this track in Online Media Studio" onClick={(e) => { e.stopPropagation(); findOnline(`${artist ?? ""} ${title}`.trim()); }}>Find online</button></> : null}</small>}
           {slot.notes && !notes && <small className="ss-note">✎ {slot.notes}</small>}
         </div>
         <span className="ss-key">{track?.camelot ?? "—"}</span>

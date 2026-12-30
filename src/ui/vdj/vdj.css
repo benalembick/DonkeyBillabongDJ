@@ -393,3 +393,12 @@ body.library-resizing { cursor: col-resize; user-select: none; }
 .cs-show-clip .cs-show-h { position:absolute; top:0; bottom:0; width:6px; cursor:ew-resize; background:rgba(255,255,255,.25); } .cs-show-clip .cs-show-h.l { left:0; border-radius:4px 0 0 4px; } .cs-show-clip .cs-show-h.r { right:0; border-radius:0 4px 4px 0; }
 .cs-show-clip.uscene { background:#0f766e; } .cs-show-clip.lscene { background:#b45309; } .cs-show-clip.leffect { background:#a21caf; } .cs-show-clip.palette { background:#be185d; } .cs-show-clip.intensity { background:#4d7c0f; } .cs-show-clip.move { background:#0369a1; }
 .cs-show-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px; }
+.vdj-karaoke-overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.vdj-karaoke { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.vdj-kar-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vdj-kar-row input:not([type]) { flex: 1; min-width: 160px; }
+.vdj-kar-deck { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
+.vdj-kar-deck.live { border-color: var(--accent); }
+.vdj-kar-deck h4 { margin: 0; font-size: 12px; }
+.vdj-kar-deck textarea { width: 100%; font-family: Consolas, monospace; font-size: 11px; }
+.vdj-kar-file { border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; cursor: pointer; }

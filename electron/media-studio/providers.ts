@@ -7,11 +7,12 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { assessEligibility, isOpenLicence } from "../../src/media-studio/policy";
-import { collectionArgs, downloadArgs, explainYtdlp, inspectArgs, parseEntries, parseInfo, parseProgress, parseSearch, searchArgs, type CommonOptions, type ParsedInfo } from "../../src/media-studio/ytdlp";
+import { captionArgs, collectionArgs, downloadArgs, explainYtdlp, inspectArgs, parseEntries, parseInfo, parseProgress, parseSearch, searchArgs, type CommonOptions, type ParsedInfo } from "../../src/media-studio/ytdlp";
 import type { CollectionEntry, OutputChoice, ProviderId, SearchQuery, SearchResult, SourceFormat } from "../../src/media-studio/types";
 import { Engine, ffmpeg, jsRuntimeEnv } from "./engine";
 import { GuardProxy, guardedGet, guardedJson } from "./net";
 import { run } from "./run";
+import { liveStreams, type LiveStream } from "../../src/media-studio/live";
 
 export const MAX_ENTRIES = 500;
 export const SEARCH_PAGE = 20;
@@ -203,6 +204,45 @@ export class Providers {
     await pipeline(res, meter, createWriteStream(out), { signal });
     if (file.size && got !== file.size) throw new Error("The download was incomplete.");
     return { primary: out, audio: null, info: item.info };
+  }
+
+  /** A live item's streams. Only for items that are live right now. */
+  async live(url: string, signal?: AbortSignal): Promise<{ title: string; creator: string; thumbnailUrl: string | null; streams: LiveStream[] }> {
+    const info = await this.json((o) => inspectArgs(o, url), signal);
+    if (info.is_live !== true) throw new Error("That item isn't live right now. Use URL Import for ordinary videos.");
+    if (/^(private|premium_only|subscriber_only|needs_auth)$/.test(String(info.availability ?? ""))) throw new Error("This stream is private, paid or needs a sign-in.");
+    const parsed = parseInfo(info);
+    const streams = liveStreams(info);
+    if (!streams.length) throw new Error("This stream can't be recorded.");
+    // yt-dlp appends the current date and time to a live title.
+    return { title: parsed.title.replace(/ \d{4}-\d\d-\d\d \d\d:\d\d$/, ""), creator: parsed.creator, thumbnailUrl: parsed.thumbnailUrl, streams };
+  }
+
+  /** The newest entries of a channel or playlist. */
+  async latest(url: string, count: number, signal?: AbortSignal): Promise<{ title: string; entries: CollectionEntry[] }> {
+    const info = await this.json((o) => collectionArgs(o, url, count), signal);
+    return { title: String(info.title ?? info.uploader ?? "").slice(0, 200), entries: parseEntries(info) };
+  }
+
+  /** Uploaded subtitles if there are any, otherwise the site's automatic ones. */
+  async captions(url: string, language: string, scratch: string, signal?: AbortSignal): Promise<{ text: string; language: string; automatic: boolean }> {
+    await fs.mkdir(scratch, { recursive: true });
+    try {
+      for (const automatic of [false, true]) {
+        const { exe, options } = await this.tool();
+        const r = await run(exe, captionArgs(options, url, language, automatic, "subs.%(ext)s"), { cwd: scratch, signal, timeoutMs: 120_000, env: jsRuntimeEnv() });
+        const found = (await fs.readdir(scratch)).filter((n) => /^subs\..*\.(vtt|srt)$/i.test(n)).sort((a, b) => a.length - b.length)[0];
+        if (found) {
+          const file = path.join(scratch, found);
+          if ((await fs.stat(file)).size > 2 * 1024 * 1024) throw new Error("The subtitle file is unexpectedly large.");
+          return { text: await fs.readFile(file, "utf8"), language: found.split(".").slice(-2)[0], automatic };
+        }
+        if (r.code !== 0) throw new Error(explainYtdlp(r.stderr));
+      }
+      throw new Error("That video has no subtitles in this language.");
+    } finally {
+      await fs.rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+    }
   }
 
   private async fetchFormat(q: AcquireRequest, selector: string, staging: string, stem: string, onProgress: Progress, signal: AbortSignal): Promise<string> {

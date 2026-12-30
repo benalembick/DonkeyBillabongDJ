@@ -9,6 +9,7 @@ import type { PortLike } from "../vdj/engine/transport";
 import { drawTestPattern } from "../vdj/output/testPatterns";
 import { CompositorHost } from "../vdj/layers/compositorHost";
 import { ClockFollower } from "../vdj/layers/visualClock";
+import { drawLyrics, validateLyricFrame, type LyricFrame } from "../vdj/karaoke/frame";
 
 const started = performance.now();
 const pic = document.getElementById("pic") as HTMLCanvasElement;
@@ -16,6 +17,18 @@ const pat = document.getElementById("pat") as HTMLCanvasElement;
 const compCanvas = document.getElementById("comp") as HTMLCanvasElement;
 /** VML: the audience window composes the SAME document the operator preview does (received over the link, validated here). */
 let comp: CompositorHost | null = null;
+/** Karaoke lines from the operator, drawn over everything except blackout and test patterns. */
+const lyrCanvas = document.getElementById("lyr") as HTMLCanvasElement;
+let lyrics: LyricFrame | null = null;
+let lyricsDrawn = "";
+function paintLyrics(black: boolean): void {
+  const f = black ? null : lyrics;
+  const key = `${lyrCanvas.width}x${lyrCanvas.height}:${JSON.stringify(f)}`;
+  if (key === lyricsDrawn) return;
+  lyricsDrawn = key;
+  const g = lyrCanvas.getContext("2d");
+  if (g) drawLyrics(g, lyrCanvas.width, lyrCanvas.height, f);
+}
 (window as unknown as { __audienceHost: () => CompositorHost | null }).__audienceHost = () => comp;
 /** Creative Studio: follows the operator's shared visual transport (slideshow, video and animation positions are derived from it). */
 const follower = new ClockFollower();
@@ -35,10 +48,12 @@ window.addEventListener("message", async (ev: MessageEvent) => {
     audience = new AudienceRenderer({
       onComposition: (rev, json, t, tr) => { comp?.setJson(rev, json, t, tr); },
       onClock: (s) => { follower.apply(s); },
+      onLyrics: (f) => { lyrics = validateLyricFrame(f); },
       renderer, port: port as unknown as PortLike, session: d.session, now: () => performance.now(), startedAt: started,
       viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
       host: {
         afterFrame: (st, black) => {
+          paintLyrics(black || st.blackout);
           if (!comp) return;
           if (!comp.active) { compCanvas.style.display = "none"; comp.media.pauseAll(); return; }
           compCanvas.style.display = "block";
@@ -50,12 +65,14 @@ window.addEventListener("message", async (ev: MessageEvent) => {
           pic.style.left = `${p.left}px`; pic.style.top = `${p.top}px`; pic.style.width = `${p.width}px`; pic.style.height = `${p.height}px`;
           compCanvas.style.left = pic.style.left; compCanvas.style.top = pic.style.top; compCanvas.style.width = pic.style.width; compCanvas.style.height = pic.style.height;
           comp?.resize(t.width, t.height);
+          lyrCanvas.style.left = pic.style.left; lyrCanvas.style.top = pic.style.top; lyrCanvas.style.width = pic.style.width; lyrCanvas.style.height = pic.style.height;
+          lyrCanvas.width = t.width; lyrCanvas.height = t.height;
         },
         pattern: (p) => {
-          if (!p) { pat.style.display = "none"; pic.style.visibility = "visible"; compCanvas.style.visibility = "visible"; return; }
+          if (!p) { pat.style.display = "none"; pic.style.visibility = "visible"; compCanvas.style.visibility = "visible"; lyrCanvas.style.visibility = "visible"; return; }
           pat.width = Math.max(2, Math.round(window.innerWidth * window.devicePixelRatio)); pat.height = Math.max(2, Math.round(window.innerHeight * window.devicePixelRatio));
           const ctx = pat.getContext("2d"); if (ctx) drawTestPattern(ctx, pat.width, pat.height, p.id, p.label);
-          pat.style.display = "block"; pic.style.visibility = "hidden"; compCanvas.style.visibility = "hidden";
+          pat.style.display = "block"; pic.style.visibility = "hidden"; compCanvas.style.visibility = "hidden"; lyrCanvas.style.visibility = "hidden";
         },
       },
     });

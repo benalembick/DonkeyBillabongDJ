@@ -176,6 +176,7 @@ import { AutoCueService } from "../setstudio/AutoCueService";
 import { TransitionLabService } from "../setstudio/TransitionLabService";
 import { BlendGroupService, migrateGroup, migrateJourney, type BlendGroup, type GroupJourney } from "../setstudio/BlendGroups";
 import { findPrepared, migratePreset, migrateTransition, type PreparedTransition, type TransitionPreset } from "../setstudio/transitionModel";
+import { KaraokeService } from "../vdj/karaoke/KaraokeService";
 
 declare const __APP_VERSION__: string;
 
@@ -222,6 +223,8 @@ export interface App {
   mappingMusic: MappingMusic;
   /** VDJ Studio operator controller. Inert until the Live Visuals workspace is opened (no renderer, engine, frame loop or analysis lease before then). */
   vdjStudio: VdjStudio;
+  /** Timed lyrics per track and the karaoke overlay shown with the visuals. */
+  karaoke: KaraokeService;
   /** VML: layered composition controller + media/scene library. Inert until the Layer Composer is opened (init()). */
   layerStudio: LayerStudio;
   /** Event Set stage → scene/playlist mapping and stage stepping (WP7). */
@@ -638,6 +641,13 @@ export function createApp(): App {
     });
   }
   const layerStudio = new LayerStudio(vdjStudio);
+  const karaoke = new KaraokeService({
+    decks: () => engine.getState().decks.map((d, i) => ({ ref: d.track?.ref ?? null, title: d.track?.title ?? "", playing: d.playing, position: d.status === "ready" ? engine.getPosition(i) : 0 })),
+    master: () => engine.getState().masterDeck ?? 0,
+    send: (frame) => vdjStudio.output?.sendLyrics(frame),
+    persist: platform.setStudioDocs,
+    settings: { get: () => { try { return localStorage.getItem("dbdj.karaoke.v1"); } catch { return null; } }, set: (v) => { try { localStorage.setItem("dbdj.karaoke.v1", v); } catch { /* optional */ } } },
+  });
   // WP8: beat-unit animations follow the master deck's existing beat grid (read-only; never a second detector, never touches audio).
   layerStudio.beatSource = () => { let tm = scheduler.masterTiming(); if (!tm) { for (let d = 0; d < 4 && !tm; d++) { const t = scheduler.deckTiming(d); if (t?.playing && t.reliable) tm = t; } } /* no master chosen: the first playing deck with a trustworthy grid */ return tm && tm.playing && tm.reliable && tm.bpm > 0 ? { bpm: tm.bpm, beatMs: (tm.phase * 60000) / tm.bpm } : null; };
   const eventVisuals = new EventVisuals({ prepareScene: (id) => layerStudio.prepare(id), preparePlaylist: (id) => layerStudio.preparePlaylist(id), takePrepared: () => layerStudio.take(), sceneExists: (id) => layerStudio.hasScene(id), playlistExists: (id) => layerStudio.hasPlaylist(id), blackoutActive: () => vdjStudio.getState().blackout }, () => eventPlans.all().map((p) => ({ id: p.id, eventId: p.eventId, eventName: p.eventName, version: p.version, status: p.status, stages: p.stages.map((s) => ({ stageId: s.stageId, name: s.name, order: s.order })) })));
@@ -1745,6 +1755,7 @@ export function createApp(): App {
     mappingMusic,
     vdjStudio,
     layerStudio,
+    karaoke,
     eventVisuals,
     unified, programFeed,
     showStudio,

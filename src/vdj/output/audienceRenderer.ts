@@ -42,6 +42,7 @@ export interface AudienceOptions {
   onComposition?(rev: number, json: string, transitionMs: number, tr?: { kind: string; ms: number; at: number }): void;
   /** Creative Studio: shared visual transport update. */
   onClock?(state: unknown): void;
+  onLyrics?(frame: unknown): void;
 }
 
 const BLACK: Draw = { background: [0, 0, 0], fill: 0, items: [], shaderLoops: 0, particleCount: 0 };
@@ -82,6 +83,7 @@ export class AudienceRenderer {
       onCommand: (env) => this.command(env),
       onComposition: (rev, json, t, tr) => this.o.onComposition?.(rev, json, t, tr),
       onClock: (s) => this.o.onClock?.(s),
+      onLyrics: (f) => this.o.onLyrics?.(f),
       onFailsafe: () => { this.blackout.failsafe("failsafe"); },
       onReject: (r) => { this.rejected++; this.lastReject = r; },
     }, this.timers, o.failsafeMs ?? AUDIENCE_FAILSAFE_MS);

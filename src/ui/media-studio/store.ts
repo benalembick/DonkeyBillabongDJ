@@ -47,6 +47,12 @@ export class MediaStudioStore {
         const name = path.split(/[\\/]/).pop()!;
         await this.app.addFiles([{ ref: path, name }]);
         if (!this.app.library.getByRef(path)) throw new Error("The library didn't accept the file.");
+        if (job.choice.subtitles && job.provider !== "archive") {
+          // Lyrics are a bonus: a video without subtitles must not fail the import.
+          void this.bridge.call("captions", { url: job.url, language: job.choice.subtitles })
+            .then((r) => this.app.karaoke.setLyrics(path, job.title, r.text))
+            .catch(() => undefined);
+        }
         if (job.playlist) {
           const playlists = this.app.playlists;
           const playlist = playlists.getState().playlists.find((p) => p.name === job.playlist) ?? playlists.create(job.playlist);

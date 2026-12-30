@@ -84,6 +84,8 @@ export class StateSender {
   }
   /** Creative Studio: the shared visual transport state (typed, versioned; the receiver validates it). Latest wins; repeated ~10×/s. */
   sendClock(state: unknown): void { if (this.closed) return; this.port.postMessage({ kind: "vt", v: 1, session: this.session, state }); }
+  /** Karaoke: the lyric line on screen (null = none). The receiving window validates it. */
+  sendLyrics(frame: unknown): void { if (this.closed) return; this.port.postMessage({ kind: "lyr", session: this.session, frame }); }
 
   /** Reliable command. Resolves with the ack, or null if the retry budget is exhausted (the caller must treat that as failure). */
   command(cmd: ControlCommand): Promise<AckEnvelope | null> {
@@ -185,6 +187,7 @@ export interface ReceiverHandlers {
   onComposition?(rev: number, json: string, transitionMs: number, tr?: { kind: string; ms: number; at: number }): void;
   /** Creative Studio: visual transport update (untrusted; validated by the follower). */
   onClock?(state: unknown): void;
+  onLyrics?(frame: unknown): void;
   /** Watchdog expired: black out. */
   onFailsafe(): void;
   onReject?(reason: string): void;
@@ -255,6 +258,8 @@ export class StateReceiver {
       const tr = (c as { tr?: { kind?: unknown; ms?: unknown; at?: unknown } }).tr;
       const typed = tr && typeof tr.kind === "string" && typeof tr.ms === "number" && Number.isFinite(tr.ms) && typeof tr.at === "number" && Number.isFinite(tr.at) ? { kind: tr.kind.slice(0, 12), ms: Math.max(0, Math.min(5000, tr.ms)), at: tr.at } : undefined;
       this.h.onComposition?.(c.rev, c.json, typeof tm === "number" && Number.isFinite(tm) ? Math.max(0, Math.min(49999, tm)) : 0, typed);
+    } else if (m.kind === "lyr") {
+      this.h.onLyrics?.((m as { frame?: unknown }).frame);
     } else if (m.kind === "vt") {
       const c = d as { session?: unknown; v?: unknown; state?: unknown };
       if (c.session !== this.session) return this.reject("wrong session");

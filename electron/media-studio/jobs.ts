@@ -62,6 +62,16 @@ export class JobQueue {
     return job;
   }
 
+  /** A file made outside the queue (a live recording): listed, then imported like any finished download. */
+  addFinished(n: NewJob, file: string, sizeBytes: number, id?: string): Job {
+    const job = this.add(n);
+    const done: Job = { ...job, ...(id ? { id } : {}), state: "importing", outputPath: file, sizeBytes, savedFormat: path.extname(file).slice(1), sourceFormat: "live stream" };
+    if (id) this.store.delete(job.id);
+    this.store.put(done);
+    this.changed();
+    return done;
+  }
+
   pump(): void {
     if (this.stopping) return;
     const mode = this.mode().mode;

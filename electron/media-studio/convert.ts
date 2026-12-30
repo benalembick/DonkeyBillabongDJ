@@ -81,6 +81,29 @@ export async function ffmpegRun(inputs: string[], args: string[], output: string
   if (r.code !== 0) throw new Error(`Conversion failed: ${r.stderr.split(/\r?\n/).filter(Boolean).slice(-2).join(" ").replaceAll(path.dirname(output), "…").slice(0, 300)}`);
 }
 
+/** Picture changes for each video preset. Crops keep the middle of the picture and even dimensions. */
+const PRESET_FILTER = {
+  original: null,
+  vertical: "crop=trunc(min(iw\\,ih*9/16)/2)*2:trunc(ih/2)*2,scale=1080:1920,setsar=1",
+  square: "crop=trunc(min(iw\\,ih)/2)*2:trunc(min(iw\\,ih)/2)*2,setsar=1",
+  proxy: "scale=-2:trunc(min(720\\,ih)/2)*2",
+  projection: "scale=-2:trunc(min(1080\\,ih)/2)*2",
+  loop: null,
+} as const;
+
+/** A silent video whose last moments dissolve into its first, so playing it on repeat has no visible seam. */
+function loopArgs(start: number, length: number): string[] {
+  const f = Math.min(1, length / 4);
+  const n = (v: number) => v.toFixed(3);
+  const graph = [
+    `[0:v]trim=start=${n(start)}:duration=${n(length)},setpts=PTS-STARTPTS,fps=30,split[a][b]`,
+    `[a]trim=start=${n(f)},setpts=PTS-STARTPTS[main]`,
+    `[b]trim=end=${n(f)},setpts=PTS-STARTPTS[head]`,
+    `[main][head]xfade=transition=fade:duration=${n(f)}:offset=${n(Math.max(0, length - 2 * f))},format=yuv420p[v]`,
+  ].join(";");
+  return ["-filter_complex", graph, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart"];
+}
+
 export function clipArgs(c: ClipRequest, src: Probe): string[] {
   const total = src.durationS ?? c.endS;
   const start = Math.max(0, Math.min(c.startS, total));
@@ -98,10 +121,19 @@ export function clipArgs(c: ClipRequest, src: Probe): string[] {
   if (fadeIn > 0) af.push(`afade=t=in:d=${fadeIn.toFixed(3)}`);
   // Reversed fade: stays at the end even when silence trimming shortened the clip.
   if (fadeOut > 0) af.push("areverse", `afade=t=in:d=${fadeOut.toFixed(3)}`, "areverse");
+  const preset = c.format === "mp4" ? c.preset ?? "original" : "original";
+  if (preset === "loop") {
+    if (length < 1) throw new Error("A loop needs at least one second.");
+    return loopArgs(start, length);
+  }
   const filters = af.length && src.acodec ? ["-af", af.join(",")] : [];
   const cut = ["-ss", start.toFixed(3), "-t", length.toFixed(3)];
   if (c.format === "mp4") {
-    return [...cut, "-map", "0:v:0", "-map", "0:a:0?", ...filters, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", ...(src.acodec ? ["-c:a", "aac", "-b:a", "192k"] : []), "-movflags", "+faststart"];
+    const vf = PRESET_FILTER[preset as keyof typeof PRESET_FILTER];
+    // Projection clips are silent, with frequent key frames so they seek and restart cleanly.
+    const silent = preset === "projection";
+    const sound = silent ? ["-an"] : ["-map", "0:a:0?", ...filters, ...(src.acodec ? ["-c:a", "aac", "-b:a", "192k"] : [])];
+    return [...cut, "-map", "0:v:0", ...sound, ...(vf ? ["-vf", vf] : []), "-c:v", "libx264", "-preset", "veryfast", "-crf", preset === "proxy" ? "27" : preset === "projection" ? "18" : "20", ...(silent ? ["-g", "30"] : []), "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
   }
   const codec = c.format === "wav" ? ["-c:a", "pcm_s16le"] : c.format === "flac" ? ["-c:a", "flac"] : ["-c:a", "libmp3lame", "-b:a", "320k"];
   return [...cut, "-map", "0:a:0", "-vn", ...filters, ...codec];

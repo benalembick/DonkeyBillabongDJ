@@ -111,6 +111,16 @@ SoundCloud, Vimeo and Bandcamp downloads; retry and reorder buttons; engine roll
 
 Intermittent key-lock underruns exist in the current build without this module ([baseline](YTD_PERFORMANCE_BASELINE.md)). Not investigated, as instructed.
 
+## Second build after user approval (2026-12-31)
+
+The user approved merging into the live app, keeping YouTube and Vimeo enabled, and completing the partial and unbuilt items, including YTD-12. The separate development profile override is removed.
+
+Added: subtitles and lyrics with karaoke in VDJ Studio; video presets; Performance Keys pad and key assignment; live stream recording; watched channels and playlists (notify only); links from AI Set Studio, Creative Studio and Show Designer. This replaces the "Not built" list above, except metadata export.
+
+Checks: type check clean; full suite 314 files, 4,292 passed, 4 skipped, 0 failed; build succeeds. In the real app with a test profile: subtitles fetched; karaoke on the preview and audience window; blackout; pad assignment; vertical export; a 35 s recording of a real live stream; a channel watch; the Creative Studio link.
+
+Not checked in the app: lyrics attached automatically at import; loading a lyrics file through the picker; the AI Set Studio and Show Designer buttons; a new upload appearing in a watch; long recordings; how anything sounds.
+
 ## Work package and acceptance register
 
 "Verified in app" covers only the checks listed above. Audible, user and release acceptance are **Not tested** for every package.

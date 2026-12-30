@@ -31,6 +31,30 @@ Artwork is saved when you download. Audio files also carry it inside, so it show
 
 Choose **Cut a clip** on an item (or **Cut from another file**), drag over the waveform, set fades, trim or normalise, then export to the Music Library, Performance Keys samples (up to 2 minutes) or Visual media.
 
+## Karaoke
+
+Lyrics show over the visuals on the VDJ Studio preview and the audience screen.
+
+1. Get lyrics for a track: tick **Get lyrics from subtitles** when importing audio, or open **VDJ Studio → Karaoke** and use **Load file** (.lrc, .srt, .vtt), **Type or paste**, or **Get subtitles** from a YouTube link.
+2. Load the track on a deck and tick **Show lyrics**.
+3. If the words run early or late, use **−** and **+** (+ shows lines sooner).
+
+Lyrics are remembered per track. Automatic captions often contain mistakes. To quieten the singer, use the deck's stem controls. Karaoke is off each time the app starts.
+
+## Video presets and Performance Keys
+
+When cutting a video clip, **Video preset** offers a seamless loop, vertical, square, projection or a light 720p copy.
+
+When sending audio to **Performance Keys samples**, you can also play it across the keys (choose the root note) or put it on a pad of a kit.
+
+## Record a live stream
+
+In **Live & Watch**, paste a YouTube or Vimeo link that is live now, **Check stream**, confirm permission and record. **Stop and keep** saves it. Closing the app discards a recording in progress.
+
+## Watch a channel or playlist
+
+In **Live & Watch**, add a link. New uploads are listed for you to inspect; nothing is downloaded automatically.
+
 ## During a performance
 
 Jobs slow down or wait while decks or Program output are running. Turn on **Live Performance mode** in Settings to start no new jobs and block engine installs.

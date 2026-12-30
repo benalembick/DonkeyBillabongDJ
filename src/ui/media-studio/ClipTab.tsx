@@ -1,7 +1,8 @@
 /** Clip Studio: choose a saved or local file, mark a range on its waveform, export a new file. Sources are never changed. */
 import { useEffect, useRef, useState } from "react";
 import { bridge as visualMedia } from "../../vdj/layers/mediaLibrary";
-import type { ClipRequest, ClipSource } from "../../media-studio/types";
+import type { ClipRequest, ClipSource, VideoPreset } from "../../media-studio/types";
+import { SampleAssign, useSampleAssign } from "./SampleAssign";
 import { useApp } from "../context";
 import { MediaBrowser } from "./MediaBrowser";
 import { ErrorLine, Panel, type TabProps } from "./shared";
@@ -34,6 +35,8 @@ export function ClipTab({ bridge }: TabProps) {
   const [trim, setTrim] = useState(false);
   const [format, setFormat] = useState<ClipRequest["format"]>("wav");
   const [name, setName] = useState("");
+  const [preset, setPreset] = useState<VideoPreset>("original");
+  const assign = useSampleAssign();
   const [dest, setDest] = useState({ library: true, sampler: false, media: false });
   const [loop, setLoop] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -122,7 +125,7 @@ export function ClipTab({ bridge }: TabProps) {
     setError(null); setDone(null); setBusy("Exporting…");
     player.current?.pause();
     try {
-      const r = await bridge.call("exportClip", { sourceId: source.id, startS: range[0], endS: range[1], fadeInS: fadeIn, fadeOutS: fadeOut, normalise, trimSilence: trim, format, name });
+      const r = await bridge.call("exportClip", { sourceId: source.id, startS: range[0], endS: range[1], fadeInS: fadeIn, fadeOutS: fadeOut, normalise, trimSilence: trim, format, preset, name });
       const sent: string[] = [];
       if (format !== "mp4" && dest.library) { await app.addFiles([{ ref: r.path, name: r.name }]); sent.push("Music Library"); }
       if (format !== "mp4" && dest.sampler) {
@@ -130,9 +133,9 @@ export function ClipTab({ bridge }: TabProps) {
         const audio = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(data.buffer as ArrayBuffer);
         if (audio.duration > 120) throw new Error("Saved, but not sent to the sampler: samples are limited to 2 minutes.");
         const channels = Array.from({ length: Math.min(2, audio.numberOfChannels) }, (_, i) => audio.getChannelData(i).slice());
-        await app.samplerLibrary.addSample({ id: "", name: name || r.name, rate: audio.sampleRate, channels, source: "imported", origin: "Online Media Studio" });
+        const stored = await app.samplerLibrary.addSample({ id: "", name: name || r.name, rate: audio.sampleRate, channels, source: "imported", origin: "Online Media Studio" });
+        sent.push(assign.apply(stored.id, stored.name));
         app.performanceSound.refreshSampler();
-        sent.push("Performance Keys samples");
       }
       if (format === "mp4" && dest.media) {
         const res = await visualMedia()!.importPaths([r.path], { managed: false, collection: null });
@@ -187,6 +190,18 @@ export function ClipTab({ bridge }: TabProps) {
                   <option value="wav">WAV</option><option value="flac">FLAC</option><option value="mp3">MP3</option>
                 </select>
               </label>
+              {format === "mp4" && (
+                <label>Video preset
+                  <select value={preset} onChange={(e) => setPreset(e.target.value as VideoPreset)}>
+                    <option value="original">Same shape as the source</option>
+                    <option value="loop">Seamless loop (silent)</option>
+                    <option value="vertical">Vertical 9:16 (1080×1920)</option>
+                    <option value="square">Square</option>
+                    <option value="projection">Projection (silent, 1080p)</option>
+                    <option value="proxy">Light copy (720p)</option>
+                  </select>
+                </label>
+              )}
               <label>Name<input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} /></label>
             </div>
             <div className="ms-row">
@@ -202,7 +217,7 @@ export function ClipTab({ bridge }: TabProps) {
                 </>}
               <button className="primary" disabled={!!busy || !length || range[1] - range[0] < 0.05} onClick={() => void exportClip()}>Export clip</button>
             </div>
-            <p className="ms-hint">Not built yet: assigning a sample to a pad or key, root note and automatic loop points. Do those in Performance Keys.</p>
+            {format !== "mp4" && dest.sampler && <SampleAssign assign={assign} />}
           </Panel>
         </>
       )}

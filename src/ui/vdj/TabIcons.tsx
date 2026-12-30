@@ -8,6 +8,7 @@ const P: Record<string, string[]> = {
   unified: ["M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M5.6 5.6l2.8 2.8", "M15.6 15.6l2.8 2.8", "M18.4 5.6l-2.8 2.8", "M8.4 15.6l-2.8 2.8"],
   perform: ["M13 2L4 14h7l-1 8 9-12h-7l1-8z"],
   media: ["M3 5h18v14H3z", "M10 9l5 3-5 3V9z"],
+  karaoke: ["M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3", "M8 21h8"],
   output: ["M3 4h18v12H3z", "M8 20h8", "M12 16v4"],
 };
 export function TabIcon({ id }: { id: string }) {

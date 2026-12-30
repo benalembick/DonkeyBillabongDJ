@@ -10,6 +10,7 @@ import { CLIP_KIND_LABEL, LX_KINDS, MAX_CLIPS, MAX_TRACKS, SHOW_TEMPLATES, ShowR
 import { useApp } from "../context";
 import { applyLx, lxHas, type ShowLxDeps } from "../../unified/showHost";
 import { EFFECTS } from "../../lighting/performance/effects";
+import { openOnlineMedia } from "../media-studio/shared";
 
 interface Ctx { store: ShowStore; runner: ShowRunner }
 const ctxs = new WeakMap<LayerStudio, Ctx>();
@@ -166,6 +167,7 @@ export function ShowDesigner({ studio, vdj }: { studio: LayerStudio; vdj: VdjStu
         <button data-testid="show-export" onClick={() => void exportPack()} title="Save this show, its scenes and a media manifest as one self-checking file">Export package…</button>
         {showPackBridge() ? <><button data-testid="show-export-full" onClick={() => void exportPortable()} title="Save this show with its scenes, combined scenes, palettes, lighting scenes, region maps and the media files themselves">Export with media…</button>
         <button data-testid="show-import-full" onClick={() => void importPortable()} title="Import a package with media as NEW items (nothing is overwritten, nothing is armed)">Import with media…</button></> : null}
+        {window.dbdjDesktop && <button onClick={openOnlineMedia} title="Get video clips for your shows. Downloads and clips go to the visual media library.">☁ Get video online…</button>}
         <label className="cs-show-import" title="Import a show package as a NEW show (nothing is overwritten)">Import package… <input data-testid="show-import" type="file" accept=".dbdjshow,application/json" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importPack(f); }} /></label>
         <button onClick={() => { const d = store.save(show) && store.duplicate(show.id); if (d) { setShow(d); setMsg("Duplicated."); } }}>Duplicate</button>
         <button disabled={running} onClick={() => { store.remove(show.id); setShow(store.list()[0] ?? SHOW_TEMPLATES[0].build()); setMsg("Deleted."); }}>Delete</button>

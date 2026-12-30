@@ -89,6 +89,8 @@ export interface OutputChoice {
   formatId?: string;
   maxHeight?: number;
   bitrateKbps?: number;
+  /** Also fetch the source's subtitles in this language, as lyrics for the imported track. */
+  subtitles?: string;
 }
 
 export type JobState = "queued" | "acquiring" | "converting" | "validating" | "importing" | "completed" | "deferred" | "failed" | "cancelled" | "interrupted";
@@ -193,6 +195,40 @@ export interface MediaItem {
   addedAt: number;
 }
 
+/** Ready-made video outputs. "loop" crossfades the end into the start so it repeats without a jump. */
+export type VideoPreset = "original" | "vertical" | "square" | "proxy" | "projection" | "loop";
+
+export interface LiveInfo {
+  inspectionId: string;
+  title: string;
+  creator: string;
+  hasVideo: boolean;
+}
+
+export interface LiveStatus {
+  state: "idle" | "recording" | "saving" | "done" | "failed";
+  title: string;
+  seconds: number;
+  bytes: number;
+  message: string | null;
+}
+
+export interface Watch {
+  id: string;
+  provider: ProviderId;
+  url: string;
+  title: string;
+  addedAt: number;
+  lastCheckedAt: number | null;
+  error: string | null;
+  /** Ids already known, newest first. */
+  seen: string[];
+  /** Found since the user last dealt with this watch. */
+  fresh: CollectionEntry[];
+}
+
+export interface WatchList { watches: Omit<Watch, "seen">[]; auto: boolean }
+
 export interface ClipRequest {
   sourceId: string;
   startS: number;
@@ -202,6 +238,8 @@ export interface ClipRequest {
   normalise: boolean;
   trimSilence: boolean;
   format: "wav" | "mp3" | "flac" | "mp4";
+  /** MP4 only. */
+  preset?: VideoPreset;
   name: string;
 }
 
@@ -256,6 +294,21 @@ export interface MediaStudioApi {
   /** Moves the file to the Recycle Bin / Trash and forgets it. */
   mediaDelete: { in: { id: string }; out: null };
   pickClipSource: { in: null; out: ClipSource | null };
+  /** Subtitles of one video as SRT/VTT text. */
+  captions: { in: { url: string; language: string }; out: { text: string; language: string; automatic: boolean } };
+  liveInspect: { in: { url: string }; out: LiveInfo };
+  liveStart: { in: { inspectionId: string; kind: "audio" | "video"; rightsConfirmed: boolean }; out: LiveStatus };
+  /** keep = save what was recorded; otherwise discard it. */
+  liveStop: { in: { keep: boolean }; out: null };
+  liveStatus: { in: null; out: LiveStatus };
+  watches: { in: null; out: WatchList };
+  watchAdd: { in: { url: string }; out: WatchList };
+  watchRemove: { in: { id: string }; out: WatchList };
+  /** Without an id, checks every watch. */
+  watchCheck: { in: { id?: string }; out: WatchList };
+  /** Clears one new item, or all of a watch's when no sourceId is given. */
+  watchDismiss: { in: { id: string; sourceId?: string }; out: WatchList };
+  watchAuto: { in: { on: boolean }; out: WatchList };
   clipData: { in: { id: string }; out: Uint8Array };
   exportClip: { in: ClipRequest; out: ClipResult };
 }

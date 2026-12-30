@@ -5,11 +5,12 @@ import { useApp } from "../context";
 import { ClipTab } from "./ClipTab";
 import { DiscoverTab, PlaylistsTab, UrlTab } from "./ImportTabs";
 import { HistoryTab, QueueTab, SettingsTab } from "./ManageTabs";
+import { LiveTab } from "./LiveTab";
 import { useKept, type Tab } from "./shared";
 import { errorText, mediaStudioStore, type MediaStudioStore } from "./store";
 import "./media-studio.css";
 
-const TABS: [Tab, string][] = [["discover", "Discover"], ["url", "URL Import"], ["playlists", "Playlists"], ["clip", "Clip Studio"], ["queue", "Queue"], ["history", "History"], ["settings", "Settings"]];
+const TABS: [Tab, string][] = [["discover", "Discover"], ["url", "URL Import"], ["playlists", "Playlists"], ["clip", "Clip Studio"], ["live", "Live & Watch"], ["queue", "Queue"], ["history", "History"], ["settings", "Settings"]];
 const MODE = { preparation: "Preparation", background: "Background", live: "Live Performance" };
 
 export function MediaStudioWorkspace() {
@@ -57,6 +58,7 @@ function Studio({ store }: { store: MediaStudioStore }) {
         {tab === "url" && <UrlTab {...props} />}
         {tab === "playlists" && <PlaylistsTab {...props} />}
         {tab === "clip" && <ClipTab {...props} />}
+        {tab === "live" && <LiveTab {...props} />}
         {tab === "queue" && <QueueTab {...props} store={store} />}
         {tab === "history" && <HistoryTab {...props} />}
         {tab === "settings" && <SettingsTab {...props} onEngine={onEngine} />}

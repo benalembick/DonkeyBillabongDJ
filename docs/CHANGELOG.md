@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Online Media Studio under Audio Sources: search, inspect and import from YouTube, SoundCloud, Vimeo, Bandcamp and Internet Archive (yt-dlp is an optional download), with a queue, history, a media browser with artwork, a clip editor, video presets, Performance Keys assignment, live stream recording and watched channels.
+- Karaoke in VDJ Studio: timed lyrics per track from subtitles or .lrc/.srt/.vtt files, shown on the preview and audience screen.
+
+## Unreleased
+
 - Projection Mapping: any shape can run a VDJ visual of its own, either one you saved in VDJ Studio or a built-in look (up to 4 different ones at once). Choose it under Effects › VDJ visuals, or from the shape's "VDJ visual" list.
 - Projection Mapping: a crosshair and live outline while drawing a polygon or moving warp points, shown in the editor and on the projector.
 

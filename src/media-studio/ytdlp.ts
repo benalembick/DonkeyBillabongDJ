@@ -37,6 +37,14 @@ export function searchArgs(o: CommonOptions, provider: ProviderId, text: string,
   return [...commonArgs(o), "--dump-single-json", "--flat-playlist", "--no-warnings", "--", `${prefix}${count}:${text}`];
 }
 
+/** Subtitles only. `automatic` asks for the site's machine captions instead of uploaded ones. */
+export function captionArgs(o: CommonOptions, url: string, language: string, automatic: boolean, outTemplate: string): string[] {
+  const lang = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(language) ? language : "en";
+  // Uploaded tracks may carry a region (en-GB); automatic ones are listed in hundreds of translations, so only the original.
+  const wanted = automatic ? `${lang}-orig,${lang}` : `${lang},${lang}-.*`;
+  return [...commonArgs(o), "--no-playlist", "--skip-download", automatic ? "--write-auto-subs" : "--write-subs", "--sub-langs", wanted, "--sub-format", "vtt/srt/best", "--output", outTemplate, "--", url];
+}
+
 export interface DownloadArgs {
   url: string;
   format: string;

@@ -37,6 +37,7 @@ import type { QualityChoice, VdjStudio } from "../../vdj/studio/VdjStudio";
 import { useConsolePrefs } from "../minidj/MiniConsole";
 import { TabIcon } from "./TabIcons";
 import "./vdj.css";
+import { KaraokeOverlay, KaraokeTab } from "./KaraokeTab";
 
 /** Controls tab navigation (UX-1): an icon for each group and section so a long list of controls can be scanned and jumped through. Glyphs, not emoji, so they take the theme colour. */
 const GROUP_ICON: Record<string, string> = {
@@ -54,7 +55,7 @@ const formThumb = (prefix: string, k: number) => FORM_THUMBS[`../../vdj/presets/
 const THUMBS = import.meta.glob("../../vdj/presets/thumbnails/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const thumbFor = (id: string): string | undefined => Object.entries(THUMBS).find(([k]) => k.endsWith(`/${id}.png`))?.[1];
 
-type Tab = "visuals" | "controls" | "library" | "layers" | "show" | "unified" | "perform" | "media" | "output";
+type Tab = "visuals" | "controls" | "library" | "layers" | "show" | "unified" | "perform" | "media" | "karaoke" | "output";
 const QUALITY_CHOICES: { id: QualityChoice; label: string }[] = [
   { id: "auto", label: "Auto (adapts to protect audio)" }, { id: "minimal", label: "Minimal" }, { id: "low", label: "Low" }, { id: "standard", label: "Standard" }, { id: "high", label: "High" },
 ];
@@ -296,6 +297,7 @@ export function VdjStudioWorkspace() {
           <div className={`vdj-stage${fullscreen ? " is-fs" : ""}`} ref={stageRef}>
             <canvas ref={canvasRef} width={960} height={540} className="vdj-canvas" aria-label={st.camera ? "Live visual preview. Drag to orbit the camera, Shift-drag to pan, scroll to zoom; arrow keys, plus and minus when focused; 0 returns to the automatic camera." : "Live visual preview"} tabIndex={st.camera ? 0 : undefined} style={st.camera ? { touchAction: "none", cursor: "grab" } : undefined} />
             <canvas ref={compRef} className="vdj-composite" style={{ display: "none" }} aria-label="Layered composition preview" data-testid="vml-preview" />
+            <KaraokeOverlay />
             {tab === "layers" && !fullscreen && !enlarged && <StageEditor studio={app.layerStudio} />}
             {st.camera && <div className="vdj-camstatus" role="status">Camera: {st.camera.label}{st.camera.override && <button onClick={() => studio.cameraResume()} title="Return to the automatic camera path (smooth). Keyboard: 0 with the preview focused.">Return to automatic</button>}</div>}
             {(st.blackout || st.lifecycle !== "running") && (
@@ -379,7 +381,7 @@ export function VdjStudioWorkspace() {
         <ResizeHandle label="Resize the Studio panel" value={panelW} min={300} max={1200} grow="left" onChange={setPanelWidth} onDoubleClick={() => setPanelWidth(380)} />
         <aside className="vdj-right" style={{ flexBasis: panelW, maxWidth: "75%" }}>
           <nav className="vdj-tabs" role="tablist">
-            {(["visuals", "controls", "library", "layers", "show", "unified", "perform", "media", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}><TabIcon id={t} />{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Creative Studio" : t === "show" ? "Show Designer" : t === "unified" ? "Unified" : t === "perform" ? "Perform" : t === "media" ? "Media" : "Output"}</button>)}
+            {(["visuals", "controls", "library", "layers", "show", "unified", "perform", "media", "karaoke", ...(studio.output ? ["output"] : [])] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}><TabIcon id={t} />{t === "visuals" ? "Visuals" : t === "controls" ? "Controls" : t === "library" ? "Library" : t === "layers" ? "Creative Studio" : t === "show" ? "Show Designer" : t === "unified" ? "Unified" : t === "perform" ? "Perform" : t === "media" ? "Media" : t === "karaoke" ? "Karaoke" : "Output"}</button>)}
           </nav>
 
           {tab === "visuals" && (
@@ -598,6 +600,7 @@ export function VdjStudioWorkspace() {
           {tab === "show" && <ShowDesigner studio={app.layerStudio} vdj={studio} />}
           {tab === "unified" && <UnifiedPanel />}
           {tab === "perform" && <PerformancePanel events={app.eventVisuals} studio={app.layerStudio} blackout={st.blackout} live={live} onBlackout={() => studio.blackout()} onRestore={() => run(studio.restore())} out={studio.output} />}
+          {tab === "karaoke" && <KaraokeTab />}
           {tab === "output" && <AudienceOutputTab out={studio.output} />}
           {tab === "library" && (
             <div className="vdj-pane">

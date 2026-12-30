@@ -17,6 +17,8 @@ import { GuardProxy, guardedBuffer } from "./net";
 import { Providers } from "./providers";
 import { killAll } from "./run";
 import { mergeSettings, Store } from "./store";
+import { LiveRecorder } from "./liveRecorder";
+import { Watching } from "./watching";
 
 const CHANNEL = "dbdj:media-studio";
 const AUDIO = ["mp3", "wav", "flac", "m4a", "aac", "ogg", "opus", "aif", "aiff"];
@@ -36,6 +38,7 @@ export function parseChoice(raw: unknown): OutputChoice {
   const out: OutputChoice = { kind, format };
   if (typeof c.formatId === "string" && /^[A-Za-z0-9._+-]{1,80}$/.test(c.formatId)) out.formatId = c.formatId;
   if (typeof c.maxHeight === "number" && c.maxHeight >= 144 && c.maxHeight <= 4320) out.maxHeight = Math.round(c.maxHeight);
+  if (typeof c.subtitles === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(c.subtitles)) out.subtitles = c.subtitles;
   if (typeof c.bitrateKbps === "number" && c.bitrateKbps >= 96 && c.bitrateKbps <= 320) out.bitrateKbps = Math.round(c.bitrateKbps);
   return out;
 }
@@ -75,14 +78,20 @@ export function registerMediaStudioIpc(getMain: () => BrowserWindow | null): voi
     const proxy = new GuardProxy();
     const providers = new Providers(engine, proxy, dirs.cache, () => store.settings.rateLimitKBps);
     const queue = new JobQueue(store, providers, dirs.staging, send, log, dirs.art);
+    const watching = new Watching(path.join(root, "watches.json"), providers, log);
+    const watchTimer = setInterval(() => { if (queue.snapshot().mode !== "live") void watching.checkDue(6 * 3600_000); }, 30 * 60_000);
+    watchTimer.unref?.();
+    setTimeout(() => void watching.checkDue(6 * 3600_000), 60_000).unref?.();
     const pumpTimer = setInterval(() => queue.pump(), 5000);
     pumpTimer.unref?.();
-    return { store, engine, proxy, providers, queue };
+    const live = new LiveRecorder(store, providers, queue, path.join(root, "captures"), dirs.art, log);
+    return { store, engine, proxy, providers, queue, watching, live };
   }
   const S = () => (services ??= create());
 
   app.on("before-quit", () => {
     services?.queue.stop();
+    services?.live.abandon();
     services?.proxy.close();
     killAll();
   });
@@ -374,6 +383,24 @@ export function registerMediaStudioIpc(getMain: () => BrowserWindow | null): voi
       const file = r.canceled ? null : r.filePaths[0];
       return file && clipKind(file) ? clipSource(newId("file"), file) : null;
     },
+    captions: async ({ url, language }) => {
+      const checked = checkUrl(url);
+      if (checked.isCollection || checked.provider === "archive" || checked.provider === "bandcamp") throw new Error("Subtitles can be taken from a single YouTube, Vimeo or SoundCloud item.");
+      return S().providers.captions(checked.url, String(language), path.join(dirs.staging, newId("subs")));
+    },
+    liveInspect: ({ url }) => S().live.inspect(url),
+    liveStart: (a) => {
+      if (S().store.settings.forceLive) throw new Error("Recording isn't started in Live Performance mode.");
+      return S().live.start(String(a?.inspectionId), a?.kind === "audio" ? "audio" : "video", a?.rightsConfirmed === true);
+    },
+    liveStop: ({ keep }) => { S().live.stop(keep === true); return null; },
+    liveStatus: () => S().live.status(),
+    watches: () => S().watching.list(),
+    watchAdd: ({ url }) => S().watching.add(String(url)),
+    watchRemove: ({ id }) => S().watching.remove(String(id)),
+    watchCheck: ({ id }) => S().watching.check(id ? String(id) : undefined),
+    watchDismiss: ({ id, sourceId }) => S().watching.dismiss(String(id), sourceId ? String(sourceId) : undefined),
+    watchAuto: ({ on }) => S().watching.setAuto(on === true),
     clipData: async ({ id }) => {
       const file = clipFiles.get(String(id));
       if (!file) throw new Error("Choose the source file again.");
