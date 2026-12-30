@@ -12,6 +12,7 @@ import { useApp } from "./context";
 import { useWorkspaceDecks } from "./workspaceHooks";
 import { deckCssLetter } from "./deckTheme";
 import { useFrameStore } from "./hooks";
+import { findOnline } from "./media-studio/shared";
 
 export function useSpotifyLocal(): SpotifyLocalState {
   const { spotifyLocal } = useApp();
@@ -408,6 +409,11 @@ function EntryRow({ job, e, open, onToggle }: { job: ImportJob; e: PlaylistEntry
           {!playable && e.state !== "needs-review" && e.kind !== "episode" && (
             <button className="tiny" onClick={onToggle} title="Choose the right file yourself">
               {open ? "Hide" : "Match…"}
+            </button>
+          )}
+          {!playable && e.kind !== "episode" && !!e.source.title && !!window.dbdjDesktop && (
+            <button className="tiny" onClick={() => findOnline(`${e.source.artists.join(" ")} ${e.source.title}`.trim())} title="Search for this track in Online Media Studio">
+              Find online
             </button>
           )}
           {canRetry && (

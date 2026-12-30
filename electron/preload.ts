@@ -11,6 +11,14 @@ ipcRenderer.on("dbdj-audience-port", (e, info: { session?: unknown }) => {
 });
 
 contextBridge.exposeInMainWorld("dbdjDesktop", {
+  mediaStudio: {
+    call: (op: string, arg: unknown) => ipcRenderer.invoke("dbdj:media-studio", op, arg),
+    onQueue: (cb: (s: unknown) => void) => {
+      const h = (_e: unknown, s: unknown) => cb(s);
+      ipcRenderer.on("dbdj:media-studio:queue", h);
+      return () => ipcRenderer.removeListener("dbdj:media-studio:queue", h);
+    },
+  },
   showpack: {
     export: (req: unknown) => ipcRenderer.invoke("dbdj:showpack:export", req),
     import: () => ipcRenderer.invoke("dbdj:showpack:import"),

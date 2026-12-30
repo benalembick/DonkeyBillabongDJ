@@ -1,0 +1,69 @@
+.media-studio { height: 100%; display: flex; flex-direction: column; min-height: 0; padding: 8px 12px 0; gap: 6px; background: var(--bg); color: var(--text); font-size: 12px; }
+.media-studio h2 { margin: 0; font-size: 14px; letter-spacing: 0.06em; }
+.media-studio h3 { margin: 0; font-size: 12px; }
+.ms-head { display: flex; align-items: center; gap: 8px; }
+.ms-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+.ms-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 4px 10px; color: var(--muted); }
+.ms-tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+.ms-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.ms-body > * { flex-shrink: 0; }
+.ms-bar, .ms-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ms-grow { flex: 1; min-width: 160px; }
+.ms-sep { width: 12px; }
+.ms-hint { color: var(--muted); font-size: 11px; margin: 0; }
+.ms-error { color: #ff8f8f; white-space: normal; }
+.ms-notice { border: 1px solid #735d20; background: #29240f; color: #f3d879; border-radius: 5px; padding: 5px 9px; }
+.media-studio input:not([type="checkbox"]):not([type="range"]), .media-studio select { padding: 3px 6px; min-height: 26px; min-width: 0; }
+.media-studio button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.media-studio button:disabled { opacity: 0.45; }
+.ms-panel { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 0; }
+.ms-panel > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.ms-panel > button, .ms-form > button { align-self: flex-start; }
+.ms-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 8px; align-items: start; }
+.ms-form { display: flex; flex-direction: column; gap: 6px; }
+.ms-form label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 11px; }
+.ms-form-row { flex-direction: row; flex-wrap: wrap; align-items: end; }
+.ms-form-row label { width: 170px; }
+.ms-form label.ms-check, .media-studio label.ms-rights { flex-direction: row; align-items: flex-start; gap: 6px; color: var(--text); font-size: 11px; }
+.ms-rights { display: flex; }
+.ms-table { width: 100%; border-collapse: collapse; }
+.ms-table th { text-align: left; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.ms-table td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ms-table .ms-title { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-table progress { width: 90px; vertical-align: middle; accent-color: var(--accent); }
+.ms-actions { white-space: nowrap; text-align: right; }
+.ms-actions button { margin-left: 3px; padding: 2px 7px; }
+.ms-dim { opacity: 0.5; }
+.ms-badge { display: inline-block; border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; font-size: 10px; white-space: nowrap; background: var(--panel-2); color: var(--muted); }
+.ms-el-open-licence, .ms-match-exact { color: #55e5a8; border-color: #2f7a5c; }
+.ms-el-needs-statement, .ms-match-strong, .ms-match-different-version { color: #ffc46b; border-color: #7a5c2f; }
+.ms-el-blocked, .ms-state-failed, .ms-state-interrupted { color: #ff8f8f; }
+.ms-ok, .ms-state-completed { color: #55e5a8; }
+.ms-warn, .ms-state-deferred { color: #ffc46b; }
+.ms-media { display: flex; gap: 10px; align-items: flex-start; }
+.ms-media img, .ms-nothumb { width: 160px; height: 90px; object-fit: cover; border-radius: 4px; background: var(--panel-3); flex-shrink: 0; }
+.ms-nothumb { display: grid; place-items: center; font-size: 24px; color: var(--muted); }
+.ms-desc { margin: 0; color: var(--muted); max-height: 58px; overflow: auto; }
+.ms-list { margin: 4px 0; max-height: 120px; overflow: auto; }
+.ms-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.ms-dl dt { color: var(--muted); }
+.ms-dl dd { margin: 0; overflow-wrap: anywhere; }
+.ms-log { margin: 0; max-height: 110px; overflow: auto; font-size: 10px; color: var(--muted); white-space: pre-wrap; }
+.ms-wave-scroll { overflow-x: auto; }
+.ms-wave { display: block; height: 110px; background: #0b0f16; border-radius: 4px; cursor: text; touch-action: none; }
+.ms-video { max-height: 200px; max-width: 100%; align-self: center; background: #000; }
+.ms-hidden { display: none; }
+.ms-browser { display: flex; gap: 10px; align-items: flex-start; }
+.ms-grid { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.media-studio .ms-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 5px; text-align: left; background: var(--panel); }
+.media-studio .ms-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ms-thumb { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--panel-3); border-radius: 4px; overflow: hidden; }
+.ms-thumb img, .ms-preview img { width: 100%; height: 100%; object-fit: contain; }
+.ms-noart { width: 100%; height: 100%; min-height: 90px; display: grid; place-items: center; font-size: 28px; color: var(--muted); }
+.ms-time { position: absolute; right: 4px; bottom: 4px; background: rgba(0, 0, 0, 0.75); color: #fff; font-size: 10px; border-radius: 3px; padding: 0 4px; }
+.ms-card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ms-card .ms-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-studio .ms-detail { width: 320px; flex-shrink: 0; position: sticky; top: 0; }
+.ms-preview { display: flex; flex-direction: column; gap: 4px; background: #000; border-radius: 4px; overflow: hidden; }
+.ms-preview img, .ms-preview video { width: 100%; max-height: 180px; object-fit: contain; }
+.ms-preview audio { width: 100%; height: 34px; }

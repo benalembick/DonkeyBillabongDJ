@@ -781,6 +781,12 @@ function Shell() {
     window.addEventListener("dbdj:show-decks", show);
     return () => window.removeEventListener("dbdj:show-decks", show);
   }, []);
+  // Online Media Studio needs the room, like Lighting and VDJ Studio: not saved, and "Show decks" restores.
+  useEffect(() => {
+    const maximise = () => setLowerMaximized(true);
+    window.addEventListener("dbdj:maximise-lower", maximise);
+    return () => window.removeEventListener("dbdj:maximise-lower", maximise);
+  }, []);
   // `open: "all-tracks"` (DJ Deck) skips the Collections home and opens All Tracks directly.
   const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio" | "vdj" | "keys" | "mapping"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
   const projecting = useSyncExternalStore(projector.subscribe, projector.isOpen);
