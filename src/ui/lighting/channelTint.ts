@@ -13,7 +13,7 @@ const WORDS: [RegExp, string][] = [
   [/\b(magenta|pink)\b/i, "#ff5ec4"],
 ];
 
-const BRIGHTNESS = "#ffbe3d";
+const BRIGHTNESS = "#c9d0da";
 const MOVEMENT = "#a97cf0";
 const PATTERN = "#35bfe0";
 const BEAM = "#4fd0b4";
