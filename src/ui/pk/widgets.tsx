@@ -1,47 +1,37 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { usePkLayout, type FloatRect, type LayoutStore } from "./layout";
+import { PanelButtons, panelRegistry, popouts } from "./popout";
 
 export type Tone = "blue" | "green" | "amber" | "purple" | "pink" | "red" | "grey";
 
 /** A workspace panel: titled, collapsible (remembered), with the section's colour as an accent. */
 export function PkPanel({ id, title, tone = "blue", actions, children, className, fill }: { id: string; title: ReactNode; tone?: Tone; actions?: ReactNode; children: ReactNode; className?: string; fill?: boolean }) {
   const [lay, store] = usePkLayout();
-  const closed = !!lay.collapsed[id]; const fl = lay.floating[id];
+  const closed = !!lay.collapsed[id]; const detached = !!lay.floating[id] || popouts.has(id);
   const name = typeof title === "string" ? title : id;
-  const head = (floating: boolean) => (
-    <header className="pkx-panel-head" onPointerDown={floating ? (e) => startDrag(e, id, fl!, store) : undefined}>
-      {!floating && <button className="pkx-collapse" aria-expanded={!closed} aria-label={`${closed ? "Expand" : "Collapse"} ${name}`} onClick={() => store.toggleCollapsed(id)}>{closed ? "▸" : "▾"}</button>}
-      <h3>{title}</h3>
-      <span className="pkx-grow" />
-      {(!closed || floating) && actions}
-      <button className="pkx-collapse" aria-label={floating ? `Dock ${name} back into the workspace` : `Detach ${name} into a floating window`} title={floating ? "Dock back into the workspace" : "Detach into a floating, resizable window"} onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => store.setFloating(id, floating ? null : { x: 60 + Object.keys(lay.floating).length * 28, y: 60 + Object.keys(lay.floating).length * 28, w: 460, h: 320 })}>{floating ? "⤓" : "⧉"}</button>
-    </header>
-  );
-  if (fl) {
-    const host = typeof document !== "undefined" ? document.querySelector(".pkx") : null;
+  // A detached panel's content is rendered by <PopoutHost/> (in the shell) from this latest snapshot, so it survives a tab change.
+  useEffect(() => { if (detached || lay.floating[id]) panelRegistry.set({ id, title, tone, actions, children, className }); });
+  useEffect(() => { if (!detached) panelRegistry.set({ id, title, tone, actions, children, className }); }, [id, detached]); // keep a snapshot ready for the moment it is detached
+  if (detached) {
     return (
-      <>
-        <section className={`pkx-panel tone-${tone} closed pkx-docked-stub`} aria-label={`${name} (floating)`} data-panel={id}><header className="pkx-panel-head"><h3>{title}</h3><span className="pkx-grow" /><small className="hint">floating</small>
-          <button className="pkx-collapse" aria-label={`Dock ${name} back into the workspace`} onClick={() => store.setFloating(id, null)}>⤓</button></header></section>
-        {host && createPortal(
-          <section className={`pkx-panel pkx-float tone-${tone} ${className ?? ""}`} aria-label={name} data-panel={id} data-floating="true" style={{ left: fl.x, top: fl.y, width: fl.w, height: fl.h }} ref={(el) => watchSize(el, id, store)}>
-            {head(true)}<div className="pkx-panel-body">{children}</div>
-          </section>, host)}
-      </>
+      <section className={`pkx-panel tone-${tone} closed pkx-docked-stub`} aria-label={`${name} (detached)`} data-panel={id}><header className="pkx-panel-head"><h3>{title}</h3><span className="pkx-grow" /><small className="hint">{popouts.has(id) ? "in its own window" : "floating"}</small>
+        <PanelButtons id={id} title={name} mode={popouts.has(id) ? "popout" : "float"} store={store} /></header></section>
     );
   }
   return (
     <section className={`pkx-panel tone-${tone} ${closed ? "closed" : ""} ${fill ? "fill" : ""} ${className ?? ""}`} aria-label={name} data-panel={id}>
-      {head(false)}
+      <header className="pkx-panel-head">
+        <button className="pkx-collapse" aria-expanded={!closed} aria-label={`${closed ? "Expand" : "Collapse"} ${name}`} onClick={() => store.toggleCollapsed(id)}>{closed ? "▸" : "▾"}</button>
+        <h3>{title}</h3><span className="pkx-grow" />{!closed && actions}
+        <PanelButtons id={id} title={name} mode="docked" store={store} />
+      </header>
       {!closed && <div className="pkx-panel-body">{children}</div>}
     </section>
   );
 }
 
 /** Drag a floating panel by its header; the rectangle is kept inside the workspace and remembered. */
-function startDrag(e: React.PointerEvent, id: string, r: FloatRect, store: LayoutStore): void {
+export function startDrag(e: React.PointerEvent, id: string, r: FloatRect, store: LayoutStore): void {
   if ((e.target as HTMLElement).closest("button,select,input,a")) return;
   const sx = e.clientX, sy = e.clientY; const host = document.querySelector(".pkx") as HTMLElement | null; const max = host ? { w: host.clientWidth, h: host.clientHeight } : { w: 4000, h: 3000 };
   const move = (ev: PointerEvent) => store.setFloating(id, { ...r, x: Math.max(0, Math.min(max.w - 80, r.x + ev.clientX - sx)), y: Math.max(0, Math.min(max.h - 40, r.y + ev.clientY - sy)) });
@@ -50,7 +40,7 @@ function startDrag(e: React.PointerEvent, id: string, r: FloatRect, store: Layou
 }
 /** CSS resize handle → remember the new size when the pointer is released. */
 const watching = new WeakSet<HTMLElement>();
-function watchSize(el: HTMLElement | null, id: string, store: LayoutStore): void {
+export function watchSize(el: HTMLElement | null, id: string, store: LayoutStore): void {
   if (!el || watching.has(el)) return; watching.add(el);
   el.addEventListener("pointerup", () => { const cur = store.get().floating[id]; const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight); if (cur && (Math.abs(cur.w - w) > 1 || Math.abs(cur.h - h) > 1)) store.setFloating(id, { ...cur, w, h }); });
 }

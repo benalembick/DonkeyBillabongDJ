@@ -37,7 +37,7 @@ export function sanitiseRemix(r: unknown): RemixSettings | undefined {
   const o = r as Record<string, unknown>;
   const q = o.quality === "fast" || o.quality === "high" ? o.quality : "balanced";
   const bpm = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 20 && v <= 400 ? v : null);
-  return { mode: o.mode === "independent" ? "independent" : "classic", sampleBpm: bpm(o.sampleBpm), targetBpm: o.targetBpm === "deck" ? "deck" : bpm(o.targetBpm), stretch: numOr(o.stretch, 0.25, 4, DEFAULT_REMIX.stretch), fineCents: numOr(o.fineCents, -100, 100, 0), formant: o.formant === true, quality: q };
+  return { mode: o.mode === "independent" ? "independent" : "classic", sampleBpm: bpm(o.sampleBpm), targetBpm: o.targetBpm === "deck" ? "deck" : bpm(o.targetBpm), stretch: numOr(o.stretch, 0.25, 4, DEFAULT_REMIX.stretch), fineCents: numOr(o.fineCents, -100, 100, 0), formant: o.formant === true, quality: q, ...(o.engine === "live" ? { engine: "live" as const } : {}) };
 }
 export function sanitiseSetup(s: unknown): SamplerSetup | null {
   if (!s || typeof s !== "object") return null;

@@ -6,7 +6,7 @@
 import { pickVictims } from "./allocator";
 import { buildFxChain, makeNoiseBuffer, type FxChain } from "./fx";
 import type { InstrumentPreset, LayerDef } from "./types";
-import { DEST_SCALE, LFO_COUNT, isLive, staticOffset, type ModDest, type ModRoute } from "./mod";
+import { DEST_SCALE, LFO_COUNT, isLive, lfoRateHz, staticOffset, type ModDest, type ModRoute } from "./mod";
 
 export const GLOBAL_LAYER_VOICES = 48;
 const VOICE_HEADROOM = 0.3;
@@ -30,6 +30,7 @@ export class PerformanceInstrument {
   private vibDepth: GainNode;
   private noise: AudioBuffer;
   /** Shared, free-running LFOs and the live mod-wheel signal for the modulation matrix. */
+  private bpm: number | null = null;
   private lfoOsc: OscillatorNode[] = []; private lfoOut: GainNode[] = []; private wheelSrc: ConstantSourceNode;
   private notes = new Map<number, Note>();
   private byKey = new Map<string, number>();
@@ -54,9 +55,12 @@ export class PerformanceInstrument {
     this.applyFx();
   }
 
+  /** Tempo for tempo-synced LFOs (beats per minute; null = 120). */
+  setTempo(bpm: number | null): void { if (bpm === this.bpm) return; this.bpm = bpm; this.applyMod(); }
+
   private applyMod(): void {
     const m = this.preset.mod; const t = this.ctx.currentTime;
-    for (let i = 0; i < LFO_COUNT; i++) { const d = m?.lfos[i]; this.lfoOsc[i]!.type = d?.wave ?? "sine"; this.lfoOsc[i]!.frequency.setTargetAtTime(d?.rate ?? 1, t, 0.02); }
+    for (let i = 0; i < LFO_COUNT; i++) { const d = m?.lfos[i]; this.lfoOsc[i]!.type = d?.wave ?? "sine"; this.lfoOsc[i]!.frequency.setTargetAtTime(d ? lfoRateHz(d, this.bpm) : 1, t, 0.02); }
   }
 
   getPreset(): InstrumentPreset { return this.preset; }

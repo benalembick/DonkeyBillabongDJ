@@ -901,7 +901,12 @@ function createWindow(): void {
     if (strip(url) === strip(win.webContents.getURL())) return;
     e.preventDefault();
   });
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  // Performance Keys panels can be popped out into their own windows (about:blank, named "pkx-panel-*", same renderer and session).
+  // Everything else stays denied.
+  win.webContents.setWindowOpenHandler(({ url, frameName }) =>
+    url === "about:blank" && frameName.startsWith("pkx-panel-")
+      ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#0d1117", minWidth: 240, minHeight: 160 } }
+      : { action: "deny" });
 
   // If the page crashes (e.g. out of memory) reload it rather than leaving a black window.
   // The analysis crash guard then skips the file that was being processed.

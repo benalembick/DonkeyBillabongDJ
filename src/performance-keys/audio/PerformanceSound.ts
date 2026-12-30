@@ -3,6 +3,7 @@
  * and isolates faults: any error in here is caught, counted and — if it repeats — mutes ONLY the keys channel. The DJ decks, the master
  * and every other bus are never touched, and nothing here runs inside the MIDI handler's critical path beyond scheduling a note.
  */
+import stretchUrl from "../../audio/pk-stretch-processor.ts?worker&url";
 import { RemixPrep } from "../sampler/variants";
 import { workerRemixRunner } from "../sampler/remixRunner";
 import { Emitter } from "../../core/events";
@@ -59,6 +60,8 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
   /** Bumped whenever the audio graph is rebuilt, so a running recording tap can tell it went silent. */
   graphGen = 0;
   private preparing: Promise<void> | null = null;
+  /** True when the live time-stretch worklet loaded on the current audio context. */
+  liveStretch = false;
   private state: PerformanceSoundStatus["state"] = "idle";
   private message = "Sound is prepared the first time you play.";
   private dropped = 0;
@@ -105,6 +108,10 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
           this.smp = new SamplerInstrument(ctx, strips.input("sampler"), lib.active() ?? performanceKit(), lib.sample, this.remix, () => this.deckBpmFn());
           this.drums = new SamplerInstrument(ctx, strips.input("drums"), drumMachineKit(), lib.sample);
           this.trans = new SamplerInstrument(ctx, strips.input("transitions"), transitionKit(), lib.sample);
+          // Live (streaming) stretch needs its worklet module; without it the instruments keep using prepared variants.
+          this.liveStretch = false;
+          try { const aw = (ctx as AudioContext).audioWorklet; if (aw) { await aw.addModule(stretchUrl); this.liveStretch = true; } } catch (e) { this.deps.warn?.(`Live stretch unavailable: ${String(e)}`); }
+          for (const x of [this.smp, this.drums, this.trans]) if (x) x.liveReady = this.liveStretch;
         }
         const p = this.library.prefs;
         mixer.setPan(p.pan); mixer.setTone(p.lowDb, p.highDb); mixer.setMuted(p.muted);
@@ -112,7 +119,7 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
         await this.applyRouting(p.routing);
         if (Object.values(p.strips).some((x) => x.cue)) await this.attachStripCue();
         if ((ctx as AudioContext).state === "suspended") { try { await (ctx as AudioContext).resume(); } catch { /* user gesture may be needed */ } }
-        this.state = "ready"; this.message = "Ready";
+        this.state = "ready"; this.message = "Ready"; this.startTempoSync();
       } catch (err) {
         this.state = "unavailable"; this.message = `Audio engine unavailable: ${String(err)}`; this.deps.warn?.(`Performance Keys sound: ${String(err)}`);
       } finally { this.preparing = null; this.touch(); }
@@ -223,11 +230,12 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
   /** Queue the variants the active Pitch Play / slicer setup needs (nearest the root first). Returns how many were queued. */
   prepareRemix(): number {
     const s = this.samplers?.active(); if (!s || !this.remix || s.remix?.mode !== "independent") return 0;
+    if (s.remix.engine === "live" && this.liveStretch) return 0; // streaming stretch needs no prepared copies
     const notes: number[] = []; if (s.kind === "pitch") for (let n = 36; n <= 84; n++) notes.push(n); else if (s.kind === "slicer") notes.push(s.firstNote);
     return this.remix.prepareFor(s, notes, this.deckBpmFn());
   }
-  remixStatus(): { pending: number; prepared: number; fallbacks: number; variantPlays: number; bytes: number } {
-    const st = this.smp?.stats; return { pending: this.remix?.pending() ?? 0, prepared: this.remix?.count() ?? 0, fallbacks: st?.fallbacks ?? 0, variantPlays: st?.variantPlays ?? 0, bytes: this.remix?.usedBytes() ?? 0 };
+  remixStatus(): { pending: number; prepared: number; fallbacks: number; variantPlays: number; bytes: number; livePlays: number } {
+    const st = this.smp?.stats; return { pending: this.remix?.pending() ?? 0, prepared: this.remix?.count() ?? 0, fallbacks: st?.fallbacks ?? 0, variantPlays: st?.variantPlays ?? 0, bytes: this.remix?.usedBytes() ?? 0, livePlays: st?.livePlays ?? 0 };
   }
 
   /** Re-read the active preset after it was edited (layer level, pan, octave, enable…). Takes effect on the next note. */
@@ -237,6 +245,12 @@ export class PerformanceSound extends Emitter<{ change: PerformanceSoundStatus }
   setPan(p: number): void { this.library.setPrefs({ pan: p }); this.mixer?.setPan(p); this.touch(); }
   setTone(low: number, high: number): void { this.library.setPrefs({ lowDb: low, highDb: high }); this.mixer?.setTone(low, high); }
 
+  private tempoTimer: ReturnType<typeof setInterval> | null = null;
+  /** Keep tempo-synced LFOs on the beat engine's tempo (the same tempo the drums and arpeggiator follow). */
+  private startTempoSync(): void {
+    if (this.tempoTimer) return;
+    this.tempoTimer = setInterval(() => { if (this.state !== "ready") return; const b = this.deckBpmFn(); this.inst?.setTempo(b !== null && Number.isFinite(b) ? Math.round(b * 10) / 10 : null); }, 400);
+  }
   /** Plays clicks through the Keys output and records them again to measure real round-trip latency. Needs an input device; clicks are audible. */
   async measureLoopback(): Promise<LoopbackResult> {
     await this.prepare();

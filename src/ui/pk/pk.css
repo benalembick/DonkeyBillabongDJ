@@ -1,7 +1,7 @@
 /* Performance Keys workspace (WP16). Tone colours: blue instruments, green Smart Play, amber rhythm/remix, purple arpeggiation, pink/red audiovisual and recording. */
 .pkx { --t-blue: #4aa3ff; --t-green: #3ddc97; --t-amber: #ffb020; --t-purple: #c77dff; --t-pink: #ff6fae; --t-red: #ff5a5a; --t-grey: #8a93a4;
   --pk-edge: #2a3140; --pk-panel: #141922; --pk-head: #1b2230; --pk-ink: #e6ebf3; --pk-dim: #8f9bb0;
-  display: flex; flex-direction: column; height: calc(100% / var(--pk-scale, 1)); zoom: var(--pk-scale, 1); background: #0d1117; color: var(--pk-ink); min-height: 0; font-size: 13px; }
+  display: flex; flex-direction: column; height: 100%; zoom: var(--pk-scale, 1); background: #0d1117; color: var(--pk-ink); min-height: 0; font-size: 13px; }
 .pkx .tone-blue { --tone: var(--t-blue); } .pkx .tone-green { --tone: var(--t-green); } .pkx .tone-amber { --tone: var(--t-amber); } .pkx .tone-purple { --tone: var(--t-purple); }
 .pkx .tone-pink { --tone: var(--t-pink); } .pkx .tone-red { --tone: var(--t-red); } .pkx .tone-grey { --tone: var(--t-grey); }
 .pkx-grow { flex: 1; }
@@ -181,3 +181,7 @@
 .pkx-float .pkx-panel-head{cursor:move;flex:none}.pkx-float .pkx-panel-body{flex:1;overflow:auto}.pkx-docked-stub{opacity:.7}
 .pkx-comp-lane{margin:6px 0}.pkx-comp-name{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;margin-bottom:2px}.pkx-comp-name input[type=number]{width:60px}
 .pkx-dot{display:inline-block;width:10px;height:10px;border-radius:50%}.pkx-comp-svg{width:100%;height:54px;background:#0d0f14;border:1px solid var(--pk-edge);border-radius:4px;cursor:crosshair;touch-action:none}.pkx-comp-svg.comp{height:22px;cursor:default}
+.pkx.pkx-popout{height:100vh;zoom:1}.pkx-popbody{height:100%;border-radius:0;display:flex;flex-direction:column}.pkx-popbody .pkx-panel-body{flex:1;overflow:auto}
+
+/* WP18B: on a short or heavily scaled window the keyboard strip never takes more than about a quarter of the workspace, so the panels keep room. */
+.pkx-dock{max-height:28%}

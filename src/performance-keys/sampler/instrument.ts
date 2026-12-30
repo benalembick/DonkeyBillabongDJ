@@ -5,6 +5,7 @@
  */
 import { DEFAULT_PAD, type PadDef, type SampleData, type SampleLayer, type SamplerSetup } from "./types";
 import { RemixPrep, type Variant } from "./variants";
+import { LiveSource } from "./liveStretch";
 
 export const GLOBAL_SAMPLE_VOICES = 40;
 const CHOKE_FADE_S = 0.008;
@@ -53,7 +54,10 @@ export function resolveHit(setup: SamplerSetup, note: number, rnd: () => number 
   return { pad, from, to, rate: Math.pow(2, var_ / 12), padKey: `slice${i}` };
 }
 
-interface Voice { id: number; key: string; padKey: string; choke: number | null; hold: boolean; src: AudioBufferSourceNode; g: GainNode; startedAt: number; releasing: boolean; done: boolean; dying: boolean; rel: number }
+/** What a voice needs from its sound source: an AudioBufferSourceNode, or a live-stretch worklet voice. */
+interface VoiceSrc { stop(when?: number): void; disconnect(): void; // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onended: ((this: any, ev?: any) => any) | null }
+interface Voice { id: number; key: string; padKey: string; choke: number | null; hold: boolean; src: VoiceSrc; g: GainNode; startedAt: number; releasing: boolean; done: boolean; dying: boolean; rel: number }
 
 export class SamplerInstrument {
   private voices = new Map<number, Voice>();
@@ -67,7 +71,9 @@ export class SamplerInstrument {
   private setup: SamplerSetup;
   private disposed = false;
   private attackScale = 1; private releaseScale = 1;
-  readonly stats = { started: 0, stolen: 0, choked: 0, missed: 0, variantPlays: 0, fallbacks: 0 };
+  readonly stats = { started: 0, stolen: 0, choked: 0, missed: 0, variantPlays: 0, fallbacks: 0, livePlays: 0 };
+  /** True once the live-stretch worklet module is loaded on this context. */
+  liveReady = false;
 
   constructor(private readonly ctx: BaseAudioContext, dest: AudioNode, setup: SamplerSetup, private readonly sample: (id: string, rate: number) => SampleData | null, private readonly prep: RemixPrep | null = null, private readonly deckBpm: () => number | null = () => null) {
     this.setup = setup;
@@ -108,17 +114,20 @@ export class SamplerInstrument {
     if (!hit) { this.stats.missed++; return; }
     const pad = hit.pad;
     // Independent pitch and tempo: use a prepared variant at rate 1; until it is ready, play classic for this note.
-    let rate0 = hit.rate; let buf: AudioBuffer | null = null;
+    let rate0 = hit.rate; let buf: AudioBuffer | null = null; let lv: { semis: number; stretch: number } | null = null;
     const rx = this.setup.remix;
     if (rx && rx.mode === "independent" && this.prep) {
       let semis = RemixPrep.semisFor(rx, 12 * Math.log2(hit.rate));
       if (this.setup.kind === "slicer") semis = Math.round(semis * 2) / 2;
       const stretch = RemixPrep.stretchFor(rx, this.deckBpm());
       if (Math.abs(semis) > 1e-6 || Math.abs(stretch - 1) > 1e-4) {
+        if (rx.engine === "live" && this.liveReady) { lv = { semis, stretch }; rate0 = 1; }
+        else {
         const req = { id: pad.sampleId, semis, stretch, formant: rx.formant, quality: rx.quality };
         const v = this.prep.get(req);
         if (v) { buf = this.variantBuffer(`${pad.sampleId}|${semis}|${stretch}|${rx.formant ? 1 : 0}|${rx.quality}`, v, pad.reverse); if (buf) { rate0 = 1; this.stats.variantPlays++; } }
         if (!buf) { rate0 = hit.rate * Math.pow(2, rx.fineCents / 1200); this.stats.fallbacks++; }
+        }
       }
     }
     if (!buf) buf = this.bufferFor(pad.sampleId, pad.reverse);
@@ -136,19 +145,27 @@ export class SamplerInstrument {
     const a = pad.reverse ? 1 - hit.to : hit.from, b = pad.reverse ? 1 - hit.from : hit.to;
     const off = Math.max(0, a * dur), len = Math.max(0.005, (b - a) * dur);
     const rate = Math.max(0.05, Math.min(8, rate0));
-    const playLen = pad.loop ? Infinity : len / rate;
+    const playLen = pad.loop ? Infinity : lv ? len * lv.stretch : len / rate;
     const vel = pad.velocity ? Math.pow(Math.max(0.01, velocity / 127), 1.2) : 1;
     const peak = Math.max(0, Math.min(2, pad.gain * vel));
     const atk = Math.max(0.0005, pad.attack * this.attackScale), rel = Math.max(0.005, pad.release * this.releaseScale);
 
-    const src = this.ctx.createBufferSource(); src.buffer = buf; src.playbackRate.setValueAtTime(rate, t);
-    if (pad.loop) { src.loop = true; src.loopStart = off; src.loopEnd = off + len; }
+    let src: VoiceSrc & { connect(d: AudioNode): void }; let start: () => void;
+    if (lv) {
+      const from = Math.floor(off * buf.sampleRate), to = Math.min(buf.length, Math.ceil((off + len) * buf.sampleRate)); const ch: Float32Array[] = [];
+      for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c).slice(from, to));
+      const ls = new LiveSource(this.ctx, ch, buf.sampleRate, { loop: pad.loop, tempo: 1 / lv.stretch, semis: lv.semis, startAt: t }); src = ls; start = () => { /* starts itself at startAt */ }; this.stats.livePlays++;
+    } else {
+      const bs = this.ctx.createBufferSource(); bs.buffer = buf; bs.playbackRate.setValueAtTime(rate, t);
+      if (pad.loop) { bs.loop = true; bs.loopStart = off; bs.loopEnd = off + len; }
+      src = bs; start = () => { if (pad.loop) bs.start(t, off); else bs.start(t, off, len); };
+    }
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + atk);
     if (!pad.hold && !pad.loop && Number.isFinite(playLen)) { const end = t + playLen; g.gain.setValueAtTime(peak, Math.max(t + atk, end - Math.min(rel, playLen * 0.5))); g.gain.linearRampToValueAtTime(0, end); }
     src.connect(g); g.connect(this.out);
     const v: Voice = { id: ++this.seq, key, padKey: hit.padKey, choke: pad.choke, hold: pad.hold || pad.loop, src, g, startedAt: t, releasing: false, done: false, dying: false, rel };
     src.onended = () => this.finish(v.id);
-    try { if (pad.loop) src.start(t, off); else src.start(t, off, len); } catch { this.stats.missed++; try { g.disconnect(); } catch { /* ok */ } return; }
+    try { start(); } catch { this.stats.missed++; try { g.disconnect(); } catch { /* ok */ } return; }
     if (!pad.loop && Number.isFinite(playLen)) { try { src.stop(t + playLen + 0.02); } catch { /* ok */ } }
     this.voices.set(v.id, v); this.byKey.set(key, v.id); this.stats.started++;
   }

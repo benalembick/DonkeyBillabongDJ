@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useApp } from "../context";
-import { clearRegion, parseWav, peaksOf, renderComp, setRegion, type CompRegion, type Pcm } from "../../performance-keys/record/comp";
+import { clearRegion, parseWav, peaksOf, punchOffset, renderComp, setRegion, type CompRegion, type Pcm } from "../../performance-keys/record/comp";
 import { fileOffsetsSec } from "../../performance-keys/record/audioRecorder";
 import { encodeWav } from "../../production/wav";
 
@@ -12,10 +12,10 @@ import { encodeWav } from "../../production/wav";
 const COLOURS = ["#4aa3ff", "#3ddc97", "#ffb020", "#c77dff", "#ff6fae", "#ff5a5a"];
 const W = 800, LANE = 54;
 
-interface Loaded { id: string; label: string; pcm: Pcm; peaks: Float32Array; offset: number }
+interface Loaded { id: string; label: string; pcm: Pcm; peaks: Float32Array; offset: number; gain: number; mute: boolean }
 
 export function CompEditor() {
-  const { recorder: rec, readKeysRecording: read, samplerLibrary: lib } = useApp();
+  const { recorder: rec, readKeysRecording: read, samplerLibrary: lib, keysAudio } = useApp();
   const [, tick] = useReducer((x: number) => x + 1, 0); useEffect(() => rec.on(() => tick()), [rec]);
   const withAudio = rec.list().filter((t) => t.audio && t.audio.files.length);
   const [picked, setPicked] = useState<string[]>([]); const [tap, setTap] = useState("keys-post");
@@ -33,7 +33,7 @@ export function CompEditor() {
       const t = withAudio.find((x) => x.id === tid); const s = t?.audio; if (!t || !s) continue;
       const f = s.files.find((x) => x.tap === tap) ?? s.files[0]!; const buf = await read(f.recordingId); const pcm = buf ? parseWav(buf) : null;
       if (!pcm) { setMsg(`“${t.name}” (${f.label}) could not be read.`); continue; }
-      out.push({ id: f.recordingId, label: `${t.name} · ${f.label}`, pcm, peaks: peaksOf(pcm.channels[0]!, 400), offset: s.takeLeadSec - (fileOffsetsSec(s).get(f.recordingId) ?? 0) });
+      out.push({ id: f.recordingId, label: `${t.name} · ${f.label}`, pcm, peaks: peaksOf(pcm.channels[0]!, 400), offset: s.takeLeadSec - (fileOffsetsSec(s).get(f.recordingId) ?? 0), gain: 1, mute: false });
     }
     // Line the takes up on each take's own beat 0 (the moment its MIDI take starts): later-leading files shift right.
     const lead = Math.max(0, ...out.map((l) => l.offset)); for (const l of out) l.offset = lead - l.offset;
@@ -42,7 +42,36 @@ export function CompEditor() {
   };
   const xToSec = (e: React.PointerEvent<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(); return Math.max(0, Math.min(duration, ((e.clientX - r.left) / r.width) * duration)); };
   const col = (id: string) => COLOURS[lanes.findIndex((l) => l.id === id) % COLOURS.length]!;
-  const render = () => { const takes = new Map(lanes.map((l) => [l.id, l.pcm])); return renderComp(takes, regions, { offsets: new Map(lanes.map((l) => [l.id, l.offset])), fadeMs, rate: lanes[0]?.pcm.rate }); };
+  const render = () => { const takes = new Map(lanes.map((l) => [l.id, l.pcm])); return renderComp(takes, regions, { offsets: new Map(lanes.map((l) => [l.id, l.offset])), gains: new Map(lanes.map((l) => [l.id, l.gain])), muted: new Set(lanes.filter((l) => l.mute).map((l) => l.id)), fadeMs, rate: lanes[0]?.pcm.rate }); };
+  const [punching, setPunching] = useState<string | null>(null); const punchTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => { punchTimers.current.forEach(clearTimeout); }, []);
+  /**
+   * Punch in: the comp plays (with a lead-in) while the Keys audio recorder is started when playback reaches the selection's start and
+   * stopped at its end. The new recording becomes another lane and takes over that stretch of the comp. Wear headphones: the comp is heard
+   * through this window's output, and what you play is recorded from the Keys graph (not the microphone), so there is no bleed.
+   */
+  const punch = async () => {
+    if (!sel || Math.abs(sel.b - sel.a) < 0.05 || punching) return; const a = Math.min(sel.a, sel.b), b = Math.max(sel.a, sel.b), pre = Math.min(a, 2);
+    if (keysAudio.isRecording()) { setMsg("Audio is already recording - stop that first."); return; }
+    const backing = renderComp(new Map(lanes.map((l) => [l.id, l.pcm])), regions.length ? regions : [], { offsets: new Map(lanes.map((l) => [l.id, l.offset])), gains: new Map(lanes.map((l) => [l.id, l.gain])), muted: new Set(lanes.filter((l) => l.mute).map((l) => l.id)), fadeMs, rate: lanes[0]?.pcm.rate });
+    setPunching("Counting in…"); setMsg("");
+    if (backing) { const from = Math.max(0, a - pre), s0 = Math.floor(from * backing.rate); play({ rate: backing.rate, channels: backing.channels.map((c) => c.subarray(Math.min(c.length, s0))) }); }
+    const t0 = performance.now(); const after = (ms: number, f: () => void) => { punchTimers.current.push(setTimeout(f, ms)); };
+    after(pre * 1000, async () => {
+      setPunching("Recording - play now");
+      const t1 = performance.now(); const err = await keysAudio.start([tap as never], `Punch-in ${a.toFixed(1)}s`);
+      if (err) { setPunching(null); setMsg(err); stop(); return; }
+      const latency = (performance.now() - t1) / 1000 + 0.005;
+      after(Math.max(0, (b - a) * 1000 - (performance.now() - t1)), async () => {
+        setPunching("Saving…"); stop(); const sess = await keysAudio.stop(); setPunching(null);
+        const f = sess?.files[0]; const buf = f ? await read(f.recordingId) : null; const pcm = buf ? parseWav(buf) : null;
+        if (!f || !pcm) { setMsg("The punch-in could not be saved."); return; }
+        const id = f.recordingId; const offset = punchOffset(a, latency); void t0;
+        setLanes((ls) => (ls.length >= 7 ? ls : [...ls, { id, label: `Punch-in ${a.toFixed(1)}s`, pcm, peaks: peaksOf(pcm.channels[0]!, 400), offset, gain: 1, mute: false }]));
+        setRegions((r) => setRegion(r, id, a, b)); setMsg(`Punched in ${a.toFixed(2)}-${b.toFixed(2)} s. If it sounds late, nudge the new lane.`);
+      });
+    });
+  };
   const stop = () => { try { player.current?.src.stop(); void player.current?.ctx.close(); } catch { /* ok */ } player.current = null; };
   const play = (pcm: Pcm | null) => {
     stop(); if (!pcm) { setMsg("Nothing to play yet."); return; }
@@ -64,7 +93,9 @@ export function CompEditor() {
       <div key={l.id} className="pkx-comp-lane">
         <div className="pkx-comp-name"><span style={{ background: COLOURS[i % COLOURS.length] }} className="pkx-dot" /> {l.label}
           <label className="pkx-inline">nudge <input type="number" step={5} value={Math.round(l.offset * 1000)} aria-label={`Nudge ${l.label} in milliseconds`} onChange={(e) => setLanes((ls) => ls.map((x) => (x.id === l.id ? { ...x, offset: Math.max(0, Number(e.target.value) / 1000) } : x)))} /> ms</label>
-          <button onClick={() => play(l.pcm)}>▶ Play</button></div>
+          <label className="pkx-inline">vol <input type="range" min={0} max={150} value={Math.round(l.gain * 100)} aria-label={`Volume of ${l.label}`} onChange={(e) => setLanes((ls) => ls.map((x) => (x.id === l.id ? { ...x, gain: Number(e.target.value) / 100 } : x)))} /> {Math.round(l.gain * 100)}%</label>
+          <button aria-pressed={l.mute} className={l.mute ? "on" : ""} onClick={() => setLanes((ls) => ls.map((x) => (x.id === l.id ? { ...x, mute: !x.mute } : x)))}>{l.mute ? "Muted" : "Mute"}</button>
+          <button onClick={() => play({ ...l.pcm, channels: l.pcm.channels.map((c) => l.mute ? new Float32Array(c.length) : c.map((v) => v * l.gain)) })}>▶ Play</button></div>
         <svg viewBox={`0 0 ${W} ${LANE}`} preserveAspectRatio="none" className="pkx-comp-svg" role="img" aria-label={`Waveform of ${l.label}`}
           onPointerDown={(e) => { const x = xToSec(e); drag.current = { id: l.id, x0: x }; setSel({ id: l.id, a: x, b: x }); e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => { if (drag.current?.id === l.id) setSel({ id: l.id, a: drag.current.x0, b: xToSec(e) }); }} onPointerUp={() => { drag.current = null; }}>
@@ -91,6 +122,7 @@ export function CompEditor() {
           <span className="hint">{sel && Math.abs(sel.b - sel.a) > 0.01 ? `Selected ${Math.min(sel.a, sel.b).toFixed(2)}–${Math.max(sel.a, sel.b).toFixed(2)} s of ${lanes.find((l) => l.id === sel.id)?.label}` : "Drag across a lane to select a stretch."}</span>
           <button disabled={!sel || Math.abs(sel.b - sel.a) < 0.01} onClick={() => { if (sel) setRegions((r) => setRegion(r, sel.id, sel.a, sel.b)); }}>Use in comp</button>
           <button disabled={!sel || Math.abs(sel.b - sel.a) < 0.01} onClick={() => { if (sel) setRegions((r) => clearRegion(r, sel.a, sel.b)); }}>Remove that stretch from the comp</button>
+          <button disabled={!sel || Math.abs(sel.b - sel.a) < 0.05 || !!punching || !!keysAudio.available()} title={keysAudio.available() ?? "Plays the comp, then records the Keys over the selected stretch"} onClick={() => void punch()}>{punching ?? "● Punch in over selection"}</button>
           <button onClick={() => { const l = lanes[0]; if (l) setRegions([{ take: l.id, start: 0, end: duration }]); }}>Start from the first take</button>
         </div></>}
       {msg && <p role="status" className="hint">{msg}</p>}

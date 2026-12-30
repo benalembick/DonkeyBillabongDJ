@@ -4,7 +4,8 @@ import { KeyboardDock } from "./pk/KeyboardDock";
 import { KeysMixer } from "./pk/KeysMixer";
 import { DND_TYPE, ResourceBrowser, usePickResource } from "./pk/ResourceBrowser";
 import { PK_TABS, usePkLayout } from "./pk/layout";
-import { Resizer } from "./pk/widgets";
+import { Resizer, startDrag, watchSize } from "./pk/widgets";
+import { PopoutHost } from "./pk/popout";
 import { Workspace } from "./pk/Workspaces";
 import "./pk/pk.css";
 
@@ -27,6 +28,7 @@ export function PerformanceKeysWorkspace() {
   return (
     <div className="pkx" style={{ ["--pk-scale" as string]: lay.scale }} data-tab={lay.tab}>
       <ContextBar />
+      <PopoutHost startDrag={startDrag} watchSize={watchSize} />
       <div role="tablist" aria-label="Performance Keys workspaces" className="pkx-tabs">
         {PK_TABS.map((t) => <button key={t.id} role="tab" id={`pkx-tab-${t.id}`} aria-selected={lay.tab === t.id} aria-controls="pkx-center" className={`tone-${t.tone} ${lay.tab === t.id ? "on" : ""}`} onClick={() => store.patch({ tab: t.id })}
           onKeyDown={(e) => { const i = PK_TABS.findIndex((x) => x.id === t.id); const n = e.key === "ArrowRight" ? PK_TABS[(i + 1) % PK_TABS.length] : e.key === "ArrowLeft" ? PK_TABS[(i + PK_TABS.length - 1) % PK_TABS.length] : null; if (n) { store.patch({ tab: n.id }); document.getElementById(`pkx-tab-${n.id}`)?.focus(); e.preventDefault(); } }}>{t.label}</button>)}

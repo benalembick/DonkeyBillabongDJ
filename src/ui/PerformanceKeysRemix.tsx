@@ -57,8 +57,9 @@ export function RemixPanel() {
               <label>Fine tune {rx.fineCents}¢ <input type="range" min={-100} max={100} value={rx.fineCents} onChange={(e) => patch({ fineCents: Number(e.target.value) })} /></label>
               <label>Stretch ×{rx.stretch.toFixed(2)} <input type="range" min={0.5} max={2} step={0.05} value={rx.stretch} onChange={(e) => patch({ stretch: Number(e.target.value) })} /></label>
               <label><input type="checkbox" checked={rx.formant} onChange={(e) => patch({ formant: e.target.checked })} /> Keep the voice sounding natural (single voice only)</label>
+              <label title="Live: the stretch and pitch are computed while you play, so tempo and key changes take effect at once and nothing waits to be prepared. Prepared: the original engine, which makes stretched copies in the background.">Engine <select value={rx.engine ?? "prepared"} onChange={(e) => patch({ engine: e.target.value as "prepared" | "live" })} aria-label="Stretch engine"><option value="prepared">Prepared (background copies)</option><option value="live" disabled={!snd.liveStretch}>Live (streaming{snd.liveStretch ? "" : ", unavailable"})</option></select></label>
               <label>Quality <select value={rx.quality} onChange={(e) => patch({ quality: e.target.value as RemixSettings["quality"] })}><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
-              <span className="hint" role="status">{st.pending ? `Preparing ${st.pending}…` : `${st.prepared} ready`} · {(st.bytes / 1048576).toFixed(0)} MB{st.fallbacks ? ` · ${st.fallbacks} notes played the quick way` : ""}</span>
+              <span className="hint" role="status">{st.livePlays ? `${st.livePlays} live notes · ` : ""}{st.pending ? `Preparing ${st.pending}…` : `${st.prepared} ready`} · {(st.bytes / 1048576).toFixed(0)} MB{st.fallbacks ? ` · ${st.fallbacks} notes played the quick way` : ""}</span>
             </div>
           )}
           {active.kind === "pitch" && sample && (

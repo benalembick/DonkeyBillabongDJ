@@ -22,3 +22,19 @@ describe("modulation matrix", () => {
     const plain = validatePreset({ ...base, id: "user.u" }); expect(plain.ok && plain.preset.mod).toBeUndefined();
   });
 });
+
+import { LFO_DIVISIONS, lfoRateHz } from "../src/performance-keys/audio/mod";
+describe("tempo-synced LFOs", () => {
+  it("a synced LFO's rate follows the tempo and division", () => {
+    expect(lfoRateHz({ wave: "sine", rate: 3, sync: "1/4" }, 120)).toBeCloseTo(2, 6); expect(lfoRateHz({ wave: "sine", rate: 3, sync: "1/8" }, 120)).toBeCloseTo(4, 6);
+    expect(lfoRateHz({ wave: "sine", rate: 3, sync: "1/1" }, 128)).toBeCloseTo(128 / 60 / 4, 6); expect(lfoRateHz({ wave: "sine", rate: 3, sync: "4/1" }, 120)).toBeCloseTo(0.125, 6);
+    expect(lfoRateHz({ wave: "sine", rate: 3, sync: "1/4T" }, 120)).toBeCloseTo(3, 6);
+  });
+  it("a free LFO ignores tempo; a missing or absurd tempo falls back to 120", () => {
+    expect(lfoRateHz({ wave: "sine", rate: 3 }, 90)).toBe(3); expect(lfoRateHz({ wave: "sine", rate: 3, sync: "1/4" }, null)).toBeCloseTo(2, 6); expect(lfoRateHz({ wave: "sine", rate: 3, sync: "1/4" }, 5)).toBeCloseTo(2, 6);
+  });
+  it("sync survives sanitising, and unknown divisions are dropped", () => {
+    const m = sanitiseMod({ lfos: [{ wave: "sine", rate: 1, sync: "1/8" }, { wave: "sine", rate: 1, sync: "nonsense" }], routes: [] })!;
+    expect(m.lfos[0]!.sync).toBe("1/8"); expect(m.lfos[1]!.sync).toBeUndefined(); expect(LFO_DIVISIONS).toContain("2/1");
+  });
+});

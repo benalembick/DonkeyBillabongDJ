@@ -57,21 +57,28 @@ export function clearRegion(regions: CompRegion[], start: number, end: number): 
  * Render the comp. `offsets` (seconds, positive = the take's audio starts later on the timeline) line takes up. Each region fades in and
  * out over `fadeMs` (equal-power) at its edges where it meets another region, so a switch between takes crosses over instead of clicking.
  */
-export function renderComp(takes: Map<string, Pcm>, regions: CompRegion[], opts: { offsets?: Map<string, number>; fadeMs?: number; rate?: number } = {}): Pcm | null {
+export function renderComp(takes: Map<string, Pcm>, regions: CompRegion[], opts: { offsets?: Map<string, number>; /** Per-take linear gain (0–2); a take that is not listed plays at 1. */ gains?: Map<string, number>; /** Takes that are silenced (their regions stay, so un-muting brings them back). */ muted?: ReadonlySet<string>; fadeMs?: number; rate?: number } = {}): Pcm | null {
   if (!regions.length) return null;
   const rate = opts.rate ?? [...takes.values()][0]?.rate ?? 48000; const fade = Math.max(0, Math.round(((opts.fadeMs ?? 12) / 1000) * rate));
   const total = Math.ceil(Math.max(...regions.map((r) => r.end)) * rate); const nch = 2;
   const out = Array.from({ length: nch }, () => new Float32Array(total));
   const sorted = [...regions].sort((a, b) => a.start - b.start);
   sorted.forEach((r, i) => {
-    const t = takes.get(r.take); if (!t) return;
+    const t = takes.get(r.take); if (!t || opts.muted?.has(r.take)) return;
+    const vol = Math.max(0, Math.min(2, opts.gains?.get(r.take) ?? 1));
     const off = Math.round((opts.offsets?.get(r.take) ?? 0) * rate); const s = Math.max(0, Math.round(r.start * rate)), e = Math.min(total, Math.round(r.end * rate));
     const fadeIn = i > 0 && Math.abs(sorted[i - 1]!.end - r.start) < 0.002 ? fade : 0; const fadeOut = i + 1 < sorted.length && Math.abs(sorted[i + 1]!.start - r.end) < 0.002 ? fade : 0;
     for (let n = s; n < e; n++) {
       const src = n - off; if (src < 0) continue;
       let g = 1; if (fadeIn && n - s < fadeIn) g = Math.sin(((n - s) / fadeIn) * Math.PI / 2); if (fadeOut && e - n <= fadeOut) g = Math.min(g, Math.cos((1 - (e - n) / fadeOut) * Math.PI / 2));
-      for (let c = 0; c < nch; c++) { const ch = t.channels[Math.min(c, t.channels.length - 1)]!; if (src < ch.length) out[c]![n]! += ch[src]! * g; }
+      for (let c = 0; c < nch; c++) { const ch = t.channels[Math.min(c, t.channels.length - 1)]!; if (src < ch.length) out[c]![n]! += ch[src]! * g * vol; }
     }
   });
   return { rate, channels: out };
 }
+
+/**
+ * Punch-in placement: recording is started when the comp playback reaches `punchStart`, but the capture really begins `startLatencySec`
+ * later (the recorder opens its file asynchronously), so the new take's first sample sits at punchStart + latency on the timeline.
+ */
+export function punchOffset(punchStart: number, startLatencySec: number): number { return Math.max(0, punchStart) + Math.max(0, Math.min(2, startLatencySec)); }

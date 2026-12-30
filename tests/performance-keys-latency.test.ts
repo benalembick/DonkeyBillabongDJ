@@ -22,3 +22,15 @@ describe("loopback latency analysis", () => {
   });
   it("firstOnset respects its window", () => { const x = new Float32Array(10); x[2] = 1; x[8] = 1; expect(firstOnset(x, 3, 10, 0.5)).toBe(8); expect(firstOnset(x, 3, 7, 0.5)).toBe(-1); });
 });
+
+import { adviseLatency as advise } from "../src/performance-keys/audio/latencyTest";
+describe("latency advice", () => {
+  const res = (rt: number, spread = 1, found = 5, nf = 0.001) => ({ trials: 5, found, roundTripMs: { median: rt, min: rt - spread / 2, max: rt + spread / 2 }, oneWayEstimateMs: rt / 2, noiseFloor: nf, note: "" });
+  it("bands follow the one-way estimate", () => {
+    expect(advise(res(30), null).band).toBe("tight"); expect(advise(res(60), null).band).toBe("good"); expect(advise(res(120), null).band).toBe("noticeable"); expect(advise(res(200), null).band).toBe("high");
+  });
+  it("gives concrete steps for a slow, jittery, noisy result and explains a no-click result", () => {
+    const a = advise(res(140, 20, 3, 0.2), 20); expect(a.steps.join(" ")).toMatch(/Bluetooth/); expect(a.steps.join(" ")).toMatch(/varied by 20/); expect(a.steps.join(" ")).toMatch(/noisy/); expect(a.steps.join(" ")).toMatch(/Only 3 of 5/);
+    const n = advise({ trials: 5, found: 0, roundTripMs: null, oneWayEstimateMs: null, noiseFloor: 0, note: "" }, null); expect(n.steps.length).toBeGreaterThan(1);
+  });
+});

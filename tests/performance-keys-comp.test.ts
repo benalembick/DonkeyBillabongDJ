@@ -32,3 +32,17 @@ describe("take comping", () => {
     expect(c.channels[0]![150]).toBe(1); expect(c.channels[0]![100]).toBe(0); expect(renderComp(takes, [])).toBeNull();
   });
 });
+
+import { punchOffset, renderComp as renderComp2 } from "../src/performance-keys/record/comp";
+describe("comp lane volume, mute and punch-in placement", () => {
+  const one = (v: number) => ({ rate: 1000, channels: [new Float32Array(1000).fill(v)] });
+  it("per-take gain scales a take and mute silences it", () => {
+    const takes = new Map([["a", one(0.5)], ["b", one(0.5)]]); const regions = [{ take: "a", start: 0, end: 0.5 }, { take: "b", start: 0.5, end: 1 }];
+    const full = renderComp2(takes, regions, { fadeMs: 0 })!; expect(full.channels[0]![100]).toBeCloseTo(0.5, 5);
+    const g = renderComp2(takes, regions, { fadeMs: 0, gains: new Map([["a", 0.5], ["b", 2]]) })!; expect(g.channels[0]![100]).toBeCloseTo(0.25, 5); expect(g.channels[0]![700]).toBeCloseTo(1, 5);
+    const m = renderComp2(takes, regions, { fadeMs: 0, muted: new Set(["a"]) })!; expect(m.channels[0]![100]).toBe(0); expect(m.channels[0]![700]).toBeCloseTo(0.5, 5);
+  });
+  it("punch-in is placed at the punch start plus the capture start latency", () => {
+    expect(punchOffset(4, 0.03)).toBeCloseTo(4.03, 6); expect(punchOffset(-1, 0)).toBe(0); expect(punchOffset(2, 9)).toBe(4);
+  });
+});

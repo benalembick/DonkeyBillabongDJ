@@ -69,6 +69,8 @@ export interface RemixSettings {
   /** Keep vocal formants where they are while the pitch moves (monophonic voices). */
   formant: boolean;
   quality: "fast" | "balanced" | "high";
+  /** "prepared": time-stretched copies made in the background (the original engine). "live": streaming stretch inside the audio thread, no waiting and tempo/pitch follow instantly. Live falls back to prepared if the audio worklet is not available. */
+  engine?: "prepared" | "live";
 }
 export const DEFAULT_REMIX: RemixSettings = { mode: "classic", sampleBpm: null, targetBpm: null, stretch: 1, fineCents: 0, formant: false, quality: "balanced" };
 export interface SamplerSetup {

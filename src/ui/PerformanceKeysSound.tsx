@@ -2,6 +2,7 @@ import { useEffect, useReducer, useState } from "react";
 import { useApp } from "./context";
 import type { InstrumentCategory, LayerDef } from "../performance-keys/audio/types";
 import { runInstrumentBenchmark, type BenchReport } from "../performance-keys/audio/benchmark";
+import { adviseLatency } from "../performance-keys/audio/latencyTest";
 
 const box: React.CSSProperties = { border: "1px solid var(--border, #444)", borderRadius: 6, padding: 10, marginBottom: 10 };
 const CATS: (InstrumentCategory | "favourites" | "")[] = ["", "favourites", "piano", "keys", "organ", "lead", "pluck", "bass", "pad", "strings", "percussion", "fx", "toolkit"];
@@ -97,7 +98,7 @@ export function SoundDiagnostics() {
       <div style={{ marginTop: 6 }}><button onClick={() => void loop()} disabled={lbBusy}>{lbBusy ? "Measuring… (5 clicks)" : "Measure real latency (loopback)"}</button>
         <span className="hint"> Plays 5 short clicks through the Keys output and listens on your default input. Put a microphone next to a speaker, or run a cable from the output to a line input. The clicks are audible, so keep the room volume low.</span>
         {lbErr && <div role="alert">{lbErr}</div>}
-        {lb && <div role="status">{lb.roundTripMs ? <>Round trip: median <b>{lb.roundTripMs.median.toFixed(1)} ms</b> (min {lb.roundTripMs.min.toFixed(1)}, max {lb.roundTripMs.max.toFixed(1)}; {lb.found}/{lb.trials} clicks heard). One-way estimate ≈ {lb.oneWayEstimateMs!.toFixed(1)} ms (half of the round trip, an estimate). </> : null}<span className="hint">{lb.note}</span></div>}</div>
+        {lb && <div role="status">{lb.roundTripMs ? <>Round trip: median <b>{lb.roundTripMs.median.toFixed(1)} ms</b> (min {lb.roundTripMs.min.toFixed(1)}, max {lb.roundTripMs.max.toFixed(1)}; {lb.found}/{lb.trials} clicks heard). One-way estimate ≈ {lb.oneWayEstimateMs!.toFixed(1)} ms (half of the round trip, an estimate). </> : null}<span className="hint">{lb.note}</span>{(() => { const a = adviseLatency(lb, (st.baseLatencyMs ?? 0) + (st.outputLatencyMs ?? 0) || null); return <><div><b>{a.headline}</b></div><ul style={{ margin: "2px 0 0 18px" }}>{a.steps.map((t, i) => <li key={i}>{t}</li>)}</ul></>; })()}</div>}</div>
       <button onClick={() => void run()} disabled={running}>{running ? "Running benchmark…" : "Run offline benchmark"}</button> <span className="hint">Renders instruments offline: it does not use or disturb the live audio.</span>
       {err && <div role="alert">{err}</div>}
       {report && <>

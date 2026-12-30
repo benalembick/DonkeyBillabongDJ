@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useApp } from "../context";
 import type { LayerDef, Wave } from "../../performance-keys/audio/types";
 import { Knob, Seg } from "./widgets";
-import { DEST_LABEL, LFO_WAVES, MAX_ROUTES, MOD_DESTS, MOD_SOURCES, SRC_LABEL, defaultMod, type ModDest, type ModMatrix, type ModSource } from "../../performance-keys/audio/mod";
+import { DEST_LABEL, LFO_DIVISIONS, LFO_WAVES, MAX_ROUTES, MOD_DESTS, MOD_SOURCES, SRC_LABEL, defaultMod, type LfoDivision, type ModDest, type ModMatrix, type ModSource } from "../../performance-keys/audio/mod";
 
 const WAVES: { id: Wave; label: string }[] = [{ id: "sine", label: "Sine" }, { id: "triangle", label: "Tri" }, { id: "sawtooth", label: "Saw" }, { id: "square", label: "Sq" }, { id: "noise", label: "Noise" }];
 const FILTERS: { id: BiquadFilterType; label: string }[] = [{ id: "lowpass", label: "Low-pass" }, { id: "highpass", label: "High-pass" }, { id: "bandpass", label: "Band-pass" }];
@@ -92,9 +92,10 @@ function ModMatrixEditor() {
         {mod.lfos.map((l, i) => (
           <span key={i} className="pkx-lfo"><b>LFO {i + 1}</b>
             <Seg value={l.wave} label={`LFO ${i + 1} waveform`} options={LFO_WAVES.map((w) => ({ id: w, label: w === "sawtooth" ? "saw" : w }))} onChange={(w) => edit((m) => { m.lfos[i]!.wave = w; })} tone="purple" />
-            <Knob label="Rate" value={Math.log(l.rate / 0.05) / Math.log(20 / 0.05)} def={0.4} onChange={(v) => edit((m) => { m.lfos[i]!.rate = 0.05 * Math.pow(20 / 0.05, v); })} format={(v) => `${(0.05 * Math.pow(20 / 0.05, v)).toFixed(2)}Hz`} size={30} />
+            <select value={l.sync ?? "free"} aria-label={`LFO ${i + 1} timing`} title="Free (Hz) or locked to the beat engine's tempo" onChange={(e) => edit((m) => { const v = e.target.value; if (v === "free") delete m.lfos[i]!.sync; else m.lfos[i]!.sync = v as LfoDivision; })}><option value="free">Free (Hz)</option>{LFO_DIVISIONS.map((d) => <option key={d} value={d}>Synced {d}</option>)}</select>
+            {!l.sync && <Knob label="Rate" value={Math.log(l.rate / 0.05) / Math.log(20 / 0.05)} def={0.4} onChange={(v) => edit((m) => { m.lfos[i]!.rate = 0.05 * Math.pow(20 / 0.05, v); })} format={(v) => `${(0.05 * Math.pow(20 / 0.05, v)).toFixed(2)}Hz`} size={30} />}
           </span>))}
-        <small className="hint">LFOs run freely, so every held note moves together.</small>
+        <small className="hint">LFOs run freely, so every held note moves together. Synced LFOs follow the beat engine's tempo (120 BPM when there is none).</small>
       </div>
       <table className="pkx-table"><thead><tr><th>From</th><th>To</th><th>Amount</th><th /></tr></thead><tbody>
         {mod.routes.map((r) => (
