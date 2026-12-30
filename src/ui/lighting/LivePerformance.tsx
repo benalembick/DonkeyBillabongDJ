@@ -10,7 +10,14 @@ import { Capabilities, Colours, FixtureGroups, OutputControls, RigPreview, Scene
 import { EffectsPanel, MovingHeadsPanel, ParametersPanel } from "./LightingAdvancedPanels";
 import { DirectorPanel, MusicReactivePanel, ReactiveMappingsPanel } from "./LightingReactivePanels";
 import { SoundStatus } from "./SoundStatus";
-import { DIRECTOR_MODES } from "../../lighting/intelligence/types";
+import { DIRECTOR_MODES, type DirectorMode } from "../../lighting/intelligence/types";
+
+const DIRECTOR_TEXT: Record<DirectorMode, string> = {
+  manual: "Manual: the Director is off and changes nothing.",
+  suggest: "Suggest: it proposes a look, and nothing changes until you accept it on the Director page.",
+  assisted: "Assisted: it changes only what you have allowed, such as colours or brightness.",
+  automatic: "Automatic: it runs the looks itself, within the limits you have set.",
+};
 
 function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -141,11 +148,16 @@ function ConsoleView() {
       <div className="lux-pair">
         <section className="lx-panel">
           <h4>SOUND-TO-LIGHT &amp; LIGHTING DIRECTOR</h4>
+          <p className="lux-modes-label"><b>Director</b> picks looks to suit the music. It works separately from sound control.</p>
           <div className="lux-modes" role="radiogroup" aria-label="Lighting Director mode">
             {DIRECTOR_MODES.map((m) => (
               <button key={m} className={director.mode === m ? "active" : ""} aria-pressed={director.mode === m} onClick={() => intel.setMode(m)}>{m[0].toUpperCase() + m.slice(1)}</button>
             ))}
           </div>
+          <p className="hint lux-mode-text" role="status">
+            {DIRECTOR_TEXT[director.mode]}{" "}
+            <button className="lux-link" onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "live/director" }))}>Director settings →</button>
+          </p>
           <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>{s.enabled ? "● SOUND CONTROL ON — click to stop" : "▶ ENABLE SOUND CONTROL"}</button>
           <SoundStatus />
           <Meters />
