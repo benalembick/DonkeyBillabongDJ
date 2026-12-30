@@ -158,7 +158,7 @@ function ConsoleView() {
             {DIRECTOR_TEXT[director.mode]}{" "}
             <button className="lux-link" onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "live/director" }))}>Director settings →</button>
           </p>
-          <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>{s.enabled ? "● SOUND CONTROL ON — click to stop" : "▶ ENABLE SOUND CONTROL"}</button>
+          <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>{s.enabled ? <>● SOUND CONTROL ON<small>Stop</small></> : "▶ ENABLE SOUND CONTROL"}</button>
           <SoundStatus />
           <Meters />
           {slider("Sensitivity", s.sensitivity, (v) => lighting.setSound({ sensitivity: v }))}

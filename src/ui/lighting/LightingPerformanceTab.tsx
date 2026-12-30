@@ -304,7 +304,7 @@ export function RigPreview({ lx }: { lx: LightingPerformance }) {
   );
 }
 
-const LEVEL_PRESETS = [["OFF", 0], ["LOW", 0.25], ["MED", 0.5], ["MAX", 1]] as const;
+const LEVEL_PRESETS = [["OFF", 0], ["LOW", 0.1], ["MED", 0.5], ["MAX", 1]] as const;
 
 /** OFF / LOW / MED / MAX for a group. A preset also lifts a Dark hold (set from the Launchpad), so the buttons always match the lights. */
 function LevelPresets({ lx, id, name, say }: { lx: LightingPerformance; id: string; name: string; say: (m: string | null) => void }) {
@@ -324,6 +324,11 @@ function LevelPresets({ lx, id, name, say }: { lx: LightingPerformance; id: stri
           </button>
         );
       })}
+      {!held && lvl.value !== null && (lvl.mixed || !LEVEL_PRESETS.some(([, v]) => Math.abs(lvl.value! - v) < 0.005)) && (
+        <button className="tiny manual" disabled aria-pressed title={lvl.mixed ? "Members differ" : `Set by hand: ${Math.round(lvl.value * 100)}%`}>
+          MANUAL
+        </button>
+      )}
     </div>
   );
 }

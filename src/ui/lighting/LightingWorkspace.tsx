@@ -332,7 +332,7 @@ function SoundWidget({ l }: { l: LightingService }) {
     <div className="lx-sound">
       <div className="lx-sound-top">
         <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>
-          {s.enabled ? "● SOUND CONTROL ON — click to stop" : "▶ ENABLE SOUND CONTROL"}
+          {s.enabled ? <>● SOUND CONTROL ON<small>Stop</small></> : "▶ ENABLE SOUND CONTROL"}
         </button>
         <label>
           Audio source{" "}

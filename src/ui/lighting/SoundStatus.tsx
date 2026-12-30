@@ -1,5 +1,5 @@
 /**
- * Sound-to-light level and state, shown under the enable button: OFF / LOW / MED / MAX set Sound brightness, and one
+ * Sound-to-light level and state, shown under the enable button: OFF / LOW / MED / MAX set Sound brightness (MANUAL lights when the slider is elsewhere), and one
  * line says whether the lights it drives are being given any light, and if not, why.
  */
 import { useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { useApp } from "../context";
 import { useAnimationFrame } from "../hooks";
 import { useLightingPerformance } from "./LightingPerformanceTab";
 
-const PRESETS = [["OFF", 0], ["LOW", 0.25], ["MED", 0.5], ["MAX", 1]] as const;
+const PRESETS = [["OFF", 0], ["LOW", 0.1], ["MED", 0.5], ["MAX", 1]] as const;
 
 interface State {
   lit: boolean;
@@ -70,6 +70,11 @@ export function SoundStatus() {
             </button>
           );
         })}
+        {!PRESETS.some(([, v]) => Math.abs(s.brightness - v) < 0.005) && (
+          <button className="tiny manual" disabled aria-pressed title={`Set by hand: ${Math.round(s.brightness * 100)}%`}>
+            MANUAL
+          </button>
+        )}
       </div>
       <span className={`lux-group-now${state.lit ? " lit" : " warn"}`} role="status">
         <i />
