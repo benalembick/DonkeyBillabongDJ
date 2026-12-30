@@ -3,7 +3,7 @@
  * patch, the outputs or a service's own state; nothing claims a fixture is working (DMX has no reply). Its buttons only
  * navigate: nothing here arms output, starts a show or changes a value.
  */
-import { ArtNetSummary } from "./ArtNetMonitor";
+import { ArtNetCompact } from "./ArtNetMonitor";
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../context";
 import { WORKSPACES, resolveTarget, type LightingTarget, type Workspace } from "./lightingNav";
@@ -116,11 +116,6 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
           <Card open={() => openLighting("live/console")} title="Grand master" value={`${Math.round(cfg.master * 100)}%`} />
           <Card open={() => openLighting("live/looks")} title="Groups · scenes" value={`${groups.length} · ${lx.scenes().length}`} />
         </div>
-        {cfg.universes.filter((u) => u.output === "artnet").map((u) => (
-          <Panel key={u.universe} title={`Art-Net node · universe ${u.universe}`} sub="Is it there, and what is being sent" open={() => openLighting("io")}>
-            <ArtNetSummary l={lighting} io={u} />
-          </Panel>
-        ))}
         <div className="lux-grid">
           <Panel title="Groups" sub={`${groups.length} group(s)`} open={() => go({ ws: "live", sub: "looks" })}>
             {groups.length === 0 && <p className="hint">No groups yet.</p>}
@@ -150,11 +145,14 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
           <Panel title="Outputs" sub="“Sending” does not prove a fixture received it" open={() => openLighting("io")}>
             {universes.length === 0 && <p className="hint">No universes configured.</p>}
             {universes.map((u) => (
-              <button key={u.universe} className="lux-row lux-go" onClick={() => openLighting("io")}>
-                <b>Universe {u.universe}</b>
-                <span>{OUTPUT_TEXT[u.output] ?? u.output}</span>
-                <small>{u.output === "none" ? "—" : STATE_TEXT[u.status]}</small>
-              </button>
+              <div key={u.universe}>
+                <button className="lux-row lux-go" onClick={() => openLighting("io")}>
+                  <b>Universe {u.universe}</b>
+                  <span>{OUTPUT_TEXT[u.output] ?? u.output}</span>
+                  <small>{u.output === "none" ? "—" : STATE_TEXT[u.status]}</small>
+                </button>
+                {u.output === "artnet" && <ArtNetCompact l={lighting} io={u} />}
+              </div>
             ))}
           </Panel>
           <Panel title="Needs attention" sub={`${attention.length} item(s) the app can detect`}>

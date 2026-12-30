@@ -434,5 +434,13 @@ button.lux-stat:hover { border-color: #4aa3ff; }
 .lux-art-checks li.ok i { color: #4ade80; }
 .lux-art-checks li.bad i { color: #f87171; }
 .lux-art-checks small { color: #aab2c0; }
-
-.lux-panel-body:has(> .lux-art-cols) { max-height: none; overflow: visible; }
+.lux-panel-body:has(.lux-artc) { max-height: none; overflow: visible; }
+.lux-artc { padding: 8px 4px 4px; font-size: 12px; }
+.lux-artc .lux-art-state { font-size: 12px; }
+.lux-artc ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; padding: 0; }
+.lux-artc li { padding: 2px 8px; border: 1px solid var(--lux-line); border-radius: 99px; white-space: nowrap; }
+.lux-artc li b { color: #f87171; }
+.lux-artc li.ok b { color: #4ade80; }
+.lux-artc li small, .lux-artc dt { color: var(--muted); }
+.lux-artc dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+.lux-artc dd { margin: 0; font-variant-numeric: tabular-nums; }

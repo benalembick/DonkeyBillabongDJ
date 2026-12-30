@@ -78,18 +78,52 @@ function Traffic({ l, io, children }: { l: LightingService; io: UniverseIo; chil
   );
 }
 
-/** The node checks and traffic figures on their own, for the Overview. */
-export function ArtNetSummary({ l, io }: { l: LightingService; io: UniverseIo }) {
+/** The same facts in a few lines, for the Outputs box on the Overview. */
+export function ArtNetCompact({ l, io }: { l: LightingService; io: UniverseIo }) {
   const net = l.statusOf(io.universe).net;
   if (!net) return <p className="hint">Waiting for the connection monitor. If this stays here, restart the app.</p>;
+  const r = net.reach;
+  const node = net.nodes.find((n) => n.online);
+  const by = reached(net);
+  const above = l.monitorFrames(io.universe).sent?.reduce((n, v) => n + (v > 0 ? 1 : 0), 0) ?? 0;
+  const checks: [name: string, ok: boolean, value: string][] = [["ArtPoll", !!node, node ? "replied" : "no reply"]];
+  if (r)
+    checks.push(
+      ["Ping", r.ping.ok, r.ping.ok ? `${r.ping.ms} ms` : "no reply"],
+      ["Web page", r.web.answered, r.web.ok ? `${r.web.ms} ms` : r.web.answered ? "refused" : "no answer"],
+    );
   return (
-    <div className="lux-art-cols">
-      <section>
-        <h5>Node at {net.host}</h5>
-        <NodeChecks net={net} />
-        {reached(net) && <p className="hint">These checks show the device is on the network; they do not prove your lights received anything.</p>}
-      </section>
-      <Traffic l={l} io={io} />
+    <div className="lux-artc">
+      <p className={`lux-art-state ${by ? "ok" : r ? "bad" : "wait"}`}>
+        <i /> {by ? "Online" : r ? "Not reachable" : "No reply yet"}
+        <small>{net.host}</small>
+      </p>
+      <ul>
+        {checks.map(([name, ok, value]) => (
+          <li key={name} className={ok ? "ok" : "bad"}>
+            <b aria-hidden>{ok ? "✓" : "✕"}</b> {name} <small>{value}</small>
+          </li>
+        ))}
+      </ul>
+      <dl>
+        {r?.mac && (
+          <>
+            <dt>MAC</dt>
+            <dd>{r.mac}</dd>
+          </>
+        )}
+        <dt>Sending</dt>
+        <dd>{l.isArmed() ? `${net.sentPerSec} packets/s · ${above} channel(s) above zero` : "Nothing (disarmed)"}</dd>
+        <dt>Receiving</dt>
+        <dd>{io.input !== "artnet" ? "Input is off" : net.receivedPerSec ? `${net.receivedPerSec} packets/s from ${net.receivedFrom}` : "Nothing arriving"}</dd>
+        {r && (
+          <>
+            <dt>Checked</dt>
+            <dd>{ago(r.at)}</dd>
+          </>
+        )}
+      </dl>
+      {net.sendError && <p className="warn">Send failed: {net.sendError}</p>}
     </div>
   );
 }
