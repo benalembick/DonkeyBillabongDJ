@@ -1,8 +1,17 @@
 # Changelog
 
-## 0.1.88 — 2026-12-30 (not committed) — Performance Keys WP19
+## 0.1.88 — 2026-12-30
 
-- Hardware Acceptance workspace in Performance Keys Settings (30 guided tests, automatic readings, Pass/Fail/Notes, report export, pop-out test); pop-out windows recover onto a connected monitor; Quick start strip; keyboard-control overlap fixed; accessibility names and tooltips; quick-start guide and hardware testing instructions. Version number not bumped yet.
+### Projection Mapping (prototype)
+
+- A new **Mapping** module: surfaces (rectangle, triangle, quad, polygon), perspective and mesh warping, masks, Input and Output editing, images, video and animated GIFs from the media library, the VDJ Program, a photo guide to trace over, grouping, alignment, zoom and pan, and ten demonstration projects.
+- **Output is simulated only.** Nothing is sent to a projector or second display; audio protection and hardware validation are not complete.
+- The VDJ Program can keep running after you leave Mapping, with a selectable picture size up to 1280 px.
+- The app page may now fetch from its own media protocol (needed for animated GIFs).
+
+### Performance Keys WP19
+
+- Hardware Acceptance workspace in Performance Keys Settings (30 guided tests, automatic readings, Pass/Fail/Notes, report export, pop-out test); pop-out windows recover onto a connected monitor; Quick start strip; keyboard-control overlap fixed; accessibility names and tooltips; quick-start guide and hardware testing instructions.
 
 ## 0.1.87 â€” 2026-12-30 (not committed) â€” Performance Keys WP18
 
