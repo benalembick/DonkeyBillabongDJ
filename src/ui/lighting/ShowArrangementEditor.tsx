@@ -179,12 +179,6 @@ export function ShowArrangementEditor({ s, show }: { s: ShowStudio; show: Lighti
   return (
     <div className="lss-ed" ref={root} tabIndex={0} onKeyDown={onKey} aria-label="Lighting arrangement editor">
       <div className="lx-row wrap lss-ed-tools">
-        <button onClick={() => s.undo()} disabled={!s.canUndo()} title="Undo (Ctrl+Z) — shared with the Launchpad profiles">
-          ↶ Undo
-        </button>
-        <button onClick={() => s.redo()} disabled={!s.canRedo()} title="Redo (Ctrl+Y)">
-          ↷ Redo
-        </button>
         <label>
           Snap{" "}
           <select value={s.snapBeats} onChange={(e) => (s.snapBeats = Number(e.target.value))} aria-label="Snap to grid">

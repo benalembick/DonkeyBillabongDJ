@@ -13,13 +13,10 @@ import { capabilityLabel, type ImportAnalysis } from "../../lighting/show/librar
 import { PATTERN_TEMPLATES } from "../../lighting/show/patterns";
 import { RECORD_MODES, RECORD_QUANTISE, SHOW_CATEGORIES, SHOW_CATEGORY_LABELS, type LightingShow, type RecordMode, type RecordQuantise, type ShowCategory } from "../../lighting/show/types";
 
-type Panel = "library" | "sequencer" | "arrangement" | "launcher" | "recorder";
+type Panel = "editor" | "library";
 const PANELS: [Panel, string][] = [
+  ["editor", "Show editor"],
   ["library", "Library"],
-  ["sequencer", "Sequencer"],
-  ["arrangement", "Arrangement"],
-  ["launcher", "Clip Launcher"],
-  ["recorder", "Recorder"],
 ];
 const MODE_LABEL: Record<RecordMode, string> = { capture: "Live capture (new show)", overdub: "Overdub (new tracks)", replace: "Replace (loop region)", automation: "Automation (armed tracks)" };
 const QUANT_LABEL: Record<RecordQuantise, string> = { off: "Original timing", beat: "Nearest beat", bar: "Nearest bar", step: "Nearest step" };
@@ -85,9 +82,9 @@ export function ShowStudioTab() {
   const s = useShowStudio();
   const [panel, setPanel] = useState<Panel>(() => {
     try {
-      return (localStorage.getItem("dbdj.ui.showStudioPanel") as Panel) || "library";
+      return localStorage.getItem("dbdj.ui.showStudioPanel") === "library" ? "library" : "editor";
     } catch {
-      return "library";
+      return "editor";
     }
   });
   const choose = (p: Panel) => {
@@ -110,12 +107,89 @@ export function ShowStudioTab() {
         <span className="hint">The lighting show transport never starts, stops or seeks a DJ deck. Nothing here arms output.</span>
       </nav>
       {s.getMessages()[0] && <div className="lss-msg">{s.getMessages()[0]}</div>}
-      {panel === "library" && <LibraryPanel s={s} onOpen={() => choose("arrangement")} />}
-      {panel === "sequencer" && <SequencerPanel s={s} />}
-      {panel === "arrangement" && <ArrangementPanel s={s} />}
-      {panel === "launcher" && <LauncherPanel s={s} />}
-      {panel === "recorder" && <RecorderPanel s={s} />}
+      {panel === "library" && <LibraryPanel s={s} onOpen={() => choose("editor")} />}
+      {panel === "editor" && (
+        <div className="lux-studio">
+          <ShowRail s={s} manage={() => choose("library")} />
+          <div className="lux-studio-main">
+            <LauncherPanel s={s} />
+            <ArrangementPanel s={s} />
+            <SequencerPanel s={s} />
+            <RecorderPanel s={s} />
+          </div>
+          <ShowInspector s={s} />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** The shows, always to hand: click one to load it. Managing them (tags, export, import, templates) is in Library. */
+function ShowRail({ s, manage }: { s: ShowStudio; manage: () => void }) {
+  const [text, setText] = useState("");
+  const loaded = s.transport.showId;
+  const shows = s.findShows({ text, category: null, tag: null });
+  return (
+    <aside className="lx-panel lux-studio-rail">
+      <h4>SHOWS</h4>
+      <input type="search" placeholder="Search shows…" aria-label="Search shows" value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="lux-showlist">
+        {shows.map((x) => (
+          <button key={x.id} className={loaded === x.id ? "active" : ""} aria-pressed={loaded === x.id} onClick={() => s.load(x.id, { target: s.transport.target })}>
+            <span>
+              <b>{x.name}</b>
+              <small>{SHOW_CATEGORY_LABELS[x.category]}</small>
+            </span>
+            {loaded === x.id && <em>LOADED</em>}
+          </button>
+        ))}
+        {!shows.length && <p className="hint">{text ? "No shows match." : "No shows yet."}</p>}
+      </div>
+      <button onClick={() => s.createShow({ name: "New show" }, 4)}>+ New show</button>
+      <button className="lux-link" onClick={manage}>Templates, import and export →</button>
+    </aside>
+  );
+}
+
+/** Settings and checks for the loaded show. */
+function ShowInspector({ s }: { s: ShowStudio }) {
+  const { lightingPerformance: lx } = useApp();
+  const show = s.show(s.transport.showId);
+  if (!show) return <aside className="lx-panel lux-studio-side"><h4>LOADED SHOW</h4><p className="hint">Pick a show on the left.</p></aside>;
+  const owned = lx.fixtures().map((f) => ({ f, owners: s.ownersOf(f.id) })).filter((x) => x.owners.length);
+  return (
+    <aside className="lux-studio-side">
+      <section className="lx-panel">
+        <h4>LOADED SHOW</h4>
+        <b>{show.name}</b>
+        <label className="lux-field" title="Scales every brightness contribution of this show">
+          Show intensity {Math.round(show.intensity * 100)}%
+          <input type="range" min={0} max={1} step={0.05} value={show.intensity} onChange={(e) => s.setShowProps(show.id, { intensity: Number(e.target.value) })} />
+        </label>
+        <p className="hint">The Master at the top then scales all output.</p>
+      </section>
+      <Collapsible id="compat" title="FIXTURE COMPATIBILITY" defaultOpen={false}>
+        {show.tracks.map((t) => (
+          <div key={t.id} className="lx-row wrap">
+            <span className="lss-role">{t.name}</span>
+            <Compat s={s} showId={show.id} trackId={t.id} />
+          </div>
+        ))}
+      </Collapsible>
+      <Collapsible id="owners" title="WHAT DRIVES EACH FIXTURE">
+        {owned.length ? (
+          <div className="lss-owners">
+            {owned.map(({ f, owners }) => (
+              <span key={f.id} className="lss-owner">
+                {f.name}: {owners.map((o) => show.tracks.find((t) => t.id === o)?.name ?? (o.startsWith("live:clip:") ? "launched clip" : o)).join(", ")}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="hint">No show tracks drive fixtures right now. Manual overrides and the Director are shown under Live Performance.</p>
+        )}
+      </Collapsible>
+    </aside>
   );
 }
 
@@ -128,14 +202,7 @@ function TransportBar({ s }: { s: ShowStudio }) {
   const beat = Math.floor(t.position % 4) + 1;
   return (
     <div className="lss-transport">
-      <select value={t.showId ?? ""} onChange={(e) => e.target.value && s.load(e.target.value, { target: t.target })} aria-label="Loaded show">
-        <option value="">— load a show —</option>
-        {s.shows().map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.name}
-          </option>
-        ))}
-      </select>
+      <b className="lux-loaded">{show ? show.name : "No show loaded"}</b>
       <button className={t.playing ? "lit" : ""} disabled={!show} onClick={() => (t.playing ? s.pause() : s.play())}>
         {t.playing ? "❚❚ Pause" : "▶ Play"}
       </button>
@@ -155,22 +222,19 @@ function TransportBar({ s }: { s: ShowStudio }) {
         {show ? `${bar}.${beat}` : "—"}
         {show && <progress max={Math.max(1, show.duration)} value={Math.min(t.position, show.duration)} />}
       </span>
-      <span className={`lss-target ${t.target}`}>{t.target === "preview" ? "PREVIEW" : "LIVE"}</span>
-      <button onClick={() => s.setTarget(t.target === "preview" ? "live" : "preview")} title="Hear the show only in the isolated lighting preview">
-        {t.target === "preview" ? "Use live" : "Rehearse in preview"}
-      </button>
-      {(t.target === "preview" || s.launcherTarget === "preview") && (
-        <button className="lit" onClick={() => s.goLive()} title="The explicit step from rehearsal to the live output">
-          GO LIVE
-        </button>
-      )}
-      {show && (
-        <label title="Scales every brightness contribution of this show">
-          Intensity
-          <input type="range" min={0} max={1} step={0.05} value={show.intensity} onChange={(e) => s.setShowProps(show.id, { intensity: Number(e.target.value) })} />
-          <output>{Math.round(show.intensity * 100)}%</output>
-        </label>
-      )}
+      {(() => {
+        const rehearsing = t.target === "preview" || s.launcherTarget === "preview";
+        return (
+          <span className="lux-target" role="group" aria-label="Output of the show">
+            <button className={rehearsing ? "preview" : ""} aria-pressed={rehearsing} onClick={() => s.setTarget("preview")} title="Hear the show only in the isolated lighting preview">
+              Preview
+            </button>
+            <button className={rehearsing ? "go" : "live"} aria-pressed={!rehearsing} onClick={() => rehearsing && s.goLive()} title="The explicit step from rehearsal to the live output">
+              {rehearsing ? "GO LIVE" : "● LIVE"}
+            </button>
+          </span>
+        );
+      })()}
       {t.waiting && <span className="hint">{t.waiting}</span>}
       <button disabled={!s.canUndo()} title={s.canUndo() ? `Undo: ${s.canUndo()}` : "Nothing to undo"} onClick={() => s.undo()}>
         Undo
@@ -583,7 +647,7 @@ function SequencerPanel({ s }: { s: ShowStudio }) {
   const first = page * 8;
   return (
     <>
-      <Collapsible id="patterns" title="PATTERNS">
+      <Collapsible id="patterns" title="STEP SEQUENCER — PATTERNS" defaultOpen={false}>
         <div className="lx-row wrap">
           <select value={p?.id ?? ""} onChange={(e) => s.focusPattern(e.target.value || null)} aria-label="Focused pattern">
             {s.patterns().map((x) => (
@@ -654,37 +718,11 @@ function SequencerPanel({ s }: { s: ShowStudio }) {
 // ───────────── arrangement ─────────────
 
 function ArrangementPanel({ s }: { s: ShowStudio }) {
-  const { lightingPerformance: lx } = useApp();
   const show = s.show(s.transport.showId);
-  if (!show) return <p className="hint lss-empty">Load a show (Library → Open) to see its arrangement.</p>;
-  const owned = lx.fixtures().map((f) => ({ f, owners: s.ownersOf(f.id) })).filter((x) => x.owners.length);
   return (
-    <>
-      <Collapsible id="arrangement" title={`ARRANGEMENT — ${show.name}`}>
-        <ShowArrangementEditor s={s} show={show} />
-      </Collapsible>
-      <Collapsible id="compat" title="FIXTURE COMPATIBILITY" defaultOpen={false}>
-        {show.tracks.map((t) => (
-          <div key={t.id} className="lx-row wrap">
-            <span className="lss-role">{t.name}</span>
-            <Compat s={s} showId={show.id} trackId={t.id} />
-          </div>
-        ))}
-      </Collapsible>
-      <Collapsible id="owners" title="OWNERSHIP — what drives each fixture now">
-        {owned.length ? (
-          <div className="lss-owners">
-            {owned.map(({ f, owners }) => (
-              <span key={f.id} className="lss-owner">
-                {f.name}: {owners.map((o) => show.tracks.find((t) => t.id === o)?.name ?? (o.startsWith("live:clip:") ? "launched clip" : o)).join(", ")}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="hint">No show tracks drive fixtures right now. Manual overrides, the Director and reactive mappings show their ownership in Lighting → Live Performance.</p>
-        )}
-      </Collapsible>
-    </>
+    <Collapsible id="arrangement" title={show ? `TIMELINE — ${show.name}` : "TIMELINE"}>
+      {show ? <ShowArrangementEditor s={s} show={show} /> : <p className="hint lss-empty">Pick a show on the left to see its timeline.</p>}
+    </Collapsible>
   );
 }
 
@@ -714,7 +752,7 @@ function LauncherPanel({ s }: { s: ShowStudio }) {
         </label>
       </div>
       {!show ? (
-        <p className="hint">Create a show first (Library).</p>
+        <p className="hint">Create a show first (+ New show).</p>
       ) : (
         <div className="lss-launcher" role="grid">
           <div className="lss-lrow lss-lhead" role="row">

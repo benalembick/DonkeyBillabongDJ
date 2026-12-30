@@ -199,3 +199,22 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 @media (max-width: 1150px) { .l6-stage .l6-stage-grid { grid-template-columns: 1fr; } .lux-stage-centre { order: -1; } }
 .lux-stage-centre .l7-stage-viewport, .lux-stage-centre .l7-stage-loading, .lux-stage-centre .l7-stage-docked-note { height: clamp(420px, calc(100vh - 345px), 900px); min-height: 420px; }
 .l6-stage .l6-inspector .l7-environment label { display: grid; grid-template-columns: 1fr 120px; gap: 6px; align-items: center; }
+/* Show Studio (mockup 05): shows | launcher, timeline, sequencer, recorder | loaded show. */
+.lux-studio { display: grid; grid-template-columns: 220px minmax(0, 1fr) 260px; gap: 8px; align-items: start; }
+.lux-studio-main, .lux-studio-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lux-studio-rail { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lux-studio-main .lss-launcher, .lux-studio-main .lss-steps { overflow-x: auto; }
+.lux-showlist { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow: auto; }
+.lux-showlist button { display: flex; justify-content: space-between; align-items: center; gap: 6px; text-align: left; }
+.lux-showlist button small { display: block; opacity: 0.65; }
+.lux-showlist button.active { border-color: #f0b44c; background: color-mix(in srgb, #f0b44c 14%, transparent); }
+.lux-showlist em { font-size: 9px; font-style: normal; font-weight: 900; color: var(--ok); }
+.lux-loaded { min-width: 160px; }
+.lux-target { display: inline-flex; gap: 2px; }
+.lux-target button { font-weight: 900; }
+.lux-target button.preview { background: #00b8d8; border-color: #00b8d8; color: #001014; }
+.lux-target button.live { background: color-mix(in srgb, var(--ok) 18%, transparent); border-color: var(--ok); color: var(--ok); }
+.lux-target button.go { border-color: #f0b44c; color: #f0b44c; }
+@media (max-width: 1300px) { .lux-studio { grid-template-columns: 200px minmax(0, 1fr); } .lux-studio-side { grid-column: 2; } }
+.lux-studio-main .lss-slot { height: 22px; }
+.lux-studio-main .lss-rowbtn { height: 22px; padding: 0; }
