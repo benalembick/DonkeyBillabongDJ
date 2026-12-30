@@ -32,6 +32,8 @@ export class PixelStudio extends Emitter<{ change: void }> {
   }
   saveArtwork(name: string): PixelArtwork { const a: PixelArtwork = { version: 1, id: id("art"), name: name.trim().slice(0, 60) || "Untitled art", pixels: [...this.frame], updatedAt: Date.now() }; this.art.push(a); this.save(); this.changed(); return clone(a); }
   loadArtwork(id: string): void { const a = this.art.find((x) => x.id === id); if (!a) return; this.history(); this.frame = [...a.pixels]; this.owner = "editor"; this.publish(); this.changed(); }
+  /** Put an animation frame (or any 8×8 picture) on the canvas so it can be edited. */
+  loadPixels(pixels: PixelColour[]): void { this.history(); this.frame = validPixels(pixels); this.owner = "editor"; this.publish(); this.changed(); }
   deleteArtwork(id: string): void { this.art = this.art.filter((x) => x.id !== id); this.save(); this.changed(); }
   exportArtwork(id: string): string { const a = this.art.find((x) => x.id === id); if (!a) throw new Error("Artwork not found"); return JSON.stringify(a, null, 2); }
   importArtwork(raw: string): PixelArtwork { const r = JSON.parse(raw) as Partial<PixelArtwork>; if (r.version !== 1 || !r.name) throw new Error("Unsupported pixel-art file"); const a: PixelArtwork = { version: 1, id: id("art"), name: `${r.name} (imported)`, pixels: validPixels(r.pixels), updatedAt: Date.now() }; this.art.push(a); this.save(); this.changed(); return clone(a); }

@@ -606,15 +606,14 @@ export function LightingCreativeHelpArticle() {
         <h3>Pixel Studio — 8×8 art on the Launchpad</h3>
         <ol className="help-steps">
           <li>
-            Press <b>Enter display mode</b>. This explicitly gives the Launchpad's pad lights to Pixel Studio; <b>Exit &amp; restore controls</b> gives them back.
+            Press <b>Show on Launchpad</b> (drawing a pixel does it too). The pad lights now belong to Pixel Studio; <b>Give the pads back</b> restores the normal controls.
           </li>
-          <li>Pick a colour from the palette (or the colour picker) and click pixels to draw. Fill, Clear, Undo and Redo are alongside.</li>
-          <li>Flip horizontally or vertically, rotate, or nudge the picture with the arrows.</li>
+          <li>Pick a colour, then draw with the <b>Pencil</b> (hold and drag to paint). <b>Eraser</b>, <b>Pick colour</b>, <b>Fill all</b>, flip, rotate, nudge, Undo and Redo are alongside.</li>
           <li>
-            Name it and <b>Save artwork</b>, or <b>Create animation from frame</b> and build a flipbook (up to 256 frames at up to 20 fps) and play it.
+            Name it and <b>Save artwork</b>, or start a <b>New animation</b>. Select an animation on the left to see its frames: add the drawing as a new frame, replace or delete the selected one, set the frame time and play it.
           </li>
           <li>
-            <b>Music reactive:</b> an 8-band spectrum, VU, Beat or Energy display using the shared lighting analysis. There is no strobe preset.
+            <b>Music reactive:</b> an 8-band spectrum, VU, Beat or Energy display in the chosen colour, using the shared lighting analysis. Press the lit button again to stop. There is no strobe preset.
           </li>
         </ol>
         <p>Diagnostics and controller actions stay authoritative, and stopping an animation restores the normal pad feedback.</p>

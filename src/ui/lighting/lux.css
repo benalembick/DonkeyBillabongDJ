@@ -280,3 +280,45 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 .lux-desk-inspect .lx-link-editor { margin: 0; }
 .lux-desk-inspect .lx-link-editor .lx-row { flex-direction: column; align-items: stretch; gap: 6px; }
 @media (max-width: 1300px) { .lux-desk { grid-template-columns: 200px minmax(0, 1fr); } .lux-desk-inspect { grid-column: 2; } .lux-desk .lx-faders { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); } }
+
+/* Pixel Studio */
+.lux-px { display: grid; grid-template-columns: 260px minmax(0, 1fr) 270px; gap: 10px; align-items: start; color: #dce7f5; }
+.lux-px-main, .lux-px-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lux-px-library { min-width: 0; }
+.lux-px button.active { border-color: #f0b44c; background: color-mix(in srgb, #f0b44c 16%, transparent); }
+.lux-px-filter { display: flex; gap: 4px; margin-bottom: 8px; }
+.lux-px-filter button { flex: 1; padding: 4px 2px; }
+.lux-px-items { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: max(300px, calc(100vh - 340px)); overflow-y: auto; }
+.lux-px-item { position: relative; min-width: 0; }
+.lux-px-item > button:first-child { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 6px; text-align: left; }
+.lux-px-item > button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.lux-px-item small { opacity: 0.6; font-size: 9px; }
+.lux-px-item.active > button:first-child { border-color: #f0b44c; }
+.lux-px-item .del { position: absolute; top: 2px; right: 2px; padding: 0 6px; background: #000b; }
+.lux-px-thumb { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; width: 100%; aspect-ratio: 1; background: #05070a; padding: 3px; border-radius: 4px; }
+.lux-px-thumb i { background: #161b24; border-radius: 1px; }
+.lux-px-editor { display: flex; gap: 16px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+.lux-px-canvas { width: clamp(280px, calc(100vh - 500px), 520px); }
+.lux-px-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; padding: 10px; background: #080b10; border: 1px solid #29384b; border-radius: 10px; touch-action: none; }
+.lux-px-grid button { aspect-ratio: 1; padding: 0; border: 1px solid #ffffff1c; border-radius: 5px; background: #141923; min-width: 0; }
+.lux-px-grid button.on { background: var(--c); border-color: #fff5; box-shadow: 0 0 10px var(--c); }
+.lux-px-palette { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+.lux-px-palette button { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #ffffff40; }
+.lux-px-palette button.active { outline: 2px solid #f0b44c; outline-offset: 1px; }
+.lux-px-tools { width: 300px; display: flex; flex-direction: column; gap: 6px; }
+.lux-px-tools > span { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; opacity: 0.6; text-transform: uppercase; }
+.lux-px-tools > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.lux-px-tools > div button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 10px; }
+.lux-px-tools > div button b { font-size: 16px; line-height: 1; }
+.lux-px-tools > div.keep { grid-template-columns: 1fr 1fr; }
+.lux-px-tools > div.keep button { font-size: 12px; }
+.lux-px-tools label { display: flex; gap: 8px; align-items: center; }
+.lux-px-tools label input { flex: 1; min-width: 0; }
+.lux-px-frames { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.lux-px-frames button { flex: none; width: 66px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; }
+.lux-px-framebar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.lux-px-framebar input { width: 76px; }
+.lux-px-owner { font-weight: 800; }
+.lux-px-owner.on { color: #5fe0a0; }
+.lux-px-react { display: flex; flex-direction: column; gap: 5px; }
+@media (max-width: 1300px) { .lux-px { grid-template-columns: 220px minmax(0, 1fr); } .lux-px-side { grid-column: 2; } }
