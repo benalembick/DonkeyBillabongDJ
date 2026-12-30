@@ -5,6 +5,7 @@ import { useApp } from "../context";
 import { ClipTab } from "./ClipTab";
 import { DiscoverTab, PlaylistsTab, UrlTab } from "./ImportTabs";
 import { HistoryTab, QueueTab, SettingsTab } from "./ManageTabs";
+import { openHelp } from "../help/helpNav";
 import { LiveTab } from "./LiveTab";
 import { useKept, type Tab } from "./shared";
 import { errorText, mediaStudioStore, type MediaStudioStore } from "./store";
@@ -40,6 +41,7 @@ function Studio({ store }: { store: MediaStudioStore }) {
         <h2>Online Media Studio</h2>
         <span className="ms-hint">Powered by yt-dlp</span>
         <span className="ms-grow" />
+        <button onClick={() => openHelp("online-media")} title="Open the Online Media Studio guide">? Help</button>
         {engine && <button className={`ms-badge ${engine.ytdlp.available ? "ms-el-open-licence" : "ms-el-needs-statement"}`} onClick={() => setTab("settings")}>{engine.ytdlp.available ? `● Engine ready ${engine.ytdlp.version}` : "○ Engine not installed"}</button>}
         <span className={`ms-badge${queue.mode === "live" ? " ms-el-needs-statement" : ""}`} title={queue.modeReason}>Mode: {MODE[queue.mode]}</span>
       </header>

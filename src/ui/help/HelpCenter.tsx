@@ -20,6 +20,7 @@ import {
 } from "./LightingHelpArticles";
 import { LaserQuickStartHelpArticle, LaserHardwareHelpArticle, LaserEffectsHelpArticle, LaserTimingHelpArticle, LaserDesignerHelpArticle, LaserCompatHelpArticle } from "./LaserStudioGuides";
 import { HELP_ARTICLE_KEY, openHelp } from "./helpNav";
+import { KaraokeHelpArticle, OnlineMediaHelpArticle } from "./OnlineMediaHelpArticles";
 import { CratesHelpArticle } from "./CratesHelpArticle";
 import { TrackIntelligenceHelpArticle } from "./TrackIntelligenceHelpArticle";
 import { SmartCratesHelpArticle } from "./SmartCratesHelpArticle";
@@ -255,6 +256,8 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     icon: "✺",
     Component: LaunchpadLightingHelpArticle,
   },
+  { id: "online-media", category: "sources", title: "Online Media Studio", summary: "Import online audio and video you may use, manage downloads, cut clips and samples, record live streams and watch channels.", icon: "☁", badge: "New", Component: OnlineMediaHelpArticle },
+  { id: "karaoke", category: "vdj", title: "Karaoke with timed lyrics", summary: "Get lyrics from subtitles or a file and show them over the visuals on the audience screen.", icon: "♪", badge: "New", Component: KaraokeHelpArticle },
   { id: "vdj-start", category: "vdj", title: "Getting started with VDJ Studio", summary: "Open it, restore visuals, pick a look, quality and safety, and read the status line.", icon: "◈", badge: "New", Component: VdjGettingStartedHelpArticle },
   { id: "vdj-response", category: "vdj", title: "Musical response and sensitivity", summary: "Automatic sensitivity, response styles, quiet music versus silence, and older saved presets.", icon: "♫", Component: VdjMusicalResponseHelpArticle },
   { id: "vdj-audience", category: "vdj", title: "Audience output: TV or projector", summary: "Connect, choose and identify a display, fit and quality, blackout and Restore, and what to do if it disconnects.", icon: "▭", badge: "New", Component: VdjAudienceOutputHelpArticle },

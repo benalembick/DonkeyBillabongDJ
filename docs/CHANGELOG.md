@@ -1,15 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.1.90 — 2026-12-31
 
-### Added
-- Online Media Studio under Audio Sources: search, inspect and import from YouTube, SoundCloud, Vimeo, Bandcamp and Internet Archive (yt-dlp is an optional download), with a queue, history, a media browser with artwork, a clip editor, video presets, Performance Keys assignment, live stream recording and watched channels.
-- Karaoke in VDJ Studio: timed lyrics per track from subtitles or .lrc/.srt/.vtt files, shown on the preview and audience screen.
+### Online Media Studio (new, under Audio Sources)
 
-## Unreleased
+- Search, inspect and import from YouTube, SoundCloud, Vimeo, Bandcamp and Internet Archive, with playlists, a queue and history. yt-dlp is an optional download, installed from Settings. Only import what you have permission to use.
+- A browser for downloads with artwork, preview and file management, a clip editor with video presets and Performance Keys assignment, live stream recording, and watched channels (nothing downloads automatically).
+- Tested on Windows. Online Media Studio has not been tried on macOS.
+
+### Karaoke
+
+- Timed lyrics per track from subtitles or .lrc, .srt and .vtt files, shown in VDJ Studio's preview and on the audience screen.
+
+### Library
+
+- Track tweaks and file management, including key detection, duplicate rating and file relocation.
+
+### Projection Mapping
 
 - Projection Mapping: any shape can run a VDJ visual of its own, either one you saved in VDJ Studio or a built-in look (up to 4 different ones at once). Choose it under Effects › VDJ visuals, or from the shape's "VDJ visual" list.
 - Projection Mapping: a crosshair and live outline while drawing a polygon or moving warp points, shown in the editor and on the projector.
+
+### Help
+
+- New guides: Online Media Studio and Karaoke with timed lyrics.
 
 ## 0.1.89 — 2026-12-30
 

@@ -4,6 +4,7 @@ import { drawLyrics } from "../../vdj/karaoke/frame";
 import type { KaraokeSettings } from "../../vdj/karaoke/KaraokeService";
 import type { MediaStudioBridge } from "../../media-studio/types";
 import { useApp } from "../context";
+import { openHelp } from "../help/helpNav";
 import { useWorkspaceDecks } from "../workspaceHooks";
 
 function useKaraoke() {
@@ -122,7 +123,7 @@ export function KaraokeTab() {
           </div>
         </section>
       )}
-      <p className="vdj-hint">Lyrics are remembered per track. To quieten the singer, use the deck's stem controls.</p>
+      <p className="vdj-hint">Lyrics are remembered per track. To quieten the singer, use the deck's stem controls. <button className="linklike" onClick={() => openHelp("karaoke")}>Karaoke guide</button></p>
     </div>
   );
 }
