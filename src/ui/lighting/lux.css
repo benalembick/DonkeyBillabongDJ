@@ -175,3 +175,9 @@
 .lux-row-warn { display: block; color: #f0b44c; }
 .lux-sub { display: block; opacity: 0.65; }
 .lux-list .row-actions { position: sticky; right: 0; background: #171b24; white-space: nowrap; }
+.lux-workspace .lx-enable:not(.small), button.lx-enable:not(.small) { font-size: 15px; padding: 11px 22px; border: 2px solid var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+button.lx-enable.on:not(.small) { background: var(--ok); color: #000; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 30%, transparent); }
+.lux-sound-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.lux-sound-status .lux-group-now { white-space: normal; }
+.lux-group-now.warn { opacity: 1; color: #f0b44c; }
+.lux-group-now.lit i { background: var(--ok); border-color: var(--ok); }

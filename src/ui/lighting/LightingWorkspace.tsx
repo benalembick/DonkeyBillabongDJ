@@ -13,6 +13,7 @@ import { VC_WIDGET_TYPES } from "../../lighting/LightingService";
 import { ArmOutputButton, LaunchpadLightingStrip, LightingStateChips, useLightingPerformance } from "./LightingPerformanceTab";
 import { LightingOverview } from "./LightingOverview";
 import { PatchView } from "./PatchView";
+import { SoundStatus } from "./SoundStatus";
 import { LivePerformance } from "./LivePerformance";
 import { FixtureDefinitions, FixtureDiagnostics } from "./FixturesPatch";
 import { LEGACY_NAV_KEY, NAV_KEY, SUBVIEWS, WORKSPACES, helpFor, resolveTarget, targetId, type LightingTarget, type Workspace, patchSection, type PatchSection } from "./lightingNav";
@@ -331,7 +332,7 @@ function SoundWidget({ l }: { l: LightingService }) {
     <div className="lx-sound">
       <div className="lx-sound-top">
         <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>
-          {s.enabled ? "SOUND CONTROL ON" : "ENABLE SOUND CONTROL"}
+          {s.enabled ? "● SOUND CONTROL ON — click to stop" : "▶ ENABLE SOUND CONTROL"}
         </button>
         <label>
           Audio source{" "}
@@ -350,6 +351,7 @@ function SoundWidget({ l }: { l: LightingService }) {
           BLACKOUT
         </button>
       </div>
+      <SoundStatus />
       <div className="lx-sound-grid">
         <div className="lx-meters" aria-label="Detected bass, mid, high and beat">
           {(["low", "mid", "high", "beat"] as const).map((k) => (

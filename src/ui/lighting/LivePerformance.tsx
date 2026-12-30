@@ -9,6 +9,7 @@ import { useAnimationFrame } from "../hooks";
 import { Capabilities, Colours, FixtureGroups, OutputControls, RigPreview, Scenes, useLightingPerformance } from "./LightingPerformanceTab";
 import { EffectsPanel, MovingHeadsPanel, ParametersPanel } from "./LightingAdvancedPanels";
 import { DirectorPanel, MusicReactivePanel, ReactiveMappingsPanel } from "./LightingReactivePanels";
+import { SoundStatus } from "./SoundStatus";
 import { DIRECTOR_MODES } from "../../lighting/intelligence/types";
 
 function Box({ title, children }: { title: string; children: ReactNode }) {
@@ -145,7 +146,8 @@ function ConsoleView() {
               <button key={m} className={director.mode === m ? "active" : ""} aria-pressed={director.mode === m} onClick={() => intel.setMode(m)}>{m[0].toUpperCase() + m.slice(1)}</button>
             ))}
           </div>
-          <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>{s.enabled ? "SOUND CONTROL ON" : "ENABLE SOUND CONTROL"}</button>
+          <button className={`lx-enable ${s.enabled ? "on" : ""}`} onClick={() => bus.send("lighting.sound.enable")}>{s.enabled ? "● SOUND CONTROL ON — click to stop" : "▶ ENABLE SOUND CONTROL"}</button>
+          <SoundStatus />
           <Meters />
           {slider("Sensitivity", s.sensitivity, (v) => lighting.setSound({ sensitivity: v }))}
           {slider("Sound brightness", s.brightness, (v) => lighting.setSound({ brightness: v }))}
