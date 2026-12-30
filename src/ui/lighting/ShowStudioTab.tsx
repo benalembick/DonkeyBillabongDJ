@@ -4,7 +4,7 @@
  * only. The lighting show transport never starts, stops or seeks a DJ deck; nothing here arms output, and imported
  * shows are never enabled or played by themselves.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../context";
 import type { ShowStudio } from "../../lighting/show/ShowStudio";
 import { ALL_GROUP } from "../../lighting/performance/LightingPerformance";
@@ -47,7 +47,11 @@ export function useShowStudio(): ShowStudio {
   return showStudio;
 }
 
+/** A screen that shows one section at a time holds it open: there is nothing to collapse it in favour of. */
+export const FixedOpen = createContext(false);
+
 export function Collapsible({ id, title, children, defaultOpen = true }: { id: string; title: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+  const fixed = useContext(FixedOpen);
   const key = `dbdj.ui.showStudio.${id}`;
   const [open, setOpen] = useState(() => {
     try {
@@ -66,6 +70,13 @@ export function Collapsible({ id, title, children, defaultOpen = true }: { id: s
       }
       return !o;
     });
+  if (fixed)
+    return (
+      <section className="lx-panel lss-panel">
+        <h4>{title}</h4>
+        {children}
+      </section>
+    );
   return (
     <section className={`lx-panel lss-panel${open ? "" : " closed"}`}>
       <h4>

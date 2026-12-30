@@ -32,10 +32,13 @@ export function OwnershipPanel() {
           </li>
         ))}
       </ol>
-      <p className="hint">
-        Higher rows win on the parameters they drive; lower rows carry on with everything else. Blackout always wins and never stops DJ audio. Manual overrides hold until you release them — no automation overwrites them. DJ triggers own their
-        parameters only while their accent runs; transition lighting only the parameters its lanes or preset assign.
-      </p>
+      <details>
+        <summary>How priority works</summary>
+        <p className="hint">
+          Higher rows win on the parameters they drive; lower rows carry on with everything else. Blackout always wins and never stops DJ audio. Manual overrides hold until you release them — no automation overwrites them. DJ triggers own their
+          parameters only while their accent runs; transition lighting only the parameters its lanes or preset assign.
+        </p>
+      </details>
     </Collapsible>
   );
 }

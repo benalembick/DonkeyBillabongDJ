@@ -230,3 +230,11 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 .lux-dj .lx-owner-list li { margin-bottom: 6px; }
 .lux-dj-col .lx-panel { overflow-x: auto; }
 @media (max-width: 1300px) { .lux-dj { grid-template-columns: 220px minmax(0, 1fr); } .lux-dj > :last-child { grid-column: 2; } }
+.lux-dj-nav { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lux-dj-nav nav { display: flex; flex-direction: column; gap: 4px; }
+.lux-dj-nav nav button { display: block; text-align: left; padding: 8px 10px; }
+.lux-dj-nav nav button small { display: block; opacity: 0.65; margin-top: 2px; white-space: normal; }
+.lux-dj-nav nav button.active { border-color: #f0b44c; background: color-mix(in srgb, #f0b44c 14%, transparent); }
+.lux-dj-enable { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.lux-dj-enable small { display: block; opacity: 0.65; }
+.lux-dj-off { margin: 0; padding: 8px 12px; border-left: 3px solid #f0b44c; background: color-mix(in srgb, #f0b44c 10%, transparent); }
