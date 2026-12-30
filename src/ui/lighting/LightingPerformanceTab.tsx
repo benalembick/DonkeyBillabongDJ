@@ -371,7 +371,10 @@ export function FixtureGroups({ lx }: { lx: LightingPerformance }) {
                   )}
                 </td>
                 <td>
-                  <input type="range" min={0} max={1} step={0.01} value={lvl.value ?? 1} onChange={(e) => setMsg(lx.setGroupLevel(g.id, Number(e.target.value)))} title={lvl.value === null ? "Not set (desk / sound decide)" : lvl.mixed ? "Members differ" : `${Math.round(lvl.value * 100)}%`} />
+                  <div className={`lux-group-level${lvl.value === null ? " unset" : ""}`} title={lvl.value === null ? "No level set for this group, so the desk and sound-to-light decide. Move the slider to take control." : lvl.mixed ? "Members differ" : undefined}>
+                    <input type="range" min={0} max={1} step={0.01} value={lvl.value ?? 0} aria-label={`Level of ${g.name}`} aria-valuetext={lvl.value === null ? "Not set" : `${Math.round(lvl.value * 100)}%`} onChange={(e) => setMsg(lx.setGroupLevel(g.id, Number(e.target.value)))} />
+                    <span>{lvl.value === null ? "Not set" : `${Math.round(lvl.value * 100)}%`}</span>
+                  </div>
                   {lvl.mixed && <span className="lx-badge todo">MIXED</span>}
                 </td>
                 <td className="lx-actions">

@@ -159,3 +159,7 @@
 .lux-sync label { font-size: 12px; }
 @media (max-width: 1400px) { .lux-live { grid-template-columns: 220px minmax(0, 1fr); } .lux-live > .lux-right { grid-column: 2; } }
 @media (max-width: 900px) { .lux-live { grid-template-columns: minmax(0, 1fr); } .lux-live > .lux-right { grid-column: 1; } }
+.lux-group-level { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.lux-group-level span { min-width: 52px; font-variant-numeric: tabular-nums; }
+.lux-group-level.unset input[type="range"] { opacity: 0.45; }
+.lux-group-level.unset span { opacity: 0.65; }
