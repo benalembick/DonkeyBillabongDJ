@@ -5,7 +5,22 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../context";
-import type { LightingTarget } from "./lightingNav";
+import { WORKSPACES, resolveTarget, type LightingTarget, type Workspace } from "./lightingNav";
+import { SectionIcon } from "./sectionIcons";
+import { LightingControllers, openLighting, openVdjUnified } from "./LightingControllers";
+
+const SECTION_HINT: Record<Workspace, string> = {
+  overview: "This page",
+  live: "Console, sound, looks, effects",
+  stage: "See the rig in 3D",
+  studio: "Scenes, timeline, shows",
+  dj: "Follow the decks",
+  pixel: "Launchpad pixel art",
+  laser: "Patterns and laser shows",
+  desk: "Raw channel faders",
+  fixtures: "Patch, groups, outputs",
+  academy: "Lessons",
+};
 
 const TYPE_LABEL: Record<string, string> = { par: "PAR / wash", bar: "LED bar", "moving-head": "Moving head", strobe: "Strobe", dimmer: "Dimmer", laser: "Laser", other: "Other" };
 const OUTPUT_TEXT: Record<string, string> = { none: "No output", artnet: "Art-Net", sacn: "sACN", usb: "USB DMX" };
@@ -20,13 +35,13 @@ function useTick(): void {
   }, []);
 }
 
-function Card({ title, value, note, tone }: { title: string; value: ReactNode; note?: ReactNode; tone?: "ok" | "warn" | "bad" }) {
+function Card({ title, value, note, tone, open }: { title: string; value: ReactNode; note?: ReactNode; tone?: "ok" | "warn" | "bad"; open: () => void }) {
   return (
-    <div className={`lux-card lux-stat${tone ? ` ${tone}` : ""}`}>
+    <button className={`lux-card lux-stat${tone ? ` ${tone}` : ""}`} onClick={open}>
       <small>{title}</small>
       <b>{value}</b>
       {note && <span>{note}</span>}
-    </div>
+    </button>
   );
 }
 
@@ -66,76 +81,79 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
   // One line per distinct warning, not one per fixture.
   const sharedWarnings = new Map<string, string[]>();
   for (const f of fixtures) for (const w of f.warnings) sharedWarnings.set(w, [...(sharedWarnings.get(w) ?? []), f.name]);
-  const attention = [
-    ...failing.map((u) => `Universe ${u.universe}: output ${STATE_TEXT[u.status].toLowerCase()}`),
-    ...[...sharedWarnings].map(([w, names]) => (names.length > 2 ? `${names.length} fixtures: ${w}` : `${names.join(", ")}: ${w}`)),
-    ...(notice ? [notice] : []),
+  const attention: [text: string, target: string][] = [
+    ...failing.map((u): [string, string] => [`Universe ${u.universe}: output ${STATE_TEXT[u.status].toLowerCase()}`, "io"]),
+    ...[...sharedWarnings].map(([w, names]): [string, string] => [names.length > 2 ? `${names.length} fixtures: ${w}` : `${names.join(", ")}: ${w}`, "fixtures/patch"]),
+    ...(notice ? [[notice, "live/console"] as [string, string]] : []),
   ];
   const activity = log.all().filter((e) => e.source === "lighting" || e.source === "laser").slice(-8).reverse();
 
   return (
     <div className="lux-overview">
-      <nav className="lux-rail" aria-label="Overview shortcuts">
-        <button onClick={() => go({ ws: "live", sub: "console" })}>Live console</button>
-        <button onClick={() => go({ ws: "live", sub: "looks" })}>Groups &amp; looks</button>
-        <button onClick={() => go({ ws: "fixtures", sub: "patch" })}>Fixtures &amp; patch</button>
-        <button onClick={() => go({ ws: "studio", sub: "" })}>Scenes &amp; shows</button>
-        <button onClick={() => go({ ws: "stage", sub: "" })}>Virtual stage</button>
-        <button onClick={() => go({ ws: "dj", sub: "integration" })}>DJ integration</button>
-        <button onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures/io" }))}>Inputs &amp; outputs</button>
+      <nav className="lux-rail" aria-label="Lighting sections">
+        {WORKSPACES.map(([ws, label]) => (
+          <button key={ws} className={ws === "overview" ? "active" : ""} aria-current={ws === "overview" ? "page" : undefined} onClick={() => go(resolveTarget(ws === "fixtures" ? "fixtures/patch" : ws)!)}>
+            <SectionIcon ws={ws} />
+            <span>
+              <b>{label}</b>
+              <small>{SECTION_HINT[ws]}</small>
+            </span>
+          </button>
+        ))}
         <div className="lux-rail-status">
           <b>{armed ? "Output armed" : "Output disarmed"}</b>
           <span>{cfg.universes.length} universe(s) · {fixtures.length} fixture(s)</span>
         </div>
       </nav>
       <div className="lux-main">
+        <LightingControllers />
         <div className="lux-stats">
-          <Card title="Lighting status" value={blackout ? "BLACKOUT" : armed ? "Armed" : "Disarmed"} note={armed ? "DMX is being transmitted" : "Nothing is transmitted"} tone={blackout ? "bad" : armed ? "ok" : undefined} />
-          <Card title="Running show" value={playing ? show.name : "None"} note={playing ? (showStudio.transport.target === "preview" ? "Preview only" : "Live") : `${shows.length} saved show(s)`} />
-          <Card title="Patched fixtures" value={fixtures.length} note="Patched, not verified" />
-          <Card title="DMX universes" value={cfg.universes.length} note={`${withOutput.length} with an output`} tone={failing.length ? "warn" : undefined} />
-          <Card title="Grand master" value={`${Math.round(cfg.master * 100)}%`} />
-          <Card title="Groups · scenes" value={`${groups.length} · ${lx.scenes().length}`} />
+          <Card open={() => openLighting("live/console")} title="Lighting status" value={blackout ? "BLACKOUT" : armed ? "Armed" : "Disarmed"} note={armed ? "DMX is being transmitted" : "Nothing is transmitted"} tone={blackout ? "bad" : armed ? "ok" : undefined} />
+          <Card open={() => openLighting("studio")} title="Running show" value={playing ? show.name : "None"} note={playing ? (showStudio.transport.target === "preview" ? "Preview only" : "Live") : `${shows.length} saved show(s)`} />
+          <Card open={() => openLighting("fixtures/patch")} title="Patched fixtures" value={fixtures.length} note="Patched, not verified" />
+          <Card open={() => openLighting("io")} title="DMX universes" value={cfg.universes.length} note={`${withOutput.length} with an output`} tone={failing.length ? "warn" : undefined} />
+          <Card open={() => openLighting("live/console")} title="Grand master" value={`${Math.round(cfg.master * 100)}%`} />
+          <Card open={() => openLighting("live/looks")} title="Groups · scenes" value={`${groups.length} · ${lx.scenes().length}`} />
         </div>
         <div className="lux-grid">
           <Panel title="Groups" sub={`${groups.length} group(s)`} open={() => go({ ws: "live", sub: "looks" })}>
             {groups.length === 0 && <p className="hint">No groups yet.</p>}
             {groups.map((g) => (
-              <div key={g.id} className="lux-row">
+              <button key={g.id} className="lux-row lux-go" onClick={() => openLighting("fixtures/groups")}>
                 <span className="lux-swatch" style={{ background: g.colour }} />
                 <b>{g.name}</b>
                 <small>{g.fixtureIds.length} fixture(s)</small>
-              </div>
+              </button>
             ))}
           </Panel>
           <Panel title="Fixtures by type" sub="From the patch" open={() => go({ ws: "fixtures", sub: "patch" })}>
             {byType.length === 0 && <p className="hint">Nothing is patched. Add fixtures under Fixtures &amp; Patch.</p>}
             {byType.map(([type, n]) => (
-              <div key={type} className="lux-row">
+              <button key={type} className="lux-row lux-go" onClick={() => openLighting("fixtures/patch")}>
                 <b>{TYPE_LABEL[type] ?? type}</b>
                 <span className="lux-bar"><i style={{ width: `${(n / fixtures.length) * 100}%` }} /></span>
                 <small>{n}</small>
-              </div>
+              </button>
             ))}
           </Panel>
           <Panel title="Connections" sub="Sharing this rig" open={() => go({ ws: "dj", sub: "integration" })} openLabel="Manage →">
-            <div className="lux-row"><b>DJ → lighting</b><small>{djLighting.config().enabled ? "On" : "Off"}</small></div>
-            <div className="lux-row"><b>VDJ colour sync</b><small>{unified.sync.config.enabled ? "On" : "Off"}</small></div>
-            <div className="lux-row"><b>Allow lasers (sound-to-light)</b><small>{lighting.sound.settings.allowLasers ? "On" : "Off"}</small></div>
+            <button className="lux-row lux-go" onClick={() => openLighting("dj/integration")}><b>DJ → lighting</b><small>{djLighting.config().enabled ? "On" : "Off"}</small></button>
+            <button className="lux-row lux-go" onClick={openVdjUnified}><b>VDJ colour sync</b><small>{unified.sync.config.enabled ? "On" : "Off"}</small></button>
+            <button className="lux-row lux-go" onClick={() => openLighting("live/sound")}><b>Allow lasers (sound-to-light)</b><small>{lighting.sound.settings.allowLasers ? "On" : "Off"}</small></button>
           </Panel>
-          <Panel title="Outputs" sub="“Sending” does not prove a fixture received it" open={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures/io" }))}>
+          <Panel title="Outputs" sub="“Sending” does not prove a fixture received it" open={() => openLighting("io")}>
             {universes.length === 0 && <p className="hint">No universes configured.</p>}
             {universes.map((u) => (
-              <div key={u.universe} className="lux-row">
+              <button key={u.universe} className="lux-row lux-go" onClick={() => openLighting("io")}>
                 <b>Universe {u.universe}</b>
                 <span>{OUTPUT_TEXT[u.output] ?? u.output}</span>
                 <small>{u.output === "none" ? "—" : STATE_TEXT[u.status]}</small>
-              </div>
+              </button>
             ))}
           </Panel>
           <Panel title="Needs attention" sub={`${attention.length} item(s) the app can detect`}>
             {attention.length === 0 && <p className="hint">Nothing detected. The app cannot sense fixture faults.</p>}
-            {attention.slice(0, 8).map((a, i) => <div key={i} className="lux-row warn">{a}</div>)}
+            {attention.slice(0, 8).map(([text, target], i) => <button key={i} className="lux-row lux-go warn" onClick={() => openLighting(target)}>{text}</button>)}
           </Panel>
           <Panel title="Recent activity" sub="From the application log">
             {activity.length === 0 && <p className="hint">No lighting events yet.</p>}

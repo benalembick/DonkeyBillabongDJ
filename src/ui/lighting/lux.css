@@ -375,3 +375,32 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 .lux-ac-progress label { display: grid; grid-template-columns: 1fr auto; font-size: 12px; gap: 2px; }
 .lux-ac-progress label progress { grid-column: 1 / -1; height: 5px; }
 @media (max-width: 1300px) { .lux-ac { grid-template-columns: 260px minmax(0, 1fr); } .lux-ac-progress { grid-column: 2; } }
+
+/* Overview: section links, clickable summaries, and who is controlling the lights */
+.lux-overview { grid-template-columns: 230px minmax(0, 1fr); }
+.lux-rail > button { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 7px 10px; color: #e3e9f2; }
+.lux-rail > button b { display: block; }
+.lux-rail > button small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.lux-rail > button.active { border-color: var(--lux-line); background: var(--lux-card); }
+.lux-icon { width: 22px; height: 22px; flex: none; color: var(--tone); }
+button.lux-stat { display: flex; flex-direction: column; align-items: flex-start; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+button.lux-stat:hover { border-color: #4aa3ff; }
+.lux-overview button.lux-go { width: 100%; min-height: 0; padding: 4px; line-height: 1.4; text-align: left; background: none; border-width: 0 0 1px; border-style: solid; border-color: var(--lux-line); border-radius: 0; cursor: pointer; color: inherit; font: inherit; }
+.lux-overview button.lux-go::after { content: "›"; margin-left: 8px; opacity: 0.45; font-size: 15px; }
+.lux-overview button.lux-go:hover { background: #ffffff0a; }
+.lux-overview button.lux-go.warn { color: #ffbe4d; }
+.lux-now { padding: 10px 12px; margin-bottom: 10px; }
+.lux-now.busy { border-color: color-mix(in srgb, #3ddc97 55%, var(--lux-line)); }
+.lux-now header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.lux-now h3 { margin: 0 0 6px; font-size: 14px; }
+.lux-now .hint { margin: 0; }
+.lux-now-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.lux-now-list button { display: grid; grid-template-columns: 10px 1fr; gap: 2px 9px; text-align: left; padding: 9px 11px; border: 1px solid #3ddc9766; border-radius: 8px; background: #3ddc9714; }
+.lux-now-list button i { width: 10px; height: 10px; border-radius: 50%; background: #3ddc97; box-shadow: 0 0 8px #3ddc97; align-self: center; }
+.lux-now-list button b { font-size: 13px; }
+.lux-now-list button span, .lux-now-list button em { grid-column: 2; font-size: 11px; }
+.lux-now-list button span { color: var(--muted); }
+.lux-now-list button em { font-style: normal; color: #6fb4ff; font-weight: 700; }
+.lux-now-list button.stop { border-color: #ff5a5a88; background: #ff5a5a18; }
+.lux-now-list button.stop i { background: #ff5a5a; box-shadow: 0 0 8px #ff5a5a; }
+@media (max-width: 1100px) { .lux-overview { grid-template-columns: minmax(0, 1fr); } .lux-rail > button small { display: none; } }

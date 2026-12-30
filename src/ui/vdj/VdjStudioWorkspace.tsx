@@ -87,7 +87,12 @@ export function VdjStudioWorkspace() {
   const st = useSyncExternalStore(studio.subscribe, studio.getState);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<Tab>("visuals");
+  // Other areas can ask for a tab (Lighting → Overview opens "unified"); the request is used once.
+  const [tab, setTab] = useState<Tab>(() => {
+    const wanted = sessionStorage.getItem("dbdj.vdj.openTab") as Tab | null;
+    sessionStorage.removeItem("dbdj.vdj.openTab");
+    return wanted ?? "visuals";
+  });
   const [panelW, setPanelW] = useState<number>(() => { try { const n = Number(localStorage.getItem("dbdj.vdj.panelW")); return n >= 300 && n <= 1400 ? n : 380; } catch { return 380; } });
   const setPanelWidth = (n: number) => { setPanelW(n); try { localStorage.setItem("dbdj.vdj.panelW", String(n)); } catch { /* ignore */ } };
   const [fullscreen, setFullscreen] = useState(false);
