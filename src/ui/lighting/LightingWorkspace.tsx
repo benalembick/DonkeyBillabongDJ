@@ -3,7 +3,7 @@
  * Presentation only — all state lives in the LightingService / DmxEngine, so the
  * lights keep running (and the DDJ-SB can control them later) whichever page is open.
  */
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../context";
 import { openHelp } from "../help/helpNav";
 import { StageDemoWindow } from "./StageDemoWindow";
@@ -13,16 +13,16 @@ import { VC_WIDGET_TYPES } from "../../lighting/LightingService";
 import { ArmOutputButton, LaunchpadLightingStrip, LightingStateChips, useLightingPerformance } from "./LightingPerformanceTab";
 import { LightingOverview } from "./LightingOverview";
 import { PatchView } from "./PatchView";
+import { DmxDesk } from "./DmxDesk";
 import { SoundStatus } from "./SoundStatus";
 import { LivePerformance } from "./LivePerformance";
 import { FixtureDefinitions, FixtureDiagnostics } from "./FixturesPatch";
 import { LEGACY_NAV_KEY, NAV_KEY, SUBVIEWS, WORKSPACES, helpFor, resolveTarget, targetId, type LightingTarget, type Workspace, patchSection, type PatchSection } from "./lightingNav";
 import "./lux.css";
-import { LAYER_DESK } from "../../lighting/DmxEngine";
-import { CHANNEL_LABELS, addressRange, capabilityAt, channelMap, findDef, type ChannelType, type PatchedFixture } from "../../lighting/fixtures";
+import { CHANNEL_LABELS, addressRange, findDef, type ChannelType, type PatchedFixture } from "../../lighting/fixtures";
 import { INPUT_LABELS, OUTPUT_LABELS, type InputKind, type LinkState, type OutputKind, type UniverseIo } from "../../lighting/io";
 import { DEFAULT_LOOK, FIXTURE_DRIVES, STROBE_MAX_HZ, type FixtureDrive, type FixtureLook, type StrobeSettings } from "../../lighting/SoundToLight";
-import { DEFAULT_MAPPINGS, LINK_MODES, LINK_SOURCES, linkSteps, MOVEMENT_PATTERNS, type ChannelLink, type LinkMode, type LinkSource, type MovementPattern, type MovementSettings, type SoundInput, type SoundMapping, type SoundSettings, type SoundSource } from "../../lighting/SoundToLight";
+import { DEFAULT_MAPPINGS, MOVEMENT_PATTERNS, type MovementPattern, type MovementSettings, type SoundInput, type SoundMapping, type SoundSettings, type SoundSource } from "../../lighting/SoundToLight";
 
 const LaserStudioTab = lazy(() => import("../laser/LaserStudioTab").then((m) => ({ default: m.LaserStudioTab })));
 const ShowStudioTab = lazy(() => import("./ShowStudioTab").then((m) => ({ default: m.ShowStudioTab })));
@@ -696,200 +696,6 @@ function MappingEditor({ value, onChange }: { value: SoundMapping[]; onChange: (
         <span className="hint">Strobe and effect channels are never driven by sound; pan/tilt only by Movement.</span>
       </div>
     </details>
-  );
-}
-
-// ───────────────────────── DMX Desk ─────────────────────────
-
-const PAGE = 32;
-
-function DmxDesk({ l }: { l: LightingService }) {
-  const cfg = useLightingConfig(l);
-  useDmxVersion(l);
-  const universes = cfg.universes.map((u) => u.universe);
-  const [u, setU] = useState(universes[0] ?? 1);
-  const [page, setPage] = useState(0);
-  const [sel, setSel] = useState<Set<number>>(new Set());
-  const [linking, setLinking] = useState<number | null>(null);
-  const universe = universes.includes(u) ? u : universes[0];
-  const map = useMemo(() => channelMap(l.defs, cfg.fixtures, universe), [l, cfg.fixtures, universe]);
-  const out = l.engine.compute(universe);
-  const first = page * PAGE + 1;
-  const channels = Array.from({ length: PAGE }, (_, i) => first + i).filter((c) => c <= 512);
-  const move = (ch: number, v: number) => {
-    const group = sel.has(ch) && sel.size > 1 ? [...sel] : [ch];
-    const delta = v - l.engine.getLayerValue(LAYER_DESK, universe, ch);
-    l.setDeskMany(universe, group.map((c) => [c, c === ch ? v : l.engine.getLayerValue(LAYER_DESK, universe, c) + delta]));
-  };
-  const toggleSel = (ch: number, e: React.MouseEvent) =>
-    setSel((s) => {
-      const n = new Set(e.ctrlKey || e.metaKey || e.shiftKey ? s : []);
-      if (s.has(ch) && (e.ctrlKey || e.metaKey || e.shiftKey)) n.delete(ch);
-      else n.add(ch);
-      return n;
-    });
-  return (
-    <div className="lx-desk">
-      <div className="lx-toolbar">
-        <label>
-          Universe{" "}
-          <select value={universe} onChange={(e) => setU(Number(e.target.value))}>
-            {universes.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="lx-pages">
-          <button className="tiny" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            ‹
-          </button>
-          <span>
-            CH {String(first).padStart(3, "0")}–{String(Math.min(512, first + PAGE - 1)).padStart(3, "0")}
-          </span>
-          <button className="tiny" disabled={first + PAGE > 512} onClick={() => setPage((p) => p + 1)}>
-            ›
-          </button>
-        </div>
-        <span className="hint">{sel.size > 1 ? `${sel.size} channels selected — they move together` : "Click channel numbers to select; Ctrl/Shift-click for groups"}</span>
-        <span className="lx-spacer" />
-        <button onClick={() => l.deskFullOn(universe)} title="All light-output channels to full (not pan/tilt/strobe)">
-          FULL ON
-        </button>
-        <button onClick={() => l.deskClear(universe)} title="Clears the desk faders only. Something else (a show, the Director, reactive mappings, DJ integration, sound lights) can still be controlling the lights — use RESET ALL (top of the Lighting page) to stop everything.">RESET</button>
-      </div>
-      {linking !== null && <SoundLinkEditor l={l} universe={universe} channel={linking} info={map[linking]} onClose={() => setLinking(null)} />}
-      <div className="lx-faders">
-        {channels.map((ch) => {
-          const info = map[ch];
-          const desk = l.engine.getLayerValue(LAYER_DESK, universe, ch);
-          const live = out[ch - 1];
-          const link = cfg.sound.channelLinks.find((x) => x.universe === universe && x.channel === ch);
-          return (
-            <div key={ch} className={`lx-fader ${sel.has(ch) ? "selected" : ""} ${info ? "patched" : ""} ${link ? "linked" : ""}`} style={info ? { ["--fx" as string]: fixtureColour(info.fixture.id) } : undefined}>
-              <button
-                className="lx-ch"
-                onClick={(e) => toggleSel(ch, e)}
-                title={info ? `${info.fixture.name} — ${info.channel.name}${capabilityAt(info.channel, live) ? `\nNow: ${capabilityAt(info.channel, live)}` : ""}` : "Unpatched"}
-              >
-                {String(ch).padStart(3, "0")}
-              </button>
-              <span className="lx-fix">{info?.fixture.name ?? ""}</span>
-              <span className="lx-fn">{info?.channel.name ?? ""}</span>
-              <div className="lx-fader-body">
-                <div className="lx-live" style={{ height: `${(live / 255) * 100}%` }} title={`Output ${live}`} />
-                <input className="vfader" type="range" min={0} max={255} step={1} value={desk} onChange={(e) => move(ch, Number(e.target.value))} aria-label={`Channel ${ch}`} />
-              </div>
-              <output title="Desk value (bar behind the fader = actual output)">{desk}</output>
-              <small className="lx-out">{live}</small>
-              <button
-                className={`lx-link ${link ? "on" : ""} ${linking === ch ? "editing" : ""}`}
-                onClick={() => setLinking(linking === ch ? null : ch)}
-                title={link ? `Driven by sound: ${LINK_SOURCES.find(([v]) => v === link.source)?.[1]} · ${LINK_MODES.find(([v]) => v === link.mode)?.[1]}` : "Allocate this channel to part of the music"}
-              >
-                ♪{link ? ` ${LINK_SHORT[link.source]}` : ""}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-const LINK_SHORT: Record<LinkSource, string> = { low: "BASS", mid: "MID", high: "HIGH", amplitude: "LVL", beat: "BEAT", downbeat: "BAR" };
-
-/** Allocate one desk channel to part of the music (Sound Activated Light Control). */
-function SoundLinkEditor({ l, universe, channel, info, onClose }: { l: LightingService; universe: number; channel: number; info: ReturnType<typeof channelMap>[number]; onClose: () => void }) {
-  const cfg = useLightingConfig(l);
-  const existing = cfg.sound.channelLinks.find((x) => x.universe === universe && x.channel === channel);
-  const caps = info?.channel.capabilities;
-  const laser = !!(info && findDef(l.defs, info.fixture.defId)?.laser);
-  const fresh: Omit<ChannelLink, "universe" | "channel"> = {
-    source: info?.channel.type === "laser" || caps?.length ? "beat" : "high",
-    mode: caps?.length ? "step" : "follow",
-    min: 0,
-    max: 255,
-    steps: 8,
-    useRanges: !!caps?.length,
-  };
-  const link = existing ?? null;
-  const v = link ?? fresh;
-  const save = (patch: Partial<ChannelLink>) => l.setChannelLink(universe, channel, { ...v, ...patch });
-  const steps = v.mode === "follow" ? [] : linkSteps(v, caps);
-  return (
-    <div className="lx-link-editor">
-      <div className="lx-row">
-        <b>
-          ♪ CH {String(channel).padStart(3, "0")}
-          {info ? ` · ${info.fixture.name} — ${info.channel.name}` : " · unpatched"}
-        </b>
-        <span className="lx-spacer" />
-        <button className="tiny" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      {!link ? (
-        <div className="lx-row">
-          <span className="hint">Drive this channel from the music instead of its fader, e.g. a laser's pattern changing on every beat, or a gobo following the highs.</span>
-          <button className="primary" onClick={() => l.setChannelLink(universe, channel, fresh)}>
-            Link to sound
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="lx-row">
-            <label>
-              Follows{" "}
-              <select value={link.source} onChange={(e) => save({ source: e.target.value as LinkSource })}>
-                {LINK_SOURCES.map(([x, t]) => (
-                  <option key={x} value={x}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Mode{" "}
-              <select value={link.mode} onChange={(e) => save({ mode: e.target.value as LinkMode })}>
-                {LINK_MODES.map(([x, t]) => (
-                  <option key={x} value={x}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Min <input type="number" min={0} max={255} value={link.min} onChange={(e) => save({ min: Math.max(0, Math.min(255, Number(e.target.value) || 0)) })} />
-            </label>
-            <label>
-              Max <input type="number" min={0} max={255} value={link.max} onChange={(e) => save({ max: Math.max(0, Math.min(255, Number(e.target.value) || 0)) })} />
-            </label>
-            {link.mode !== "follow" && caps?.length ? (
-              <label title="Step through the channel's named ranges from its fixture definition">
-                <input type="checkbox" checked={link.useRanges} onChange={(e) => save({ useRanges: e.target.checked })} /> Use the channel's ranges ({caps.length})
-              </label>
-            ) : null}
-            {link.mode !== "follow" && !(link.useRanges && caps?.length) && (
-              <label>
-                Steps <input type="number" min={2} max={64} value={link.steps} onChange={(e) => save({ steps: Math.max(2, Math.min(64, Number(e.target.value) || 2)) })} />
-              </label>
-            )}
-            <span className="lx-spacer" />
-            <button onClick={() => l.setChannelLink(universe, channel, null)}>Remove link</button>
-          </div>
-          <p className="hint">
-            {link.mode === "follow"
-              ? `Value moves between ${Math.min(link.min, link.max)} and ${Math.max(link.min, link.max)} with the ${LINK_SOURCES.find(([x]) => x === link.source)?.[1].toLowerCase()}.`
-              : `On each ${link.source === "low" ? "bass hit" : link.source === "mid" ? "mid hit" : link.source === "high" ? "high hit" : link.source === "downbeat" ? "bar" : "beat"} → ${link.mode === "step" ? "next" : "a random"} value of: ${steps.map((x) => (caps?.length && link.useRanges ? `${x} (${capabilityAt(info?.channel, x) ?? ""})` : x)).join(", ")}`}
-            {". "}Active while sound control is on; the fader takes over when it's off.
-          </p>
-          {!cfg.sound.enabled && <p className="warn">Sound control is off — switch it on (Virtual Console) for linked channels to follow the music.</p>}
-          {laser && !cfg.sound.allowLasers && <p className="warn">This is a laser fixture: it only follows the music once “Allow lasers” is switched on in sound control.</p>}
-        </>
-      )}
-    </div>
   );
 }
 

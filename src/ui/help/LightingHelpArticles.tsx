@@ -260,7 +260,7 @@ export function LightingFixturesHelpArticle() {
           <li>The bar behind each fader shows the <b>actual output</b> after merge, master and blackout — you see sound-to-light changing values live.</li>
           <li>Click channel numbers (Ctrl/Shift-click for several) to group them; moving one fader then moves the group.</li>
           <li>
-            <b>FULL ON</b> lights output channels only (never pan, tilt or strobe). <b>RESET</b> clears the desk layer.
+            <b>FULL ON</b> lights output channels only (never pan, tilt or strobe). <b>ZERO DESK</b> clears the desk layer. Pick a fixture on the left to see just its channels, or click a channel to see what is controlling it.
           </li>
           <li>
             The <b>♪</b> button on a channel links it to part of the music — e.g. a gobo following the highs, or a pattern channel stepping on every beat.

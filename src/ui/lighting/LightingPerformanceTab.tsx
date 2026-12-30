@@ -307,7 +307,7 @@ export function RigPreview({ lx }: { lx: LightingPerformance }) {
 const LEVEL_PRESETS = [["OFF", 0], ["LOW", 0.1], ["MED", 0.5], ["MAX", 1]] as const;
 
 /** OFF / LOW / MED / MAX for a group. A preset also lifts a Dark hold (set from the Launchpad), so the buttons always match the lights. */
-function LevelPresets({ lx, id, name, say }: { lx: LightingPerformance; id: string; name: string; say: (m: string | null) => void }) {
+export function LevelPresets({ lx, id, name, say }: { lx: LightingPerformance; id: string; name: string; say: (m: string | null) => void }) {
   const lvl = lx.groupLevel(id);
   const held = lx.isMuted(id);
   return (
