@@ -15,6 +15,16 @@ export const reached = (net: NetInfo): string => {
   return by.filter(Boolean).join(", ");
 };
 
+/** A node's address as a link to its settings page (opens in the default browser). Broadcast addresses have no page. */
+function NodeAddress({ host }: { host: string }) {
+  if (host.endsWith(".255")) return <>{host}</>;
+  return (
+    <a className="lux-nodelink" href={`http://${host}/`} title="Open this node's settings page in your web browser">
+      {host} ↗
+    </a>
+  );
+}
+
 function NodeChecks({ net }: { net: NetInfo }) {
   const r = net.reach;
   const node = net.nodes.find((n) => n.online);
@@ -96,7 +106,7 @@ export function ArtNetCompact({ l, io }: { l: LightingService; io: UniverseIo })
     <div className="lux-artc">
       <p className={`lux-art-state ${by ? "ok" : r ? "bad" : "wait"}`}>
         <i /> {by ? "Online" : r ? "Not reachable" : "No reply yet"}
-        <small>{net.host}</small>
+        <small><NodeAddress host={net.host} /></small>
       </p>
       <ul>
         {checks.map(([name, ok, value]) => (
@@ -147,9 +157,9 @@ export function ArtNetMonitor({ l, io }: { l: LightingService; io: UniverseIo })
       <div className="lux-art-cols">
         {io.output === "artnet" && (
           <section>
-            <h5>Node at {net.host}</h5>
+            <h5>Node at <NodeAddress host={net.host} /></h5>
             <NodeChecks net={net} />
-            {reached(net) && <p className="hint">These checks show the device is on the network; they do not prove your lights received anything. Its settings page is at http://{net.host}</p>}
+            {reached(net) && <p className="hint">These checks show the device is on the network; they do not prove your lights received anything.</p>}
             {net.nodes.map((n) => {
               const ports = n.outputs?.map((o) => o.portAddress) ?? [];
               return (

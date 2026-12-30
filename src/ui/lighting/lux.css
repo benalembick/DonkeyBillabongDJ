@@ -444,3 +444,4 @@ button.lux-stat:hover { border-color: #4aa3ff; }
 .lux-artc li small, .lux-artc dt { color: var(--muted); }
 .lux-artc dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
 .lux-artc dd { margin: 0; font-variant-numeric: tabular-nums; }
+.lux a.lux-nodelink { color: #6cb0ff; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-transform: none; }

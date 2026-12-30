@@ -3,7 +3,7 @@
  * file (<userData>/lighting.json) and safe shutdown (zero the outputs before quitting,
  * unless the user chose "hold last look").
  */
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, shell, type WebContents } from "electron";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { NetDmx } from "./dmxNet";
@@ -55,6 +55,17 @@ export function registerLightingIpc(): void {
   net.onStatus((u, s) => broadcast("dbdj:dmx:status", u, s));
   net.onInput((u, data) => broadcast("dbdj:dmx:input", u, data));
 
+  // The one link allowed to leave the app from here: the settings page of a configured Art-Net node, in the default browser.
+  let nodePages = new Set<string>();
+  const openNodePages = (wc: WebContents) =>
+    wc.on("will-navigate", (e, url) => {
+      if (!nodePages.has(url)) return;
+      e.preventDefault();
+      void shell.openExternal(url);
+    });
+  app.on("web-contents-created", (_e, wc) => openNodePages(wc));
+  for (const w of BrowserWindow.getAllWindows()) openNodePages(w.webContents);
+
   ipcMain.handle("dbdj:lighting:load", async () => {
     try {
       return JSON.parse(await fs.readFile(configFile(), "utf8"));
@@ -71,6 +82,7 @@ export function registerLightingIpc(): void {
     exit = exitBehaviour === "hold" ? "hold" : "blackout";
     net.setLaserDark(sanitizeLaserDark(laserDark));
     const io = sanitize(list);
+    nodePages = new Set(io.filter((c) => c.output === "artnet" && !c.artnet.host.endsWith(".255")).map((c) => `http://${c.artnet.host}/`));
     await net.configure(io);
     return io.map((c) => ({ universe: c.universe, status: net.getStatus(c.universe) }));
   });
