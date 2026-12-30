@@ -291,7 +291,7 @@ export function LightingConsoleHelpArticle() {
             Choose a <b>source</b>: <b>Master</b> (the DJ mix), <b>Deck A / Deck B</b> (taken before the channel fader, so a faded-out deck can still drive lights) or the <b>Microphone</b>.
           </li>
           <li>
-            Tick the <b>Controlled fixtures</b> (Select all / Clear).
+            Tick the fixtures under <b>Sound drives these fixtures</b> (Select all / Clear / Use left selection).
           </li>
           <li>
             Switch <b>Enable</b> on and play something. The live <b>BASS / MID / HIGH / BEAT</b> meters show what it hears, with the BPM and where the beats come from.

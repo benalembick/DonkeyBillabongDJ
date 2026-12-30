@@ -317,6 +317,8 @@ function SoundWidget({ l }: { l: LightingService }) {
   });
   const fixtures = cfg.fixtures;
   const selected = new Set(s.fixtures);
+  const lx = useLightingPerformance();
+  const fromSelection = lx.targets().filter((f) => s.allowLasers || !findDef(l.defs, fixtures.find((x) => x.id === f.id)?.defId ?? "")?.laser).map((f) => f.id);
   return (
     <div className="lx-sound">
       <div className="lx-sound-top">
@@ -369,8 +371,11 @@ function SoundWidget({ l }: { l: LightingService }) {
         </div>
         <div className="lx-fixture-pick">
           <div className="lx-row">
-            <b>Controlled fixtures</b>
+            <b>Sound drives these fixtures</b>
             <span className="lx-spacer" />
+            <button className="tiny" title="Replace these ticks with the fixtures selected in the left panel" onClick={() => set({ fixtures: fromSelection })} disabled={!fromSelection.length}>
+              Use left selection
+            </button>
             <button className="tiny" onClick={() => set({ fixtures: fixtures.map((f) => f.id) })} disabled={!fixtures.length}>
               Select all
             </button>
@@ -378,6 +383,7 @@ function SoundWidget({ l }: { l: LightingService }) {
               Clear
             </button>
           </div>
+          <p className="hint">Saved with this widget. The left panel only picks fixtures for manual control.</p>
           {fixtures.length === 0 && <p className="hint">Add fixtures on the Fixtures page first.</p>}
           {fixtures.map((f) => {
             const def = findDef(l.defs, f.defId);
@@ -601,7 +607,7 @@ function MovementControls({ l }: { l: LightingService }) {
             ? "Add a moving head (a fixture with pan/tilt) to use movement."
             : heads.length
               ? `Moves ${heads.length} head${heads.length === 1 ? "" : "s"} · pan/tilt follow the beat while sound control is on`
-              : "Tick moving heads under Controlled fixtures to move them."}
+              : "Tick moving heads under Sound drives these fixtures to move them."}
         </span>
       </div>
       <div className="lx-movement-sliders">

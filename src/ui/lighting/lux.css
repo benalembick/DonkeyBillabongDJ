@@ -163,3 +163,10 @@
 .lux-group-level span { min-width: 52px; font-variant-numeric: tabular-nums; }
 .lux-group-level.unset input[type="range"] { opacity: 0.45; }
 .lux-group-level.unset span { opacity: 0.65; }
+.lux-presets { display: inline-flex; gap: 2px; margin-right: 10px; }
+.lux-presets button { min-width: 46px; font-weight: 700; }
+.lux-presets button.on { background: #2f8fd6; border-color: #7cc4f5; color: #fff; }
+.lux-presets button.off.on { background: #4a5263; border-color: #a9b2c3; }
+.lux-group-now { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; opacity: 0.65; }
+.lux-group-now.lit { opacity: 1; font-weight: 700; }
+.lux-group-now i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #6b7385; background: #0b0d12; }

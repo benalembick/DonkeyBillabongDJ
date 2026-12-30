@@ -304,11 +304,59 @@ export function RigPreview({ lx }: { lx: LightingPerformance }) {
   );
 }
 
+const LEVEL_PRESETS = [["OFF", 0], ["LOW", 0.25], ["MED", 0.5], ["MAX", 1]] as const;
+
+/** OFF / LOW / MED / MAX for a group. A preset also lifts a Dark hold (set from the Launchpad), so the buttons always match the lights. */
+function LevelPresets({ lx, id, name, say }: { lx: LightingPerformance; id: string; name: string; say: (m: string | null) => void }) {
+  const lvl = lx.groupLevel(id);
+  const held = lx.isMuted(id);
+  return (
+    <div className="lux-presets" role="group" aria-label={`Level presets for ${name}`}>
+      {LEVEL_PRESETS.map(([label, v]) => {
+        const on = held ? v === 0 : lvl.value !== null && !lvl.mixed && Math.abs(lvl.value - v) < 0.005;
+        return (
+          <button key={label} className={`tiny${on ? " on" : ""}${v === 0 ? " off" : ""}`} aria-pressed={on} title={v === 0 ? "Hold this group off" : `Set this group to ${v * 100}%`} onClick={() => {
+            const why = lx.setGroupLevel(id, v);
+            if (!why && lx.isMuted(id)) lx.toggleGroupMute(id);
+            say(why);
+          }}>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** What the group's lights are being sent right now, after master, blackout, the desk and sound-to-light. */
+function GroupOutput({ lx, id, frames }: { lx: LightingPerformance; id: string; frames: Map<number, Uint8Array> }) {
+  const which = lx.isPreview() ? "preview" : "live";
+  const all = lx.membersOf(id).map((f) => lx.displayColour(f, frames, which)).filter((c) => c !== null);
+  const lit = all.filter((c) => c.level > 0.01 && c.rgb.r + c.rgb.g + c.rgb.b > 0.01);
+  if (!all.length) return <span className="hint">—</span>;
+  const level = Math.max(0, ...lit.map((c) => c.level));
+  const mean = (k: "r" | "g" | "b") => lit.reduce((n, c) => n + c.rgb[k], 0) / lit.length;
+  return (
+    <span className={`lux-group-now${lit.length ? " lit" : ""}`}>
+      <i style={lit.length ? { background: rgbToHex({ r: mean("r"), g: mean("g"), b: mean("b") }) } : undefined} />
+      {!lit.length ? "OFF" : `${lit.length < all.length ? `${lit.length} of ${all.length} on` : "ON"} · ${Math.round(level * 100)}%`}
+    </span>
+  );
+}
+
 export function FixtureGroups({ lx }: { lx: LightingPerformance }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
   const groups = lx.groups();
   const all = lx.fixtures();
+  const { lighting } = useApp();
+  const [frames, setFrames] = useState(new Map<number, Uint8Array>());
+  const sampled = useRef(0);
+  useAnimationFrame((t) => {
+    if (t - sampled.current < 200) return;
+    sampled.current = t;
+    setFrames(new Map(lighting.engine.getUniverses().map((u) => [u, lighting.engine.compute(u)])));
+  });
   return (
     <section className="lx-panel">
       <h4>
@@ -329,7 +377,8 @@ export function FixtureGroups({ lx }: { lx: LightingPerformance }) {
             <th>Name</th>
             <th>Fixtures</th>
             <th>Level</th>
-            <th />
+            <th title="What is being sent to the lights now">Lights now</th>
+            <th>Set level</th>
           </tr>
         </thead>
         <tbody>
@@ -338,7 +387,9 @@ export function FixtureGroups({ lx }: { lx: LightingPerformance }) {
             <td>All fixtures</td>
             <td>{all.filter((f) => !f.excluded).length}</td>
             <td />
-            <td>
+            <td><GroupOutput lx={lx} id={ALL_GROUP} frames={frames} /></td>
+            <td className="lx-actions">
+              <LevelPresets lx={lx} id={ALL_GROUP} name="all fixtures" say={setMsg} />
               <button className="tiny" onClick={() => lx.selectAll()}>Select</button>
             </td>
           </tr>
@@ -371,17 +422,16 @@ export function FixtureGroups({ lx }: { lx: LightingPerformance }) {
                   )}
                 </td>
                 <td>
-                  <div className={`lux-group-level${lvl.value === null ? " unset" : ""}`} title={lvl.value === null ? "No level set for this group, so the desk and sound-to-light decide. Move the slider to take control." : lvl.mixed ? "Members differ" : undefined}>
-                    <input type="range" min={0} max={1} step={0.01} value={lvl.value ?? 0} aria-label={`Level of ${g.name}`} aria-valuetext={lvl.value === null ? "Not set" : `${Math.round(lvl.value * 100)}%`} onChange={(e) => setMsg(lx.setGroupLevel(g.id, Number(e.target.value)))} />
-                    <span>{lvl.value === null ? "Not set" : `${Math.round(lvl.value * 100)}%`}</span>
+                  <div className={`lux-group-level${lvl.value === null ? " unset" : ""}`} title={lx.isMuted(g.id) ? "Held off. Choose a level to bring the group back." : lvl.value === null ? "No level set for this group, so the desk and sound-to-light decide. Move the slider to take control." : lvl.mixed ? "Members differ" : undefined}>
+                    <input type="range" min={0} max={1} step={0.01} value={lx.isMuted(g.id) ? 0 : lvl.value ?? 0} aria-label={`Level of ${g.name}`} aria-valuetext={lx.isMuted(g.id) ? "Off" : lvl.value === null ? "Not set" : `${Math.round(lvl.value * 100)}%`} onChange={(e) => { const why = lx.setGroupLevel(g.id, Number(e.target.value)); if (!why && lx.isMuted(g.id)) lx.toggleGroupMute(g.id); setMsg(why); }} />
+                    <span>{lx.isMuted(g.id) ? "Off" : lvl.value === null ? "Not set" : `${Math.round(lvl.value * 100)}%`}</span>
                   </div>
                   {lvl.mixed && <span className="lx-badge todo">MIXED</span>}
                 </td>
+                <td><GroupOutput lx={lx} id={g.id} frames={frames} /></td>
                 <td className="lx-actions">
+                  <LevelPresets lx={lx} id={g.id} name={g.name} say={setMsg} />
                   <button className="tiny" onClick={() => setMsg(lx.selectGroup(g.id))}>Select</button>
-                  <button className={`tiny${lx.isMuted(g.id) ? " lit" : ""}`} onClick={() => setMsg(lx.toggleGroupMute(g.id))} title="Hold the group dark (its levels are kept)">
-                    Dark
-                  </button>
                   <button className="tiny" onClick={() => window.confirm(`Delete group "${g.name}"? The fixtures and their looks are not changed.`) && lx.deleteGroup(g.id)}>
                     ×
                   </button>
