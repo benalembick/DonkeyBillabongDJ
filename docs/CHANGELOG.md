@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.85 — 2026-12-30 (local checkpoint; not released)
+
+- **Performance Keys UI redesign (WP16):** shared workspace shell with ten workspaces, resource browser, keys mixer and keyboard dock.
+- **Lighting from the keys made understandable:** setup checklist, per-mapping status and Test buttons, brightness sliders and a white button on the Visuals page, a "Which lights respond" table that explains why a fixture stays dark, velocity-to-brightness mappings with hold as an option, and an option to take colours from the VDJ visuals while the keys control brightness.
+- **Known limitations:** no hardware, listening or macOS verification.
+
 ## 0.1.84 — 2026-12-30 (development; not released)
 
 - **Performance Keys** (UMX25 keyboard instrument): Smart Play, synth and sampler instruments, beat engine and drum machine, keyboard splits, macros, take recording, show control. Hardware, listening and release acceptance are **not** complete.

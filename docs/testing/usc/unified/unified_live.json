@@ -1,0 +1,125 @@
+{
+ "checks": [
+  {
+   "name": "6 simulated fixtures patched",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "output is DISARMED (simulation)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Unified tab renders",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "region map created with fixtures assigned",
+   "ok": true,
+   "detail": "[\"Left:2\",\"Centre:2\",\"Right:2\"]"
+  },
+  {
+   "name": "sync running (UI toggle)",
+   "ok": true,
+   "detail": "Following the picture (output not armed — simulation only)"
+  },
+  {
+   "name": "left fixture is red",
+   "ok": true,
+   "detail": "{\"r\":0.9921568627450981,\"g\":0.07450980392156863,\"b\":0.047058823529411764}"
+  },
+  {
+   "name": "right fixture is blue",
+   "ok": true,
+   "detail": "{\"r\":0.00392156862745098,\"g\":0.2,\"b\":0.8862745098039215}"
+  },
+  {
+   "name": "DMX engine holds red on PAR 1 (R high, B low, dimmer full)",
+   "ok": true,
+   "detail": "[253,19,12,255,0]"
+  },
+  {
+   "name": "DMX engine holds blue on PAR 6",
+   "ok": true,
+   "detail": "[1,51,226,255,0]"
+  },
+  {
+   "name": "nothing transmitted while disarmed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "lights follow a visual change (green)",
+   "ok": true,
+   "detail": "508 ms to DMX"
+  },
+  {
+   "name": "intensity control scales brightness",
+   "ok": true,
+   "detail": "[10,78,8,255,0]"
+  },
+  {
+   "name": "blackout all: visuals blacked out",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "blackout all: lighting blacked out and DMX is zero",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "sync holds during blackout and does not release it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "restore clears both blackouts",
+   "ok": true,
+   "detail": "{\"ok\":true,\"reason\":null}"
+  },
+  {
+   "name": "lighting blackout also blacks out visuals (linked)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "combined scene saved (visual scene + sync)",
+   "ok": true,
+   "detail": "{\"id\":\"uaz9zz70\",\"name\":\"Red-Blue demo\",\"created\":1798514019785,\"visualSceneId\":\"s-my84t62u7ei\",\"lightingSceneId\":null,\"mapId\":\"rgyvqmal\",\"sync\":{\"mode\":\"follow\",\"sampling\":\"average\",\"responseHz\":12,\"attackMs\":140,\"releaseMs\":420,\"intensity\":1,\"saturation\":1.15,\"minLevel\":0,\"maxLevel\":1,\"palette\":[]"
+  },
+  {
+   "name": "disabling sync releases the fixtures",
+   "ok": true,
+   "detail": "[0,0,0,0,0]"
+  },
+  {
+   "name": "recalling the combined scene restarts sync and visuals",
+   "ok": true,
+   "detail": "Recalled “Red-Blue demo”."
+  },
+  {
+   "name": "recalled look drives the lights again",
+   "ok": true,
+   "detail": "{\"r\":0.00392156862745098,\"g\":0.2,\"b\":0.8862745098039215}"
+  },
+  {
+   "name": "Virtual Stage built from the 6 patched lights and shows live colours",
+   "ok": true,
+   "detail": "[{\"n\":\"PAR 1\",\"c\":\"#fd130c\",\"b\":1},{\"n\":\"PAR 2\",\"c\":\"#fd130c\",\"b\":1},{\"n\":\"PAR 3\",\"c\":\"#ba0eba\",\"b\":1},{\"n\":\"PAR 4\",\"c\":\"#ba0eba\",\"b\":1},{\"n\":\"PAR 5\",\"c\":\"#0133e2\",\"b\":1},{\"n\":\"PAR 6\",\"c\":\"#0133e2\",\"b\":1}]"
+  },
+  {
+   "name": "with no fixtures sync reports it and stays safe",
+   "ok": true,
+   "detail": "No usable fixtures (see the list below)"
+  },
+  {
+   "name": "never armed during the whole test",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "followMs": 508
+}

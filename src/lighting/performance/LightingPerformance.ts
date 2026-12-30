@@ -297,6 +297,8 @@ export interface AutomationPlan {
   dimmer?: number | null;
   /** Colour only: on fixtures sound-to-light owns that have their own dimmer, write the colour and leave intensity, strobe and on/off to sound-to-light. Other fixtures are unaffected. */
   colourOnly?: boolean;
+  /** Colour only on ANY fixture: leave each fixture's brightness exactly as it is (someone else, e.g. the keyboard, controls it). */
+  keepDimmer?: boolean;
   /** Replaces the Director's running effects (null / undefined = keep them). */
   effects?: { type: EffectType; settings: Partial<EffectSettings> }[] | null;
   /** Scene id: its looks / effects on the allowed fixtures (partial semantics). */
@@ -1279,7 +1281,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
           if (colourOnly) delete base.dimmer;
           look = f.canColour ? { ...base, colour: hexToRgb(hex) } : this.wheelLook(base, f, hex, { n: 0 }) ?? null;
         }
-        if (!colourOnly && plan.dimmer !== undefined && plan.dimmer !== null && !this.hasOverride(f.id, "dimmer")) {
+        if (!colourOnly && !plan.keepDimmer && plan.dimmer !== undefined && plan.dimmer !== null && !this.hasOverride(f.id, "dimmer")) {
           const base = look ?? cloneLook(st.looks[f.id] ?? {});
           if (f.hasDimmer || base.colour || f.capabilities.includes("generic")) look = { ...base, dimmer: clamp01(plan.dimmer) };
         }

@@ -436,3 +436,63 @@ Single pass, serial perf group: offline stretch + shift of 5 s stereo: 347 ms (1
 See `docs/PERFORMANCE_KEYS_ACCEPTANCE_REGISTER.md`. Highest value next: (1) a normal build and restart so your app has the new main process, (2) a hardware pass with the UMX25 and Launchpad, (3) a listening pass on stretch/pitch/formant, (4) your decisions on the open items there (pack signing, Unified show package embedding, macro toggle mode).
 
 **Not ready for release.** I have stopped here for your review, as instructed: no commit of the extension, no production build, no release.
+
+---
+
+# PK16 — WP16 UI/UX redesign checkpoint (WP16A–WP16F)
+
+Status in four parts. **Implementation:** built. **Automated verification:** passed (below). **Physical verification:** none (no hardware used). **Audible acceptance:** none. Uncommitted; nothing pushed, published or released.
+
+## What changed
+The single long-scrolling Performance Keys page is now a workspace shell (`src/ui/PerformanceKeysWorkspace.tsx`, new `src/ui/pk/`). Engines are untouched (one read-only method, `RhythmEngine.beatInBar()`, was added for the beat display). Panels from WP1–WP15 were re-homed, not rewritten, so every setting, profile, resource and integration still works.
+
+| Piece | Where | Real data behind it |
+|---|---|---|
+| Context bar | `pk/ContextBar.tsx` | Musical context service (followed deck/track, key, confidence, BPM, key source), deck clock beat, controller list, active session, Panic |
+| Ten tabs | `pk/layout.ts`, shell | Live, Smart Play, Instruments, Rhythm, Remix, Recording, Visuals, Sessions, Packs, Settings; arrow-key navigation |
+| Resource browser | `pk/ResourceBrowser.tsx` | Instruments, sessions, patterns, sampler setups, samples, takes, show presets, packs, profiles by tab; search, favourites, click or drag onto the workspace |
+| Keys mixer | `pk/KeysMixer.tsx` | The one real keys channel: fader, measured meter and clip, pan, mute, CUE (headphones-only routing), output routing, bass/treble, per-layer levels |
+| Keyboard dock | `pk/KeyboardDock.tsx` | Sounding notes, followed-key scale and root, split-zone colours, pitch and mod wheels, octave, computer keys, 25/37/49/61 keys |
+| Layout memory | `pk/layout.ts` | Tab, panel sizes, side-panel visibility, collapsed panels, interface scale, Live layout; defensive load |
+| Live | `Workspaces.tsx` | Easy / Professional / Custom layouts over 8 panels |
+| Smart Play | `pk/ChordPads.tsx` | Diatonic chord pads for the followed key, sevenths, bass, inversions, fingering diagram; existing progression and voicing panels |
+| Instruments | `pk/SynthEditor.tsx` | Draggable ADSR graph, filter response graph, oscillator waveform buttons and knobs, all editing real layer data (factory sounds are copied first) |
+| Rhythm | `pk/RhythmViews.tsx` | Step sequencer with playhead and velocity; drum lane grid with layer switches |
+| Remix | `pk/WaveformEditor.tsx` | Large waveform with draggable slice markers; equal/hit/beat slicing |
+| Settings | `PerformanceKeysSettings.tsx` | Devices, control tiles with live values and MIDI Learn, parameters as knobs, profiles, MIDI monitor, split zones, audio diagnostics |
+
+Also: `App.tsx` now opens Performance Keys with the lower pane maximised, like Lighting and VDJ Studio ("Show decks" restores them). Without this the DJ stage left the workspace too little room.
+
+## Deviations from the mockups (and why)
+- Global header, logo, navigation and deck strip are the app's own, as instructed.
+- **Mixer:** the mockup's Instrument/Chords/Drums/Samples/Master strips do not exist in the engine: everything sums into one keys channel. Shown honestly as one strip plus layer levels. No Solo (nothing to solo against). No Master strip (the deck master is not this module's).
+- **Modulation matrix, LFO, per-instrument chorus/overdrive/room-size controls, aftertouch routing:** no engine support. Not drawn. Reverb, delay and FX mix are the existing parameters, shown as knobs.
+- **Sessions** are a list with the existing recall/duplicate/update controls, not the mockup's thumbnail cards (no thumbnails exist). **Packs** keep the existing manager; no download progress, storage-drive bar or "available packs" because there is no marketplace.
+- **Recording:** MIDI piano roll is the existing editor, opened from a take's Edit button; there is no multitrack audio waveform view, take comping or overdub. Audio take recording, exports and Production Studio hand-off are the WP12 ones.
+- **Remix:** the mockup's stem buttons, Time-Stretch and Formant controls are in the existing Remix panel, not repeated as a toolbar. No ping-pong or play-direction switch beyond the setup's existing reverse options.
+- **Visuals:** no new embedded 3D stage or VDJ video preview. The existing lightweight Virtual Stage preview opens from its panel. Show-designer timeline is not drawn in this workspace.
+- **Settings:** UMX25 and Launchpad are not drawn as hardware pictures; controls appear as tiles built from the profile, with live values. The Launchpad grid is managed in its own Settings area.
+- **Detachable panels:** not built (panels collapse and resize; side panels hide). Detaching needs a second window and shared state, which is a substantial piece of work.
+- Functional colours follow the brief: blue instruments, green Smart Play, amber rhythm/remix, purple arpeggiation, pink/red recording and show.
+
+## Tests (proportionate, as asked)
+- `tsc --noEmit`: clean.
+- `tests/performance-keys-ui.test.ts`: 9 new tests (tab order, damaged-data fallback, size clamping, restart persistence, refusing storage, subscribe/reset, Easy ⊂ Professional, beat position).
+- `tests/performance-keys*` and `tests/launchpad-keys*`: 17 files, 389 tests pass. No existing test was changed or weakened. A full-suite run was not repeated, as instructed.
+- Isolated Electron (scratch profile, real new main process, the user's app untouched): all ten workspaces render with no error text. 22 scripted checks: ten tabs; chord pads for A minor; pad makes sound; MIDI note lights and clears the on-screen key; scale and root highlight; drums keep running after visiting all ten tabs; keyboard resize and collapse persist; mixer hide/show; mute/unmute; step edit saves a user pattern; envelope edit makes a user copy; waveform draws and a click adds a slice; Easy 5 vs Professional 8 panels; Custom checklist; browser click selects an instrument. (One of the 22 reads as a failure only when the script is run twice against the same profile, because the second run edits the already-copied pattern in place.)
+- Screenshots of all ten: `docs/testing/pk/wp16/pk-*.png`.
+- Isolated renderer build: 37.82 MB versus 37.62 MB before (+0.2 MB: about 50 KB JS and 15 KB CSS, plus source maps). No new dependencies. `dist/` and `dist-electron/` untouched.
+
+## Outstanding
+- All earlier hardware, listening, macOS and release-acceptance gaps remain (UMX25 + Launchpad + DDJ-SB together, audible checks, audio latency re-measure).
+- Not tested: touchscreen, interface scale other than 100%, windows below about 1200 px wide, a real deck playing (the beat indicator and chord pads were exercised with a manual key and no deck).
+- The Live "Easy" layout's contents were chosen by me; adjust to taste.
+- Panels still containing older native controls (sliders, selects): the Rhythm and Remix panels inherited from WP4/WP10, Sessions and Packs lists.
+
+## Architectural notes
+- Layout memory lives in `localStorage` (`dbdj.pk.layout.v1`) and is never exported or packaged.
+- Engines stay in the app object, so tab changes never stop sound, patterns or recording (checked).
+- Drag-and-drop uses one shared pick function for browser clicks and drops, so both paths do the same thing.
+
+## Version
+Repository is 0.1.84 (released). Suggest 0.1.85 for this redesign. Not changed; no commit, push, tag or release.

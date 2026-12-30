@@ -1,0 +1,229 @@
+{
+ "checks": [
+  {
+   "name": "Creative Studio canvas editor is present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "animation dock is present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "audience window attached",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "shape layer added with editable parameters",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "click-drag moves the layer",
+   "ok": true,
+   "detail": "{\"x\":0.7196693569382973,\"y\":0.6,\"scale\":1,\"rotation\":0,\"anchor\":\"center\"}"
+  },
+  {
+   "name": "one undo step for the whole drag",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "undo restores the position",
+   "ok": true,
+   "detail": "0.5"
+  },
+  {
+   "name": "resize handles are shown for the selection",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "corner handle resizes uniformly",
+   "ok": true,
+   "detail": "1 → 1.6508720654182463"
+  },
+  {
+   "name": "rotation handle rotates the layer",
+   "ok": true,
+   "detail": "85.84001352009273"
+  },
+  {
+   "name": "marquee selects several layers",
+   "ok": true,
+   "detail": "3"
+  },
+  {
+   "name": "align left puts the layers on a common edge",
+   "ok": true,
+   "detail": "[0.20999999999999996,0.19999999999999996,0.19999999999999984]"
+  },
+  {
+   "name": "group created from the selection",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "group opacity applies",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ungroup restores the children",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "animation preset applied as editable keyframes",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "animation plays against the shared transport",
+   "ok": true,
+   "detail": "446.40000009536743 → 800"
+  },
+  {
+   "name": "scrub pins the playhead",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "name": "scrub to 500 holds the playhead",
+   "ok": true,
+   "detail": "500"
+  },
+  {
+   "name": "record mode turns an edit into a keyframe at the playhead",
+   "ok": true,
+   "detail": "[{\"t\":0,\"v\":0,\"ease\":\"linear\"},{\"t\":500,\"v\":0.3,\"ease\":\"linear\"}]"
+  },
+  {
+   "name": "static value unchanged while recording",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "audience clock follows the operator clock (median < 25 ms)",
+   "ok": true,
+   "detail": "{\"samples\":40,\"medianAbsMs\":0,\"p95AbsMs\":0.1,\"maxAbsMs\":0.11,\"follower\":{\"latencyMs\":0.500244140625,\"applied\":317,\"hardSets\":1,\"slews\":316,\"lastDriftMs\":-0.02282560920866672,\"maxDriftMs\":1.9939083249046234,\"stale\":false,\"sinceMs\":60}}"
+  },
+  {
+   "name": "follower reports no stale link",
+   "ok": true,
+   "detail": "{\"latencyMs\":0.500244140625,\"applied\":317,\"hardSets\":1,\"slews\":316,\"lastDriftMs\":-0.02282560920866672,\"maxDriftMs\":1.9939083249046234,\"stale\":false,\"sinceMs\":60}"
+  },
+  {
+   "name": "pause + seek: audience frozen at the same position",
+   "ok": true,
+   "detail": "diff 0.00 ms"
+  },
+  {
+   "name": "paused transport does not advance in the audience",
+   "ok": true,
+   "detail": "7000 7000"
+  },
+  {
+   "name": "resume: positions agree again",
+   "ok": true,
+   "detail": "0.00"
+  },
+  {
+   "name": "slideshow shows the same slide in preview and audience",
+   "ok": true,
+   "detail": "{\"samples\":30,\"sameSlide\":30,\"medianTinDiffMs\":16.999755880502562,\"maxTinDiffMs\":17.999756477280243}"
+  },
+  {
+   "name": "next-slide command lands on the same slide in both windows",
+   "ok": true,
+   "detail": "{\"idx\":0,\"tIn\":513.0999999046326} {\"idx\":0,\"tIn\":496.00020363429576}"
+  },
+  {
+   "name": "video position agrees between preview and audience (median < 120 ms)",
+   "ok": true,
+   "detail": "{\"samples\":25,\"medianMs\":3.657958984375,\"p95Ms\":13.615966796875,\"maxMs\":14.940673828125,\"engineMaxDrift\":{\"p\":88.31599985694957,\"a\":74.8035005222189}}"
+  },
+  {
+   "name": "video scrub lands near the requested time in both windows",
+   "ok": true,
+   "detail": "{\"previewMs\":2482,\"audienceMs\":2482}"
+  },
+  {
+   "name": "after audience reconnect the clock resynchronises",
+   "ok": true,
+   "detail": "{\"diffMs\":0,\"follower\":{\"latencyMs\":0.7001953125,\"applied\":84,\"hardSets\":1,\"slews\":83,\"lastDriftMs\":-0.000021721338271163404,\"maxDriftMs\":0.11792400651029311,\"stale\":false,\"sinceMs\":2}}"
+  },
+  {
+   "name": "no audio underruns during the session",
+   "ok": true,
+   "detail": "{\"underrunEvents\":0,\"underrunDurationMs\":0,\"totalDurationS\":104.152622}"
+  },
+  {
+   "name": "no uncaught renderer exceptions",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "no uncaught audience exceptions",
+   "ok": true,
+   "detail": "[]"
+  }
+ ],
+ "sync": {
+  "clock": {
+   "samples": 40,
+   "medianAbsMs": 0,
+   "p95AbsMs": 0.1,
+   "maxAbsMs": 0.11,
+   "follower": {
+    "latencyMs": 0.500244140625,
+    "applied": 317,
+    "hardSets": 1,
+    "slews": 316,
+    "lastDriftMs": -0.02282560920866672,
+    "maxDriftMs": 1.9939083249046234,
+    "stale": false,
+    "sinceMs": 60
+   }
+  },
+  "pauseSeek": {
+   "pausedDiffMs": 0,
+   "resumedDiffMs": 0
+  },
+  "slideshow": {
+   "samples": 30,
+   "sameSlide": 30,
+   "medianTinDiffMs": 16.999755880502562,
+   "maxTinDiffMs": 17.999756477280243
+  },
+  "video": {
+   "samples": 25,
+   "medianMs": 3.657958984375,
+   "p95Ms": 13.615966796875,
+   "maxMs": 14.940673828125,
+   "engineMaxDrift": {
+    "p": 88.31599985694957,
+    "a": 74.8035005222189
+   }
+  },
+  "videoSeek": {
+   "previewMs": 2482,
+   "audienceMs": 2482
+  },
+  "reconnect": {
+   "diffMs": 0,
+   "follower": {
+    "latencyMs": 0.7001953125,
+    "applied": 84,
+    "hardSets": 1,
+    "slews": 83,
+    "lastDriftMs": -0.000021721338271163404,
+    "maxDriftMs": 0.11792400651029311,
+    "stale": false,
+    "sinceMs": 2
+   }
+  }
+ }
+}

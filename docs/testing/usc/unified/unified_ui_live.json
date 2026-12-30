@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "name": "section u-dir opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "section u-auto opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "section u-rules opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "section u-ready opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "'Show Program on Virtual Stage screens' button present and clicked",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a stage screen now shows the Program output",
+      "ok": true,
+      "detail": "[{\"n\":\"Program screen\",\"src\":\"program\",\"fit\":\"contain\"}]"
+    },
+    {
+      "name": "Virtual Stage 3D canvas is rendering",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "output never armed",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

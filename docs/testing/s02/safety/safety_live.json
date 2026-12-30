@@ -1,0 +1,51 @@
+{
+ "checks": [
+  {
+   "name": "a 10 Hz keyframed strobe is slowed to ≤ 3 cycles/s by the engine",
+   "ok": true,
+   "detail": "{\"samples\":96,\"flips\":0,\"cyclesPerSec\":0}"
+  },
+  {
+   "name": "blackout: Program is black every sample while the animation runs",
+   "ok": true,
+   "detail": "[0,0,0,0,0,0,0,0]"
+  },
+  {
+   "name": "blackout: audience window is black every sample",
+   "ok": true,
+   "detail": "[0,0,0,0,0,0,0,0]"
+  },
+  {
+   "name": "blackout holds while animation triggers fire",
+   "ok": true,
+   "detail": "[0,0,0,0,0,0]"
+  },
+  {
+   "name": "blackout holds through tempo + transport changes",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a transition is in flight",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "blackout overrides an in-flight transition",
+   "ok": true,
+   "detail": "[0,0,0,0,0,0]"
+  },
+  {
+   "name": "regional guard is live and reporting",
+   "ok": true,
+   "detail": "200"
+  }
+ ],
+ "n": {
+  "strobe": {
+   "samples": 96,
+   "flips": 0,
+   "cyclesPerSec": 0
+  }
+ }
+}

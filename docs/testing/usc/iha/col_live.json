@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "name": "trace section renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "accurate stored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "test source drives exact colours",
+      "ok": true,
+      "detail": "{\"par1\":\"#ff0000\",\"par2\":\"#00ff00\",\"par3\":\"#00ff00\",\"par4\":\"#0000ff\"}"
+    },
+    {
+      "name": "pipeline trace shows stages",
+      "ok": true,
+      "detail": "Source test source (exact) · region Left · accurate mode Sampled from the region #ff0000 After saturation / intensity #ff0000 After smoothing #ff0000 Requested of the lights #ff0000"
+    },
+    {
+      "name": "DMX table: red 255 and no green/blue",
+      "ok": true,
+      "detail": "DMX ch Channel Final Layers holding it 1 red 255 perform*=255 2 green 0 perform*=0 3 blue 0 perform*=0 4 intensity DIMMER 255 perform*=255 5 strobe 0 —"
+    },
+    {
+      "name": "stopping restores sync state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "direct magenta shows R and B only",
+      "ok": true,
+      "detail": "DMX ch Channel Final Layers holding it 1 red 255 perform*=255 2 green 0 perform*=0 3 blue 255 perform*=255 4 intensity DIMMER 255 perform*=255 5 strobe 0 —"
+    },
+    {
+      "name": "never armed",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

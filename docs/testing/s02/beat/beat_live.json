@@ -1,0 +1,53 @@
+{
+ "checks": [
+  {
+   "name": "pulse preset is beat-based",
+   "ok": true,
+   "detail": "beats"
+  },
+  {
+   "name": "free-running: tempo is 0 (animations use fallback BPM)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "manual: clock follows 120 BPM",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "tempo change does not make a beat animation jump (≤ 0.02 beat)",
+   "ok": true,
+   "detail": "[0.0002,0.0002,0,0.0002,0.0002,0.0002]"
+  },
+  {
+   "name": "master with no playing deck: honest fallback",
+   "ok": true,
+   "detail": "{\"source\":\"fallback\",\"bpm\":0}"
+  },
+  {
+   "name": "playing deck grid drives the clock (≈124 BPM)",
+   "ok": true,
+   "detail": "{\"source\":\"master\",\"bpm\":124}"
+  },
+  {
+   "name": "audio untouched: no underruns",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "n": {
+  "phaseJump": [
+   0.0002000002861057837,
+   0.0001999998092609978,
+   0,
+   0.0001999998092649946,
+   0.00019999980926854732,
+   0.00019999980926055372
+  ],
+  "master": {
+   "source": "master",
+   "bpm": 124
+  }
+ }
+}

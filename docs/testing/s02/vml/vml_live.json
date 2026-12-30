@@ -1,0 +1,295 @@
+{
+ "checks": [
+  {
+   "name": "test media created (png/jpg/webp/webm/svg)",
+   "ok": true,
+   "detail": "webm 21716 B"
+  },
+  {
+   "name": "Layers tab renders composer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "starts as visualiser only (legacy path untouched)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "preview overlay hidden when composition is visualiser-only",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "6 valid files imported; bogus + .exe rejected",
+   "ok": true,
+   "detail": "[\"logo\",\"photo\",\"pic\",\"clip\",\"shape\",\"evil\"]"
+  },
+  {
+   "name": "PNG dimensions + thumbnail",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "JPEG + WebP probed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "video probed: duration + thumbnail",
+   "ok": true,
+   "detail": "{\"n\":\"clip\",\"k\":\"video\",\"s\":\"ok\",\"w\":320,\"h\":180,\"d\":2.481918,\"t\":true,\"f\":\"webm\"}"
+  },
+  {
+   "name": "SVG probed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "import message mentions skipped files",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "duplicate detection: re-import adds nothing",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "grid shows tiles with thumbnails",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "composition active with 5 layers",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "preview overlay visible",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "transparent logo composited bottom-right (red disc, not black box)",
+   "ok": true,
+   "detail": "[204,25,51]"
+  },
+  {
+   "name": "stack lists layers in UI",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "hide layer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "locked layer refuses edits",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "reorder moves layer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "undo restores order",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "group",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "video layer decoding and playing, muted",
+   "ok": true,
+   "detail": "{\"images\":2,\"videos\":1,\"playing\":1,\"failed\":0,\"overLimit\":0}"
+  },
+  {
+   "name": "video elements are muted (never in the DJ audio path)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "video pause",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "video resume",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "hidden video is paused (decode suspended)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no frame errors",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "SVG script did not execute",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "scene saved + listed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "scene has thumbnail",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "reset -> visualiser only",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "recall restores the composition",
+   "ok": true,
+   "detail": "layers=7"
+  },
+  {
+   "name": "recalled composition active again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "all 9 templates loaded without error",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "prepare does not change program",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "TAKE puts prepared scene on program",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "duplicate scene",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "rename scene",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "favourite/tags persist",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "delete scene",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "usage tracking: assets list the scenes using them",
+   "ok": true,
+   "detail": "used=3"
+  },
+  {
+   "name": "safe remove refuses an asset used by a scene",
+   "ok": true,
+   "detail": "{\"ok\":false,\"usedBy\":[\"s-my7kudfm1klo\"]}"
+  },
+  {
+   "name": "missing file detected",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "composition reports missing media; renders without crash",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "relink restores the asset",
+   "ok": true,
+   "detail": "{\"ok\":true}"
+  },
+  {
+   "name": "original file never deleted by the app",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "BLACKOUT blanks the composite (all layers + video)",
+   "ok": true,
+   "detail": "lit=[143,181,149] dark=[0,0,0]"
+  },
+  {
+   "name": "blackout pauses video decoding",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "restore returns the composition",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "white composite is dimmed by the safety guard (never full brightness)",
+   "ok": true,
+   "detail": "{\"gs\":{\"gain\":0.5000000000000001,\"limited\":\"brightness\",\"flashesPerSec\":0,\"meanOut\":0.5,\"holdMs\":0},\"white\":[127,127,127]}"
+  },
+  {
+   "name": "UI shows the safety indicator limiting",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "audience window present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "audience receives and draws the composition (logo bottom-right)",
+   "ok": true,
+   "detail": "{\"a1\":[204,25,51],\"info\":\"{\\\"w\\\":960,\\\"h\\\":540,\\\"disp\\\":\\\"block\\\"}\"}"
+  },
+  {
+   "name": "audience: BLACKOUT blanks the composition",
+   "ok": true,
+   "detail": "[0,0,0]"
+  },
+  {
+   "name": "audience renderer errors",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "repeated scene changes do not leak video decoders",
+   "ok": true,
+   "detail": "{\"images\":1,\"videos\":0,\"playing\":0,\"failed\":0,\"overLimit\":0}"
+  },
+  {
+   "name": "no audio underruns recorded during the session",
+   "ok": true,
+   "detail": "{\"underrunEvents\":0,\"underrunDurationMs\":0,\"totalDurationS\":104.144624}"
+  },
+  {
+   "name": "no renderer errors",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "notes": []
+}

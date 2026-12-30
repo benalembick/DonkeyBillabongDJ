@@ -1,0 +1,42 @@
+{
+ "tag": "base",
+ "phases": [
+  {
+   "name": "A. decks playing + visualiser only",
+   "secs": 42,
+   "appCpuPctOfOneCore": 105.1,
+   "workingSetMB": 1458,
+   "processes": 7,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 47.375,
+   "audienceFps": 28.988,
+   "audienceView": "live",
+   "vdjBlackoutSeen": false
+  },
+  {
+   "name": "B. + video + image + text layers (common to both builds)",
+   "secs": 41,
+   "appCpuPctOfOneCore": 106.2,
+   "workingSetMB": 1736,
+   "processes": 7,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "clockStalls30ms": 0,
+   "clockStallMs": 0,
+   "renderCapacityAvgLoad": null,
+   "renderCapacityPeakLoad": null,
+   "renderCapacityUnderrunRatioMax": null,
+   "vdjPreviewFps": 60,
+   "audienceFps": 30.063,
+   "audienceView": "live",
+   "vdjBlackoutSeen": false
+  }
+ ],
+ "heapMB": 117
+}

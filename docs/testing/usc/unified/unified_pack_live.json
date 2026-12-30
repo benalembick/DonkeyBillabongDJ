@@ -1,0 +1,99 @@
+{
+  "checks": [
+    {
+      "name": "compensation is 90 ms with an Art-Net universe",
+      "ok": true,
+      "detail": "90"
+    },
+    {
+      "name": "still disarmed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lighting scene saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "combined scene saved",
+      "ok": true,
+      "detail": "u8co6mhd"
+    },
+    {
+      "name": "lighting launched, then the picture ~90 ms later (live, non-zero lead)",
+      "ok": true,
+      "detail": "lead=105.4 ms; Lighting launched 90 ms ahead of the picture."
+    },
+    {
+      "name": "still disarmed after the take",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "with zero latency the take is immediate (same tick)",
+      "ok": true,
+      "detail": "dt=-0.7"
+    },
+    {
+      "name": "region overlay present",
+      "ok": true,
+      "detail": "n=3"
+    },
+    {
+      "name": "dragging the region moves it by the pointer distance",
+      "ok": true,
+      "detail": "x 0.000 → 0.101 (expected +0.10)"
+    },
+    {
+      "name": "dragging the corner handle resizes the region",
+      "ok": true,
+      "detail": "w 0.333 → 0.272"
+    },
+    {
+      "name": "the edit persisted into the document",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "test picture imported into the media library (managed copy)",
+      "ok": true,
+      "detail": "5f2a99193297c40bef04"
+    },
+    {
+      "name": "Export with media… button present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "package file written by the main process",
+      "ok": true,
+      "detail": "2665 bytes"
+    },
+    {
+      "name": "export message reports embedded media",
+      "ok": true,
+      "detail": "Package saved with 1 media file(s) embedded."
+    },
+    {
+      "name": "import added the 2 packaged combined scenes as NEW items (nothing overwritten)",
+      "ok": true,
+      "detail": "2 → 4"
+    },
+    {
+      "name": "import switched nothing on (rules, automation, colour sync, follow all off)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "hardware still disarmed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "media library has a file again, restored from the package (original file deleted)",
+      "ok": true,
+      "detail": "assets=1"
+    }
+  ]
+}

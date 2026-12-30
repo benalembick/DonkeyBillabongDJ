@@ -1,0 +1,204 @@
+{
+  "checks": [
+    {
+      "name": "three combined scenes captured",
+      "ok": true,
+      "detail": "[\"uv9ft8gb\",\"uve051fh\",\"u0ovobjp\"]"
+    },
+    {
+      "name": "event created with stages",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "default: stage start PREPARES scene 1, does not take it",
+      "ok": true,
+      "detail": "next=Stage Red prog=undefined"
+    },
+    {
+      "name": "take mode: advancing to stage 2 takes 'Stage Blue' on the program",
+      "ok": true,
+      "detail": "Stage Blue"
+    },
+    {
+      "name": "simulated fixtures follow the stage 2 scene (blue-ish)",
+      "ok": true,
+      "detail": "#0136fb"
+    },
+    {
+      "name": "extend does not change the program",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pause/resume does not re-fire the stage",
+      "ok": true,
+      "detail": "prog=Stage Blue next=Stage Red"
+    },
+    {
+      "name": "manual override holds: stage 3 does not change the program",
+      "ok": true,
+      "detail": "Stage Blue"
+    },
+    {
+      "name": "blackout wins over an automatic stage change (prepared, not taken)",
+      "ok": true,
+      "detail": "{\"bo\":true,\"lbo\":true,\"armed\":false,\"next\":\"Stage Green\"} prog=Stage Blue"
+    },
+    {
+      "name": "blackout was not released by the stage change",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skip/finish-early keep blackout and never arm",
+      "ok": true,
+      "detail": "{\"bo\":true,\"armed\":false,\"stage\":\"stg_my8js8e62yvoic\"}"
+    },
+    {
+      "name": "ending the event does not arm or restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "show clock and event clock stayed consistent (timing object present, ends in order)",
+      "ok": true,
+      "detail": "{\"plannedEventMin\":120,\"adjustedEventMin\":125,\"elapsedMin\":0.0811,\"remainingMin\":109.93261666666666,\"differenceMin\":5,\"stage\":{\"id\":\"stg_my8js8e6h7ii61\",\"planne"
+    }
+  ],
+  "log": [
+    {
+      "stage2": "#0136fb"
+    },
+    {
+      "timingBefore": {
+        "plannedEventMin": 120,
+        "adjustedEventMin": 120,
+        "elapsedMin": 0.0726,
+        "remainingMin": 104.94111666666666,
+        "differenceMin": 0,
+        "stage": {
+          "id": "stg_my8js8e6h7ii61",
+          "plannedMin": 20,
+          "adjustedMin": 20,
+          "elapsedMin": 0.058883333333333336,
+          "remainingMin": 19.941116666666666
+        },
+        "perStage": [
+          {
+            "id": "stg_my8js8e6qc13t2",
+            "name": "Arrival & Background",
+            "plannedMin": 15,
+            "adjustedMin": 15,
+            "actualMin": 0.013716666666666667,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6h7ii61",
+            "name": "Warm Up",
+            "plannedMin": 20,
+            "adjustedMin": 20,
+            "actualMin": 0.058883333333333336,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6l9yru2",
+            "name": "Get Them Dancing",
+            "plannedMin": 25,
+            "adjustedMin": 25,
+            "actualMin": 0,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e62yvoic",
+            "name": "Peak Party",
+            "plannedMin": 25,
+            "adjustedMin": 25,
+            "actualMin": 0,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6imdvxz",
+            "name": "Big Sing-Alongs",
+            "plannedMin": 20,
+            "adjustedMin": 20,
+            "actualMin": 0,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6195pc1",
+            "name": "Closing Anthems",
+            "plannedMin": 15,
+            "adjustedMin": 15,
+            "actualMin": 0,
+            "skipped": false
+          }
+        ]
+      },
+      "timingAfter": {
+        "plannedEventMin": 120,
+        "adjustedEventMin": 125,
+        "elapsedMin": 0.0811,
+        "remainingMin": 109.93261666666666,
+        "differenceMin": 5,
+        "stage": {
+          "id": "stg_my8js8e6h7ii61",
+          "plannedMin": 20,
+          "adjustedMin": 25,
+          "elapsedMin": 0.06738333333333334,
+          "remainingMin": 24.932616666666668
+        },
+        "perStage": [
+          {
+            "id": "stg_my8js8e6qc13t2",
+            "name": "Arrival & Background",
+            "plannedMin": 15,
+            "adjustedMin": 15,
+            "actualMin": 0.013716666666666667,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6h7ii61",
+            "name": "Warm Up",
+            "plannedMin": 20,
+            "adjustedMin": 25,
+            "actualMin": 0.06738333333333334,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6l9yru2",
+            "name": "Get Them Dancing",
+            "plannedMin": 25,
+            "adjustedMin": 25,
+            "actualMin": 0,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e62yvoic",
+            "name": "Peak Party",
+            "plannedMin": 25,
+            "adjustedMin": 25,
+            "actualMin": 0,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6imdvxz",
+            "name": "Big Sing-Alongs",
+            "plannedMin": 20,
+            "adjustedMin": 20,
+            "actualMin": 0,
+            "skipped": false
+          },
+          {
+            "id": "stg_my8js8e6195pc1",
+            "name": "Closing Anthems",
+            "plannedMin": 15,
+            "adjustedMin": 15,
+            "actualMin": 0,
+            "skipped": false
+          }
+        ]
+      }
+    }
+  ]
+}

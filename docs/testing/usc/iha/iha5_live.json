@@ -1,0 +1,164 @@
+{
+  "checks": [
+    {
+      "name": "add unified tracks (button)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tracks added",
+      "ok": true,
+      "detail": "7"
+    },
+    {
+      "name": "clips of every unified kind added",
+      "ok": true,
+      "detail": "12 Welcome|Warm-up|Party|Games break|Party 2|Finale|Title in|Combined scene|Lighting scene|Shared palette|Group intensity|Movement preset"
+    },
+    {
+      "name": "drag moves a clip (pointer)",
+      "ok": true,
+      "detail": "176px -> 295.898px"
+    },
+    {
+      "name": "drag end handle resizes (trim)",
+      "ok": true,
+      "detail": "96 -> 156.765625"
+    },
+    {
+      "name": "drag start handle trims",
+      "ok": true,
+      "detail": "156.765625 -> 127.734375"
+    },
+    {
+      "name": "split creates one more clip",
+      "ok": true,
+      "detail": "12 -> 13"
+    },
+    {
+      "name": "duplicate adds a clip",
+      "ok": true,
+      "detail": "14"
+    },
+    {
+      "name": "copy and paste add a clip",
+      "ok": true,
+      "detail": "15"
+    },
+    {
+      "name": "undo removes the paste",
+      "ok": true,
+      "detail": "14"
+    },
+    {
+      "name": "redo restores it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Ctrl+Z undoes (keyboard)",
+      "ok": true,
+      "detail": "14"
+    },
+    {
+      "name": "Ctrl+Y redoes (keyboard)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a whole drag undoes in one step",
+      "ok": true,
+      "detail": "176,3776,14576,36176,43376,61376,200,176,176,176,325,389,453,176,176 | 176,3776,14576,36176,43376,61376,200,176,176,267,325,389,453,176,176 | 176,3776,14576,36176,43376,61376,200,176,176,176,325,389,453,176,176"
+    },
+    {
+      "name": "track moves down",
+      "ok": true,
+      "detail": "[\"Triggers\",\"Scenes\",\"Combined\",\"Lighting\",\"Palettes\",\"Intensity\",\"Movement\"]"
+    },
+    {
+      "name": "track moves back up",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "track locked (button pressed)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a clip on a locked track cannot be dragged",
+      "ok": true,
+      "detail": "176px -> 176px"
+    },
+    {
+      "name": "locked track: split/duplicate/delete disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "snap toggle present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Preview button starts rehearsal",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "state shows previewing",
+      "ok": true,
+      "detail": "PREVIEW"
+    },
+    {
+      "name": "preview/rehearsal never arms",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "timeline position advances",
+      "ok": true,
+      "detail": "0:01 / 90:00 -> 0:03 / 90:00"
+    },
+    {
+      "name": "seek by ruler click moves the position",
+      "ok": true,
+      "detail": "0:03 / 90:00 -> 0:11 / 90:00"
+    },
+    {
+      "name": "pause / resume buttons work",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pause holds the position",
+      "ok": true,
+      "detail": "0:11 / 90:00 0:11 / 90:00"
+    },
+    {
+      "name": "resume continues",
+      "ok": true,
+      "detail": "0:11 / 90:00 -> 0:12 / 90:00"
+    },
+    {
+      "name": "source edits do not alter a running show (editing disabled)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "stop returns to edit mode",
+      "ok": true,
+      "detail": "EDITING"
+    },
+    {
+      "name": "never armed",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "log": [
+    {
+      "runnerApi": "none"
+    }
+  ]
+}

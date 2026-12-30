@@ -429,6 +429,11 @@ export class RhythmEngine extends Emitter<{ change: RhythmState }> {
     return [...new Set(idxs.map((i) => clamp(toneToPitch(chord, i, step.oct), 0, 127)))];
   }
 
+  /** Beat within the bar (1–4) from the followed deck's clock, for display only. Null when there is no usable clock. Reads, never moves, a deck. */
+  beatInBar(): number | null {
+    try { const r = this.deps.clock(); if (!this.usable(r)) return null; return (((Math.floor(r.beats!) % 4) + 4) % 4) + 1; } catch { return null; }
+  }
+
   // ───────────── state ─────────────
   state(): RhythmState {
     const r = this.last?.r ?? null, bpm = r?.bpm ?? null, msPerBeat = bpm ? 60000 / bpm : 0, beats = r?.beats ?? null;

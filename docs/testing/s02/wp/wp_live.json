@@ -1,0 +1,214 @@
+{
+ "checks": [
+  {
+   "name": "media imported",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "multi-select shows the bulk bar",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "list view toggles",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "bulk: make playlist from selection",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Perform tab renders",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "audience status shown",
+   "ok": true,
+   "detail": "Preview only — audience output is stopped"
+  },
+  {
+   "name": "slot editor opens",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "slot assigned through the editor",
+   "ok": true,
+   "detail": "{\"logo\":\"7804911cb6c2570eb5c6\"}"
+  },
+  {
+   "name": "slot states: available / unavailable",
+   "ok": true,
+   "detail": "available unavailable"
+  },
+  {
+   "name": "toggle slot puts the logo on air",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "toggle again removes it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "prepare slot goes to NEXT, program unchanged",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "next preview canvas shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "TAKE puts the prepared clip on air",
+   "ok": true,
+   "detail": "{\"n\":[\"visualiser\",\"image\"],\"next\":null,\"msg\":\"On air: “Photo”.\"}"
+  },
+  {
+   "name": "hold: visible while pressed",
+   "ok": true,
+   "detail": "{\"n\":[\"visualiser\",\"image\"],\"msg\":null,\"s\":\"active\"}"
+  },
+  {
+   "name": "hold: gone on release",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "video clip slot plays (1 decoder)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "unavailable slot does nothing and says why",
+   "ok": true,
+   "detail": "That media item is not in the library."
+  },
+  {
+   "name": "look applies to the program",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "master intensity stored",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pinned controls appear on the page",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "safety badge present",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "playlist editor lists items",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "slideshow advances by itself (≥2 distinct pictures in 4 s)",
+   "ok": true,
+   "detail": "[255,255,255] [30,150,194]"
+  },
+  {
+   "name": "next skips a slide",
+   "ok": true,
+   "detail": "[255,255,255]"
+  },
+  {
+   "name": "pause freezes the slideshow",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "playlist slot adds a slideshow layer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ellipse mask clears the corners but keeps the centre",
+   "ok": true,
+   "detail": "[26,80,202] [4,3,8] [25,128,165]"
+  },
+  {
+   "name": "tint colours the layer",
+   "ok": true,
+   "detail": "[255,0,0]"
+  },
+  {
+   "name": "dissolve transition runs",
+   "ok": true,
+   "detail": "dissolve"
+  },
+  {
+   "name": "transition completes",
+   "ok": true,
+   "detail": "{\"t\":null,\"fb\":0,\"fr\":1170,\"g\":0.8070026982240699,\"r\":1,\"ms\":5}"
+  },
+  {
+   "name": "wipe transition runs",
+   "ok": true,
+   "detail": "wipe"
+  },
+  {
+   "name": "slide transition runs",
+   "ok": true,
+   "detail": "slide"
+  },
+  {
+   "name": "zoom transition runs",
+   "ok": true,
+   "detail": "zoom"
+  },
+  {
+   "name": "blackout overrides an in-flight transition",
+   "ok": true,
+   "detail": "[[0,0,0],null]"
+  },
+  {
+   "name": "Launchpad VDJ Performance profile selectable",
+   "ok": true,
+   "detail": "{\"ok\":true,\"id\":\"vdj-performance\",\"banks\":4}"
+  },
+  {
+   "name": "pad press launches the slot (same state as on-screen)",
+   "ok": true,
+   "detail": "active"
+  },
+  {
+   "name": "pad LED shows active (bright)",
+   "ok": true,
+   "detail": "{\"colour\":\"#3b82f6\",\"mode\":\"static\"}"
+  },
+  {
+   "name": "Launchpad blackout pad blacks out the visuals",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "pressing again restores",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no audio underruns",
+   "ok": true,
+   "detail": "{\"underrunEvents\":0,\"underrunDurationMs\":0,\"totalDurationS\":74.112134}"
+  },
+  {
+   "name": "no renderer errors",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

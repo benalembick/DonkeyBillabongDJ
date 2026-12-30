@@ -1267,6 +1267,9 @@ export function createApp(): App {
     special: (a) => pkSpecial(a), schedule: (q, fn) => waitForBoundary(q, fn), now: () => Date.now(),
   }, lsStore(PK_SHOW_KEY));
   performanceKeys.setShowPort((id) => { const r = show.fire(id); return r.ok ? `${r.fired} step(s)${r.skipped.length ? `, skipped: ${r.skipped.join("; ")}` : ""}` : r.skipped.join("; "); });
+  const showHeld = new Set<number>();
+  performanceKeys.on("note", (e) => { if (e.target !== "drums" && e.origin !== "generated") { if (e.kind === "on") showHeld.add(e.voice); else { showHeld.delete(e.voice); } show.setKeysHeld(showHeld.size); } });
+  performanceKeys.on("panic", () => { showHeld.clear(); show.setKeysHeld(0); });
   performanceKeys.on("note", (e) => { if (e.kind !== "on") return; if (e.target === "drums") show.feed("drum", 1); else if (e.origin !== "generated") { show.feed("velocity", e.velocity / 127); show.feed("pitch", Math.max(0, Math.min(1, (e.pitch - 36) / 60))); } });
   performanceKeys.on("param", (e) => { if (e.target === "pk.bend") show.feed("bend", e.value); else if (e.target === "pk.mod") show.feed("mod", e.value); else if (e.target === "pk.arp.rate") show.feed("arp-rate", e.value); });
   let lastShowChord = "", lastShowKey = "";

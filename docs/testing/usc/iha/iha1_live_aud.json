@@ -1,0 +1,119 @@
+{
+  "audience": true,
+  "checks": [
+    {
+      "name": "sync is retaining the Program",
+      "ok": true,
+      "detail": "unified-sync"
+    },
+    {
+      "name": "screens button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "frames flow while VDJ Studio is open",
+      "ok": true,
+      "detail": "91"
+    },
+    {
+      "name": "Program frames continue on 02-lighting (91 in 1.5 s)",
+      "ok": true,
+      "detail": "91"
+    },
+    {
+      "name": "same engine instance on 02-lighting",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "engine background flag on 02-lighting",
+      "ok": true,
+      "detail": "[\"unified-sync\"]"
+    },
+    {
+      "name": "Program frames continue on 03-library (91 in 1.5 s)",
+      "ok": true,
+      "detail": "91"
+    },
+    {
+      "name": "same engine instance on 03-library",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "engine background flag on 03-library",
+      "ok": true,
+      "detail": "[\"unified-sync\"]"
+    },
+    {
+      "name": "Program frames continue on 04-decks (90 in 1.5 s)",
+      "ok": true,
+      "detail": "90"
+    },
+    {
+      "name": "same engine instance on 04-decks",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "engine background flag on 04-decks",
+      "ok": true,
+      "detail": "[\"unified-sync\"]"
+    },
+    {
+      "name": "fixture colours respond while away from VDJ Studio",
+      "ok": true,
+      "detail": "{\"par1\":\"#fd290d\",\"par2\":\"#fd290d\",\"par3\":\"#fd290d\",\"par4\":\"#fd290d\"} -> {\"par1\":\"#0337fb\",\"par2\":\"#0337fb\",\"par3\":\"#0337fb\",\"par4\":\"#0337fb\"}"
+    },
+    {
+      "name": "same engine after returning (no restart)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "not in background after returning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "engine released when nothing retains it (no audience output)",
+      "ok": true,
+      "detail": "{\"eng\":false,\"bg\":false,\"ret\":[]}"
+    },
+    {
+      "name": "never armed",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "samples": [
+    {
+      "where": "02-lighting",
+      "fc": {
+        "par1": "#fd290d",
+        "par2": "#fd290d",
+        "par3": "#fd290d",
+        "par4": "#fd290d"
+      }
+    },
+    {
+      "where": "03-library",
+      "fc": {
+        "par1": "#fd290d",
+        "par2": "#fd290d",
+        "par3": "#fd290d",
+        "par4": "#fd290d"
+      }
+    },
+    {
+      "where": "04-decks",
+      "fc": {
+        "par1": "#fd290d",
+        "par2": "#fd290d",
+        "par3": "#fd290d",
+        "par4": "#fd290d"
+      }
+    }
+  ]
+}

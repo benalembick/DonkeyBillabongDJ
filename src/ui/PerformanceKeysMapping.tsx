@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useReducer, useState } from "react";
 import { useApp } from "./context";
 import { TargetPicker } from "./TargetPicker";
-import { MAP_SOURCES, type AvMapping } from "../performance-keys/show/bridge";
+import { actsOnSelection, MAP_SOURCES, type AvMapping } from "../performance-keys/show/bridge";
 import { ALL_GLOBAL_SPECS } from "../vdj/presets/registry";
 import type { Curve } from "../performance-keys/fx/macros";
 
@@ -15,7 +15,7 @@ export function MappingEditor() {
   const [, tick] = useReducer((x: number) => x + 1, 0); useEffect(() => s.on(() => tick()), [s]);
   const [open, setOpen] = useState<string | null>(null); const [msg, setMsg] = useState("");
   const set = (m: AvMapping, p: Partial<AvMapping>) => s.updateMapping(m.id, p);
-  const add = () => { const m = s.addMapping({ name: "New mapping", enabled: false, source: "velocity", target: `vdj:${ALL_GLOBAL_SPECS[0]?.id ?? "intensity"}`, min: 0, max: 1, curve: "linear", invert: false, smoothing: 150, minIntervalMs: 80 }); if (m) setOpen(m.id); else setMsg("Could not add a mapping."); };
+  const add = () => { const m = s.addMapping({ name: "New mapping", enabled: false, source: "velocity", target: `vdj:${ALL_GLOBAL_SPECS[0]?.id ?? "intensity"}`, min: 0, max: 1, curve: "linear", invert: false, smoothing: 150, minIntervalMs: 80, release: "return", releaseMs: 500 }); if (m) setOpen(m.id); else setMsg("Could not add a mapping."); };
   return (
     <div>
       <h4 style={{ margin: "8px 0 4px" }}>Musical mappings (each starts off)</h4>
@@ -27,7 +27,10 @@ export function MappingEditor() {
               <label><input type="checkbox" checked={m.enabled} onChange={(e) => set(m, { enabled: e.target.checked })} /> {m.name}</label>
               <span className="hint">{src?.label} → {m.target.replace(/^(cmd|vdj):/, "")}</span>
               <button onClick={() => setOpen(isOpen ? null : m.id)}>{isOpen ? "Close" : "Edit"}</button>
+              <button disabled={!s.isEnabled()} title={s.isEnabled() ? "Send one test value now, the same way a key would" : "Switch show control on first"} onClick={() => setMsg(`${m.name}: ${s.test(m.id).text}`)}>Test</button>
             </div>
+            {(() => { const st = s.status(m.id); const need = actsOnSelection(m.target);
+              return <div className="hint" style={{ margin: "0 0 2px 22px" }}>{!m.enabled ? "Off." : !s.isEnabled() ? "Waiting: show control is off." : st.last ? `${st.last.ok ? "✔" : "⚠"} ${st.last.text} · ${new Date(st.last.at).toLocaleTimeString()}` : st.heardAt ? "Heard your playing but nothing sent yet." : `Waiting for: ${src?.label.toLowerCase()}.`}{m.enabled && need ? " Acts on the fixtures selected in Lighting." : ""}</div>; })()}
             {isOpen && (
               <div style={{ display: "grid", gap: 4, padding: "4px 0 4px 18px" }}>
                 <label>Name <input value={m.name} onChange={(e) => set(m, { name: e.target.value })} /></label>
@@ -39,8 +42,8 @@ export function MappingEditor() {
                   <label>Curve <select value={m.curve} onChange={(e) => set(m, { curve: e.target.value as Curve })}>{CURVES.map((c) => <option key={c}>{c}</option>)}</select></label>
                   <label><input type="checkbox" checked={m.invert} onChange={(e) => set(m, { invert: e.target.checked })} /> Invert</label>
                   <label>Smoothing {m.smoothing} ms <input type="range" min={0} max={1500} step={50} value={m.smoothing} onChange={(e) => set(m, { smoothing: Number(e.target.value) })} /></label>
-                  <label>When the source goes quiet <select value={m.release ?? "stay"} onChange={(e) => set(m, { release: e.target.value as "stay" | "return" })}><option value="stay">hold the last value</option><option value="return">ease back to the lowest value</option></select></label>
-                  {m.release === "return" && <label>after {((m.releaseMs ?? 1500) / 1000).toFixed(1)} s <input type="range" min={200} max={10000} step={100} value={m.releaseMs ?? 1500} onChange={(e) => set(m, { releaseMs: Number(e.target.value) })} /></label>}
+                  <label><input type="checkbox" checked={m.release !== "return"} onChange={(e) => set(m, { release: e.target.checked ? "stay" : "return" })} /> Hold the last value (stay where the last key left it)</label>
+                  {m.release === "return" && <label>Fall back to the lowest value {((m.releaseMs ?? 1500) / 1000).toFixed(1)} s after the last key is released <input type="range" min={100} max={10000} step={100} value={m.releaseMs ?? 1500} onChange={(e) => set(m, { releaseMs: Number(e.target.value) })} /></label>}
                 </>}
                 {pulse && <label>Send on <select value={m.quant ?? "none"} onChange={(e) => set(m, { quant: e.target.value as "none" | "beat" | "bar" })}><option value="none">the event</option><option value="beat">the next beat</option><option value="bar">the next bar</option></select></label>}
                 <label>At most one message every {m.minIntervalMs} ms <input type="range" min={20} max={1000} step={10} value={m.minIntervalMs} onChange={(e) => set(m, { minIntervalMs: Number(e.target.value) })} /></label>

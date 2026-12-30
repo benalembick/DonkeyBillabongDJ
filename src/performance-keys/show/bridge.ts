@@ -19,6 +19,8 @@ export interface ShowPreset { id: string; name: string; description: string; fac
 
 /** Actions the show layer will never send, however it is asked: they arm or release real outputs. */
 const FORBIDDEN = [/^lighting\.output\./, /^lighting\.blackout/, /^lighting\.reset$/, /^lighting\.desk\.clear$/, /^lighting\.show\.golive$/];
+/** Lighting actions that act on the fixtures SELECTED in the Lighting performance surface (so they do nothing until fixtures are selected). Master, sound-to-light and strobe do not. */
+export const actsOnSelection = (target: string): boolean => /^(cmd:)?lighting\.(fx\.|dimmer|rgb\.|colour\.|palette\.|param\.|move\.|position\d|fxpreset)/.test(target);
 export const isForbiddenAction = (a: string): boolean => FORBIDDEN.some((r) => r.test(a));
 
 export interface VdjPort { selectLook(id: string): { ok: boolean; reason?: string | null }; setPalette(id: string): void; /** v is 0..1 of the parameter's own range. */ setParam01(id: string, v: number): boolean; available(): boolean }
@@ -46,7 +48,7 @@ export interface AvMapping {
   lo?: number; hi?: number;
   /** Pulse sources: wait for the next beat or bar before sending (default none). */
   quant?: Quant;
-  /** Continuous sources: "stay" keeps the last value; "return" eases back to the lowest value this long after the source goes quiet. */
+  /** Continuous sources: "return" (the default) eases back to the lowest value this long after the source goes quiet (for keys: after the last key is released); "stay" holds the last value until the next one. */
   release?: "stay" | "return"; releaseMs?: number;
 }
 export const MAP_SOURCES: { id: MapSource; label: string; pulse: boolean }[] = [
@@ -96,6 +98,9 @@ export const FACTORY_MAPPINGS: AvMapping[] = [
   { id: "map.velocity-intensity", name: "Note velocity → lighting effect intensity", enabled: false, source: "velocity", target: "cmd:lighting.fx.set.intensity", min: 0.2, max: 1, curve: "linear", invert: false, smoothing: 200, minIntervalMs: 100 },
   { id: "map.mod-visual-speed", name: "Modulation wheel → visual speed", enabled: false, source: "mod", target: "vdj:gSpeed", min: 0.2, max: 0.8, curve: "ease-in", invert: false, smoothing: 300, minIntervalMs: 100 },
   { id: "map.arp-visual-speed", name: "Arpeggiator rate → visual speed", enabled: false, source: "arp-rate", target: "vdj:gSpeed", min: 0.2, max: 0.8, curve: "linear", invert: false, smoothing: 300, minIntervalMs: 100 },
+  { id: "map.velocity-brightness", name: "Note velocity → fixture brightness (lights follow your playing)", enabled: false, source: "velocity", target: "cmd:lighting.dimmer", min: 0, max: 1, curve: "linear", invert: false, smoothing: 120, minIntervalMs: 60, release: "return", releaseMs: 300 },
+  { id: "map.velocity-master", name: "Note velocity → lighting master brightness", enabled: false, source: "velocity", target: "cmd:lighting.master", min: 0.3, max: 1, curve: "linear", invert: false, smoothing: 250, minIntervalMs: 100, release: "stay" },
+  { id: "map.mod-stl-brightness", name: "Modulation wheel → sound-to-light brightness", enabled: false, source: "mod", target: "cmd:lighting.sound.brightness", min: 0.1, max: 1, curve: "linear", invert: false, smoothing: 200, minIntervalMs: 100, release: "stay" },
   { id: "map.drum-accent", name: "Drum hit → lighting drop accent", enabled: false, source: "drum", target: "cmd:lighting.fx.dropAccent", min: 0, max: 1, curve: "linear", invert: false, smoothing: 0, minIntervalMs: 400 },
 ];
 
@@ -183,18 +188,39 @@ export class ShowBridge {
     }
   }
   private send(m: AvMapping, v: number, pulse: boolean): void {
+    const rec = (text: string, ok: boolean): void => { this.result.set(m.id, { at: this.host.now(), text, ok }); };
     try {
-      if (m.target.startsWith("vdj:")) { if (this.host.vdj?.available()) this.host.vdj.setParam01(m.target.slice(4), v); return; }
-      const a = m.target.slice(4); if (isForbiddenAction(a) || !this.host.hasCommand(a)) return;
-      if (pulse) { this.host.dispatch(a, 1); this.host.dispatch(a, 0); } else this.host.dispatch(a, v);
-    } catch { /* a failing show target never affects the music */ }
+      if (m.target.startsWith("vdj:")) { if (this.host.vdj?.available()) { this.host.vdj.setParam01(m.target.slice(4), v); rec(`sent ${Math.round(v * 100)}% to VDJ`, true); } else rec("VDJ Studio is not available", false); return; }
+      const a = m.target.slice(4);
+      if (isForbiddenAction(a)) { rec(`${a} is never sent from the keyboard`, false); return; }
+      if (!this.host.hasCommand(a)) { rec(`${a} is not available in this app`, false); return; }
+      if (pulse) { this.host.dispatch(a, 1); this.host.dispatch(a, 0); rec("sent", true); } else { this.host.dispatch(a, v); rec(`sent ${Math.round(v * 100)}%`, true); }
+    } catch (e) { rec(`failed: ${String(e)}`, false); /* a failing show target never affects the music */ }
   }
   private heard = new Map<string, number>();
+  private result = new Map<string, { at: number; text: string; ok: boolean }>();
+  private keysHeld = 0;
+  /** How many keys are held right now. Mappings driven by key velocity or pitch do not start easing back while a key is down; the release time counts from the last key up. */
+  setKeysHeld(n: number): void {
+    const was = this.keysHeld; this.keysHeld = Math.max(0, n);
+    if (was > 0 && this.keysHeld === 0) { const t = this.host.now(); for (const m of this.mappings) if (m.source === "velocity" || m.source === "pitch") this.heard.set(m.id, t); }
+  }
+  /** What a mapping last did, for the screen: nothing yet, or sent / could not send and why. */
+  status(id: string): { heardAt: number | null; sentAt: number | null; last: { at: number; text: string; ok: boolean } | null } { return { heardAt: this.heard.get(id) ?? null, sentAt: this.sentAt.get(id) ?? null, last: this.result.get(id) ?? null }; }
+  /** Send one test value through a mapping the same way a key would (the high end, then back to the low end after a moment). Respects the show-control switch and the forbidden list. */
+  test(id: string): { ok: boolean; text: string } {
+    const m = this.mappings.find((x) => x.id === id); if (!m) return { ok: false, text: "Unknown mapping" };
+    if (!this.enabledFlag) { const text = "Show control is off: switch it on first"; this.result.set(id, { at: this.host.now(), text, ok: false }); this.touch(); return { ok: false, text }; }
+    const pulse = isPulse(m.source); this.send(m, m.max, pulse);
+    if (!pulse) setTimeout(() => { if (this.enabledFlag) this.send(m, m.min, false); }, 1200);
+    this.touch(); const r = this.result.get(id)!; return { ok: r.ok, text: r.text };
+  }
   /** Call about every 100 ms: mappings set to "return" ease back to their lowest value once their source has been quiet for the release time. */
   tick(): void {
     if (!this.enabledFlag) return; const now = this.host.now();
     for (const m of this.mappings) {
       if (!m.enabled || m.release !== "return" || isPulse(m.source)) continue;
+      if (this.keysHeld > 0 && (m.source === "velocity" || m.source === "pitch")) continue;
       const heard = this.heard.get(m.id); if (heard === undefined || now - heard < (m.releaseMs ?? 1500)) continue;
       const cur = this.shown.get(m.id); if (cur === undefined || Math.abs(cur - m.min) < 0.01) { this.heard.delete(m.id); continue; }
       const next = cur + (m.min - cur) * 0.2; this.shown.set(m.id, next); this.lastSent.set(m.id, next); this.send(m, next, false);

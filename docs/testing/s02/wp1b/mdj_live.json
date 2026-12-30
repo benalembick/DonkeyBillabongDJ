@@ -1,0 +1,169 @@
+{
+ "checks": [
+  {
+   "name": "default profile Four Deck",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Mixer Only hides waves/vdj/quick",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "VDJ Performance shows VDJ/accent/camera/preview strips",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "accent controls list the visual's accent sliders",
+   "ok": true,
+   "detail": "Accents\nMusical accents on strong beats\nAccent type\nAccent trigger (Beat / Onset"
+  },
+  {
+   "name": "camera strip has mode select + reset",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "accent slider drives the VDJ parameter",
+   "ok": true,
+   "detail": "was 0"
+  },
+  {
+   "name": "camera mode select drives camMode",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "embedded preview shows live output",
+   "ok": true,
+   "detail": "live"
+  },
+  {
+   "name": "editing a group switches to Custom",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "named profile saved and selected",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "reset returns to default profile",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "compact layout toggle",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "detached console window opened",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "floating console hidden in the main window",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "detached console renders (data-detached=1)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "detached shows deck A title + state from the main engine",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "main window has no second engine: only one app instance (window.dbdj absent in console)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "play/pause pressed in the detached window controls the main engine",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "hardware(midi) change shows in the detached console",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "volume slider in detached window drives the mixer",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "meters live in detached window",
+   "ok": true,
+   "detail": "0.08944822406253228"
+  },
+  {
+   "name": "waveform drawn in detached window",
+   "ok": true,
+   "detail": "px=6506"
+  },
+  {
+   "name": "detached preview receives frames",
+   "ok": true,
+   "detail": "live"
+  },
+  {
+   "name": "blackout: detached preview goes black immediately (no cached frame)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "preview pixels are black during blackout",
+   "ok": true,
+   "detail": "max=0"
+  },
+  {
+   "name": "restore: preview live again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "always-on-top toggle applies to the OS window",
+   "ok": true,
+   "detail": "{\"open\":true,\"bounds\":{\"x\":580,\"y\":266,\"width\":760,\"height\":620},\"alwaysOnTop\":true,\"visible\":true}"
+  },
+  {
+   "name": "preview off: tap stopped",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Dock closes the window and shows the floating console again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "window reopens at the remembered size/position + on-top",
+   "ok": true,
+   "detail": "[{\"x\":580,\"y\":266,\"width\":760,\"height\":620},{\"x\":580,\"y\":266,\"width\":760,\"height\":620}]"
+  },
+  {
+   "name": "detached console errors",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no renderer errors in main window",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no audio underruns",
+   "ok": true,
+   "detail": "{\"underrunEvents\":0,\"underrunDurationMs\":0,\"totalDurationS\":74.14146}"
+  }
+ ]
+}

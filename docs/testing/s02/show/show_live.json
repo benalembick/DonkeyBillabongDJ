@@ -1,0 +1,94 @@
+{
+ "checks": [
+  {
+   "name": "two scenes saved",
+   "ok": true,
+   "detail": "s-my7vecyb6c3 s-my7vedadafo"
+  },
+  {
+   "name": "Show Designer tab renders",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "starts in the EDITING state",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "template loaded (3 scene clips + trigger)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "unassigned scenes are reported as problems",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Go live refuses while scenes are unassigned",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assigning scenes clears the problems",
+   "ok": true,
+   "detail": "No problems found."
+  },
+  {
+   "name": "show saved to the store",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "preview state shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "preview prepared Scene A into Next",
+   "ok": true,
+   "detail": "[\"Visualiser\",\"Alpha\"]"
+  },
+  {
+   "name": "preview left Program untouched",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "stop returns to EDITING",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "live: Scene A taken at t=0",
+   "ok": true,
+   "detail": "[\"Visualiser\",\"Alpha\"]"
+  },
+  {
+   "name": "live state shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "editing is blocked while running",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "live: scene change at 20 s was HELD under blackout",
+   "ok": true,
+   "detail": "[\"Visualiser\",\"Alpha\"]"
+  },
+  {
+   "name": "show log reports the held change",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "blackout was not released by the show",
+   "ok": true,
+   "detail": "true → true"
+  }
+ ]
+}

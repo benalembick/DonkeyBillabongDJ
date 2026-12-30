@@ -39,6 +39,8 @@ export interface SyncConfig {
   colourOnSound: boolean;
   /** Accurate colour following: follow mode, plain average, no saturation boost and per-channel (RGB) smoothing, so a channel whose target is 0 only ever falls (the default perceptual smoothing can pass through colours that are in neither the old nor the new target). The flash budget and gentle floor still apply. */
   accurate: boolean;
+  /** Take only the COLOUR from the picture and leave every fixture's brightness alone, so something else (the Performance Keys, a fader) controls it. */
+  keepBrightness: boolean;
 }
 export type SyncProfileId = "ambient" | "balanced" | "responsive" | "custom";
 /** Response profiles. Every value stays inside the sanitised ranges, and the combined flash budget and gentle floor apply on top of any of them. */
@@ -47,7 +49,7 @@ export const SYNC_PROFILES: Record<Exclude<SyncProfileId, "custom">, { label: st
   balanced: { label: "Balanced", hint: "The default: follows the picture smoothly.", values: { responseHz: 12, attackMs: 140, releaseMs: 420, minChange: 0, holdMs: 0, gentle: true } },
   responsive: { label: "Responsive", hint: "Quicker following. The flash budget still slows the lights if they reverse too often.", values: { responseHz: 20, attackMs: 60, releaseMs: 220, minChange: 0, holdMs: 0, gentle: true } },
 };
-export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true, profile: "balanced", minChange: 0, holdMs: 0, colourOnSound: false, accurate: false };
+export const DEFAULT_SYNC: SyncConfig = { enabled: false, mode: "follow", sampling: "average", responseHz: 12, attackMs: 140, releaseMs: 420, intensity: 1, saturation: 1.15, minLevel: 0, maxLevel: 1, palette: [], gentle: true, profile: "balanced", minChange: 0, holdMs: 0, colourOnSound: false, accurate: false, keepBrightness: false };
 export const GENTLE_FLOOR_MS = 120;
 /** Combined flash budget: a fixture whose lightness reverses by more than REVERSAL_L this many times in one second is slowed (never sped up). */
 export const REVERSAL_L = 0.18, MAX_REVERSALS_PER_S = 3, TIGHTEN_MS = 2500, TIGHT_FLOOR_MS = 450;
@@ -66,7 +68,7 @@ export function sanitiseSync(x: unknown): SyncConfig {
     responseHz: num(o.responseHz, DEFAULT_SYNC.responseHz, 1, 20), attackMs: num(o.attackMs, DEFAULT_SYNC.attackMs, 20, 5000), releaseMs: num(o.releaseMs, DEFAULT_SYNC.releaseMs, 20, 8000),
     intensity: num(o.intensity, 1, 0, 1), saturation: num(o.saturation, DEFAULT_SYNC.saturation, 0, 2), minLevel: Math.min(minLevel, maxLevel), maxLevel, palette, gentle: o.gentle !== false,
     profile: o.profile === "ambient" || o.profile === "balanced" || o.profile === "responsive" || o.profile === "custom" ? o.profile : "balanced",
-    minChange: num(o.minChange, 0, 0, 30), holdMs: num(o.holdMs, 0, 0, 3000), colourOnSound: o.colourOnSound === true, accurate: o.accurate === true,
+    minChange: num(o.minChange, 0, 0, 30), holdMs: num(o.holdMs, 0, 0, 3000), colourOnSound: o.colourOnSound === true, accurate: o.accurate === true, keepBrightness: o.keepBrightness === true,
   };
 }
 /** The profile whose values the config currently matches exactly, else "custom". */
@@ -79,7 +81,7 @@ export function profileOf(c: SyncConfig): SyncProfileId {
 export interface SyncHost {
   fixtures(): { id: string; name: string; universe: number; address: number; type: string; canColour: boolean; hasDimmer?: boolean }[];
   groups(): { id: string; name: string; fixtureIds: string[] }[];
-  automate(plan: { fixtureIds: string[]; colours: Record<string, string>; dimmer: number; fadeMs: number; colourOnly?: boolean }): string | null;
+  automate(plan: { fixtureIds: string[]; colours: Record<string, string>; dimmer: number; fadeMs: number; colourOnly?: boolean; keepDimmer?: boolean }): string | null;
   releaseFixtures(ids: string[], fadeMs: number): void;
   ownedBy(fixtureId: string): string | null;
   isBlackout(): boolean;
@@ -236,7 +238,7 @@ export class ColourSync extends Emitter<{ change: void }> {
       let err: string | null = null;
       try {
         const all = Object.keys(colours); const own = all.filter((id) => soundIds.has(id)); const rest = all.filter((id) => !soundIds.has(id));
-        if (rest.length) err = this.host.automate({ fixtureIds: rest, colours, dimmer: 1, fadeMs: 0 });
+        if (rest.length) err = this.host.automate({ fixtureIds: rest, colours, dimmer: 1, fadeMs: 0, ...(this.config.keepBrightness ? { keepDimmer: true } : {}) });
         if (!err && own.length) err = this.host.automate({ fixtureIds: own, colours, dimmer: 1, fadeMs: 0, colourOnly: true });
       } catch (e) { err = e instanceof Error ? e.message : "lighting write failed"; }
       if (err) {

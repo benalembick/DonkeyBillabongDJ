@@ -1,0 +1,168 @@
+{
+  "note": "SIMULATED fixtures; output never armed; isolated build; two decks playing",
+  "base": 60,
+  "load": 60,
+  "soak": 240,
+  "phases": [
+    {
+      "name": "warm-up (discarded)",
+      "secs": 21,
+      "appCpuPctOfOneCore": 95.5,
+      "workingSetMB": 1516,
+      "processes": 6,
+      "underrunEvents": 0,
+      "underrunMs": 0,
+      "clockStalls30ms": 0,
+      "clockStallMs": 0,
+      "renderCapacityAvgLoad": null,
+      "renderCapacityPeakLoad": null,
+      "renderCapacityUnderrunRatioMax": null,
+      "vdjPreviewFps": 59.975,
+      "audienceFps": null,
+      "audienceView": "",
+      "vdjBlackoutSeen": false
+    },
+    {
+      "name": "baseline: VDJ + 2 decks, Unified idle",
+      "secs": 61,
+      "appCpuPctOfOneCore": 90,
+      "workingSetMB": 1461,
+      "processes": 6,
+      "underrunEvents": 0,
+      "underrunMs": 0,
+      "clockStalls30ms": 0,
+      "clockStallMs": 0,
+      "renderCapacityAvgLoad": null,
+      "renderCapacityPeakLoad": null,
+      "renderCapacityUnderrunRatioMax": null,
+      "vdjPreviewFps": 59.475,
+      "audienceFps": null,
+      "audienceView": "",
+      "vdjBlackoutSeen": false
+    },
+    {
+      "name": "loaded: sync 12 Hz, 6 regions, 12 fixtures, rules + automation",
+      "secs": 61,
+      "appCpuPctOfOneCore": 83.2,
+      "workingSetMB": 1468,
+      "processes": 6,
+      "underrunEvents": 0,
+      "underrunMs": 0,
+      "clockStalls30ms": 0,
+      "clockStallMs": 0,
+      "renderCapacityAvgLoad": null,
+      "renderCapacityPeakLoad": null,
+      "renderCapacityUnderrunRatioMax": null,
+      "vdjPreviewFps": 60,
+      "audienceFps": null,
+      "audienceView": "",
+      "vdjBlackoutSeen": false
+    },
+    {
+      "name": "soak: loaded, with periodic blackout/restore",
+      "secs": 244,
+      "appCpuPctOfOneCore": 77.3,
+      "workingSetMB": 1495,
+      "processes": 6,
+      "underrunEvents": 0,
+      "underrunMs": 0,
+      "clockStalls30ms": 0,
+      "clockStallMs": 0,
+      "renderCapacityAvgLoad": null,
+      "renderCapacityPeakLoad": null,
+      "renderCapacityUnderrunRatioMax": null,
+      "vdjPreviewFps": 60.015,
+      "audienceFps": null,
+      "audienceView": "",
+      "vdjBlackoutSeen": true
+    }
+  ],
+  "heap": [
+    {
+      "tag": "after warm-up",
+      "u": 104,
+      "t": 133,
+      "at": 1798532915145
+    },
+    {
+      "tag": "after baseline",
+      "u": 104,
+      "t": 133,
+      "at": 1798532977942
+    },
+    {
+      "tag": "after loaded",
+      "u": 104,
+      "t": 133,
+      "at": 1798533043608
+    },
+    {
+      "tag": "soak +31s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533075159
+    },
+    {
+      "tag": "soak +61s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533105169
+    },
+    {
+      "tag": "soak +92s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533135690
+    },
+    {
+      "tag": "soak +122s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533165699
+    },
+    {
+      "tag": "soak +152s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533196234
+    },
+    {
+      "tag": "soak +182s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533226251
+    },
+    {
+      "tag": "soak +213s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533256784
+    },
+    {
+      "tag": "soak +245s",
+      "u": 104,
+      "t": 133,
+      "at": 1798533288695
+    },
+    {
+      "tag": "end",
+      "u": 104,
+      "t": 133,
+      "at": 1798533289213
+    }
+  ],
+  "state": {
+    "armed": false,
+    "regions": 6,
+    "sync": true,
+    "rulesOn": true,
+    "auto": "automatic"
+  },
+  "final": {
+    "armed": false,
+    "failures": 0,
+    "stale": false,
+    "status": "No tempo: rules idle (set a manual tempo or load a track)",
+    "msg": "Musical rules ON: scenes fire on the bar/phrase grid."
+  }
+}

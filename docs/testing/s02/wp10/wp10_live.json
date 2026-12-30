@@ -1,0 +1,54 @@
+{
+ "checks": [
+  {
+   "name": "dropped folder: images imported",
+   "ok": true,
+   "detail": "2 added"
+  },
+  {
+   "name": "dropped folder: .exe / .txt never imported",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "dropped executables / relative paths / junk are rejected",
+   "ok": true,
+   "detail": "[{\"name\":\"evil.exe\",\"reason\":\"Unsupported file type .exe\"},{\"name\":\"notepad.exe\",\"reason\":\"Unsupported file type .exe\"}]"
+  },
+  {
+   "name": "dropping the same folder again reports duplicates, adds nothing",
+   "ok": true,
+   "detail": "2 dup"
+  },
+  {
+   "name": "moved files are flagged missing",
+   "ok": true,
+   "detail": "2"
+  },
+  {
+   "name": "bulk relink from the new folder relinks both",
+   "ok": true,
+   "detail": "{\"ok\":true,\"relinked\":2,\"stillMissing\":0}"
+  },
+  {
+   "name": "library shows nothing missing afterwards",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "package import creates a new show and a new scene",
+   "ok": true,
+   "detail": "Pack test (imported) scenes 0→1"
+  },
+  {
+   "name": "imported clip is wired to the NEW scene id",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "tampered package is refused with an integrity message",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}
