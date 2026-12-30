@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../context";
 import { addressRange, findDef, type PatchedFixture } from "../../lighting/fixtures";
 import { CalibrationPanel } from "./LightingAdvancedPanels";
-import { useLightingPerformance } from "./LightingPerformanceTab";
+import { FixtureGroups, useLightingPerformance } from "./LightingPerformanceTab";
 import { fixtureColours } from "./patchColours";
 
 const OUTPUT_STATE: Record<string, string> = { disabled: "No output", connected: "Connected", disconnected: "Disconnected", sending: "Sending", error: "Error", unavailable: "Unavailable" };
@@ -45,6 +45,7 @@ export function PatchView({ io }: { io: ReactNode }) {
   const [mapU, setMapU] = useState(universes[0] ?? 1);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [identifyNote, setIdentifyNote] = useState<string | null>(null);
 
   // Suggest the next free address whenever the fixture type/mode/universe changes (not while editing).
   useEffect(() => {
@@ -172,7 +173,7 @@ export function PatchView({ io }: { io: ReactNode }) {
                 <span className="lux-swatch" style={{ background: g.colour }} /> {g.name} ({g.fixtureIds.length})
               </button>
             ))}
-            <button className="lux-link" onClick={() => go("fixtures/groups")}>Edit groups →</button>
+            <button className="lux-link" onClick={() => go("fixtures/groups")}>Manage groups ↓</button>
           </div>
         </Box>
       </div>
@@ -208,10 +209,11 @@ export function PatchView({ io }: { io: ReactNode }) {
           <p className="hint">{patched} of 512 channels patched · {overlapping} overlapping · {512 - patched} available</p>
         </section>
 
+        {identifyNote && <p className="lx-warn" role="status">{identifyNote}</p>}
         <section className="lx-panel lux-list">
           <h4>PATCHED FIXTURES ({cfg.fixtures.length})</h4>
           <table className="lx-table">
-            <thead><tr><th>ID</th><th>Status</th><th>Fixture name</th><th>Manufacturer</th><th>Model</th><th>Mode</th><th>Universe</th><th>DMX range</th><th>Ch</th><th>Pan / tilt invert</th><th>Actions</th></tr></thead>
+            <thead><tr><th>ID</th><th>Status</th><th>Fixture name</th><th>Model</th><th>Universe</th><th>DMX range</th><th>Ch</th><th>Pan / tilt invert</th><th>Actions</th></tr></thead>
             <tbody>
               {cfg.fixtures.map((f, i) => {
                 const d = findDef(l.defs, f.defId);
@@ -227,28 +229,29 @@ export function PatchView({ io }: { io: ReactNode }) {
                       {d?.laser && <span className="lx-badge laser">LASER</span>}
                       {d?.placeholder && <span className="lx-badge todo">NEEDS DEFINITION</span>}
                       {f.modifiers?.some((m) => m.curve === "invert") && <span className="lx-badge" title="Inverted channel(s), as in QLC+">INV</span>}
+                      {lx.fixture(f.id)?.warnings.filter((w) => !w.includes("has no output")).map((w) => <small key={w} className="lux-row-warn">⚠ {w}</small>)}
                     </td>
-                    <td>{d?.manufacturer ?? "?"}</td>
-                    <td>{d?.model ?? f.defId}</td>
-                    <td className="hint">{f.mode}</td>
+                    <td>{d?.model ?? f.defId}<small className="lux-sub">{d?.manufacturer ?? "?"} · {f.mode}</small></td>
                     <td>{f.universe}</td>
                     <td className="mono">{addressRange(f).join("–")}</td>
                     <td>{f.channelCount}</td>
                     <td className="hint">{head ? `Pan ${cal?.invertPan ? "inverted" : "normal"} / Tilt ${cal?.invertTilt ? "inverted" : "normal"}` : "—"}</td>
                     <td className="row-actions">
+                      <button className={`tiny${lx.identifying() === f.id ? " lit" : ""}`} title="Highlight this fixture (reaches the real light only while output is armed)" onClick={() => setIdentifyNote(lx.identify(lx.identifying() === f.id ? null : f.id))}>{lx.identifying() === f.id ? "Stop" : "Identify"}</button>
                       <button className="tiny" onClick={() => edit(f)}>Edit</button>
                       <button className="tiny" onClick={() => l.removeFixture(f.id)}>Remove</button>
                     </td>
                   </tr>
                 );
               })}
-              {cfg.fixtures.length === 0 && <tr><td colSpan={11} className="hint">No fixtures yet. Pick one in the wizard and add it.</td></tr>}
+              {cfg.fixtures.length === 0 && <tr><td colSpan={9} className="hint">No fixtures yet. Pick one in the wizard and add it.</td></tr>}
             </tbody>
           </table>
         </section>
 
-        <CalibrationPanel lx={lx} />
-        <Box title="Inputs &amp; outputs">{io}</Box>
+        <div className="lux-section lux-groups-section" data-lux-section="groups"><FixtureGroups lx={lx} /></div>
+        <div className="lux-section" data-lux-section="calibration"><CalibrationPanel lx={lx} /></div>
+        <div className="lux-section" data-lux-section="io"><Box title="Inputs &amp; outputs">{io}</Box></div>
       </div>
 
       <div className="lux-side lux-right">

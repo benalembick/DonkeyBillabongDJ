@@ -26,7 +26,7 @@ export const WORKSPACES: [Workspace, string][] = [
 export const SUBVIEWS: Partial<Record<Workspace, [string, string][]>> = {
   live: [["console", "Console"], ["sound", "Sound to Light"], ["looks", "Looks"], ["effects", "Effects"], ["heads", "Moving Heads"], ["params", "Parameters"], ["music", "Music Reactive"], ["mappings", "Mappings"], ["director", "Director"]],
   dj: [["integration", "Integration"], ["recording", "Rehearsal & Recording"]],
-  fixtures: [["fixtures", "Fixtures"], ["patch", "Patch"], ["groups", "Groups"], ["profiles", "Profiles"], ["calibration", "Calibration"], ["io", "Inputs & Outputs"], ["diagnostics", "Diagnostics"]],
+  fixtures: [["patch", "Patch"], ["profiles", "Profiles"], ["diagnostics", "Diagnostics"]],
 };
 
 /** Tab ids used before the redesign. */
@@ -34,7 +34,7 @@ const ALIASES: Record<string, LightingTarget> = {
   console: { ws: "live", sub: "console" },
   performance: { ws: "live", sub: "looks" },
   review: { ws: "dj", sub: "recording" },
-  io: { ws: "fixtures", sub: "io" },
+  io: { ws: "fixtures", sub: "patch" },
   fixtures: { ws: "fixtures", sub: "patch" },
 };
 
@@ -50,6 +50,13 @@ export function resolveTarget(id: string | null | undefined): LightingTarget | n
   if (!WORKSPACES.some(([w]) => w === ws)) return null;
   const views = SUBVIEWS[ws as Workspace];
   return { ws: ws as Workspace, sub: views ? (views.find(([s]) => s === sub) ?? views[0])[0] : "" };
+}
+
+/** Views that are now sections of the Patch page: the id still opens Patch, scrolled to the section. */
+export type PatchSection = "groups" | "calibration" | "io";
+export function patchSection(id: string | null | undefined): PatchSection | null {
+  const s = id === "io" ? "io" : id?.startsWith("fixtures/") ? id.slice("fixtures/".length) : null;
+  return s === "groups" || s === "calibration" || s === "io" ? s : null;
 }
 
 export const targetId = (t: LightingTarget): string => (t.sub ? `${t.ws}/${t.sub}` : t.ws);
@@ -73,13 +80,9 @@ const HELP: Record<string, string> = {
   pixel: "lighting-creative",
   laser: "laser-getting-started",
   desk: "lighting-fixtures-io",
-  "fixtures/fixtures": "lighting-fixtures-io",
   "fixtures/patch": "lighting-fixtures-io",
-  "fixtures/groups": "lighting-performance",
   "fixtures/profiles": "lighting-fixtures-io",
-  "fixtures/calibration": "lighting-performance",
   "fixtures/diagnostics": "lighting-fixtures-io",
-  "fixtures/io": "lighting-fixtures-io",
   academy: "lighting-creative",
 };
 export const helpFor = (t: LightingTarget): string => HELP[targetId(t)];

@@ -82,7 +82,7 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
         <button onClick={() => go({ ws: "studio", sub: "" })}>Scenes &amp; shows</button>
         <button onClick={() => go({ ws: "stage", sub: "" })}>Virtual stage</button>
         <button onClick={() => go({ ws: "dj", sub: "integration" })}>DJ integration</button>
-        <button onClick={() => go({ ws: "fixtures", sub: "io" })}>Inputs &amp; outputs</button>
+        <button onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures/io" }))}>Inputs &amp; outputs</button>
         <div className="lux-rail-status">
           <b>{armed ? "Output armed" : "Output disarmed"}</b>
           <span>{cfg.universes.length} universe(s) · {fixtures.length} fixture(s)</span>
@@ -123,7 +123,7 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
             <div className="lux-row"><b>VDJ colour sync</b><small>{unified.sync.config.enabled ? "On" : "Off"}</small></div>
             <div className="lux-row"><b>Allow lasers (sound-to-light)</b><small>{lighting.sound.settings.allowLasers ? "On" : "Off"}</small></div>
           </Panel>
-          <Panel title="Outputs" sub="“Sending” does not prove a fixture received it" open={() => go({ ws: "fixtures", sub: "io" })}>
+          <Panel title="Outputs" sub="“Sending” does not prove a fixture received it" open={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures/io" }))}>
             {universes.length === 0 && <p className="hint">No universes configured.</p>}
             {universes.map((u) => (
               <div key={u.universe} className="lux-row">

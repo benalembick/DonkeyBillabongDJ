@@ -1,6 +1,6 @@
 /**
- * Lighting → Fixtures & Patch (LUX-11): the inventory, definition and diagnostics views. Read-only over the patch and
- * the outputs, apart from Identify (the existing service action). Nothing here claims a fixture is responding.
+ * Lighting → Fixtures & Patch (LUX-11): the definition and diagnostics views. Read-only over the patch and the outputs.
+ * Nothing here claims a fixture is responding.
  */
 import { useState } from "react";
 import { useApp } from "../context";
@@ -8,38 +8,6 @@ import { addressRange, findDef } from "../../lighting/fixtures";
 import { useLightingPerformance } from "./LightingPerformanceTab";
 
 const OUTPUT_STATE: Record<string, string> = { disabled: "No output", connected: "Connected", disconnected: "Disconnected", sending: "Sending", error: "Error", unavailable: "Unavailable" };
-
-export function FixtureInventory() {
-  const lx = useLightingPerformance();
-  const [msg, setMsg] = useState<string | null>(null);
-  const fixtures = lx.fixtures();
-  const groups = lx.groups();
-  const identifying = lx.identifying();
-  return (
-    <section className="lx-panel">
-      <h4>FIXTURES ({fixtures.length})</h4>
-      {msg && <p className="lx-warn" role="status">{msg}</p>}
-      <table className="lx-table">
-        <thead><tr><th>Name</th><th>Type</th><th>Manufacturer · model</th><th>Universe · address</th><th>Groups</th><th>Output</th><th>Notes</th><th /></tr></thead>
-        <tbody>
-          {fixtures.map((f) => (
-            <tr key={f.id}>
-              <td><b>{f.name}</b></td>
-              <td>{f.type}</td>
-              <td>{f.manufacturer} · {f.model}</td>
-              <td className="mono">U{f.universe} · {f.address}–{f.address + f.channelCount - 1}</td>
-              <td>{groups.filter((g) => g.fixtureIds.includes(f.id)).map((g) => g.name).join(", ") || "—"}</td>
-              <td>{f.enabled ? OUTPUT_STATE[f.output] : "No output"}</td>
-              <td className="hint">{f.warnings.join(" · ")}</td>
-              <td><button className={`tiny${identifying === f.id ? " lit" : ""}`} title="Highlight this fixture (reaches the real light only while output is armed)" onClick={() => setMsg(lx.identify(identifying === f.id ? null : f.id))}>{identifying === f.id ? "Stop" : "Identify"}</button></td>
-            </tr>
-          ))}
-          {fixtures.length === 0 && <tr><td colSpan={8} className="hint">No fixtures yet. Add them under Patch.</td></tr>}
-        </tbody>
-      </table>
-    </section>
-  );
-}
 
 export function FixtureDefinitions() {
   const { lighting } = useApp();

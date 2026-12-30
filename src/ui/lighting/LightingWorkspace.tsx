@@ -10,13 +10,12 @@ import { StageDemoWindow } from "./StageDemoWindow";
 import { useAnimationFrame } from "../hooks";
 import type { LightingConfig, LightingService, QlcImportReport, VcWidget } from "../../lighting/LightingService";
 import { VC_WIDGET_TYPES } from "../../lighting/LightingService";
-import { ArmOutputButton, FixtureGroups, LaunchpadLightingStrip, LightingStateChips, useLightingPerformance } from "./LightingPerformanceTab";
+import { ArmOutputButton, LaunchpadLightingStrip, LightingStateChips, useLightingPerformance } from "./LightingPerformanceTab";
 import { LightingOverview } from "./LightingOverview";
 import { PatchView } from "./PatchView";
 import { LivePerformance } from "./LivePerformance";
-import { FixtureDefinitions, FixtureDiagnostics, FixtureInventory } from "./FixturesPatch";
-import { CalibrationPanel } from "./LightingAdvancedPanels";
-import { LEGACY_NAV_KEY, NAV_KEY, SUBVIEWS, WORKSPACES, helpFor, resolveTarget, targetId, type LightingTarget, type Workspace } from "./lightingNav";
+import { FixtureDefinitions, FixtureDiagnostics } from "./FixturesPatch";
+import { LEGACY_NAV_KEY, NAV_KEY, SUBVIEWS, WORKSPACES, helpFor, resolveTarget, targetId, type LightingTarget, type Workspace, patchSection, type PatchSection } from "./lightingNav";
 import "./lux.css";
 import { LAYER_DESK } from "../../lighting/DmxEngine";
 import { CHANNEL_LABELS, addressRange, capabilityAt, channelMap, findDef, type ChannelType, type PatchedFixture } from "../../lighting/fixtures";
@@ -31,6 +30,14 @@ const VirtualStageTab = lazy(() => import("./VirtualStageTab").then((m) => ({ de
 const PixelStudioTab = lazy(() => import("./PixelStudioTab").then((m) => ({ default: m.PixelStudioTab })));
 const LightingAcademyTab = lazy(() => import("./LightingAcademyTab").then((m) => ({ default: m.LightingAcademyTab })));
 const PerformanceStudioTab = lazy(() => import("./PerformanceStudioTab").then((m) => ({ default: m.PerformanceStudioTab })));
+
+function savedSection(): PatchSection | null {
+  try {
+    return patchSection(localStorage.getItem(NAV_KEY) ?? localStorage.getItem(LEGACY_NAV_KEY));
+  } catch {
+    return null;
+  }
+}
 
 function savedTarget(): LightingTarget {
   try {
@@ -76,6 +83,16 @@ export function LightingWorkspace() {
   const { lighting, virtualStage } = useApp();
   const demoOpen = useSyncExternalStore((cb) => virtualStage.on("change", cb), () => virtualStage.demoOpen);
   const [view, setView] = useState<LightingTarget>(savedTarget);
+  /** A Patch section to scroll to once it is on screen (old Groups / Calibration / Inputs & Outputs links). */
+  const [section, setSection] = useState<PatchSection | null>(savedSection);
+  useEffect(() => {
+    if (!section) return;
+    const t = setTimeout(() => {
+      document.querySelector(`[data-lux-section="${section}"]`)?.scrollIntoView({ block: "start" });
+      setSection(null);
+    }, 100);
+    return () => clearTimeout(t);
+  }, [section]);
   /** The secondary view last used in each workspace (this visit). */
   const lastSub = useRef<Partial<Record<Workspace, string>>>({});
   const go = (t: LightingTarget) => {
@@ -90,8 +107,11 @@ export function LightingWorkspace() {
   // Other screens (e.g. the Virtual Stage Listen panel) can jump to a Lighting view; old tab ids still work.
   useEffect(() => {
     const on = (e: Event) => {
-      const t = resolveTarget((e as CustomEvent<string>).detail);
-      if (t) go(t);
+      const requested = (e as CustomEvent<string>).detail;
+      const t = resolveTarget(requested);
+      if (!t) return;
+      setSection(patchSection(requested));
+      go(t);
     };
     window.addEventListener("dbdj:lighting-tab", on);
     return () => window.removeEventListener("dbdj:lighting-tab", on);
@@ -137,26 +157,14 @@ export function LightingWorkspace() {
           {id === "pixel" && <PixelStudioTab />}
           {id === "laser" && <LaserStudioTab />}
           {id === "desk" && <DmxDesk l={lighting} />}
-          {id === "fixtures/fixtures" && <FixtureInventory />}
           {id === "fixtures/patch" && <PatchView io={<InputsOutputs l={lighting} />} />}
-          {id === "fixtures/groups" && <GroupsView />}
           {id === "fixtures/profiles" && <div className="lux-stack"><QlcImport l={lighting} /><FixtureDefinitions /></div>}
-          {id === "fixtures/calibration" && <CalibrationView />}
           {id === "fixtures/diagnostics" && <div className="lux-stack"><FixtureDiagnostics /></div>}
-          {id === "fixtures/io" && <InputsOutputs l={lighting} />}
           {id === "academy" && <LightingAcademyTab />}
         </Suspense>
       </div>
     </div>
   );
-}
-
-function GroupsView() {
-  return <div className="lux-stack"><FixtureGroups lx={useLightingPerformance()} /></div>;
-}
-
-function CalibrationView() {
-  return <div className="lux-stack"><CalibrationPanel lx={useLightingPerformance()} /></div>;
 }
 
 /**

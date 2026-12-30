@@ -170,3 +170,8 @@
 .lux-group-now { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; opacity: 0.65; }
 .lux-group-now.lit { opacity: 1; font-weight: 700; }
 .lux-group-now i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #6b7385; background: #0b0d12; }
+.lux-section { min-width: 0; scroll-margin-top: 8px; }
+.lux-groups-section .lx-panel { overflow-x: auto; }
+.lux-row-warn { display: block; color: #f0b44c; }
+.lux-sub { display: block; opacity: 0.65; }
+.lux-list .row-actions { position: sticky; right: 0; background: #171b24; white-space: nowrap; }
