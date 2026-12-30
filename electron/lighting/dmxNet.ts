@@ -89,6 +89,7 @@ export class NetDmx {
   private sendErrors = new Map<number, string>();
   private receivedFrom = new Map<number, string>();
   private pollTimer = false;
+  private keepAlive = false;
   private timers: NodeJS.Timeout[] = [];
   private readonly cid = randomBytes(16);
   private readonly opts: Required<NetOptions>;
@@ -168,7 +169,7 @@ export class NetDmx {
   close(): void {
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
-    this.pollTimer = false;
+    this.pollTimer = this.keepAlive = false;
     try {
       this.art?.close();
     } catch {
@@ -268,23 +269,25 @@ export class NetDmx {
 
   private ensureTimers(art: boolean): void {
     if (art) this.startPolling();
-    if (this.timers.length > (this.pollTimer ? 1 : 0)) return;
+    if (this.keepAlive) return;
+    this.keepAlive = true;
     let ticks = 0;
     const perSecond = Math.max(1, Math.round(1000 / Math.max(100, Math.floor(this.opts.keepAliveMs / 2))));
     // Keep-alive: resend unchanged frames at least once a second.
     this.timers.push(
       setInterval(() => {
         const now = Date.now();
-        if (++ticks % perSecond === 0) for (const u of this.cfg.keys()) this.refreshStatus(u); // live figures
         for (const c of this.cfg.values()) {
           const last = this.last.get(c.universe);
-          if (last && now - (this.lastSent.get(c.universe) ?? 0) >= this.opts.keepAliveMs) this.send(c, last);
+          if (last && now - (this.lastSent.get(c.universe) ?? 0) >= this.opts.keepAliveMs * 0.9) this.send(c, last);
           // Input goes quiet → disconnected.
           if (c.input === "artnet" && now - (this.lastInput.get(c.universe) ?? 0) > 3000) {
             const st = this.getStatus(c.universe);
             if (st.input === "connected") this.setStatus(c.universe, { ...st, input: "disconnected" });
           }
         }
+        // Live figures are read after the resends, so a steady stream never shows as zero.
+        if (++ticks % perSecond === 0) for (const u of this.cfg.keys()) this.refreshStatus(u);
       }, Math.max(100, Math.floor(this.opts.keepAliveMs / 2))),
     );
   }

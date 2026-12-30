@@ -3,7 +3,7 @@
  * patch, the outputs or a service's own state; nothing claims a fixture is working (DMX has no reply). Its buttons only
  * navigate: nothing here arms output, starts a show or changes a value.
  */
-import { reached } from "./ArtNetMonitor";
+import { ArtNetSummary } from "./ArtNetMonitor";
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../context";
 import { WORKSPACES, resolveTarget, type LightingTarget, type Workspace } from "./lightingNav";
@@ -73,15 +73,6 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
   const groups = lx.groups();
   const universes = cfg.universes.map((u) => ({ ...u, status: lighting.statusOf(u.universe).output }));
   const withOutput = universes.filter((u) => u.output !== "none");
-  /** "ARTNET-2X online · 1 packets/s" for an Art-Net universe. */
-  const nodeLine = (universe: number) => {
-    const net = lighting.statusOf(universe).net;
-    if (!net) return "Starting…";
-    const node = net.nodes.find((n) => n.online) ?? net.nodes[0];
-    const by = reached(net);
-    const who = by ? `${node?.online ? node.name : net.host} online (${by})` : net.reach ? `${net.host} not reachable` : node ? `${node.name} stopped answering` : `${net.host}: no reply`;
-    return `${who} · ${net.sentPerSec} packets/s`;
-  };
   const failing = withOutput.filter((u) => u.status === "error" || u.status === "disconnected" || u.status === "unavailable");
   const shows = showStudio.shows();
   const show = showStudio.show(showStudio.transport.showId);
@@ -125,6 +116,11 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
           <Card open={() => openLighting("live/console")} title="Grand master" value={`${Math.round(cfg.master * 100)}%`} />
           <Card open={() => openLighting("live/looks")} title="Groups · scenes" value={`${groups.length} · ${lx.scenes().length}`} />
         </div>
+        {cfg.universes.filter((u) => u.output === "artnet").map((u) => (
+          <Panel key={u.universe} title={`Art-Net node · universe ${u.universe}`} sub="Is it there, and what is being sent" open={() => openLighting("io")}>
+            <ArtNetSummary l={lighting} io={u} />
+          </Panel>
+        ))}
         <div className="lux-grid">
           <Panel title="Groups" sub={`${groups.length} group(s)`} open={() => go({ ws: "live", sub: "looks" })}>
             {groups.length === 0 && <p className="hint">No groups yet.</p>}
@@ -158,7 +154,6 @@ export function LightingOverview({ go }: { go: (t: LightingTarget) => void }) {
                 <b>Universe {u.universe}</b>
                 <span>{OUTPUT_TEXT[u.output] ?? u.output}</span>
                 <small>{u.output === "none" ? "—" : STATE_TEXT[u.status]}</small>
-                {u.output === "artnet" && <em className="lux-art-line">{nodeLine(u.universe)}</em>}
               </button>
             ))}
           </Panel>

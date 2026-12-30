@@ -1,5 +1,5 @@
 // Art-Net connection monitor: is the node answering, what is being sent and received. Read-only.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { LightingService } from "../../lighting/LightingService";
 import { channelMap } from "../../lighting/fixtures";
 import type { NetInfo, UniverseIo } from "../../lighting/io";
@@ -51,6 +51,49 @@ function NodeChecks({ net }: { net: NetInfo }) {
   );
 }
 
+function Traffic({ l, io, children }: { l: LightingService; io: UniverseIo; children?: ReactNode }) {
+  const net = l.statusOf(io.universe).net!;
+  const above = l.monitorFrames(io.universe).sent?.reduce((n, v) => n + (v > 0 ? 1 : 0), 0) ?? 0;
+  return (
+    <section>
+      <h5>Traffic</h5>
+      <dl>
+        {io.output === "artnet" && (
+          <>
+            <dt>Sending</dt>
+            <dd>
+              <b>{net.sentPerSec}</b> packets a second{net.lastSentAt ? ` · last ${ago(net.lastSentAt)}` : " · nothing sent yet"}
+            </dd>
+            <dt>Channels above zero</dt>
+            <dd>{above}</dd>
+          </>
+        )}
+        <dt>Receiving</dt>
+        <dd>{io.input !== "artnet" ? "Input is off" : net.receivedPerSec ? `${net.receivedPerSec} packets a second from ${net.receivedFrom}` : "Nothing arriving"}</dd>
+      </dl>
+      {!l.isArmed() && io.output === "artnet" && <p className="hint">Output is disarmed: no new lighting data is sent.</p>}
+      {net.sendError && <p className="warn">Send failed: {net.sendError}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** The node checks and traffic figures on their own, for the Overview. */
+export function ArtNetSummary({ l, io }: { l: LightingService; io: UniverseIo }) {
+  const net = l.statusOf(io.universe).net;
+  if (!net) return <p className="hint">Waiting for the connection monitor. If this stays here, restart the app.</p>;
+  return (
+    <div className="lux-art-cols">
+      <section>
+        <h5>Node at {net.host}</h5>
+        <NodeChecks net={net} />
+        {reached(net) && <p className="hint">These checks show the device is on the network; they do not prove your lights received anything.</p>}
+      </section>
+      <Traffic l={l} io={io} />
+    </div>
+  );
+}
+
 export function ArtNetMonitor({ l, io }: { l: LightingService; io: UniverseIo }) {
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<"sent" | "received">("sent");
@@ -64,7 +107,6 @@ export function ArtNetMonitor({ l, io }: { l: LightingService; io: UniverseIo })
   const frames = l.monitorFrames(io.universe);
   const data = side === "sent" ? frames.sent : frames.received;
   const map = open ? channelMap(l.defs, l.getConfig().fixtures, io.universe) : [];
-  const above = frames.sent?.reduce((n, v) => n + (v > 0 ? 1 : 0), 0) ?? 0;
 
   return (
     <div className="lux-art">
@@ -121,28 +163,11 @@ export function ArtNetMonitor({ l, io }: { l: LightingService; io: UniverseIo })
             })}
           </section>
         )}
-        <section>
-          <h5>Traffic</h5>
-          <dl>
-            {io.output === "artnet" && (
-              <>
-                <dt>Sending</dt>
-                <dd>
-                  <b>{net.sentPerSec}</b> packets a second{net.lastSentAt ? ` · last ${ago(net.lastSentAt)}` : " · nothing sent yet"}
-                </dd>
-                <dt>Channels above zero</dt>
-                <dd>{above}</dd>
-              </>
-            )}
-            <dt>Receiving</dt>
-            <dd>{io.input !== "artnet" ? "Input is off" : net.receivedPerSec ? `${net.receivedPerSec} packets a second from ${net.receivedFrom}` : "Nothing arriving"}</dd>
-          </dl>
-          {!l.isArmed() && io.output === "artnet" && <p className="hint">Output is disarmed: no new lighting data is sent.</p>}
-          {net.sendError && <p className="warn">Send failed: {net.sendError}</p>}
+        <Traffic l={l} io={io}>
           <button onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             {open ? "Hide channel values" : "Show channel values"}
           </button>
-        </section>
+        </Traffic>
       </div>
       {open && (
         <div className="lux-art-data">
