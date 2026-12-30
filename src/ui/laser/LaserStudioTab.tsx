@@ -1,4 +1,4 @@
-/** Lighting → Laser Studio (LS1B): Overview, Patterns, Effects*, Designer*, Perform*, Library. (*future workspaces.) */
+/** Lighting → Laser Studio: section list, output status and patched lasers on the left; the chosen section beside it. */
 import { Suspense, lazy, useCallback, useState } from "react";
 import { useApp } from "../context";
 import { openHelp } from "../help/helpNav";
@@ -12,14 +12,15 @@ const LaserEffects = lazy(() => import("./LaserEffects").then((m) => ({ default:
 const LaserDesigner = lazy(() => import("./LaserDesigner").then((m) => ({ default: m.LaserDesigner })));
 const ShowLibraryPanel = lazy(() => import("./LaserDesigner").then((m) => ({ default: m.ShowLibraryPanel })));
 
-type Section = "overview" | "patterns" | "effects" | "designer" | "perform" | "library";
-const SECTIONS: [Section, string, boolean][] = [
-  ["overview", "Overview", true],
-  ["patterns", "Patterns", true],
-  ["effects", "Effects", true],
-  ["designer", "Designer", true],
-  ["perform", "Perform", true],
-  ["library", "Library", true],
+type Section = "overview" | "patterns" | "effects" | "designer" | "perform" | "library" | "hardware";
+const SECTIONS: [Section, string, string][] = [
+  ["overview", "Overview", "Test the real lasers"],
+  ["patterns", "Patterns", "Browse, name and preview"],
+  ["effects", "Effects", "Build movement and colour"],
+  ["designer", "Designer", "Arrange shows on a timeline"],
+  ["perform", "Perform", "Play shows live"],
+  ["library", "Library", "Shows, previews, import / export"],
+  ["hardware", "Hardware & records", "Connections and verification"],
 ];
 
 export function LaserStudioTab() {
@@ -28,48 +29,67 @@ export function LaserStudioTab() {
   const [openShow, setOpenShow] = useState<string | null>(null);
   const opened = useCallback(() => setOpenShow(null), []);
   useLaserChange(studio);
+  const lasers = studio.hardware().fixtures;
   return (
-    <div className="ls">
-      <header className="ls-head">
-        <div>
-          <h2>Laser Studio</h2>
-          <p>Plan, name, preview and play laser patterns and shows on the real lasers.</p>
-        </div>
-        <button onClick={() => openHelp("laser-getting-started")}>Getting Started with Laser Studio</button>
-      </header>
-      <LaserOutputBar />
-      <nav className="ls-nav" aria-label="Laser Studio sections">
-        {SECTIONS.map(([id, label, ready]) => (
-          <button key={id} className={section === id ? "active" : ""} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
-            {label}{!ready && <small> · soon</small>}
-          </button>
-        ))}
-      </nav>
-      {section === "overview" && <Overview go={setSection} />}
-      {section === "patterns" && <LaserPatterns studio={studio} />}
-      {section === "effects" && <Suspense fallback={<p className="hint">Loading the Effect Builder…</p>}><LaserEffects /></Suspense>}
-      {section === "designer" && <Suspense fallback={<p className="hint">Loading the Show Designer…</p>}><LaserDesigner openId={openShow} onOpened={opened} /></Suspense>}
-      {section === "perform" && <LaserPerform openShow={(id) => { setOpenShow(id); setSection("designer"); }} />}
-      {section === "library" && <Library openShow={(id) => { setOpenShow(id); setSection("designer"); }} />}
+    <div className="ls lux-ls">
+      <aside className="lux-ls-side">
+        <nav className="lx-panel" aria-label="Laser Studio sections">
+          <h4>LASER STUDIO</h4>
+          {SECTIONS.map(([id, label, what]) => (
+            <button key={id} className={section === id ? "active" : ""} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
+              <b>{label}</b>
+              <small>{what}</small>
+            </button>
+          ))}
+        </nav>
+        <section className="lx-panel">
+          <h4>OUTPUT</h4>
+          <LaserOutputBar />
+        </section>
+        <section className="lx-panel">
+          <h4>PATCHED LASERS</h4>
+          {lasers.length === 0 ? (
+            <p className="hint">None yet. Add one under Fixtures &amp; Patch.</p>
+          ) : (
+            lasers.map((f) => (
+              <p key={f.fixtureId} className="lux-ls-fixture">
+                <b>{f.name}</b>
+                <small>
+                  U{f.universe} · CH {f.address}–{f.address + f.channelCount - 1}
+                </small>
+                <small>{f.profileName}</small>
+              </p>
+            ))
+          )}
+          <button onClick={() => window.dispatchEvent(new CustomEvent("dbdj:lighting-tab", { detail: "fixtures" }))}>Fixtures &amp; Patch…</button>
+        </section>
+        <button onClick={() => openHelp("laser-getting-started")}>? Getting started</button>
+      </aside>
+      <div className="lux-ls-main">
+        {section === "overview" && <Overview go={setSection} />}
+        {section === "patterns" && <LaserPatterns studio={studio} />}
+        {section === "effects" && <Suspense fallback={<p className="hint">Loading the Effect Builder…</p>}><LaserEffects /></Suspense>}
+        {section === "designer" && <Suspense fallback={<p className="hint">Loading the Show Designer…</p>}><LaserDesigner openId={openShow} onOpened={opened} /></Suspense>}
+        {section === "perform" && <LaserPerform openShow={(id) => { setOpenShow(id); setSection("designer"); }} />}
+        {section === "library" && <Library openShow={(id) => { setOpenShow(id); setSection("designer"); }} />}
+        {section === "hardware" && <LaserHardware studio={studio} />}
+      </div>
     </div>
   );
 }
 
 function Overview({ go }: { go: (s: Section) => void }) {
   const { laserStudio: studio } = useApp();
-  const hw = studio.hardware();
   const p = studio.selectedProfile();
   return (
     <div className="ls-overview">
-      <div className="ls-cards">
-        <div className="ls-tile"><b>Mode</b><span>{studio.outputStatus().ready ? "Live output ready" : "Output not ready (see above)"}</span></div>
-        <div className="ls-tile"><b>Fixture profile</b><span>{p.model} — {p.mode.name} ({p.status})</span></div>
-        <div className="ls-tile"><b>Patterns</b><span>25 documented slots (unnamed) + 14 virtual</span></div>
-        <div className="ls-tile"><b>Laser fixtures patched</b><span>{hw.fixtures.length}</span></div>
-      </div>
-      <div className="ls-row"><button onClick={() => go("patterns")}>Open Patterns</button><button onClick={() => go("library")}>Open Library</button></div>
       <LaserTestPanel />
-      <LaserHardware studio={studio} />
+      <div className="ls-cards">
+        <div className="ls-tile"><b>Fixture profile</b><span>{p.model} — {p.mode.name} ({p.status})</span></div>
+        <button className="ls-tile" onClick={() => go("patterns")}><b>Patterns</b><span>25 documented slots (unnamed) + 14 virtual →</span></button>
+        <button className="ls-tile" onClick={() => go("library")}><b>Library</b><span>Saved shows and previews →</span></button>
+        <button className="ls-tile" onClick={() => go("hardware")}><b>Hardware &amp; records</b><span>Connections, diagnostics, verification →</span></button>
+      </div>
     </div>
   );
 }

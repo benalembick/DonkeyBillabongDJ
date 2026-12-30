@@ -64,7 +64,7 @@ export function LaserHardwareHelpArticle() {
       </section>
       <section>
         <h3>Readiness checklist</h3>
-        <p>Overview → Hardware shows four tracks: <b>Software</b>, <b>Interface</b>, <b>Fixture</b> and <b>Operation</b>, each with its blockers. The checklist is a guide for a supervised bring-up: it never turns anything on and it never claims a physical check happened unless you recorded it.</p>
+        <p><b>Hardware &amp; records</b> shows four tracks: <b>Software</b>, <b>Interface</b>, <b>Fixture</b> and <b>Operation</b>, each with its blockers. The checklist is a guide for a supervised bring-up: it never turns anything on and it never claims a physical check happened unless you recorded it.</p>
       </section>
       <section>
         <h3>Verification records</h3>

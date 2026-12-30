@@ -322,3 +322,20 @@ button.lx-enable small { font-size: 11px; font-weight: 700; padding: 2px 8px; bo
 .lux-px-owner.on { color: #5fe0a0; }
 .lux-px-react { display: flex; flex-direction: column; gap: 5px; }
 @media (max-width: 1300px) { .lux-px { grid-template-columns: 220px minmax(0, 1fr); } .lux-px-side { grid-column: 2; } }
+
+/* Laser Studio */
+.ls.lux-ls { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 10px; align-items: start; padding: 0; }
+.lux-ls-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lux-ls-main { min-width: 0; }
+.lux-ls-side nav button { display: block; width: 100%; text-align: left; padding: 7px 10px; margin-bottom: 4px; }
+.lux-ls-side nav button small { display: block; opacity: 0.65; }
+.lux-ls-side nav button.active { border-color: #f0b44c; background: color-mix(in srgb, #f0b44c 14%, transparent); }
+.lux-ls-side .ls-ready, .lux-ls-side .ls-banner { margin: 0; font-size: 12px; }
+.lux-ls-side .ls-banner ul { margin: 4px 0; padding-left: 16px; }
+.lux-ls-fixture { margin: 0 0 8px; border-left: 3px solid #d9822b; padding-left: 8px; }
+.lux-ls-fixture small { display: block; opacity: 0.7; }
+.lux-ls-main .ls-test { margin: 0 0 10px; padding: 12px 14px; border-radius: 10px; border-color: var(--lux-line); background: var(--lux-card); }
+.lux-ls-main .ls-test h4 { margin: 0 0 8px; }
+.lux-ls-main .ls-test .ls-row { gap: 10px 22px; margin: 10px 0; }
+.lux-ls-main .ls-test .ls-row button { padding: 8px 14px; }
+.lux-ls-main button.ls-tile { text-align: left; cursor: pointer; }
