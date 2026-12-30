@@ -1,0 +1,65 @@
+{
+ "results": [
+  {
+   "name": "selecting factory.cosmic-drift renders factory.cosmic-drift",
+   "pass": true,
+   "detail": "effective factory.cosmic-drift, program cosmic, drawn cosmic"
+  },
+  {
+   "name": "selecting factory.magnetic-universe renders factory.magnetic-universe",
+   "pass": true,
+   "detail": "effective factory.magnetic-universe, program magnetic, drawn magnetic"
+  },
+  {
+   "name": "selecting factory.electric-organism renders factory.electric-organism",
+   "pass": true,
+   "detail": "effective factory.electric-organism, program organism, drawn organism"
+  },
+  {
+   "name": "selecting factory.reactive-plasma renders factory.reactive-plasma",
+   "pass": true,
+   "detail": "effective factory.reactive-plasma, program plasma, drawn plasma"
+  },
+  {
+   "name": "changing quality changes the effective render resolution",
+   "pass": true,
+   "detail": "minimal 640,360, high 1920,1080"
+  },
+  {
+   "name": "--frame=0 disables framing and --frame=1 runs the framing controller",
+   "pass": true,
+   "detail": "frame=0 -> off, frame=1 -> adjusting"
+  },
+  {
+   "name": "camera configuration is applied",
+   "pass": true,
+   "detail": "camera 0 -> static, camera 3 -> fly"
+  },
+  {
+   "name": "requested duration is honoured",
+   "pass": true,
+   "detail": "4016 ms for 4000"
+  },
+  {
+   "name": "seed is applied",
+   "pass": true,
+   "detail": "effective seed 321"
+  },
+  {
+   "name": "unknown arguments are rejected before anything runs",
+   "pass": true,
+   "detail": "exit 64"
+  },
+  {
+   "name": "an unsupported preset cannot produce a passing result",
+   "pass": true,
+   "detail": "exit 1"
+  },
+  {
+   "name": "a result with a failed effective-configuration check is marked invalid",
+   "pass": true,
+   "detail": "bad run produced no valid result"
+  }
+ ],
+ "failed": 0
+}

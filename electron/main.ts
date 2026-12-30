@@ -14,14 +14,20 @@ import { registerStreamingIpc } from "./streaming/ipc";
 import { registerAcquireIpc } from "./acquire/ipc";
 import { registerStemIpc } from "./stems/host";
 import { registerPackageIpc } from "./package/ipc";
+import { registerShowPackIpc } from "./media/showPack";
 import { registerRemoteIpc } from "./remote/ipc";
+import { registerDistributedIpc } from "./distributed/ipc";
 import { registerLightingIpc } from "./lighting/ipc";
+import { registerAudienceOutput } from "./audienceOutput";
+import { registerConsoleWindow } from "./consoleWindow";
 import { registerUpdater } from "./updater";
 import { transcodeToWav } from "./audio/transcode";
 import { initialWindowState, trackWindowState } from "./windowState";
 import { handleArtProtocol, registerArtScheme } from "./library/artwork";
+import { attachMediaProtocol, registerMediaIpc, registerMediaScheme } from "./media/mediaStore";
 
 registerArtScheme();
+registerMediaScheme();
 import * as libraryDb from "./library/db";
 import { checkFiles } from "./library/fileCheck";
 import * as aiProvider from "./ai/complete";
@@ -83,6 +89,8 @@ app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
 app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+// Audio monitoring (phones and Desktop Remotes) negotiates WebRTC on the local network. Chromium hides LAN addresses behind random ".local" names that many peers cannot resolve; this app is not a web page that needs that privacy, so offer the real LAN address.
+app.commandLine.appendSwitch("disable-features", "WebRtcHideLocalIpsWithMdns");
 
 function isAudioFile(p: string): boolean {
   return AUDIO_EXTENSIONS.has(path.extname(p).toLowerCase());
@@ -121,6 +129,7 @@ function registerIpc(): void {
   registerMixRecorderIpc();
   registerPackageIpc();
   registerRemoteIpc();
+  registerDistributedIpc();
   ipcMain.handle("dbdj:preparation:load", () => libraryDb.loadPreparationChunked());
   ipcMain.handle("dbdj:preparation:save", (_e, r) => libraryDb.savePreparation(r));
   ipcMain.handle("dbdj:preparation:waveform", (_e, id: string) => libraryDb.loadWaveform(String(id)));
@@ -848,6 +857,11 @@ function runSmokeTest(win: BrowserWindow): void {
   });
 }
 
+// S01: the audience output window manager needs the operator window (narrowly scoped; see electron/audienceOutput.ts).
+let mainWin: BrowserWindow | null = null;
+let audienceOutput: { closeAll(): void } | null = null;
+let consoleWindow: { closeAll(): void } | null = null;
+
 function createWindow(): void {
   // Sized to the screen (and remembered between sessions); smoke tests use a fixed 1440×900.
   const smoke = !!process.env.DBDJ_SMOKE_TEST;
@@ -870,6 +884,9 @@ function createWindow(): void {
     },
   });
 
+  mainWin = win;
+  win.on("closed", () => { audienceOutput?.closeAll(); consoleWindow?.closeAll(); if (mainWin === win) mainWin = null; });
+
   if (state) {
     win.once("ready-to-show", () => {
       if (state.maximized) win.maximize();
@@ -879,9 +896,13 @@ function createWindow(): void {
   }
 
   // Dropping a file on the window must never navigate away from the app (Electron's default).
+  // A reload of the page itself (same URL) is allowed: switching to or from Desktop Remote mode rebuilds the window with window.location.reload().
   win.webContents.on("will-navigate", (e, url) => {
     const devServer = process.env.DBDJ_DEV_SERVER;
-    if (!(devServer && url.startsWith(devServer))) e.preventDefault();
+    if (devServer && url.startsWith(devServer)) return;
+    const strip = (u: string) => u.split("#")[0];
+    if (strip(url) === strip(win.webContents.getURL())) return;
+    e.preventDefault();
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
@@ -951,6 +972,9 @@ app.whenReady().then(() => {
   });
 
   handleArtProtocol();
+  attachMediaProtocol(session.defaultSession);
+  registerMediaIpc(() => mainWin);
+  registerShowPackIpc(() => mainWin);
   // USB DMX (Web Serial): choose a DMX interface automatically — FTDI-based interfaces
   // (Enttec DMX USB Pro, DMXking…) or ports that say DMX/Enttec — never an arbitrary COM port.
   ses.on("select-serial-port", (event, portList, _wc, callback) => {
@@ -968,6 +992,8 @@ app.whenReady().then(() => {
   registerStreamingIpc();
   void registerAcquireIpc();
   registerLightingIpc();
+  audienceOutput = registerAudienceOutput(() => mainWin, path.join(__dirname, "..", "dist"));
+  consoleWindow = registerConsoleWindow(() => mainWin, path.join(__dirname, "..", "dist"));
   registerUpdater();
   void registerStemIpc();
   createWindow();

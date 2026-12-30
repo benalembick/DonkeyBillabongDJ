@@ -12,6 +12,7 @@ import type { PatchedFixture } from "../../src/lighting/fixtures";
 import { createHarness, MemoryStorage, type Harness } from "./launchpadHarness";
 import type { IntelligentLighting } from "../../src/lighting/intelligence/IntelligentLighting";
 import type { ShowStudio } from "../../src/lighting/show/ShowStudio";
+import type { LaserOutputPolicy } from "../../src/laser/policy";
 
 export class FakeBridge implements LightingBridge {
   saved: unknown;
@@ -24,7 +25,10 @@ export class FakeBridge implements LightingBridge {
   async save(cfg: LightingConfig) {
     this.saved = JSON.parse(JSON.stringify(cfg));
   }
-  async configure() {}
+  laserDark: { universe: number; channel: number; value: number }[] = [];
+  async configure(_io?: unknown, _exit?: unknown, laserDark?: { universe: number; channel: number; value: number }[]) {
+    this.laserDark = laserDark ?? [];
+  }
   frame(universe: number, data: Uint8Array) {
     this.frames.push({ universe, data: data.slice() });
   }
@@ -63,11 +67,11 @@ export interface LightingRig {
   makeLaunchpad(intel?: IntelligentLighting, show?: ShowStudio): LaunchpadPerformance;
 }
 
-export async function createLightingRig(opts: { stored?: unknown; fixtures?: PatchedFixture[]; armed?: boolean } = {}): Promise<LightingRig> {
+export async function createLightingRig(opts: { stored?: unknown; fixtures?: PatchedFixture[]; armed?: boolean; laserPolicy?: LaserOutputPolicy } = {}): Promise<LightingRig> {
   const h = await createHarness({ loadDecks: 2 });
   const bridge = new FakeBridge(opts.stored ?? null);
   const audio = { getAnalysisTap: () => null, getLevels: () => ({ channels: [0, 0, 0, 0], master: 0 }) };
-  const svc = new LightingService({ bus: h.bus, log: h.log, dj: h.engine, audio, bridge });
+  const svc = new LightingService({ bus: h.bus, log: h.log, dj: h.engine, audio, bridge, laserPolicy: opts.laserPolicy });
   await (svc as unknown as { load(): Promise<void> }).load();
   if (!opts.stored) {
     svc.setIo(1, { output: "artnet" });

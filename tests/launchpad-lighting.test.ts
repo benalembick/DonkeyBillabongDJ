@@ -238,11 +238,11 @@ describe("Lighting Diagnostics", () => {
 describe("navigation, safety and parity", () => {
   it("lighting profiles: category Lighting, selector page 3 (Lighting Diagnostics on page 2)", () => {
     const lighting = factoryProfileList().filter((p) => profileCategory(p) === "lighting").map((p) => p.id);
-    expect(lighting).toEqual([PROFILE_IDS.lightingDiagnostics, PROFILE_IDS.lightingPerformance, PROFILE_IDS.lightingColours, PROFILE_IDS.lightingDimmer, PROFILE_IDS.lightingScenes, PROFILE_IDS.lightingEffects, PROFILE_IDS.lightingFxMixer, PROFILE_IDS.lightingMixer, PROFILE_IDS.fixtureParameters, PROFILE_IDS.movingHeadPosition, PROFILE_IDS.movingHeadPatterns, PROFILE_IDS.spectrumReactive, PROFILE_IDS.stemReactive, PROFILE_IDS.musicalStructure, PROFILE_IDS.intelligentLighting, PROFILE_IDS.reactiveMixer, PROFILE_IDS.reactivePerformance, PROFILE_IDS.stepSequencer, PROFILE_IDS.patternPerformance, PROFILE_IDS.automation, PROFILE_IDS.clipLauncher, PROFILE_IDS.liveRecorder, PROFILE_IDS.showPerformance, PROFILE_IDS.pixelDisplay, PROFILE_IDS.pixelArtist, PROFILE_IDS.pixelAnimator, PROFILE_IDS.virtualStage]);
+    expect(lighting).toEqual([PROFILE_IDS.lightingDiagnostics, PROFILE_IDS.lightingPerformance, PROFILE_IDS.lightingColours, PROFILE_IDS.lightingDimmer, PROFILE_IDS.lightingScenes, PROFILE_IDS.lightingEffects, PROFILE_IDS.lightingFxMixer, PROFILE_IDS.lightingMixer, PROFILE_IDS.fixtureParameters, PROFILE_IDS.movingHeadPosition, PROFILE_IDS.movingHeadPatterns, PROFILE_IDS.spectrumReactive, PROFILE_IDS.stemReactive, PROFILE_IDS.musicalStructure, PROFILE_IDS.intelligentLighting, PROFILE_IDS.reactiveMixer, PROFILE_IDS.reactivePerformance, PROFILE_IDS.stepSequencer, PROFILE_IDS.patternPerformance, PROFILE_IDS.automation, PROFILE_IDS.clipLauncher, PROFILE_IDS.liveRecorder, PROFILE_IDS.showPerformance, PROFILE_IDS.pixelDisplay, PROFILE_IDS.pixelArtist, PROFILE_IDS.pixelAnimator, PROFILE_IDS.virtualStage, PROFILE_IDS.laserPerformance]);
     tap(topId(TOP.session));
     tap(topId(TOP.down));
     tap(topId(TOP.down));
-    tap(padId(0, 0));
+    tap(padId(1, 0)); // Live Performance FX (after FX Mixer) pushed Lighting Diagnostics to the first row of page 3
     expect(r.lp.activeProfile().id).toBe(PROFILE_IDS.lightingPerformance);
     tap(topId(TOP.user1));
     expect(r.lp.activeProfile().id).toBe(PROFILE_IDS.dj);

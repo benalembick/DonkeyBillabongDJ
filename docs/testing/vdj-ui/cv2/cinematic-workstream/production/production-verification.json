@@ -1,0 +1,450 @@
+{
+ "visuals": {
+  "cosmic": {
+   "groups": [
+    "Musical response — how strongl",
+    "Appearance",
+    "Movement",
+    "Particles and formations",
+    "Nebula and atmosphere",
+    "Feedback and trails",
+    "Evolution",
+    "Formation evolution",
+    "Musical accents",
+    "Colour evolution",
+    "Space travel and star trails",
+    "Camera — Drift",
+    "Advanced camera"
+   ],
+   "tiles": [
+    [
+     "Seeded",
+     true
+    ],
+    [
+     "Ring",
+     true
+    ],
+    [
+     "Line",
+     true
+    ],
+    [
+     "Triangle",
+     true
+    ],
+    [
+     "Twin clusters",
+     true
+    ],
+    [
+     "Spiral arm",
+     true
+    ],
+    [
+     "Cross",
+     true
+    ]
+   ],
+   "modeButtons": [
+    "Manual",
+    "Musical",
+    "Continuous"
+   ],
+   "selects": [
+    [
+     "Accent type",
+     3
+    ],
+    [
+     "Accent trigger (Beat / Onset / Energy peak)",
+     3
+    ],
+    [
+     "Colour evolution mode",
+     6
+    ],
+    [
+     "Camera mode",
+     6
+    ]
+   ],
+   "boolSliders": [],
+   "restartButtons": [
+    true,
+    true
+   ],
+   "formationShots": [
+    "Showing: Seeded",
+    "Showing: Ring",
+    "Showing: Line",
+    "Showing: Triangle",
+    "Showing: Twin clusters",
+    "Showing: Spiral arm → morphing 36%",
+    "Showing: Cross → morphing 18%"
+   ],
+   "continuousStart": "Showing: Ring → morphing 91% · next: Line",
+   "continuousSeq": [
+    "Showing: Ring · next: Line in 1 s",
+    "Showing: Line · next: Triangle in 3 s",
+    "Showing: Triangle → morphing 88% · next: Twin clusters",
+    "Showing: Triangle · next: Twin clusters in 1 s",
+    "Showing: Twin clusters · next: Spiral arm in 3 s",
+    "Showing: Spiral arm → morphing 98% · next: Cross"
+   ],
+   "musicalStatus": "Showing: Spiral arm · next: Cross in 32 beats",
+   "hold": {
+    "before": "Showing: Spiral arm · held",
+    "after": "Showing: Spiral arm · held",
+    "same": true,
+    "nextDisabled": true
+   },
+   "afterUnlock": "Showing: Spiral arm · next: Cross in 5 s",
+   "accentShots": 6,
+   "accentControlPresent": true,
+   "colourLockedChecked": true,
+   "resets": [
+    true,
+    true,
+    true
+   ],
+   "afterReset": "Showing: Seeded → morphing 12%"
+  },
+  "magnetic": {
+   "groups": [
+    "Particles & fields",
+    "Look",
+    "Musical response — how strongl",
+    "Formation evolution",
+    "Musical accents",
+    "Colour evolution",
+    "Magnetic fields and orbits",
+    "Camera — Drift",
+    "Advanced camera"
+   ],
+   "tiles": [
+    [
+     "Seeded field",
+     true
+    ],
+    [
+     "Magnetic arcs",
+     true
+    ],
+    [
+     "Orbital rings",
+     true
+    ],
+    [
+     "Cosmic web",
+     true
+    ],
+    [
+     "Magnetic vortex",
+     true
+    ],
+    [
+     "Interacting fields",
+     true
+    ],
+    [
+     "Magnetic ribbons",
+     true
+    ]
+   ],
+   "modeButtons": [
+    "Manual",
+    "Musical",
+    "Continuous"
+   ],
+   "selects": [
+    [
+     "Accent type",
+     6
+    ],
+    [
+     "Accent trigger (Beat / Onset / Energy peak)",
+     3
+    ],
+    [
+     "Colour evolution mode",
+     6
+    ],
+    [
+     "Camera mode",
+     6
+    ]
+   ],
+   "boolSliders": [],
+   "restartButtons": [
+    true,
+    true
+   ],
+   "formationShots": [
+    "Showing: Seeded field",
+    "Showing: Magnetic arcs",
+    "Showing: Orbital rings",
+    "Showing: Cosmic web → morphing 42%",
+    "Showing: Magnetic vortex → morphing 91%",
+    "Showing: Interacting fields → morphing 25%",
+    "Showing: Magnetic ribbons → morphing 94%"
+   ],
+   "continuousStart": "Showing: Magnetic arcs · next: Orbital rings in 5 s",
+   "continuousSeq": [
+    "Showing: Magnetic arcs · next: Orbital rings in 1 s",
+    "Showing: Orbital rings · next: Cosmic web in 3 s",
+    "Showing: Cosmic web · next: Magnetic vortex in 5 s",
+    "Showing: Cosmic web · next: Magnetic vortex in 1 s",
+    "Showing: Magnetic vortex · next: Interacting fields in 3 s",
+    "Showing: Interacting fields → morphing 99% · next: Magnetic ribbons"
+   ],
+   "musicalStatus": "Showing: Interacting fields · no beats detected: changing on the timer · next: Magnetic ribbons in 5 beats",
+   "hold": {
+    "before": "Showing: Interacting fields · held",
+    "after": "Showing: Interacting fields · held",
+    "same": true,
+    "nextDisabled": true
+   },
+   "afterUnlock": "Showing: Interacting fields · next: Magnetic ribbons in 4 s",
+   "accentShots": 6,
+   "accentControlPresent": true,
+   "colourLockedChecked": true,
+   "resets": [
+    true,
+    true,
+    true
+   ],
+   "afterReset": "Showing: Seeded field → morphing 3%"
+  },
+  "organism": {
+   "groups": [
+    "Musical response — how strongl",
+    "Branching",
+    "Growth and shape",
+    "Movement and distortion",
+    "Feedback and trails",
+    "Appearance",
+    "Evolution",
+    "Formation evolution",
+    "Musical accents",
+    "Colour evolution",
+    "Neural nodes and energy",
+    "Organic structure",
+    "Camera — Static",
+    "Advanced camera"
+   ],
+   "tiles": [
+    [
+     "Seeded organism",
+     true
+    ],
+    [
+     "Radial life",
+     true
+    ],
+    [
+     "Neural network",
+     true
+    ],
+    [
+     "Root system",
+     true
+    ],
+    [
+     "Tendril forest",
+     true
+    ],
+    [
+     "Living spiral",
+     true
+    ],
+    [
+     "Interconnected colonies",
+     true
+    ]
+   ],
+   "modeButtons": [
+    "Manual",
+    "Musical",
+    "Continuous"
+   ],
+   "selects": [
+    [
+     "Accent type",
+     6
+    ],
+    [
+     "Accent trigger (Beat / Onset / Energy peak)",
+     3
+    ],
+    [
+     "Colour evolution mode",
+     6
+    ],
+    [
+     "Camera mode",
+     6
+    ]
+   ],
+   "boolSliders": [],
+   "restartButtons": [
+    true,
+    true
+   ],
+   "formationShots": [
+    "Showing: Seeded organism",
+    "Showing: Radial life",
+    "Showing: Neural network → morphing 70%",
+    "Showing: Root system → morphing 97%",
+    "Showing: Tendril forest → morphing 97%",
+    "Showing: Living spiral",
+    "Showing: Interconnected colonies"
+   ],
+   "continuousStart": "Showing: Radial life → morphing 80% · next: Neural network",
+   "continuousSeq": [
+    "Showing: Radial life · next: Neural network in 5 s",
+    "Showing: Radial life · next: Neural network in 4 s",
+    "Showing: Radial life · next: Neural network in 1 s",
+    "Showing: Neural network · next: Root system in 4 s",
+    "Showing: Root system → morphing 71% · next: Tendril forest",
+    "Showing: Root system · next: Tendril forest in 2 s"
+   ],
+   "musicalStatus": "Showing: Root system · no beats detected: changing on the timer · next: Tendril forest in 1 beats",
+   "hold": {
+    "before": "Showing: Tendril forest → morphing 3% · held",
+    "after": "Showing: Tendril forest · held",
+    "same": false,
+    "nextDisabled": true
+   },
+   "afterUnlock": "Showing: Living spiral → morphing 39% · next: Interconnected colonies",
+   "accentShots": 6,
+   "accentControlPresent": true,
+   "colourLockedChecked": true,
+   "resets": [
+    true,
+    true,
+    true
+   ],
+   "afterReset": "Showing: Seeded organism → morphing 4%"
+  }
+ },
+ "demos": {
+  "Cosmic Drift – Geometric Journey": {
+   "status": "Showing: Triangle · next: Twin clusters in 5 s",
+   "notice": "Cosmic Drift · Nebula · Sunset\nMaster mix\n53 fps · p95 36 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 896×504 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Cosmic Drift · Nebula · Sunset | Master mix | 53 fps · p95 36 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes"
+  },
+  "You see:": {
+   "status": "Showing: Root system → morphing 97% · next: Tendril forest",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n60 fps · p95 27 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 60 fps · p95 27 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Music:": {
+   "status": "Showing: Root system · next: Tendril forest in 11 s",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n50 fps · p95 54 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 50 fps · p95 54 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Enabled:": {
+   "status": "Showing: Root system · next: Tendril forest in 3 s",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n3 fps · p95 499 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 3 fps · p95 499 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Adjust with:": {
+   "status": "Showing: Tendril forest → morphing 5% · next: Living spiral",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n3 fps · p95 608 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 2 fps · p95 497 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Cosmic Drift – Deep Space Journey": {
+   "status": "Showing: Root system · next: Tendril forest in 18 s",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n61 fps · p95 28 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 61 fps · p95 28 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Magnetic Universe – Magnetic Symphony": {
+   "status": "Showing: Tendril forest · next: Living spiral in 5 s",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n4 fps · p95 507 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 2 fps · p95 461 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Magnetic Universe – Orbital Storm": {
+   "status": "Showing: Interconnected colonies → morphing 1% · next: Radial life",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n18 fps · p95 269 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 18 fps · p95 269 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Electric Organism – Living Network": {
+   "status": "Showing: Radial life · next: Neural network in 17 s",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n40 fps · p95 81 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 40 fps · p95 81 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  },
+  "Electric Organism – Organic Evolution": {
+   "status": "Showing: Neural network · next: Root system in 4 s",
+   "notice": "Electric Organism · Electric Life · Neon\nMaster mix\n60 fps · p95 30 ms\nQuality: standard\nProfile: Family & Scouts\nFeedback: 1280×720 half-float · 9 targets · 7 passes",
+   "canvasInfo": "Electric Organism · Electric Life · Neon | Master mix | 60 fps · p95 30 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes"
+  }
+ },
+ "errors": [],
+ "load": "ready",
+ "demoList": [
+  "Cosmic Drift – Geometric Journey",
+  "You see:",
+  "Music:",
+  "Enabled:",
+  "Adjust with:",
+  "Cosmic Drift – Deep Space Journey",
+  "You see:",
+  "Music:",
+  "Enabled:",
+  "Adjust with:",
+  "Magnetic Universe – Magnetic Symphony",
+  "You see:",
+  "Music:",
+  "Enabled:",
+  "Adjust with:",
+  "Magnetic Universe – Orbital Storm",
+  "You see:",
+  "Music:",
+  "Enabled:",
+  "Adjust with:",
+  "Electric Organism – Living Network",
+  "You see:",
+  "Music:",
+  "Enabled:",
+  "Adjust with:",
+  "Electric Organism – Organic Evolution",
+  "You see:",
+  "Music:",
+  "Enabled:",
+  "Adjust with:"
+ ],
+ "save": {
+  "listed": true,
+  "restoredFormation": "Showing: Seeded",
+  "restoredPreset": "Cosmic Drift · Nebula · Sunset\nMaster mix\n61 fps · p95 25 ms\nQuality: standard\nP"
+ },
+ "blackout": {
+  "overlay": true,
+  "restoredOverlay": false
+ },
+ "reopen": {
+  "overlay": true,
+  "status": "Cosmic Drift · Nebula · Sunset | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts"
+ },
+ "windows": {
+  "1280x720": {
+   "scrollW": 1280,
+   "innerW": 1280,
+   "tilesVisible": 7,
+   "tiles": 7
+  },
+  "1366x768": {
+   "scrollW": 1366,
+   "innerW": 1366,
+   "tilesVisible": 7,
+   "tiles": 7
+  },
+  "1920x1080": {
+   "scrollW": 1920,
+   "innerW": 1920,
+   "tilesVisible": 7,
+   "tiles": 7
+  }
+ }
+}

@@ -12,6 +12,8 @@ export interface DeviceTransport {
   readonly hasOutput: boolean;
   /** SysEx was granted by Web MIDI. */
   readonly sysex: boolean;
+  /** Where the physical device is: undefined = this computer; otherwise the name of the Desktop Remote it is plugged into (WP6). */
+  readonly origin?: string;
   /** Send to the device's output port. `timestamp` (performance.now() ms) schedules the message. */
   send(bytes: number[], timestamp?: number): void;
 }

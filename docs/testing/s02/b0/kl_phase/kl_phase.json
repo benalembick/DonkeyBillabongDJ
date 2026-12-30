@@ -1,0 +1,258 @@
+{
+ "order": [
+  "N",
+  "U",
+  "C",
+  "S",
+  "N",
+  "U",
+  "C",
+  "S",
+  "N",
+  "U",
+  "C",
+  "S"
+ ],
+ "trials": [
+  {
+   "n": 1,
+   "kind": "N",
+   "spanBefore": null,
+   "spanAfterShift": null,
+   "spanEnd": null,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 185.7
+  },
+  {
+   "n": 2,
+   "kind": "U",
+   "spanBefore": {
+    "spanSamples": 496,
+    "spanQuanta": 3.88,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 496,
+    "spanQuanta": 3.88,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 496,
+    "spanQuanta": 3.88,
+    "H": 1008
+   },
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 179.5
+  },
+  {
+   "n": 3,
+   "kind": "C",
+   "spanBefore": {
+    "spanSamples": 496,
+    "spanQuanta": 3.88,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 0,
+    "spanQuanta": 0,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 0,
+    "spanQuanta": 0,
+    "H": 1008
+   },
+   "underrunEvents": 1003,
+   "underrunMs": 9840.7,
+   "stalls": 8,
+   "cpu": 235.5
+  },
+  {
+   "n": 4,
+   "kind": "S",
+   "spanBefore": {
+    "spanSamples": 512,
+    "spanQuanta": 4,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 756,
+    "spanQuanta": 5.91,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 756,
+    "spanQuanta": 5.91,
+    "H": 1008
+   },
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 179.8
+  },
+  {
+   "n": 5,
+   "kind": "N",
+   "spanBefore": null,
+   "spanAfterShift": null,
+   "spanEnd": null,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 187.6
+  },
+  {
+   "n": 6,
+   "kind": "U",
+   "spanBefore": {
+    "spanSamples": 496,
+    "spanQuanta": 3.88,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 496,
+    "spanQuanta": 3.88,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 496,
+    "spanQuanta": 3.88,
+    "H": 1008
+   },
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 167.4
+  },
+  {
+   "n": 7,
+   "kind": "C",
+   "spanBefore": {
+    "spanSamples": 512,
+    "spanQuanta": 4,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 0,
+    "spanQuanta": 0,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 0,
+    "spanQuanta": 0,
+    "H": 1008
+   },
+   "underrunEvents": 633,
+   "underrunMs": 6259.5,
+   "stalls": 5,
+   "cpu": 213.8
+  },
+  {
+   "n": 8,
+   "kind": "S",
+   "spanBefore": {
+    "spanSamples": 512,
+    "spanQuanta": 4,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 756,
+    "spanQuanta": 5.91,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 756,
+    "spanQuanta": 5.91,
+    "H": 1008
+   },
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 187.7
+  },
+  {
+   "n": 9,
+   "kind": "N",
+   "spanBefore": null,
+   "spanAfterShift": null,
+   "spanEnd": null,
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 176.7
+  },
+  {
+   "n": 10,
+   "kind": "U",
+   "spanBefore": {
+    "spanSamples": 608,
+    "spanQuanta": 4.75,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 608,
+    "spanQuanta": 4.75,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 608,
+    "spanQuanta": 4.75,
+    "H": 1008
+   },
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 176.1
+  },
+  {
+   "n": 11,
+   "kind": "C",
+   "spanBefore": {
+    "spanSamples": 384,
+    "spanQuanta": 3,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 0,
+    "spanQuanta": 0,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 0,
+    "spanQuanta": 0,
+    "H": 1008
+   },
+   "underrunEvents": 579,
+   "underrunMs": 5821.4,
+   "stalls": 5,
+   "cpu": 218.3
+  },
+  {
+   "n": 12,
+   "kind": "S",
+   "spanBefore": {
+    "spanSamples": 0,
+    "spanQuanta": 0,
+    "H": 1008
+   },
+   "spanAfterShift": {
+    "spanSamples": 756,
+    "spanQuanta": 5.91,
+    "H": 1008
+   },
+   "spanEnd": {
+    "spanSamples": 756,
+    "spanQuanta": 5.91,
+    "H": 1008
+   },
+   "underrunEvents": 0,
+   "underrunMs": 0,
+   "stalls": 0,
+   "cpu": 174
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+/* Settings → Remote & network: overview cards, sub-menu, breadcrumb. */
+.ns-page { min-width: 0; max-width: 880px; }
+.ns-crumb { font-size: 12px; color: #94a1b2; margin-bottom: 6px; }
+.ns-crumb .link { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; }
+.ns-crumb .link:hover { color: #e8edf3; text-decoration: underline; }
+.ns-page > h2 { margin: 0 0 4px; font-size: 22px; }
+.ns-desc { margin: 0 0 16px; color: #94a1b2; font-size: 13px; line-height: 1.45; max-width: 72ch; }
+.ns-cards { display: grid; gap: 10px; }
+.ns-card { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 14px; align-items: center; text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px solid #2a313b; background: #14171c; color: #e8edf3; cursor: pointer; font: inherit; }
+.ns-card:hover { border-color: #4a5565; background: #181c22; }
+.ns-card:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
+.ns-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ns-card-text small { font-size: 12px; color: #94a1b2; }
+.ns-card-text b { font-size: 15px; overflow-wrap: anywhere; }
+.ns-card-text em { font-style: normal; font-size: 12px; color: #f97316; }
+.ns-chev { font-size: 22px; color: #94a1b2; line-height: 1; }
+.ns-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; color: #aab6c6; }
+.ns-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ns-block { border: 1px solid #2a313b; border-radius: 12px; background: #14171c; padding: 14px 16px; margin-bottom: 14px; }
+.ns-block h4 { margin: 0 0 8px; font-size: 14px; }
+/* sub-pages reuse the existing panels; drop their old boxed look */
+.ns-frame { border: 0 !important; padding: 0 !important; margin: 0 0 14px !important; }
+.ns-frame > legend { display: none; }
+.ns-page .remote-settings h4 { margin: 18px 0 8px; font-size: 14px; }
+/* side menu: sub-items under the active "Remote & network" entry */
+.settings-subnav { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 12px; padding-left: 8px; border-left: 1px solid #2a313b; }
+.settings-nav .settings-subnav button { flex-direction: row; align-items: center; gap: 9px; padding: 7px 10px; font-size: 13px; }
+.settings-nav .settings-subnav button span { font-weight: 500; }
+.settings-nav .settings-subnav button.active { background: #f9731622; outline: 0; color: #f97316; }
+.settings-nav .settings-subnav .ns-ico { width: 18px; height: 18px; }
+.settings-nav .settings-subnav .ns-ico svg { width: 17px; height: 17px; }
+.settings-nav button .ns-caret { margin-left: auto; font-size: 11px; opacity: .7; }
+/* form controls on the sub-pages: left aligned, checkbox next to its text */
+.ns-page label { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; text-align: left; font-size: 12.5px; color: #cbd5e1; }
+.ns-page label.remote-row, .ns-page label.remote-check, .ns-page label.check, .ns-page .dx-check { flex-direction: row; align-items: center; gap: 9px; }
+.ns-page label.remote-row { font-size: 14px; color: #e8edf3; }
+.ns-page label.remote-row > .remote-pill { margin-left: auto; }
+.ns-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 18px; align-items: start; }
+.ns-form select, .ns-form input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; background: #0e1115; border: 1px solid #2a313b; border-radius: 8px; padding: 7px 10px; color: #e8edf3; font: inherit; }
+.ns-form .remote-port { display: flex; gap: 8px; width: 100%; }
+.ns-checks { display: grid; gap: 10px; margin-top: 8px; }
+.ns-checks .ns-session { flex-direction: row; align-items: center; gap: 10px; }
+.ns-checks .ns-session input { width: 90px; background: #0e1115; border: 1px solid #2a313b; border-radius: 8px; padding: 6px 8px; color: #e8edf3; font: inherit; }
+.ns-page .remote-connect { background: #0e1115; border-color: #2a313b; border-radius: 10px; }
+.ns-page .ns-block + .ns-block, .ns-page .ns-block + .remote-connect, .ns-page .remote-connect + .ns-block { margin-top: 0; }
+.ns-block > .hint, .ns-page .hint { color: #94a1b2; font-size: 12px; line-height: 1.45; }
+.settings-nav button { position: relative; }
+.settings-nav button .ns-caret { position: absolute; right: 10px; top: 12px; margin: 0; }
+.settings-nav .settings-subnav button { position: static; }
+.ns-page .remote-settings .ns-block h4, .ns-page .ns-block h4 { margin: 0 0 10px; }
+.ns-page .remote-settings > .ns-block + .ns-block { margin-top: 0; }
+.ns-frame { display: grid; gap: 14px; }
+/* Remote audio page */
+.ns-page .remote-audio { border: 1px solid #2a313b; border-radius: 12px; background: #14171c; padding: 14px 16px; }
+.ns-page .remote-audio > h4:first-of-type { display: none; }
+.ns-page .remote-audio .remote-sub, .ns-page .remote-audio > h4 { font-size: 14px; font-weight: 700; text-transform: none; letter-spacing: 0; margin: 16px 0 6px; color: #e8edf3; }
+.ns-page .remote-audio-modes { border: 0; padding: 0; margin: 8px 0; }
+.ns-page .remote-audio-modes > legend { font-size: 14px; font-weight: 700; padding: 0; margin-bottom: 6px; color: #e8edf3; font-family: inherit; letter-spacing: 0; text-transform: none; }
+.ns-page .remote-audio-modes label.remote-check { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: start; padding: 10px 12px; border: 1px solid #2a313b; border-radius: 10px; margin: 0 0 6px; background: #0e1115; }
+.ns-page .remote-audio-modes label.remote-check .hint { grid-column: 2; margin: 0; }
+.ns-page .remote-audio .remote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 18px; align-items: start; margin: 10px 0; }
+.ns-page .remote-audio select { width: 100%; box-sizing: border-box; background: #0e1115; border: 1px solid #2a313b; border-radius: 8px; padding: 7px 10px; color: #e8edf3; font: inherit; }

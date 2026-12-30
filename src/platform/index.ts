@@ -27,6 +27,7 @@ import type { DJSet, SetPersistence } from "../setstudio/types";
 import { LocalStorageSets } from "../setstudio/SetStore";
 import type { MixRecordingBridge } from "../recording/types";
 import type { RemoteBridge } from "../remote/bridge";
+import type { DistBridge } from "../distributed/bridge";
 import { LocalStorageDocs, type DocPersistence } from "../setstudio/DocStore";
 
 /**
@@ -72,6 +73,21 @@ export interface PackageBridge {
 /** Shape exposed by electron/preload.ts as window.dbdjDesktop. */
 export interface DesktopBridge {
   platform: string;
+  /** VML: visual Media Library + scene library (main process; asset ids only, never paths). Typed in src/vdj/layers/mediaLibrary.ts. */
+  media?: unknown;
+  /** Detached Mini DJ Console window (desktop only). */
+  console?: unknown;
+  /** S01 audience output (display list, one audience window, hot-plug events). The picture itself travels over a MessagePort, not this bridge. */
+  audience?: {
+    displays(): Promise<{ displays: Array<{ id: number; label?: string; bounds: { x: number; y: number; width: number; height: number }; scaleFactor: number; rotation?: number; internal?: boolean; displayFrequency?: number }>; primaryId: number | null }>;
+    open(req: { displayId: number; mode: "fullscreen" | "windowed"; session: string }): Promise<{ ok: true } | { ok: false; error: string }>;
+    close(): Promise<void>;
+    setMode(mode: "fullscreen" | "windowed"): Promise<boolean>;
+    identify(): Promise<void>;
+    /** Present only when the app was started with DBDJ_AUDIENCE_SIM=1 (production verification). */
+    sim?(cmd: unknown): Promise<unknown>;
+    onEvent(cb: (e: unknown) => void): () => void;
+  };
   openAudioFiles(): Promise<string[]>;
   openFolder(): Promise<string | null>;
   scanFolder(dir: string): Promise<ScannedFile[]>;
@@ -93,6 +109,8 @@ export interface DesktopBridge {
   packages?: PackageBridge;
   /** Remote Access (phone companion) control + state/command relay. */
   remote?: RemoteBridge;
+  /** Distributed Desktop DJ (Master / Desktop Remote): mode, pairing, discovery, connections. */
+  distributed?: DistBridge;
   /** Save dialog + binary write of a WAV / MP3; resolves to the saved path, or null when cancelled. */
   saveAudioFile?(name: string, data: ArrayBuffer, ext: string): Promise<string | null>;
   readTags(paths: string[]): Promise<TagResult[]>;

@@ -1,5 +1,5 @@
 /** Diagnostics + Settings (audio, controller/jog, Mixxx import). */
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import type { AudioConfig, OutputDevice } from "../core/engine/types";
 import type { CrossfaderCurve } from "../core/engine/mixerMath";
 import { cueSourceFor, withCueSource, type CueSource } from "../core/engine/DJEngine";
@@ -14,7 +14,9 @@ import { WaveformSettings } from "./WaveStylePicker";
 import { setLayout, useLayout } from "./layout";
 import { FourDeckDiagnostics, FourDeckSettings } from "./FourDeckSettings";
 import { LaunchpadSettings } from "./launchpad/LaunchpadSettings";
-import { RemoteSettings } from "./remote/RemoteSettings";
+import { buildAudioReport } from "./audioReport";
+import { RemoteNetworkSettings, networkIcon } from "./network/RemoteNetworkSettings";
+import { NETWORK_PAGES, useNetworkPage } from "./network/networkNav";
 
 const audiusAppName = () => AUDIUS_APP_NAME;
 import type { SourceId } from "../matching/sources";
@@ -89,6 +91,16 @@ function SmartMatchDiagnostics() {
 export function Diagnostics() {
   const { audio, controllers, engine, log } = useApp();
   useTick(500);
+  const [report, setReport] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const makeReport = async () => {
+    setReportBusy(true);
+    try {
+      const text = await buildAudioReport({ audio, log, controllers });
+      setReport(text);
+      try { await navigator.clipboard.writeText(text); } catch { /* the text box below can be copied by hand */ }
+    } finally { setReportBusy(false); }
+  };
   const s = audio.getStatus();
   const state = engine.getState();
   const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
@@ -123,7 +135,7 @@ export function Diagnostics() {
           <dd>
             {controllers.getControllers().map((c) => (
               <div key={c.portName}>
-                {c.portName} — {c.connected ? "connected" : "disconnected"} — {c.mappingName ?? "no mapping"}
+                {c.portName}{c.origin ? ` (via ${c.origin})` : ""} — {c.connected ? "connected" : "disconnected"} — {c.mappingName ?? "no mapping"}
                 {c.connected && !c.hasOutput ? " (no LED output)" : ""}
               </div>
             ))}
@@ -143,6 +155,11 @@ export function Diagnostics() {
           <dd>{mem ? `${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : "n/a"}</dd>
         </dl>
       </div>
+      <div className="row" style={{ margin: "8px 0" }}>
+        <button disabled={reportBusy} onClick={() => void makeReport()} title="Collects your audio settings, what each output device exposes (for example whether it has 4 channels for headphone cue) and recent audio log lines, and copies them so you can paste them to support. Nothing is played or sent anywhere.">{reportBusy ? "Collecting…" : "Copy audio report"}</button>
+        <span className="hint">For headphone or output problems: copies a text report (settings, each output device's channel count, recent log).</span>
+      </div>
+      {report && <textarea readOnly value={report} rows={10} style={{ width: "100%", fontFamily: "monospace", fontSize: 11 }} onFocus={(e) => e.currentTarget.select()} />}
       <FourDeckDiagnostics />
       <StemDiagnostics />
       <AudiusDiagnostics />
@@ -360,10 +377,29 @@ function HotCueSettings() {
   );
 }
 
+/** Settings sub-menu: one group at a time instead of one long page. */
+export type SettingsCategory = "audio" | "controllers" | "decks" | "network" | "library";
+const SETTINGS_CATEGORIES: { id: SettingsCategory; label: string; hint: string }[] = [
+  { id: "audio", label: "Audio", hint: "Output device, routing, latency" },
+  { id: "controllers", label: "Controllers", hint: "Jog, crossfader, DDJ-SB, Launchpad, Mixxx import" },
+  { id: "decks", label: "Decks & display", hint: "4-deck mode, hot cues, waveforms, stems" },
+  { id: "network", label: "Remote & network", hint: "Mobile and desktop connections" },
+  { id: "library", label: "Library & streaming", hint: "Streaming accounts, Audius, metadata matching" },
+];
+const SETTINGS_CAT_KEY = "dbdj.settings.category";
+let pendingSettingsCategory: SettingsCategory | null = null;
+/** Called before Settings opens (e.g. from a status badge) so the right group is showing. */
+export function showSettingsCategory(c: SettingsCategory): void { pendingSettingsCategory = c; window.dispatchEvent(new CustomEvent("dbdj:settings-category", { detail: c })); }
+const isCategory = (v: unknown): v is SettingsCategory => SETTINGS_CATEGORIES.some((c) => c.id === v);
+
 export function Settings() {
   const app = useApp();
+  const [cat, setCat] = useState<SettingsCategory>(() => { const p = pendingSettingsCategory; pendingSettingsCategory = null; if (p) return p; try { const v = localStorage.getItem(SETTINGS_CAT_KEY); return isCategory(v) ? v : "audio"; } catch { return "audio"; } });
+  useEffect(() => { const h = (e: Event) => { const d = (e as CustomEvent).detail; if (isCategory(d)) { pendingSettingsCategory = null; setCat(d); } }; window.addEventListener("dbdj:settings-category", h); return () => window.removeEventListener("dbdj:settings-category", h); }, []);
+  useEffect(() => { try { localStorage.setItem(SETTINGS_CAT_KEY, cat); } catch { /* not persisted */ } }, [cat]);
   const { audio, engine, controllers, platform, log } = app;
   useEngineState();
+  const [netPage, setNetPage] = useNetworkPage();
   const [devices, setDevices] = useState<OutputDevice[]>([]);
   const [cfg, setCfg] = useState<AudioConfig>(audio.getConfig());
   const [busy, setBusy] = useState(false);
@@ -421,7 +457,21 @@ export function Settings() {
   const quadFellBack = cfg.routing === "quad" && !cueActive && liveStatus.state === "running";
 
   return (
-    <div className="settings">
+    <div className="settings-shell">
+    <nav className="settings-nav" role="tablist" aria-label="Settings sections">
+      {SETTINGS_CATEGORIES.map((c) => (
+        <Fragment key={c.id}>
+          <button role="tab" aria-selected={cat === c.id} aria-expanded={c.id === "network" ? cat === "network" : undefined} className={cat === c.id ? "active" : ""} title={c.hint} onClick={() => setCat(c.id)}><span>{c.label}</span><small>{c.hint}</small>{c.id === "network" && <span className="ns-caret" aria-hidden="true">{cat === "network" ? "▾" : "▸"}</span>}</button>
+          {c.id === "network" && cat === "network" && (
+            <div className="settings-subnav" role="group" aria-label="Remote and network pages">
+              {NETWORK_PAGES.map((p) => <button key={p.id} type="button" className={netPage === p.id ? "active" : ""} aria-current={netPage === p.id ? "page" : undefined} onClick={() => setNetPage(p.id)}>{networkIcon(p.id)}<span>{p.label}</span></button>)}
+            </div>
+          )}
+        </Fragment>
+      ))}
+    </nav>
+    <div className={`settings${cat === "network" ? " settings-single" : ""}`}>
+      {cat === "audio" && <>
       <fieldset>
         <legend>AUDIO</legend>
         <label>
@@ -472,6 +522,11 @@ export function Settings() {
           Headphone cue: {cueActive ? "active — master on outputs 1/2, headphones on 3/4" : `off — audio is stereo (${liveStatus.maxOutputChannels || 2} output channels)`}
           {quadFellBack && " · the selected device doesn't expose 4 channels, so 4-channel routing fell back to stereo"}
         </p>
+        {quadFellBack && (
+          <p className="hint">
+            <b>Tip (macOS):</b> if the device really has 4 outputs (the DDJ-SB does) but the app only sees 2, open <b>Audio MIDI Setup</b> → select the device → Output → <b>Configure Speakers…</b> → Multichannel → choose <b>Quadraphonic</b>, assign channels 1–4, press <b>Apply</b>, then restart this app. On Windows, check the device is not set to stereo-only in Sound settings. Diagnostics → <b>Copy audio report</b> shows how many channels each device exposes.
+          </p>
+        )}
         {ddjConnected && (!usingDdjAudio || !cueActive) && (
           <div className="hardware-audio-notice">
             <b>DDJ-SB headphones &amp; level knobs</b>
@@ -489,7 +544,9 @@ export function Settings() {
         )}
         <p className="hint">Changing sample rate, latency or routing restarts the audio engine (loaded tracks are kept).</p>
       </fieldset>
+      </>}
 
+      {cat === "controllers" && <>
       <fieldset data-settings="controllers">
         <legend>CONTROLLERS / JOG</legend>
         <label>
@@ -556,18 +613,23 @@ export function Settings() {
         </div>
       </fieldset>
 
-      <RemoteSettings />
       <LaunchpadSettings />
+      </>}
+      {cat === "network" && <RemoteNetworkSettings />}
+      {cat === "decks" && <>
       <FourDeckSettings />
       <HotCueSettings />
-      <StreamingSettings />
       <WaveformSettings />
       <StemSettings />
+      </>}
+      {cat === "library" && <>
+      <StreamingSettings />
       <AudiusSettings />
       <ProviderStatusTable />
       <SmartMatchSettings />
+      </>}
 
-      {imported && (
+      {cat === "controllers" && imported && (
         <fieldset className="import-report">
           <legend>MIXXX IMPORT — {imported.report.controllerName}</legend>
           <p>
@@ -601,6 +663,7 @@ export function Settings() {
           </div>
         </fieldset>
       )}
+    </div>
     </div>
   );
 }

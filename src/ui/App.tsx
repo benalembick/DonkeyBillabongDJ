@@ -1,5 +1,5 @@
 import { PackageHost } from "./package/PackageDialogs";
-import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { App as AppServices } from "../app/createApp";
 import type { ControllerInfo } from "../controllers/ControllerManager";
 import type { LogEntry } from "../core/log";
@@ -13,7 +13,7 @@ import { useFrameStore, useTick } from "./hooks";
 import { LibraryPanel, type MainBrowserArea } from "./LibraryPanel";
 import { MatchDialogHost } from "./MatchDialog";
 import { Mixer } from "./Mixer";
-import { Diagnostics, Settings } from "./SystemPanels";
+import { Diagnostics, Settings, showSettingsCategory } from "./SystemPanels";
 import { FxBar, FxSummary } from "./FxBar";
 import { LiveSamplerBar } from "./LiveSamplerBar";
 import { HOTCUE_COLORS, STEM_COLORS, getLayout, setLayout, useLayout, zoom, type LayoutMode, type LibraryViewMode } from "./layout";
@@ -29,11 +29,15 @@ import { AudioOutputSwitch } from "./remote/RemoteAudioPanel";
 import { DjLightingDashboard } from "./lighting/DjLightingDashboard";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
 import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
+import { useConsolePrefs } from "./minidj/MiniConsole";
+import { FloatingMiniConsole } from "./minidj/FloatingConsole";
+const VdjStudioWorkspace = lazy(() => import("./vdj/VdjStudioWorkspace").then((m) => ({ default: m.VdjStudioWorkspace })));
 import { CompactDeck, DeckModeSwitch, FourDeckBar, MicroDeck, useWorkspace } from "./FourDeck";
 import { useMediaQuery } from "./workspaceHooks";
 import { KeyboardShortcutsPanel } from "./KeyboardShortcutsPanel";
 import { keyBindingLabel } from "../input/keyboard";
 import { LaunchpadWorkspace } from "./launchpad/LaunchpadWorkspace";
+import { StartupModeChooser } from "./distributed/StartupModeChooser";
 import { LaunchpadPerformancePopup } from "./launchpad/LaunchpadPerformancePopup";
 import { useLaunchpad } from "./launchpad/hooks";
 import { StemBlendPanel } from "./StemBlendPanel";
@@ -45,7 +49,7 @@ const SMALL_FOUR_DECK = "(max-width: 1279px), (max-height: 819px)";
 import { STEM_NAMES, deckLetter } from "../core/actions";
 
 /** Contains UI crashes to one panel; the engine/audio keep running regardless. */
-class Boundary extends Component<{ name: string; children: ReactNode }, { error: Error | null }> {
+export class Boundary extends Component<{ name: string; children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -65,6 +69,7 @@ class Boundary extends Component<{ name: string; children: ReactNode }, { error:
 
 /** Open Tools → Settings and scroll to a section (a CSS selector inside the Settings panel). */
 function openSettingsAt(selector: string) {
+  showSettingsCategory(selector === ".launchpad-settings" || selector.includes("controllers") ? "controllers" : "audio");
   window.dispatchEvent(new CustomEvent("dbdj:open-tool", { detail: "Settings" }));
   // The panel mounts after the tab opens; retry briefly until the section exists.
   let tries = 0;
@@ -136,6 +141,11 @@ function LightsStatusBadge() {
 }
 
 /** One-click sound-responsive lights (bass / mids / highs and beats from the mix drive the selected fixtures). */
+function MiniDjToggle() {
+  const [prefs, update] = useConsolePrefs();
+  return <button className={`minidj-toggle${prefs.open ? " active" : ""}`} aria-pressed={prefs.open} data-testid="mdj-toggle" onClick={() => update({ open: !prefs.open, collapsed: false })} title="Show or hide the floating Mini DJ Console: transport, mixer, waveforms and meters">Mini DJ</button>;
+}
+
 function SoundLightsToggle() {
   const { lighting, log } = useApp();
   const [, bump] = useState(0);
@@ -261,7 +271,7 @@ const UTILITIES: { tool: ToolTab; icon: string; label: string; title: string; ex
   { tool: "Launchpad", icon: "▦", label: "Launchpad", title: "Launchpad MK2: Virtual Launchpad, mappings, profiles and diagnostics" },
   { tool: "Keyboard shortcuts", icon: "⌨", label: "Shortcuts", title: "View all active keyboard shortcuts" },
   { tool: "Diagnostics", icon: "◫", label: "Diagnostics", title: "Audio, engine and performance diagnostics" },
-  { tool: "Settings", icon: "⚙", label: "Settings", title: "Audio output, library and app settings" },
+  { tool: "Settings", icon: "⚙", label: "Settings", title: "Audio output, library and app settings (Ctrl+, / Cmd+,)" },
   { tool: "About", icon: "ⓘ", label: "About", title: "Version, updates and features" },
 ];
 
@@ -660,16 +670,17 @@ function DeckColumn({ side, variant: preferred }: { side: 0 | 1; variant: "full"
   );
 }
 
-function Stage({ mode }: { mode: LayoutMode }) {
+/** The decks, waveforms and mixer. `remote` omits the master-local panels (lighting dashboard, controller-side selector). */
+export function Stage({ mode, remote = false }: { mode: LayoutMode; remote?: boolean }) {
   const ws = useWorkspace();
   const four = ws.deckMode === 4;
   if (mode === "vertical") {
     return (
       <main className={`stage vertical${four ? " four" : ""}`}>
-        {four && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
+        {four && !remote && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
         <DeckColumn side={0} variant="full" />
         <div className="center-col">
-          <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>
+          {!remote && <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>}
           <Boundary name="Waveforms"><WaveformStack orientation="vertical" /></Boundary>
           <Boundary name="Mixer"><Mixer dense /></Boundary>
         </div>
@@ -682,8 +693,8 @@ function Stage({ mode }: { mode: LayoutMode }) {
     <main className={`stage ${mode}${four ? " four" : ""}`}>
       <Boundary name="Waveforms"><WaveformStack orientation="horizontal" /></Boundary>
       <WaveResizer mode={mode} />
-      <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>
-      {four && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
+      {!remote && <Boundary name="Lighting dashboard"><DjLightingDashboard /></Boundary>}
+      {four && !remote && <Boundary name="Four-deck bar"><FourDeckBar /></Boundary>}
       <div className={`deck-row-3${four ? " four" : ""}`}>
         <DeckColumn side={0} variant={compact ? "compact" : "full"} />
         <Boundary name="Mixer"><Mixer dense={compact} /></Boundary>
@@ -704,6 +715,17 @@ function Shell() {
     };
     window.addEventListener("dbdj:open-tool", open);
     return () => window.removeEventListener("dbdj:open-tool", open);
+  }, []);
+  // Ctrl+, (Windows/Linux) or Cmd+, (macOS) opens Settings — the usual shortcut for preferences.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "," || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setTool("Settings");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
   // The top-bar DMX badge: open Lighting → Inputs / Outputs.
   useEffect(() => {
@@ -757,9 +779,9 @@ function Shell() {
     return () => window.removeEventListener("dbdj:show-decks", show);
   }, []);
   // `open: "all-tracks"` (DJ Deck) skips the Collections home and opens All Tracks directly.
-  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
+  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio" | "vdj"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
   const libraryNavigation = useRef<{ area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
-  if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
+  if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio" && navigation.area !== "vdj") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
   /**
    * Library view mode. The dedicated Music Library module always lays out like Prepare (without touching the saved choice);
    * everywhere else the saved choice applies. Presentation only: the decks, mixer and engine stay mounted in every mode.
@@ -845,11 +867,12 @@ function Shell() {
         <nav className="main-navigation" aria-label="Main browser areas">
           <button title="DJ Deck" className={`nav-decks ${navigation.area === "collections" || navigation.area === "playlists" ? "active" : ""}`} onClick={openDjDeck}><NavIcon area="decks"/><span className="nav-label">DJ Deck</span></button>
           <button title="Music Library" className={`nav-musiclibrary ${inModule ? "active" : ""}`} onClick={openMusicLibrary}><NavIcon area="musiclibrary"/><span className="nav-label">Music Library</span></button>
-          {([["mashups","Mashup Projects"],["setstudio","AI Set Studio"],["production","Production Studio"],["practice","Learn"],["streaming","Audio Sources"],["lighting","Lighting"]] as const).map(([area,label])=><button key={area} title={label} className={`nav-${area} ${navigation.area===area||(area==="practice"&&(navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"))?"active":""}`} onClick={()=>{ if(area==="practice"||area==="lighting") setLowerMaximized(true); /* Learn and Lighting open with the lower pane expanded ("Show decks" restores) */ setNavigation(n=>({area,id:n.id+1})); }}><NavIcon area={area}/><span className="nav-label">{label}</span></button>)}
+          {([["mashups","Mashup Projects"],["setstudio","AI Set Studio"],["production","Production Studio"],["practice","Learn"],["streaming","Audio Sources"],["lighting","Lighting"],["vdj","VDJ Studio"]] as const).map(([area,label])=><button key={area} title={label} className={`nav-${area} ${navigation.area===area||(area==="practice"&&(navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"))?"active":""}`} onClick={()=>{ if(area==="practice"||area==="lighting"||area==="vdj") setLowerMaximized(true); /* Learn, Lighting and VDJ Studio open with the lower pane expanded ("Show decks" restores) */ setNavigation(n=>({area,id:n.id+1})); }}><NavIcon area={area}/><span className="nav-label">{label}</span></button>)}
         </nav>
         <LayoutSwitch />
         <div className="statuses">
           <div className="system-status-grid"><AudioStatusBadge /><ControllerStatus /><LaunchpadStatusBadge /><LightsStatusBadge /><RemoteStatusBadge onOpen={() => openSettingsAt("[data-settings='remote']")} /></div>
+          <MiniDjToggle />
           <SoundLightsToggle />
           {platform.kind === "desktop" ? <UpdateBadge onOpen={() => setTool("About")} /> : <DownloadDesktopButton />}
           <button className={`launchpad-popup-trigger${launchpadPopup ? " active" : ""}`} aria-pressed={launchpadPopup} onClick={() => setLaunchpadPopup((open) => !open)} title={launchpadPopup ? "Hide the Launchpad live reference" : "Show a movable Launchpad live reference over the decks"} aria-label="Toggle Launchpad live reference">▦</button>
@@ -863,15 +886,18 @@ function Shell() {
       <section className="lower">
         {libraryViewMode !== "perform" && <Boundary name="Deck status"><CompactDecks mode={libraryViewMode} onMode={setLibraryViewMode} /></Boundary>}
         {/* The library stays mounted (hidden) while Lighting is open, so it comes back exactly as it was. */}
-        <div className="lower-pane" hidden={navigation.area === "lighting" || navigation.area === "setstudio"}>
+        <div className="lower-pane" hidden={navigation.area === "lighting" || navigation.area === "setstudio" || navigation.area === "vdj"}>
           <Boundary name="Library"><LibraryPanel navigation={inModule ? { area: "collections", id: navigation.id } : libraryNavigation.current} onNavigateArea={(area) => setNavigation((n) => ({ area, id: n.id + 1 }))} expanded={stageHidden} onToggleExpanded={() => (stageHidden ? showDecks() : setLibraryViewMode("prepare"))} /></Boundary>
         </div>
         {navigation.area === "lighting" && <Boundary name="Lighting"><LightingWorkspace /></Boundary>}
         {navigation.area === "setstudio" && <Boundary name="AI Set Studio"><SetStudioWorkspace /></Boundary>}
+        {navigation.area === "vdj" && <Boundary name="VDJ Studio"><Suspense fallback={<div className="hint" style={{ padding: 12 }}>Loading VDJ Studio…</div>}><VdjStudioWorkspace /></Suspense></Boundary>}
       </section>
       </>}
       {tool && <ToolsOverlay tab={tool} setTab={setTool} onClose={() => setTool(null)} />}
+      <StartupModeChooser />
       {launchpadPopup && <Boundary name="Launchpad live reference"><LaunchpadPerformancePopup onClose={() => setLaunchpadPopup(false)} onOpenTools={() => { setLaunchpadPopup(false); setTool("Launchpad"); }} /></Boundary>}
+      <Boundary name="Mini DJ Console"><FloatingMiniConsole /></Boundary>
       <Toasts />
       <MatchDialogHost />
     </div>

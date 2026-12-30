@@ -1,0 +1,1066 @@
+{
+ "01_initial": {
+  "st": {
+   "status": "stopped",
+   "notice": null,
+   "latched": false,
+   "globalBlackout": false,
+   "canResume": false,
+   "effective": {
+    "profile": "standard",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+   },
+   "requested": {
+    "profile": "standard",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+   },
+   "reduced": null,
+   "measured": null,
+   "transport": null,
+   "startupMs": null,
+   "previewCap": null,
+   "pattern": null,
+   "settings": {
+    "displayId": 9001,
+    "displayLabel": "Simulated audience TV",
+    "displayWidth": 960,
+    "displayHeight": 600,
+    "mode": "windowed",
+    "fit": "fit",
+    "aspect": "auto",
+    "profile": "standard",
+    "previewQuality": "auto"
+   },
+   "display": null
+  },
+  "openedWindows": 1
+ },
+ "02_start": {
+  "st": {
+   "status": "active",
+   "notice": null,
+   "latched": false,
+   "globalBlackout": false,
+   "canResume": false,
+   "effective": {
+    "profile": "standard",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "requested": {
+    "profile": "standard",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "reduced": null,
+   "measured": {
+    "fps": 29.5,
+    "p95Ms": 33.4,
+    "view": "live",
+    "slowFrames": 0,
+    "firstFrameMs": 62.59999995231624,
+    "stale": false,
+    "lastReject": "",
+    "rejected": 0
+   },
+   "transport": {
+    "inFlight": 0,
+    "replaced": 0,
+    "sent": 301,
+    "rttMs": 0.2999999523162842,
+    "retransmits": 0,
+    "rejectedInbound": 0
+   },
+   "startupMs": 2277,
+   "previewCap": "low",
+   "pattern": null,
+   "settings": {
+    "displayId": 9001,
+    "displayLabel": "Simulated audience TV",
+    "displayWidth": 960,
+    "displayHeight": 600,
+    "mode": "windowed",
+    "fit": "fit",
+    "aspect": "auto",
+    "profile": "standard",
+    "previewQuality": "auto"
+   },
+   "display": {
+    "id": 9001,
+    "w": 960,
+    "h": 600
+   }
+  },
+  "audTarget": true,
+  "sim": "{\"open\":true,\"fullscreen\":false,\"bounds\":{\"x\":940,\"y\":120,\"width\":880,\"height\":520},\"displayId\":9001,\"focused\":false,\"visible\":true,\"cursor\":null}",
+  "audText": ""
+ },
+ "02b_baseline_10s": {
+  "measured": {
+   "fps": 30,
+   "p95Ms": 33.5,
+   "view": "live",
+   "slowFrames": 0,
+   "firstFrameMs": 62.59999995231624,
+   "stale": false,
+   "lastReject": "",
+   "rejected": 0
+  },
+  "transport": {
+   "inFlight": 0,
+   "replaced": 0,
+   "sent": 901,
+   "rttMs": 0.20000004768371582,
+   "retransmits": 0,
+   "rejectedInbound": 0
+  },
+  "startupMs": 2277,
+  "effective": {
+   "profile": "standard",
+   "width": 960,
+   "height": 540,
+   "fps": 30
+  },
+  "errorsAud": 0,
+  "errorsOp": 0
+ },
+ "03_identify": {
+  "pageTargetsDuringIdentify": [
+   "data:text/html;charset=utf-8,%3Cbody%20style%3D%22margin%3A0%3Bbackground%3A%230",
+   "data:text/html;charset=utf-8,%3Cbody%20style%3D%22margin%3A0%3Bbackground%3A%230",
+   "file:///C:/Users/balembic/AppData/Local/Temp/claude/s/453899584178/scratchpad/is",
+   "file:///C:/Users/balembic/AppData/Local/Temp/claude/s/453899584178/scratchpad/is"
+  ]
+ },
+ "04_geometry": {
+  "fit/auto": {
+   "win": [
+    864,
+    481
+   ],
+   "pic": [
+    4,
+    0,
+    855,
+    481
+   ],
+   "buf": [
+    960,
+    540
+   ]
+  },
+  "fill/auto": {
+   "win": [
+    864,
+    481
+   ],
+   "pic": [
+    0,
+    -2,
+    864,
+    486
+   ],
+   "buf": [
+    960,
+    540
+   ]
+  },
+  "stretch/auto": {
+   "win": [
+    864,
+    481
+   ],
+   "pic": [
+    0,
+    0,
+    864,
+    481
+   ],
+   "buf": [
+    960,
+    540
+   ]
+  },
+  "fit/4:3": {
+   "win": [
+    864,
+    481
+   ],
+   "pic": [
+    111,
+    0,
+    641,
+    481
+   ],
+   "buf": [
+    800,
+    600
+   ]
+  },
+  "fit/21:9": {
+   "win": [
+    864,
+    481
+   ],
+   "pic": [
+    0,
+    55,
+    864,
+    371
+   ],
+   "buf": [
+    960,
+    412
+   ]
+  },
+  "fit/1:1": {
+   "win": [
+    864,
+    481
+   ],
+   "pic": [
+    192,
+    0,
+    481,
+    481
+   ],
+   "buf": [
+    600,
+    600
+   ]
+  }
+ },
+ "05_patterns": {
+  "identify": {
+   "meanLum": 18
+  },
+  "grid": {
+   "meanLum": 27.5
+  },
+  "bars": {
+   "meanLum": 110.7
+  },
+  "gradient": {
+   "meanLum": 96.3
+  },
+  "frame": {
+   "meanLum": 17.9
+  },
+  "underBlackout": {
+   "meanLum": 0,
+   "st": "blackout"
+  },
+  "patternRequestedUnderBlackout": {
+   "meanLum": 0
+  },
+  "operatorPreviewStillRendering": {
+   "meanLum": 20.8
+  }
+ },
+ "06_blackout_latch": {
+  "afterChanges": {
+   "status": "blackout",
+   "meanLum": 0
+  },
+  "globalBlackoutOn": {
+   "meanLum": 0,
+   "st": true
+  },
+  "afterGlobalRestore": {
+   "audienceMeanLum": 0,
+   "audienceStatus": "blackout"
+  },
+  "afterAudienceRestore": {
+   "audienceMeanLum": 12.2,
+   "audienceStatus": "active"
+  }
+ },
+ "06b_preview_only": {
+  "st": "stopped",
+  "windowOpen": false,
+  "operatorFrames": "Spectrum Bars · Classic · Neon | Master mix | 46 fps · p95 33 ms | Quality: standard → effective low | Profile: Family & Scouts"
+ },
+ "06c_restart_after_stop": {
+  "st": "active",
+  "latched": false
+ },
+ "07_sweep": [
+  {
+   "id": "factory.circular-spectrum.halo",
+   "restricted": false,
+   "audMean": 23.8,
+   "opMean": 24.1,
+   "gridCorr": 1,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.circular-spectrum.minimal-ring",
+   "restricted": false,
+   "audMean": 6.1,
+   "opMean": 6.1,
+   "gridCorr": 1,
+   "fps": 29.5,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.circular-spectrum.orbit",
+   "restricted": false,
+   "audMean": 2.8,
+   "opMean": 2.9,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.circular-spectrum.solar",
+   "restricted": false,
+   "audMean": 3.1,
+   "opMean": 3.2,
+   "gridCorr": 1,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.cosmic-drift.cosmic-dust",
+   "restricted": false,
+   "audMean": 7.6,
+   "opMean": 4.9,
+   "gridCorr": 0.55,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.cosmic-drift.deep-space",
+   "restricted": false,
+   "audMean": 5.8,
+   "opMean": 3.8,
+   "gridCorr": 0.71,
+   "fps": 29.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.cosmic-drift.interstellar-drift",
+   "restricted": false,
+   "audMean": 10.8,
+   "opMean": 3.9,
+   "gridCorr": 0.41,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.cosmic-drift.nebula",
+   "restricted": false,
+   "audMean": 12.9,
+   "opMean": 9.7,
+   "gridCorr": 0.88,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.cosmic-drift.stellar-nursery",
+   "restricted": false,
+   "audMean": 17.3,
+   "opMean": 13.2,
+   "gridCorr": 0.9,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.electric-organism.cosmic-roots",
+   "restricted": false,
+   "audMean": 28.9,
+   "opMean": 30.9,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.electric-organism.deep-sea-organism",
+   "restricted": false,
+   "audMean": 10.5,
+   "opMean": 11.8,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.electric-organism.electric-life",
+   "restricted": false,
+   "audMean": 14.4,
+   "opMean": 16,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.electric-organism.living-plasma",
+   "restricted": false,
+   "audMean": 2.2,
+   "opMean": 2.6,
+   "gridCorr": 0.96,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.electric-organism.neural-network",
+   "restricted": false,
+   "audMean": 7.4,
+   "opMean": 8.7,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.geometric-pulse.kaleidoscope",
+   "restricted": false,
+   "audMean": 19.2,
+   "opMean": 19.3,
+   "gridCorr": 1,
+   "fps": 29.6,
+   "p95": 35.7,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.geometric-pulse.mandala",
+   "restricted": false,
+   "audMean": 14.3,
+   "opMean": 14.6,
+   "gridCorr": 0.99,
+   "fps": 24,
+   "p95": 51.2,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.geometric-pulse.minimal-geometry",
+   "restricted": false,
+   "audMean": 7.8,
+   "opMean": 7.9,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.geometric-pulse.polygon",
+   "restricted": false,
+   "audMean": 12.3,
+   "opMean": 12.4,
+   "gridCorr": 1,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.harmonic-ribbons.aurora-threads",
+   "restricted": false,
+   "audMean": 3,
+   "opMean": 3.1,
+   "gridCorr": 1,
+   "fps": 29.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.harmonic-ribbons.cosmic-ribbons",
+   "restricted": false,
+   "audMean": 2.9,
+   "opMean": 2.9,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.harmonic-ribbons.electric-silk",
+   "restricted": false,
+   "audMean": 3,
+   "opMean": 3,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.harmonic-ribbons.frequency-weave",
+   "restricted": false,
+   "audMean": 4.4,
+   "opMean": 4.4,
+   "gridCorr": 1,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.harmonic-ribbons.harmonic-flow",
+   "restricted": false,
+   "audMean": 3.3,
+   "opMean": 3.3,
+   "gridCorr": 1,
+   "fps": 29.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.infinite-feedback.colour-memory",
+   "restricted": false,
+   "audMean": 31.9,
+   "opMean": 37.5,
+   "gridCorr": 0.96,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.infinite-feedback.dream-tunnel",
+   "restricted": false,
+   "audMean": 24,
+   "opMean": 35.2,
+   "gridCorr": 0.91,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.infinite-feedback.infinite-spiral",
+   "restricted": false,
+   "audMean": 15.3,
+   "opMean": 17.1,
+   "gridCorr": 0.94,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.infinite-feedback.liquid-echo",
+   "restricted": false,
+   "audMean": 21.2,
+   "opMean": 24.3,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.infinite-feedback.recursive-flow",
+   "restricted": false,
+   "audMean": 27.5,
+   "opMean": 34.3,
+   "gridCorr": 0.94,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.liquid-light.aurora-fluid",
+   "restricted": false,
+   "audMean": 30.2,
+   "opMean": 32.5,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.liquid-light.electric-ink",
+   "restricted": false,
+   "audMean": 45.3,
+   "opMean": 53.1,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.liquid-light.liquid-rainbow",
+   "restricted": false,
+   "audMean": 42.6,
+   "opMean": 44.8,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.liquid-light.molten-light",
+   "restricted": false,
+   "audMean": 25,
+   "opMean": 25.6,
+   "gridCorr": 1,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.liquid-light.ocean-currents",
+   "restricted": false,
+   "audMean": 32.6,
+   "opMean": 35.7,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.magnetic-universe.cosmic-web",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts (profile-flash-rate (hostile-onsets, s"
+  },
+  {
+   "id": "factory.magnetic-universe.electric-fields",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts (profile-flash-rate (hostile-onsets, p"
+  },
+  {
+   "id": "factory.magnetic-universe.magnetic-ribbons",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts (profile-flash-rate (silence)). Use a "
+  },
+  {
+   "id": "factory.magnetic-universe.orbital-universe",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts (profile-flash-rate (silence)). Use a "
+  },
+  {
+   "id": "factory.magnetic-universe.solar-storm",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts. Use a more conservative profile."
+  },
+  {
+   "id": "factory.neon-tunnel.circular",
+   "restricted": false,
+   "audMean": 9.2,
+   "opMean": 8.4,
+   "gridCorr": 0.89,
+   "fps": 29.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.neon-tunnel.deep-space",
+   "restricted": false,
+   "audMean": 7.4,
+   "opMean": 6.9,
+   "gridCorr": 0.91,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.neon-tunnel.hexagonal",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts (profile-flash-rate (high-energy)). Us"
+  },
+  {
+   "id": "factory.neon-tunnel.retro-grid",
+   "restricted": false,
+   "audMean": 8.3,
+   "opMean": 8.2,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.particle-galaxy.nebula",
+   "restricted": false,
+   "audMean": 7.2,
+   "opMean": 6.6,
+   "gridCorr": 1,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.particle-galaxy.orbital",
+   "restricted": false,
+   "audMean": 9,
+   "opMean": 8.9,
+   "gridCorr": 0.99,
+   "fps": 30.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.particle-galaxy.spiral",
+   "restricted": false,
+   "audMean": 6.3,
+   "opMean": 6,
+   "gridCorr": 0.99,
+   "fps": 30,
+   "p95": 34.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.particle-galaxy.starfield",
+   "restricted": false,
+   "audMean": 6.1,
+   "opMean": 6.2,
+   "gridCorr": 0.99,
+   "fps": 25.7,
+   "p95": 50.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.reactive-plasma.aurora",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts (profile-flash-rate (high-energy)). Us"
+  },
+  {
+   "id": "factory.reactive-plasma.cosmic",
+   "restricted": false,
+   "audMean": 51.3,
+   "opMean": 47.5,
+   "gridCorr": 0.98,
+   "fps": 28.7,
+   "p95": 47.3,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.reactive-plasma.lava",
+   "restricted": true,
+   "reason": "Failed the implemented checks under Family & Scouts (profile-flash-rate (silence)). Use a "
+  },
+  {
+   "id": "factory.reactive-plasma.liquid",
+   "restricted": false,
+   "audMean": 59.4,
+   "opMean": 55.7,
+   "gridCorr": 0.97,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.spectrum-bars.classic",
+   "restricted": false,
+   "audMean": 2.2,
+   "opMean": 2.2,
+   "gridCorr": -0.58,
+   "fps": 29.5,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.spectrum-bars.minimal",
+   "restricted": false,
+   "audMean": 1,
+   "opMean": 1,
+   "gridCorr": -0.58,
+   "fps": 30,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.spectrum-bars.mirrored",
+   "restricted": false,
+   "audMean": 3.6,
+   "opMean": 3.7,
+   "gridCorr": -0.58,
+   "fps": 30,
+   "p95": 33.4,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  },
+  {
+   "id": "factory.spectrum-bars.neon",
+   "restricted": false,
+   "audMean": 1.4,
+   "opMean": 1.4,
+   "gridCorr": -0.58,
+   "fps": 30.5,
+   "p95": 33.5,
+   "view": "live",
+   "firstFrameMs": 114.79999997615823
+  }
+ ],
+ "08_sync": {
+  "palette-neon": {
+   "audMean": 7.5,
+   "opMean": 4.5,
+   "gridCorr": 0.78,
+   "rejected": 0
+  },
+  "camMode-2": {
+   "audMean": 8,
+   "opMean": 5.2,
+   "gridCorr": 0.75,
+   "rejected": 0
+  },
+  "formation-3": {
+   "audMean": 6.7,
+   "opMean": 4.3,
+   "gridCorr": 0.47,
+   "rejected": 0
+  },
+  "response-dance": {
+   "audMean": 5.8,
+   "opMean": 3.7,
+   "gridCorr": 0.72,
+   "rejected": 0
+  },
+  "palette-default": {
+   "audMean": 5.5,
+   "opMean": 3.6,
+   "gridCorr": 0.65,
+   "rejected": 0
+  }
+ },
+ "09_quality": {
+  "preview=auto audience=low": {
+   "previewCap": "low",
+   "requested": {
+    "profile": "low",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "effective": {
+    "profile": "low",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "measuredFps": 30,
+   "p95": 33.4,
+   "reduced": null,
+   "opStatusLine": "Cosmic Drift · Cosmic Dust · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard → effective low | Profile: Family & Scouts | Feedback: 470×264 half-float · 9 targets · 7 passes"
+  },
+  "preview=minimal audience=standard": {
+   "previewCap": "minimal",
+   "requested": {
+    "profile": "standard",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "effective": {
+    "profile": "standard",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "measuredFps": 30,
+   "p95": 33.4,
+   "reduced": null,
+   "opStatusLine": "Cosmic Drift · Cosmic Dust · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard → effective minimal | Profile: Family & Scouts | Feedback: 269×151 half-float · 9 targets · 7 passes"
+  },
+  "preview=standard audience=enhanced": {
+   "previewCap": "standard",
+   "requested": {
+    "profile": "enhanced",
+    "width": 960,
+    "height": 540,
+    "fps": 60
+   },
+   "effective": {
+    "profile": "enhanced",
+    "width": 960,
+    "height": 540,
+    "fps": 60
+   },
+   "measuredFps": 60,
+   "p95": 16.8,
+   "reduced": null,
+   "opStatusLine": "Cosmic Drift · Cosmic Dust · Neon | Master mix | 60 fps · p95 18 ms | Quality: standard → effective minimal | Profile: Family & Scouts | Feedback: 269×151 half-float · 9 targets · 7 passes"
+  },
+  "preview=auto audience=automatic": {
+   "previewCap": "low",
+   "requested": {
+    "profile": "automatic",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "effective": {
+    "profile": "standard",
+    "width": 960,
+    "height": 540,
+    "fps": 30
+   },
+   "measuredFps": 30,
+   "p95": 33.4,
+   "reduced": null,
+   "opStatusLine": "Cosmic Drift · Cosmic Dust · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard → effective minimal | Profile: Family & Scouts | Feedback: 269×151 half-float · 9 targets · 7 passes"
+  }
+ },
+ "10_disconnect": {
+  "afterRemove": {
+   "status": "unavailable",
+   "notice": "The audience display was disconnected. Output is suspended and the picture has not been moved to another screen. DJ audio is unaffected.",
+   "latched": true,
+   "windowOpen": false,
+   "notOnPrimary": true
+  },
+  "afterReconnect": {
+   "status": "suspended",
+   "canResume": true,
+   "windowOpen": false
+  },
+  "afterResume": {
+   "status": "blackout",
+   "audienceMeanLum": 0
+  },
+  "afterRestore": {
+   "status": "active",
+   "audienceMeanLum": 4.3
+  },
+  "audioPerfBefore": {
+   "renderCapacity": null,
+   "playbackStats": {
+    "underrunEvents": 0,
+    "underrunDurationMs": 0,
+    "totalDurationS": 321.476944
+   },
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "monitoredS": 322,
+   "clipGuard": true,
+   "clipGuardEpisodes": 0
+  },
+  "audioPerfAfter": {
+   "renderCapacity": null,
+   "playbackStats": {
+    "underrunEvents": 9,
+    "underrunDurationMs": 79.77,
+    "totalDurationS": 345.569376
+   },
+   "clockStalls": 0,
+   "clockStallMs": 0,
+   "monitoredS": 346,
+   "clipGuard": true,
+   "clipGuardEpisodes": 0
+  }
+ },
+ "11_renderer_recovery": {
+  "during": "blackout",
+  "after": {
+   "status": "blackout",
+   "latched": true,
+   "notice": "Audience output is blacked out. Press Restore to show the picture.",
+   "audienceMeanLum": 0
+  },
+  "afterRestore": {
+   "status": "active",
+   "audienceMeanLum": 4.4
+  }
+ },
+ "12_window_closed": {
+  "after": {
+   "status": "stopped",
+   "notice": "The audience window was closed. Press Start to open it again.",
+   "windowOpen": false,
+   "settingsKept": 9001
+  }
+ },
+ "13_headless": {
+  "onVdjPage": false,
+  "status": "active",
+  "measured": {
+   "fps": 30,
+   "p95Ms": 33.4,
+   "view": "live",
+   "slowFrames": 1,
+   "firstFrameMs": 7036.7,
+   "stale": false,
+   "lastReject": "",
+   "rejected": 0
+  },
+  "audienceMeanLum": 4.6
+ },
+ "14_mode_switch": {
+  "fullscreen": {
+   "open": true,
+   "fullscreen": true,
+   "bounds": {
+    "x": 0,
+    "y": 0,
+    "width": 1920,
+    "height": 1200
+   },
+   "displayId": 9001,
+   "focused": false,
+   "visible": true,
+   "cursor": null
+  },
+  "fsGeo": "{\"w\":1920,\"h\":1200}",
+  "back": {
+   "open": true,
+   "fullscreen": false,
+   "bounds": {
+    "x": 940,
+    "y": 120,
+    "width": 880,
+    "height": 520
+   },
+   "displayId": 9001,
+   "focused": false,
+   "visible": true,
+   "cursor": null
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "1_dj_only_idle_deck_tab": {
+  "secs": 60,
+  "appCpuPercentOfOneCore": 120.8,
+  "processes": 6,
+  "workingSetMB": 1087,
+  "underrunEventsDuring": 0,
+  "underrunMsDuring": 0
+ },
+ "2_vdj_preview_only": {
+  "secs": 60,
+  "appCpuPercentOfOneCore": 92.6,
+  "processes": 6,
+  "workingSetMB": 1238,
+  "underrunEventsDuring": 0,
+  "underrunMsDuring": 0
+ },
+ "3_vdj_preview_plus_audience_output": {
+  "secs": 60,
+  "appCpuPercentOfOneCore": 105.7,
+  "processes": 7,
+  "workingSetMB": 1399,
+  "underrunEventsDuring": 25,
+  "underrunMsDuring": 0
+ },
+ "env": {
+  "cpu": "Intel Core Ultra 7 165U (12 cores / 14 threads)",
+  "ramGB": 31,
+  "gpu": "Intel Graphics (integrated)",
+  "os": "Windows 11 Pro 10.0.26200",
+  "note": "isolated production build, simulated 960x600 second display, one physical monitor, user's own app also running; CPU is whole process tree (all renderers + main + GPU), % of ONE core; not GPU time"
+ }
+}

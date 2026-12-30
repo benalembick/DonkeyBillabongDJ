@@ -6,7 +6,7 @@ export interface ManualMashupSetup {
   decks: { rate: number; tempoRange: number; keylock: boolean; vinyl: boolean; sync: boolean; stems: { enabled: boolean; muted: boolean[]; volume: number[] } }[];
   channels: { gain: number; eqHigh: number; eqMid: number; eqLow: number; killHigh: boolean; killMid: boolean; killLow: boolean; filter: number; volume: number; pfl: boolean; mute: boolean }[];
   mixer: { crossfader: number; masterLevel: number; headMix: number; headLevel: number };
-  fx: { target: "deck" | "vocals" | "drums" | "bass" | "instruments"; slots: { type: "echo" | "delay" | "reverb" | "flanger" | "phaser" | "filter" | "bitcrusher" | "distortion" | "gate" | "roll"; on: boolean; param: number }[]; mix: number; beats: number; decks: boolean[] }[];
+  fx: { target: "deck" | "vocals" | "drums" | "bass" | "instruments"; slots: { type: "echo" | "delay" | "reverb" | "flanger" | "phaser" | "filter" | "bitcrusher" | "distortion" | "gate" | "roll" | "robot"; on: boolean; param: number }[]; mix: number; beats: number; decks: boolean[] }[];
   masterDeck: number | null;
 }
 export interface MashupRecipe {

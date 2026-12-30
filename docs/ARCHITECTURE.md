@@ -40,6 +40,7 @@
 | Platform | `src/platform/` | Electron preload bridge / DOM file inputs | engine |
 | Providers | `src/providers/` | engine types | engine internals |
 | AI Set Studio | `src/setstudio/` (pure scoring/curves/optimiser + `SetStudioService`, `LibraryIntelligence`) | Library, Preparation, AnalysisService, Playlists, Auto DJ, DJ Engine (public APIs only) | Web Audio, a second analysis or playback path — see [architecture/AI_SET_STUDIO.md](architecture/AI_SET_STUDIO.md) |
+| Track Tracer | `src/tracer/` (pure timing/section logic + `TrackTracer` service), `src/ui/TrackTracerWorkspace.tsx` | Production Studio play clock and project link, library grids (read-only), `DocStore` kind `tracerref`, `WebAudioEngine.createReferenceOutput` — see [TRACK-TRACER.md](TRACK-TRACER.md) | the arrangement scheduler, the studio buses or any export path |
 | Drum Transcriber | `src/production/drums/` (pure DSP/classifier/timing/MIDI + `DrumTranscriber` service, worker) | Production Studio sources and output, WebAudioEngine decode, Preparation grids, `DocStore` — see [DRUM-TRANSCRIBER.md](DRUM-TRANSCRIBER.md) | a second sequencer, audio engine or persistence path |
 | UI | `src/ui/` | everything above, via `App` services | — |
 | Composition root | `src/app/createApp.ts` | wires all layers | — |

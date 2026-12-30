@@ -1,0 +1,308 @@
+{
+  "save": {
+    "magnetic": {
+      "mode": "5",
+      "seed": "123",
+      "speed": "1.7",
+      "label": "Camera: Cinematic Journey – Manual override\nReturn to automatic"
+    },
+    "organism": {
+      "mode": "5",
+      "seed": "123",
+      "speed": "1.7",
+      "label": "Camera: Cinematic Journey – Manual override\nReturn to automatic"
+    },
+    "cosmic": {
+      "mode": "5",
+      "seed": "123",
+      "speed": "1.7",
+      "label": "Camera: Cinematic Journey – Manual override\nReturn to automatic"
+    },
+    "stored": {
+      "bytes": 4481,
+      "variants": [
+        {
+          "name": "WP3 magnetic",
+          "schema": 2,
+          "sparse": true,
+          "sections": [
+            "visual",
+            "camera"
+          ],
+          "camera": {
+            "camMode": 5,
+            "camSpeed": 1.7,
+            "camSeed": 123,
+            "frameOn": 1,
+            "frameStyle": 0,
+            "frameMargin": 0.06,
+            "frameResp": 1.2,
+            "framePreserve": 0.85,
+            "frameMinD": 0.75,
+            "frameMaxD": 1.6
+          }
+        },
+        {
+          "name": "WP3 organism",
+          "schema": 2,
+          "sparse": true,
+          "sections": [
+            "visual",
+            "evolution",
+            "camera"
+          ],
+          "camera": {
+            "camMode": 5,
+            "camSpeed": 1.7,
+            "camSeed": 123,
+            "frameOn": 1,
+            "frameStyle": 0,
+            "frameMargin": 0.06,
+            "frameResp": 1.2,
+            "framePreserve": 0.85,
+            "frameMinD": 0.75,
+            "frameMaxD": 1.6
+          }
+        },
+        {
+          "name": "WP3 cosmic",
+          "schema": 2,
+          "sparse": true,
+          "sections": [
+            "visual",
+            "evolution",
+            "camera"
+          ],
+          "camera": {
+            "camMode": 5,
+            "camSpeed": 1.7,
+            "camSeed": 123,
+            "frameStyle": 0,
+            "frameMargin": 0.06,
+            "frameResp": 1.2,
+            "framePreserve": 0.85,
+            "frameMinD": 0.75,
+            "frameMaxD": 1.6
+          }
+        },
+        {
+          "name": "WP3 magnetic",
+          "schema": 2,
+          "sparse": true,
+          "sections": [
+            "visual",
+            "camera"
+          ],
+          "camera": {
+            "camMode": 5,
+            "camSpeed": 1.7,
+            "camSeed": 123,
+            "frameOn": 1,
+            "frameStyle": 0,
+            "frameMargin": 0.06,
+            "frameResp": 1.2,
+            "framePreserve": 0.85,
+            "frameMinD": 0.75,
+            "frameMaxD": 1.6
+          }
+        },
+        {
+          "name": "WP3 organism",
+          "schema": 2,
+          "sparse": true,
+          "sections": [
+            "visual",
+            "evolution",
+            "camera"
+          ],
+          "camera": {
+            "camMode": 5,
+            "camSpeed": 1.7,
+            "camSeed": 123,
+            "frameOn": 1,
+            "frameStyle": 0,
+            "frameMargin": 0.06,
+            "frameResp": 1.2,
+            "framePreserve": 0.85,
+            "frameMinD": 0.75,
+            "frameMaxD": 1.6
+          }
+        },
+        {
+          "name": "WP3 cosmic",
+          "schema": 2,
+          "sparse": true,
+          "sections": [
+            "visual",
+            "evolution",
+            "camera"
+          ],
+          "camera": {
+            "camMode": 5,
+            "camSpeed": 1.7,
+            "camSeed": 123,
+            "frameStyle": 0,
+            "frameMargin": 0.06,
+            "frameResp": 1.2,
+            "framePreserve": 0.85,
+            "frameMinD": 0.75,
+            "frameMaxD": 1.6
+          }
+        }
+      ]
+    },
+    "errors": []
+  },
+  "restart": {
+    "overlayAtStart": "BLACKOUT\nRestore visuals",
+    "extendedRangeText": "(control not found)",
+    "loaded": {
+      "magnetic": {
+        "mode": "5",
+        "seed": "123",
+        "speed": "1.7",
+        "framingStyleButtons": "PERFORM,◧,Free,Tight",
+        "label": "Camera: Cinematic Journey"
+      },
+      "organism": {
+        "mode": "5",
+        "seed": "123",
+        "speed": "1.7",
+        "formationSeed": "456",
+        "framingStyleButtons": "PERFORM,◧,Free,Tight",
+        "label": "Camera: Cinematic Journey"
+      },
+      "cosmic": {
+        "mode": "5",
+        "seed": "123",
+        "speed": "1.7",
+        "formationSeed": "456",
+        "framingStyleButtons": "PERFORM,◧,Free,Tight",
+        "label": "Camera: Cinematic Journey"
+      }
+    }
+  },
+  "storage": {
+    "fill": {
+      "count": 37,
+      "bytes": 48896,
+      "limit": 49152
+    },
+    "usageText": "Saved settings use 47.4 of 48 KiB (37 saved visuals).",
+    "messageAfterRefusedSave": "⤓ Drop audio files or folders hereor use Actions → Add files… / Add folder…. Files are referenced in place, never moved or modified.",
+    "bodyMatch": "Not saved: this would make your saved settings 48.2 of 48 KiB (currently 47.6 KiB). Nothing was changed and all existing presets are kept. Delete or replace a saved visual under \"My saved visuals\", then save again. Your current settings are still on screen.",
+    "presetsUntouched": true,
+    "countAfter": 37,
+    "unsavedConfigKept": {
+      "mode": "4",
+      "seed": "321",
+      "speed": "1.9"
+    },
+    "tooBigSavedAnyway": false,
+    "replaceClicked": true,
+    "messageAfterReplace": "Replaced \"Heavy 3\" with the current settings.",
+    "afterReplace": {
+      "count": 37,
+      "bytes": 48012,
+      "heavy3CamMode": 4
+    },
+    "usageAfter": "Saved settings use 46.9 of 48 KiB (37 saved visuals)."
+  },
+  "migration": {
+    "listed": [
+      "Spectrum Bars — Classic",
+      "Spectrum Bars — Mirrored",
+      "Spectrum Bars — Neon",
+      "Spectrum Bars — Minimal",
+      "Circular Spectrum — Halo",
+      "Circular Spectrum — Orbit",
+      "Circular Spectrum — Solar",
+      "Circular Spectrum — Minimal Ring",
+      "Neon Tunnel — Hexagonal",
+      "Neon Tunnel — Circular",
+      "Neon Tunnel — Retro Grid",
+      "Neon Tunnel — Deep Space",
+      "Particle Galaxy — Spiral",
+      "Particle Galaxy — Nebula",
+      "Particle Galaxy — Starfield",
+      "Particle Galaxy — Orbital",
+      "Reactive Plasma — Liquid",
+      "Reactive Plasma — Aurora",
+      "Reactive Plasma — Cosmic",
+      "Reactive Plasma — Lava",
+      "Geometric Pulse — Mandala",
+      "Geometric Pulse — Polygon",
+      "Geometric Pulse — Kaleidoscope",
+      "Geometric Pulse — Minimal Geometry",
+      "Magnetic Universe — Magnetic Ribbons",
+      "Magnetic Universe — Orbital Universe",
+      "Magnetic Universe — Solar Storm",
+      "Magnetic Universe — Electric Fields",
+      "Magnetic Universe — Cosmic Web",
+      "Liquid Light — Liquid Rainbow",
+      "Liquid Light — Electric Ink",
+      "Liquid Light — Molten Light",
+      "Liquid Light — Ocean Currents",
+      "Liquid Light — Aurora Fluid",
+      "Harmonic Ribbons — Harmonic Flow",
+      "Harmonic Ribbons — Electric Silk",
+      "Harmonic Ribbons — Frequency Weave",
+      "Harmonic Ribbons — Cosmic Ribbons",
+      "Harmonic Ribbons — Aurora Threads",
+      "Infinite Feedback — Infinite Spiral",
+      "Infinite Feedback — Liquid Echo",
+      "Infinite Feedback — Dream Tunnel",
+      "Infinite Feedback — Colour Memory",
+      "Infinite Feedback — Recursive Flow",
+      "Electric Organism — Electric Life",
+      "Electric Organism — Neural Network",
+      "Electric Organism — Living Plasma",
+      "Electric Organism — Deep Sea Organism",
+      "Electric Organism — Cosmic Roots",
+      "Cosmic Drift — Nebula",
+      "Cosmic Drift — Deep Space",
+      "Cosmic Drift — Cosmic Dust",
+      "Cosmic Drift — Stellar Nursery",
+      "Cosmic Drift — Interstellar Drift",
+      "Magnetic Universe — Magnetic Ribbons: Assessment predates the latest change to this visual; runtime protection still applies.",
+      "Magnetic Universe — Orbital Universe: Assessment predates the latest change to this visual; runtime protection still applies.",
+      "Magnetic Universe — Solar Storm: Assessment predates the latest change to this visual; runtime protection still applies.",
+      "Magnetic Universe — Electric Fields: Assessment predates the latest change to this visual; runtime protection still applies.",
+      "Magnetic Universe — Cosmic Web: Assessment predates the latest change to this visual; runtime protection still applies.",
+      "Infinite Feedback — Infinite Spiral: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Infinite Feedback — Liquid Echo: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Infinite Feedback — Dream Tunnel: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Infinite Feedback — Colour Memory: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Infinite Feedback — Recursive Flow: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Electric Organism — Electric Life: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Electric Organism — Neural Network: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Electric Organism — Living Plasma: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Electric Organism — Deep Sea Organism: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Electric Organism — Cosmic Roots: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Cosmic Drift — Nebula: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Cosmic Drift — Deep Space: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Cosmic Drift — Cosmic Dust: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Cosmic Drift — Stellar Nursery: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Cosmic Drift — Interstellar Drift: Not yet assessed under the VDJ engineering checks; runtime protection still applies.",
+      "Legacy flat cosmic (custom)",
+      "Legacy flat plasma (custom)"
+    ],
+    "loadedLegacy": {
+      "mode": "3",
+      "flow": "0.9"
+    },
+    "rewritten": [
+      {
+        "name": "Legacy flat cosmic",
+        "schema": 2,
+        "sparse": true
+      },
+      {
+        "name": "Legacy flat plasma",
+        "schema": 2,
+        "sparse": true
+      }
+    ]
+  },
+  "errors": []
+}

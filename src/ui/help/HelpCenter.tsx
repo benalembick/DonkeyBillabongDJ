@@ -5,17 +5,20 @@
  */
 import { useEffect, useState, type ComponentType } from "react";
 import { LaunchpadHelpArticle } from "./LaunchpadHelpArticle";
+import { LaunchpadProfilesHelpArticle } from "./LaunchpadProfilesHelpArticle";
 import { LaunchpadLightingHelpArticle } from "./LaunchpadLightingHelpArticle";
 import { VirtualStageHelpArticle } from "./VirtualStageHelpArticle";
 import {
   LightingConsoleHelpArticle,
   LightingCreativeHelpArticle,
+  LaserStudioHelpArticle,
   LightingDjHelpArticle,
   LightingFixturesHelpArticle,
   LightingPerformanceHelpArticle,
   LightingShowStudioHelpArticle,
   LightingStartHelpArticle,
 } from "./LightingHelpArticles";
+import { LaserQuickStartHelpArticle, LaserHardwareHelpArticle, LaserEffectsHelpArticle, LaserTimingHelpArticle, LaserDesignerHelpArticle, LaserCompatHelpArticle } from "./LaserStudioGuides";
 import { HELP_ARTICLE_KEY, openHelp } from "./helpNav";
 import { CratesHelpArticle } from "./CratesHelpArticle";
 import { TrackIntelligenceHelpArticle } from "./TrackIntelligenceHelpArticle";
@@ -27,6 +30,7 @@ import { LiveBrowserHelpArticle } from "./LiveBrowserHelpArticle";
 import { AdvancedSearchHelpArticle } from "./AdvancedSearchHelpArticle";
 import { AiSetStudioHelpArticle } from "./AiSetStudioHelpArticle";
 import { AutoDjHelpArticle } from "./AutoDjHelpArticle";
+import { VdjGettingStartedHelpArticle, VdjMusicalResponseHelpArticle, VdjAudienceOutputHelpArticle } from "./VdjStudioGuides";
 import "./help.css";
 
 export { openHelp };
@@ -41,6 +45,7 @@ export const HELP_CATEGORIES = [
   { id: "learn", title: "Learn", icon: "◉" },
   { id: "sources", title: "Audio Sources", icon: "↓" },
   { id: "lighting", title: "Lighting", icon: "☀" },
+  { id: "vdj", title: "VDJ Studio", icon: "◈" },
 ] as const;
 export type HelpCategoryId = (typeof HELP_CATEGORIES)[number]["id"];
 
@@ -148,6 +153,15 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     Component: LaunchpadHelpArticle,
   },
   {
+    id: "launchpad-profiles",
+    category: "deck",
+    title: "Launchpad profile guides",
+    summary: "A guide and pad map for every Launchpad profile — DJ, stems, mixers, Live Performance FX, lighting — chosen from a list.",
+    icon: "▦",
+    badge: "New",
+    Component: LaunchpadProfilesHelpArticle,
+  },
+  {
     id: "lighting-start",
     category: "lighting",
     title: "Lighting: start here",
@@ -219,6 +233,21 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     Component: LightingCreativeHelpArticle,
   },
   {
+    id: "laser-getting-started",
+    category: "lighting",
+    title: "Getting Started with Laser Studio",
+    summary: "Virtual-only laser pattern library, preview and connectivity diagnostics — and why no laser is ever switched on by this release.",
+    icon: "✦",
+    badge: "New",
+    Component: LaserStudioHelpArticle,
+  },
+  { id: "laser-quick-start", category: "lighting", title: "Laser Studio quick start", summary: "Make an effect, animate it, rehearse it to music and build a first show — all virtual.", icon: "✦", badge: "New", Component: LaserQuickStartHelpArticle },
+  { id: "laser-hardware", category: "lighting", title: "Laser hardware, readiness and verification", summary: "What connected means, the four readiness tracks, verification records and diagnostics.", icon: "⌁", Component: LaserHardwareHelpArticle },
+  { id: "laser-effects", category: "lighting", title: "Building laser effects", summary: "Presets, animation layers, keyframes and curves, the effect library and animated thumbnails.", icon: "◎", badge: "New", Component: LaserEffectsHelpArticle },
+  { id: "laser-timing-music", category: "lighting", title: "Musical timing and rehearsal", summary: "Beats, bars and phrases, tempo sources, speakers-only rehearsal and Virtual Stage preview.", icon: "♪", badge: "New", Component: LaserTimingHelpArticle },
+  { id: "laser-designer", category: "lighting", title: "The Laser Show Designer", summary: "Timeline editing, songs by content identity, blackouts, saving and reusing shows.", icon: "▤", badge: "New", Component: LaserDesignerHelpArticle },
+  { id: "laser-compat", category: "lighting", title: "Laser compatibility and troubleshooting", summary: "What the compatibility chip means, the five-part show report and common fixes.", icon: "✓", Component: LaserCompatHelpArticle },
+  {
     id: "launchpad-lighting",
     category: "lighting",
     title: "Lighting with your Launchpad",
@@ -226,6 +255,9 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     icon: "✺",
     Component: LaunchpadLightingHelpArticle,
   },
+  { id: "vdj-start", category: "vdj", title: "Getting started with VDJ Studio", summary: "Open it, restore visuals, pick a look, quality and safety, and read the status line.", icon: "◈", badge: "New", Component: VdjGettingStartedHelpArticle },
+  { id: "vdj-response", category: "vdj", title: "Musical response and sensitivity", summary: "Automatic sensitivity, response styles, quiet music versus silence, and older saved presets.", icon: "♫", Component: VdjMusicalResponseHelpArticle },
+  { id: "vdj-audience", category: "vdj", title: "Audience output: TV or projector", summary: "Connect, choose and identify a display, fit and quality, blackout and Restore, and what to do if it disconnects.", icon: "▭", badge: "New", Component: VdjAudienceOutputHelpArticle },
 ];
 
 const OPEN_KEY = "dbdj.ui.helpOpenCategories";

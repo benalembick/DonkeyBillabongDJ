@@ -16,7 +16,7 @@ import type { FxType } from "../core/engine/types";
 
 const SMOOTH = 0.02;
 
-export const INSERT_TYPES = new Set<FxType>(["flanger", "phaser", "filter", "bitcrusher", "distortion", "gate", "roll"]);
+export const INSERT_TYPES = new Set<FxType>(["flanger", "phaser", "filter", "bitcrusher", "distortion", "gate", "roll", "robot"]);
 /** Effects whose tail keeps ringing after they are switched off. */
 const TAIL_TYPES = new Set<FxType>(["echo", "delay", "reverb"]);
 
@@ -186,6 +186,10 @@ export class FxSlot {
         this.gate!.gain.setTargetAtTime(1 - depth / 2, t, SMOOTH);
         break;
       }
+      case "robot":
+        // Carrier 40–300 Hz: low = growl, high = metallic Dalek.
+        this.lfo!.frequency.setTargetAtTime(40 + p * 260, t, SMOOTH);
+        break;
       case "roll": {
         // Capture one beat-length slice, then repeat it (delay loop with unity feedback).
         const T = Math.min(3.9, Math.max(0.03, fx.timeSec));
@@ -356,6 +360,27 @@ export class FxSlot {
         this.lfo!.connect(smooth).connect(depth).connect(gate.gain);
         this.input.connect(gate).connect(this.wet);
         this.gate = gate;
+        break;
+      }
+      case "robot": {
+        // Ring modulation (the input multiplied by a low sine) plus a short resonant comb: the classic robot voice.
+        const ring = keep(ctx.createGain());
+        ring.gain.value = 0;
+        const carrier = ctx.createOscillator();
+        carrier.type = "sine";
+        carrier.frequency.value = 110;
+        carrier.connect(ring.gain);
+        carrier.start();
+        this.lfo = carrier;
+        const comb = keep(ctx.createDelay(0.05));
+        comb.delayTime.value = 0.006;
+        const fb = keep(ctx.createGain());
+        fb.gain.value = 0.55;
+        this.input.connect(ring);
+        ring.connect(this.wet);
+        ring.connect(comb);
+        comb.connect(fb).connect(comb);
+        comb.connect(this.wet);
         break;
       }
       case "roll": {

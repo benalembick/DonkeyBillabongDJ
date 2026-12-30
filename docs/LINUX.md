@@ -21,7 +21,7 @@ The AppImage updates itself. For the others the app tells you about a new versio
 
 ## Slow computers
 
-- Settings → Controllers / Jog → **Lite graphics** halves the screen updates and switches off shadows, blur, animations and turning artwork. Sound is unaffected.
+- Settings → Controllers → Controllers / Jog → **Lite graphics** halves the screen updates and switches off shadows, blur, animations and turning artwork. Sound is unaffected.
 - Use 2 DECK rather than 4 DECK.
 - STEMS run on the processor on Linux and are heavy. On a slow computer, separate tracks in advance (right-click a track → Analyse STEMS) instead of live.
 - Broken or very old graphics driver (black window, flicker): start the app with `--disable-gpu`.

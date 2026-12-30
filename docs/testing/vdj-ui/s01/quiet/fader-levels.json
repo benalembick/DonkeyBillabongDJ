@@ -1,0 +1,82 @@
+[
+ {
+  "name": "quiet-acoustic",
+  "fader": 1,
+  "tapRmsDb": -40.9,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Calibrated",
+   "silent": false
+  }
+ },
+ {
+  "name": "quiet-acoustic",
+  "fader": 0.6,
+  "tapRmsDb": -49.9,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Calibrated",
+   "silent": false
+  }
+ },
+ {
+  "name": "quiet-acoustic",
+  "fader": 0.3,
+  "tapRmsDb": -61.8,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Calibrated",
+   "silent": false
+  }
+ },
+ {
+  "name": "quiet-acoustic",
+  "fader": 0.15,
+  "tapRmsDb": -74.1,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Silence",
+   "silent": true
+  }
+ },
+ {
+  "name": "rock-pop",
+  "fader": 1,
+  "tapRmsDb": -31.3,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Calibrated",
+   "silent": false
+  }
+ },
+ {
+  "name": "rock-pop",
+  "fader": 0.6,
+  "tapRmsDb": -40,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Quiet Passage",
+   "silent": false
+  }
+ },
+ {
+  "name": "rock-pop",
+  "fader": 0.3,
+  "tapRmsDb": -51.9,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Quiet Passage",
+   "silent": false
+  }
+ },
+ {
+  "name": "rock-pop",
+  "fader": 0.15,
+  "tapRmsDb": -64.2,
+  "probe": "{\"keys\":[]}",
+  "mon": {
+   "status": "Calibrated",
+   "silent": false
+  }
+ }
+]

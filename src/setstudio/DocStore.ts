@@ -6,7 +6,7 @@
 import { Emitter } from "../core/events";
 
 /** Also used by Production Studio's Drum Transcriber ("drumtx" transcriptions, "drummap" note-map presets). */
-export const DOC_KINDS = ["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event", "eventplan", "eventproposal", "legacyreview"] as const;
+export const DOC_KINDS = ["transition", "preset", "group", "journey", "drumtx", "drummap", "aisuggestion", "aijob", "aipref", "event", "eventplan", "eventproposal", "legacyreview", "tracerref", "tracertemplate", "laserprofile", "laserpattern", "laserverify", "laserpreview", "lasereffect", "lasershow"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 export interface Doc { id: string; updatedAt: number }
 export interface DocPersistence {
@@ -39,6 +39,8 @@ export class DocStore<T extends Doc> extends Emitter<{ change: T[] }> {
     this.emit("change", this.docs);
     return doc;
   }
+  /** Validate (migrate) a document that came from elsewhere, then save it. Throws if it is not a valid document. */
+  ingest(raw: unknown): T { return this.save(this.validate(raw)); }
   async remove(id: string): Promise<void> {
     this.docs = this.docs.filter((d) => d.id !== id);
     this.emit("change", this.docs);

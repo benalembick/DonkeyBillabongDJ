@@ -1,0 +1,1407 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "GPU timer returned samples",
+     "pass": false,
+     "detail": "20 variants, baseline medians 25 / NaN ms"
+    },
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":1}"
+    }
+   ],
+   "data": {
+    "gpuTimer": {
+     "available": true,
+     "level": "high",
+     "resolution": "1920x1080"
+    },
+    "gpuAttribution": [
+     {
+      "rep": 0,
+      "variant": "baseline (default look)",
+      "samples": 46,
+      "gpuMedianMs": 25,
+      "gpuP95Ms": 31.1
+     },
+     {
+      "rep": 0,
+      "variant": "no nebulae (nebDensity 0)",
+      "samples": 82,
+      "gpuMedianMs": 18.9,
+      "gpuP95Ms": 23.1
+     },
+     {
+      "rep": 0,
+      "variant": "4 depth layers (complexity 4)",
+      "samples": 90,
+      "gpuMedianMs": 18.2,
+      "gpuP95Ms": 21.7
+     },
+     {
+      "rep": 0,
+      "variant": "12 depth layers (complexity 12)",
+      "samples": 53,
+      "gpuMedianMs": 33.2,
+      "gpuP95Ms": 38.9
+     },
+     {
+      "rep": 0,
+      "variant": "low particle density (0.2)",
+      "samples": 29,
+      "gpuMedianMs": 32.1,
+      "gpuP95Ms": 42.1
+     },
+     {
+      "rep": 0,
+      "variant": "no glow (bloom 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 0,
+      "variant": "no trails (fbAmount 0, persist 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 0,
+      "variant": "no attraction fields (attract/repulse/orbit 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 0,
+      "variant": "no atmospheric detail (nebDetail 0, turb 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 0,
+      "variant": "cinematic (journey, shockwaves, formations, colour)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "cinematic (journey, shockwaves, formations, colour)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "no atmospheric detail (nebDetail 0, turb 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "no attraction fields (attract/repulse/orbit 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "no trails (fbAmount 0, persist 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "no glow (bloom 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "low particle density (0.2)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "12 depth layers (complexity 12)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "4 depth layers (complexity 4)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "no nebulae (nebDensity 0)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     },
+     {
+      "rep": 1,
+      "variant": "baseline (default look)",
+      "samples": 0,
+      "gpuMedianMs": null,
+      "gpuP95Ms": null
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 1
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798376564043,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 48.5,
+   "mainMB": 157
+  },
+  {
+   "t": 1798376564560,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 36.2,
+   "mainMB": 157
+  },
+  {
+   "t": 1798376565075,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 44.8,
+   "mainMB": 275
+  },
+  {
+   "t": 1798376565589,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 24.1,
+   "mainMB": 477
+  },
+  {
+   "t": 1798376566106,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 26.4,
+   "mainMB": 477
+  },
+  {
+   "t": 1798376566618,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0,
+   "systemCpu": 26.8,
+   "mainMB": 603
+  },
+  {
+   "t": 1798376566712,
+   "window": 0,
+   "visible": false,
+   "focused": false
+  },
+  {
+   "t": 1798376567133,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 23.3,
+   "mainMB": 603
+  },
+  {
+   "t": 1798376567647,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.3,
+   "systemCpu": 33.1,
+   "mainMB": 742
+  },
+  {
+   "t": 1798376568162,
+   "gpuCpu": 6.9,
+   "rendererCpu": 0.2,
+   "systemCpu": 39.4,
+   "mainMB": 809
+  },
+  {
+   "t": 1798376568673,
+   "gpuCpu": 5.8,
+   "rendererCpu": 1.3,
+   "systemCpu": 36.8,
+   "mainMB": 825
+  },
+  {
+   "t": 1798376569187,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.9,
+   "systemCpu": 23.3,
+   "mainMB": 825
+  },
+  {
+   "t": 1798376569701,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 19.9,
+   "mainMB": 825
+  },
+  {
+   "t": 1798376570214,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.9,
+   "mainMB": 825
+  },
+  {
+   "t": 1798376570725,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.4,
+   "mainMB": 825
+  },
+  {
+   "t": 1798376571239,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 27.6,
+   "mainMB": 825
+  },
+  {
+   "t": 1798376571751,
+   "gpuCpu": 1,
+   "rendererCpu": 0.9,
+   "systemCpu": 29.1,
+   "mainMB": 834
+  },
+  {
+   "t": 1798376572268,
+   "gpuCpu": 0.7,
+   "rendererCpu": 0.5,
+   "systemCpu": 17.8,
+   "mainMB": 839
+  },
+  {
+   "t": 1798376572783,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.8,
+   "mainMB": 839
+  },
+  {
+   "t": 1798376573294,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.3,
+   "systemCpu": 20.9,
+   "mainMB": 839
+  },
+  {
+   "t": 1798376573811,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 35.3,
+   "mainMB": 839
+  },
+  {
+   "t": 1798376574327,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 21.2,
+   "mainMB": 840
+  },
+  {
+   "t": 1798376574841,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.2,
+   "systemCpu": 27.2,
+   "mainMB": 840
+  },
+  {
+   "t": 1798376575354,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 25.1,
+   "mainMB": 866
+  },
+  {
+   "t": 1798376575865,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.7,
+   "systemCpu": 28.1,
+   "mainMB": 868
+  },
+  {
+   "t": 1798376576379,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 34.2,
+   "mainMB": 868
+  },
+  {
+   "t": 1798376576891,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 22.6,
+   "mainMB": 868
+  },
+  {
+   "t": 1798376577406,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.2,
+   "systemCpu": 21,
+   "mainMB": 868
+  },
+  {
+   "t": 1798376577922,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.2,
+   "systemCpu": 25.1,
+   "mainMB": 868
+  },
+  {
+   "t": 1798376578436,
+   "gpuCpu": 0.7,
+   "rendererCpu": 0.9,
+   "systemCpu": 21.4,
+   "mainMB": 870
+  },
+  {
+   "t": 1798376578950,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.6,
+   "systemCpu": 22,
+   "mainMB": 871
+  },
+  {
+   "t": 1798376579452,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 20.7,
+   "mainMB": 871
+  },
+  {
+   "t": 1798376579964,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 20.4,
+   "mainMB": 871
+  },
+  {
+   "t": 1798376580475,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 24.9,
+   "mainMB": 871
+  },
+  {
+   "t": 1798376580990,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.3,
+   "systemCpu": 24.2,
+   "mainMB": 871
+  },
+  {
+   "t": 1798376581503,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.2,
+   "systemCpu": 30.1,
+   "mainMB": 871
+  },
+  {
+   "t": 1798376582014,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.4,
+   "systemCpu": 18.4,
+   "mainMB": 872
+  },
+  {
+   "t": 1798376582526,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.6,
+   "systemCpu": 16.7,
+   "mainMB": 873
+  },
+  {
+   "t": 1798376583040,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 21.5,
+   "mainMB": 873
+  },
+  {
+   "t": 1798376583557,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 17.6,
+   "mainMB": 873
+  },
+  {
+   "t": 1798376584069,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 27.2,
+   "mainMB": 874
+  },
+  {
+   "t": 1798376584582,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 28.9,
+   "mainMB": 874
+  },
+  {
+   "t": 1798376585099,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 35.5,
+   "mainMB": 874
+  },
+  {
+   "t": 1798376585614,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 32.2,
+   "mainMB": 874
+  },
+  {
+   "t": 1798376586126,
+   "gpuCpu": 1,
+   "rendererCpu": 1,
+   "systemCpu": 31.7,
+   "mainMB": 875
+  },
+  {
+   "t": 1798376586640,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.6,
+   "systemCpu": 28,
+   "mainMB": 875
+  },
+  {
+   "t": 1798376587153,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.5,
+   "systemCpu": 30.3,
+   "mainMB": 875
+  },
+  {
+   "t": 1798376587666,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 24,
+   "mainMB": 875
+  },
+  {
+   "t": 1798376588181,
+   "gpuCpu": 1,
+   "rendererCpu": 1.2,
+   "systemCpu": 45.2,
+   "mainMB": 875
+  },
+  {
+   "t": 1798376588701,
+   "gpuCpu": 1.1,
+   "rendererCpu": 1.5,
+   "systemCpu": 60.6,
+   "mainMB": 875
+  },
+  {
+   "t": 1798376589227,
+   "gpuCpu": 1,
+   "rendererCpu": 1.3,
+   "systemCpu": 60.9,
+   "mainMB": 875
+  },
+  {
+   "t": 1798376589743,
+   "gpuCpu": 1.9,
+   "rendererCpu": 1.9,
+   "systemCpu": 50.5,
+   "mainMB": 889
+  },
+  {
+   "t": 1798376590269,
+   "gpuCpu": 1.8,
+   "rendererCpu": 1.6,
+   "systemCpu": 50.1,
+   "mainMB": 890
+  },
+  {
+   "t": 1798376590782,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 37.5,
+   "mainMB": 890
+  },
+  {
+   "t": 1798376591297,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.8,
+   "systemCpu": 35.4,
+   "mainMB": 890
+  },
+  {
+   "t": 1798376591809,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.8,
+   "systemCpu": 41.1,
+   "mainMB": 890
+  },
+  {
+   "t": 1798376592368,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.9,
+   "systemCpu": 39.1,
+   "mainMB": 890
+  },
+  {
+   "t": 1798376592947,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.8,
+   "systemCpu": 38.3,
+   "mainMB": 890
+  },
+  {
+   "t": 1798376593546,
+   "gpuCpu": 0.9,
+   "rendererCpu": 1.1,
+   "systemCpu": 31,
+   "mainMB": 890
+  },
+  {
+   "t": 1798376594119,
+   "gpuCpu": 1.5,
+   "rendererCpu": 1.1,
+   "systemCpu": 36.1,
+   "mainMB": 892
+  },
+  {
+   "t": 1798376594687,
+   "gpuCpu": 1.9,
+   "rendererCpu": 1.5,
+   "systemCpu": 37.4,
+   "mainMB": 893
+  },
+  {
+   "t": 1798376595270,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 38.2,
+   "mainMB": 893
+  },
+  {
+   "t": 1798376595798,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 28.7,
+   "mainMB": 893
+  },
+  {
+   "t": 1798376596362,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.8,
+   "systemCpu": 31.7,
+   "mainMB": 893
+  },
+  {
+   "t": 1798376596922,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 36.4,
+   "mainMB": 893
+  },
+  {
+   "t": 1798376597534,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 31,
+   "mainMB": 893
+  },
+  {
+   "t": 1798376598192,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.7,
+   "systemCpu": 34.6,
+   "mainMB": 893
+  },
+  {
+   "t": 1798376598794,
+   "gpuCpu": 1.3,
+   "rendererCpu": 1.7,
+   "systemCpu": 29.6,
+   "mainMB": 894
+  },
+  {
+   "t": 1798376599305,
+   "gpuCpu": 1.9,
+   "rendererCpu": 1.6,
+   "systemCpu": 32.8,
+   "mainMB": 909
+  },
+  {
+   "t": 1798376599934,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.7,
+   "systemCpu": 30.8,
+   "mainMB": 909
+  },
+  {
+   "t": 1798376600506,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.6,
+   "systemCpu": 40.5,
+   "mainMB": 910
+  },
+  {
+   "t": 1798376601023,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 39.3,
+   "mainMB": 910
+  },
+  {
+   "t": 1798376601540,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.8,
+   "systemCpu": 34.1,
+   "mainMB": 910
+  },
+  {
+   "t": 1798376602094,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.8,
+   "systemCpu": 28.8,
+   "mainMB": 910
+  },
+  {
+   "t": 1798376602661,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.7,
+   "systemCpu": 30,
+   "mainMB": 910
+  },
+  {
+   "t": 1798376603233,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 33,
+   "mainMB": 910
+  },
+  {
+   "t": 1798376603757,
+   "gpuCpu": 0.7,
+   "rendererCpu": 1,
+   "systemCpu": 39,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376604374,
+   "gpuCpu": 1.8,
+   "rendererCpu": 1.7,
+   "systemCpu": 34.7,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376604943,
+   "gpuCpu": 1.5,
+   "rendererCpu": 1.2,
+   "systemCpu": 37.1,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376605516,
+   "gpuCpu": 0.5,
+   "rendererCpu": 1,
+   "systemCpu": 33.6,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376606059,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 40.3,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376606577,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 38.5,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376607103,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 32,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376607676,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 35,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376608196,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 37.9,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376608722,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 29.3,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376609286,
+   "gpuCpu": 1.1,
+   "rendererCpu": 1.1,
+   "systemCpu": 34.6,
+   "mainMB": 911
+  },
+  {
+   "t": 1798376609796,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.6,
+   "mainMB": 913
+  },
+  {
+   "t": 1798376610309,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 23.9,
+   "mainMB": 914
+  },
+  {
+   "t": 1798376610821,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.3,
+   "systemCpu": 19.8,
+   "mainMB": 914
+  },
+  {
+   "t": 1798376611335,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 24.7,
+   "mainMB": 914
+  },
+  {
+   "t": 1798376611846,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 28,
+   "mainMB": 914
+  },
+  {
+   "t": 1798376612357,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 31.2,
+   "mainMB": 914
+  },
+  {
+   "t": 1798376612867,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 22.5,
+   "mainMB": 914
+  },
+  {
+   "t": 1798376613379,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.6,
+   "systemCpu": 35.3,
+   "mainMB": 915
+  },
+  {
+   "t": 1798376613893,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 28,
+   "mainMB": 915
+  },
+  {
+   "t": 1798376614406,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.5,
+   "mainMB": 915
+  },
+  {
+   "t": 1798376614918,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 20.8,
+   "mainMB": 915
+  },
+  {
+   "t": 1798376615431,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 17.7,
+   "mainMB": 915
+  },
+  {
+   "t": 1798376615933,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 17,
+   "mainMB": 915
+  },
+  {
+   "t": 1798376616446,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 17.7,
+   "mainMB": 915
+  },
+  {
+   "t": 1798376616961,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 16.1,
+   "mainMB": 916
+  },
+  {
+   "t": 1798376617471,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.8,
+   "systemCpu": 20.8,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376617984,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.1,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376618494,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 21,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376619009,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 23.1,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376619522,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 20.5,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376620036,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 35.1,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376620547,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 44.6,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376621059,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.6,
+   "systemCpu": 20.7,
+   "mainMB": 919
+  },
+  {
+   "t": 1798376621562,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 30.2,
+   "mainMB": 919
+  },
+  {
+   "t": 1798376622074,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 19.3,
+   "mainMB": 919
+  },
+  {
+   "t": 1798376622589,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.5,
+   "mainMB": 919
+  },
+  {
+   "t": 1798376623101,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 24.7,
+   "mainMB": 919
+  },
+  {
+   "t": 1798376623615,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 25.3,
+   "mainMB": 918
+  },
+  {
+   "t": 1798376624129,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 29.8,
+   "mainMB": 918
+  },
+  {
+   "t": 1798376624640,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 27.3,
+   "mainMB": 918
+  },
+  {
+   "t": 1798376625152,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 20.7,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376625667,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 16.8,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376626177,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 25.7,
+   "mainMB": 918
+  },
+  {
+   "t": 1798376626692,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 28.3,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376627208,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 36.9,
+   "mainMB": 917
+  },
+  {
+   "t": 1798376627719,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 26.8,
+   "mainMB": 918
+  },
+  {
+   "t": 1798376628225,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.5,
+   "systemCpu": 30.1,
+   "mainMB": 930
+  },
+  {
+   "t": 1798376628736,
+   "gpuCpu": 0.7,
+   "rendererCpu": 0.6,
+   "systemCpu": 32,
+   "mainMB": 931
+  },
+  {
+   "t": 1798376629250,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 27.7,
+   "mainMB": 931
+  },
+  {
+   "t": 1798376629763,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 24,
+   "mainMB": 957
+  },
+  {
+   "t": 1798376630279,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.3,
+   "systemCpu": 25.9,
+   "mainMB": 957
+  },
+  {
+   "t": 1798376630792,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.5,
+   "mainMB": 958
+  },
+  {
+   "t": 1798376631308,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 17.6,
+   "mainMB": 959
+  },
+  {
+   "t": 1798376631821,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 22.8,
+   "mainMB": 959
+  },
+  {
+   "t": 1798376632335,
+   "gpuCpu": 0.9,
+   "rendererCpu": 1.7,
+   "systemCpu": 24,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376632847,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 32.4,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376633361,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 30.9,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376633875,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 24.4,
+   "mainMB": 962
+  },
+  {
+   "t": 1798376634386,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.3,
+   "mainMB": 962
+  },
+  {
+   "t": 1798376634899,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.3,
+   "systemCpu": 14.4,
+   "mainMB": 962
+  },
+  {
+   "t": 1798376635412,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 22.7,
+   "mainMB": 961
+  },
+  {
+   "t": 1798376635923,
+   "gpuCpu": 0.7,
+   "rendererCpu": 0.6,
+   "systemCpu": 19.9,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376636427,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.5,
+   "systemCpu": 23.7,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376636939,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 22.9,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376637453,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 30.7,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376637968,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.3,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376638479,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 20,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376638993,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.9,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376639507,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 31.1,
+   "mainMB": 963
+  },
+  {
+   "t": 1798376640020,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.6,
+   "systemCpu": 38.8,
+   "mainMB": 964
+  },
+  {
+   "t": 1798376640534,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 24.1,
+   "mainMB": 964
+  },
+  {
+   "t": 1798376641047,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 21.7,
+   "mainMB": 964
+  },
+  {
+   "t": 1798376641562,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 23.7,
+   "mainMB": 964
+  },
+  {
+   "t": 1798376642077,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 23.5,
+   "mainMB": 965
+  },
+  {
+   "t": 1798376642589,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 27.3,
+   "mainMB": 965
+  },
+  {
+   "t": 1798376643100,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 21.7,
+   "mainMB": 965
+  },
+  {
+   "t": 1798376643614,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.6,
+   "systemCpu": 32.9,
+   "mainMB": 965
+  },
+  {
+   "t": 1798376644125,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.4,
+   "systemCpu": 26.8,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376644639,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 22.1,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376645154,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 19.5,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376645669,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 24,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376646184,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 20.2,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376646699,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 19.3,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376647212,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.2,
+   "systemCpu": 19.8,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376647722,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 25.4,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376648234,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 23.6,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376648749,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 19.3,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376649261,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 20,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376649773,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 18.5,
+   "mainMB": 949
+  },
+  {
+   "t": 1798376650289,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 18.2,
+   "mainMB": 950
+  },
+  {
+   "t": 1798376650804,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 17.3,
+   "mainMB": 950
+  },
+  {
+   "t": 1798376651315,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 21.1,
+   "mainMB": 950
+  },
+  {
+   "t": 1798376651831,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 24.3,
+   "mainMB": 950
+  },
+  {
+   "t": 1798376652344,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 23.2,
+   "mainMB": 950
+  },
+  {
+   "t": 1798376652857,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 24.4,
+   "mainMB": 951
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ },
+ "meta": {
+  "appVersion": "0.1.78",
+  "gitHead": "0639b9f",
+  "workingTreeFingerprint": "f87b5d54d1c2",
+  "harnessFingerprint": "a77e8f129c63",
+  "args": [
+   "framing",
+   "--part=gp",
+   "--level=high",
+   "--out=C:/Users/balembic/AppData/Local/Temp/claude/s/453899584178/scratchpad/gp_high.json"
+  ],
+  "suite": "framing",
+  "nodeVersion": "v24.15.0",
+  "platform": "win32 10.0.26200",
+  "cpus": "Intel(R) Core(TM) Ultra 7 165U",
+  "cpuCount": 14,
+  "totalMemGB": 31.1,
+  "date": "2026-12-27T13:04:14.598Z",
+  "concurrentWorkloadNote": "A run is not isolated from other programs on the machine; see hostSamples (system CPU) in this file and the register for contention."
+ }
+}

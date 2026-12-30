@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import path from "node:path";
 import pkg from "./package.json" with { type: "json" };
 
 // "owner/name" of the GitHub repo that hosts desktop releases (from package.json "repository").
@@ -11,7 +12,7 @@ const SERIAL_TESTS = ["tests/perf/**/*.test.ts", "tests/keylock.test.ts", "tests
 // Production-only CSP. The dev server needs inline scripts for React Fast Refresh.
 const CSP =
   "default-src 'self'; script-src 'self' https://js-cdn.music.apple.com; style-src 'self' 'unsafe-inline'; frame-src https://*.apple.com; " +
-  "img-src 'self' data: blob: https: dbdj-art:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: blob: data:";
+  "img-src 'self' data: blob: https: dbdj-art: dbdj-media:; media-src 'self' blob: dbdj-media:; worker-src 'self' blob:; connect-src 'self' https: blob: data:";
 
 function productionCsp(): Plugin {
   return {
@@ -31,7 +32,7 @@ export default defineConfig({
   // Relative base so the built renderer loads from file:// inside Electron.
   base: "./",
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
-  build: { outDir: "dist", target: "es2022", sourcemap: true },
+  build: { outDir: "dist", target: "es2022", sourcemap: true, rollupOptions: { input: { index: path.resolve(__dirname, "index.html"), audience: path.resolve(__dirname, "audience.html"), console: path.resolve(__dirname, "console.html") } } },
   worker: { format: "es" },
   test: {
     environment: "node",

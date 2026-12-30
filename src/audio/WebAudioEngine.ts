@@ -87,6 +87,7 @@ interface DeckModel {
   scratching: boolean;
   rate: number;
   keylock: boolean;
+  pitchShift: number;
   seq: number;
   // last known playhead
   pos: number;
@@ -113,6 +114,8 @@ export class WebAudioEngine implements AudioEngine {
   private fxDsp: (FxDsp | null)[] = [null, null];
   private masterDsp: MasterDsp = { masterGain: 0.64, headCueGain: 1, headMasterGain: 0, headphoneGain: 0.64 };
   private masterGain: GainNode | null = null;
+  private masterBus: GainNode | null = null;
+  private noise: { src: AudioBufferSourceNode; hp: BiquadFilterNode; gain: GainNode } | null = null;
   private masterMeter: AnalyserNode | null = null;
   private headCue: GainNode | null = null;
   private headMaster: GainNode | null = null;
@@ -156,6 +159,7 @@ export class WebAudioEngine implements AudioEngine {
       scratching: false,
       rate: 1,
       keylock: false,
+      pitchShift: 0,
       seq: 0,
       pos: 0,
       speed: 0,
@@ -185,6 +189,19 @@ export class WebAudioEngine implements AudioEngine {
     const input = this.ctx.createGain();
     if (this.headLevel) { input.connect(this.headLevel); return { context: this.ctx, input, headphones: true }; }
     input.connect(this.masterGain); return { context: this.ctx, input, headphones: false };
+  }
+
+  /**
+   * Track Tracer's reference channel. It reaches the speakers through the host gate, AFTER the master-recorder tap and
+   * the remote-audio taps, and bypasses the master bus, meters and studio buses, so a reference track is heard but is
+   * never captured by a mix recording, a stream or the Production Studio export.
+   */
+  async createReferenceOutput(): Promise<{ context: AudioContext; input: GainNode }> {
+    await this.start();
+    if (!this.ctx || !this.hostGate) throw new Error("Audio engine output is unavailable");
+    const input = this.ctx.createGain();
+    input.connect(this.hostGate);
+    return { context: this.ctx, input };
   }
 
   async createProductionOutput(tag: StudioBus = "studio"): Promise<{ context: AudioContext; input: GainNode }> {
@@ -320,11 +337,13 @@ export class WebAudioEngine implements AudioEngine {
     if (this.config.routing === "quad" && !quad) {
       this.emit({
         type: "error",
-        message: `Output device exposes ${ctx.destination.maxChannelCount} channels; 4 are needed for headphone cueing. Falling back to stereo.`,
+        message: `Output device exposes ${ctx.destination.maxChannelCount} channels; 4 are needed for headphone cueing. Falling back to stereo. (macOS: Audio MIDI Setup → Configure Speakers → Multichannel → Quadraphonic → Apply, then restart the app.)`,
       });
     }
 
     const masterBus = ctx.createGain();
+    this.masterBus = masterBus;
+    this.noise = null; // nodes of a previous context are gone
     const cueBus = ctx.createGain();
     this.cueBus = cueBus;
     this.masterGain = ctx.createGain();
@@ -464,6 +483,7 @@ export class WebAudioEngine implements AudioEngine {
     if (m.dsp) this.applyChannel(i, m.dsp);
     this.post(i, { type: "rate", rate: m.rate });
     this.post(i, { type: "keylock", on: m.keylock });
+    if (m.pitchShift) this.post(i, { type: "pitch", factor: 2 ** (m.pitchShift / 12) });
     if (m.buffer) {
       this.sendBuffer(i, m.buffer);
       this.post(i, { type: "seek", seconds: m.pos, seq: ++m.seq });
@@ -642,6 +662,43 @@ export class WebAudioEngine implements AudioEngine {
   setKeylock(deck: number, on: boolean): void {
     this.models[deck].keylock = on;
     this.post(deck, { type: "keylock", on });
+  }
+
+  setPitchShift(deck: number, semitones: number): void {
+    const s = Math.max(-24, Math.min(24, Number.isFinite(semitones) ? semitones : 0));
+    this.models[deck].pitchShift = s;
+    this.post(deck, { type: "pitch", factor: 2 ** (s / 12) });
+  }
+
+  setMotion(deck: number, mode: "reverse" | "brake" | "tape" | null): void {
+    this.post(deck, { type: "motion", mode });
+  }
+
+  /** Master-bus noise (Launchpad Live FX noise riser): built on first use, capped well below full scale. */
+  setNoise(level: number, cutoffHz: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.masterBus) return;
+    const on = level > 0.001;
+    if (!this.noise) {
+      if (!on) return;
+      const len = ctx.sampleRate * 2;
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.Q.value = 0.7;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(hp).connect(gain).connect(this.masterBus);
+      src.start();
+      this.noise = { src, hp, gain };
+    }
+    const t = ctx.currentTime;
+    this.noise.hp.frequency.setTargetAtTime(Math.max(200, Math.min(12000, cutoffHz)), t, 0.05);
+    this.noise.gain.gain.setTargetAtTime(on ? Math.min(1, level) * 0.3 : 0, t, 0.06);
   }
 
   setLoop(deck: number, loop: { start: number; end: number } | null): void {

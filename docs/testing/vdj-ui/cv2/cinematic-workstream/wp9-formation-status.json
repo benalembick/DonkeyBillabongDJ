@@ -1,0 +1,9 @@
+{
+ "start": "Showing: Seeded",
+ "ring": "Showing: Ring (morphing)",
+ "ringSettled": "Showing: Ring",
+ "afterNext": "Showing: Line (morphing)",
+ "afterNextSettled": "Showing: Line",
+ "heldNext": "Showing: Line",
+ "errors": []
+}

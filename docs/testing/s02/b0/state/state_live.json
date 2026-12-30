@@ -1,0 +1,328 @@
+{
+ "cases": [
+  {
+   "name": "01 empty deck",
+   "expect": {
+    "phase": "empty",
+    "label": "EMPTY"
+   },
+   "got": {
+    "phase": "empty",
+    "label": "EMPTY",
+    "airBadge": null,
+    "aria": "Deck A: EMPTY",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "empty",
+     "cue": 0,
+     "pos": 0,
+     "dur": 0
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "02 missing title and artist (loaded, never played)",
+   "expect": {
+    "phase": "ready"
+   },
+   "got": {
+    "phase": "ready",
+    "label": "READY",
+    "airBadge": null,
+    "aria": "Deck A: READY",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 0,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": "title/artist empty strings -> console shows Unknown/Untitled"
+  },
+  {
+   "name": "03 loaded never played",
+   "expect": {
+    "phase": "ready",
+    "airBadge": null
+   },
+   "got": {
+    "phase": "ready",
+    "label": "READY",
+    "airBadge": null,
+    "aria": "Deck A: READY",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 0,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "04 playing on air",
+   "expect": {
+    "phase": "playing",
+    "airBadge": "ON AIR"
+   },
+   "got": {
+    "phase": "playing",
+    "label": "PLAYING",
+    "airBadge": "ON AIR",
+    "aria": "Deck A: PLAYING, on air",
+    "engine": {
+     "playing": true,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 0.7207687499999949,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "05 playing, channel fader closed",
+   "expect": {
+    "phase": "playing",
+    "airBadge": null
+   },
+   "got": {
+    "phase": "playing",
+    "label": "PLAYING",
+    "airBadge": null,
+    "aria": "Deck A: PLAYING",
+    "engine": {
+     "playing": true,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 4.702372750000001,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": "playing but routed away: not ON AIR"
+  },
+  {
+   "name": "06 playing, crossfader moved away",
+   "expect": {
+    "phase": "playing"
+   },
+   "got": {
+    "phase": "playing",
+    "label": "PLAYING",
+    "airBadge": null,
+    "aria": "Deck A: PLAYING",
+    "engine": {
+     "playing": true,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 7.359266749999997,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": "air depends on crossfader assignment; recorded as observed"
+  },
+  {
+   "name": "07 paused mid-track",
+   "expect": {
+    "phase": "paused",
+    "label": "PAUSED"
+   },
+   "got": {
+    "phase": "paused",
+    "label": "PAUSED",
+    "airBadge": null,
+    "aria": "Deck A: PAUSED",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 10.29065625,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "08 stopped 0.1 s from the start",
+   "expect": {
+    "phase": "ready"
+   },
+   "got": {
+    "phase": "ready",
+    "label": "READY",
+    "airBadge": null,
+    "aria": "Deck A: READY",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 0.1,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": "indistinguishable from never-played: the engine has no pause flag (documented limitation)"
+  },
+  {
+   "name": "09 stopped away from cue (seeked)",
+   "expect": {
+    "phase": "paused"
+   },
+   "got": {
+    "phase": "paused",
+    "label": "PAUSED",
+    "airBadge": null,
+    "aria": "Deck A: PAUSED",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 0,
+     "pos": 30,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "10a cue pressed away from the cue point: sets the cue here, stays stopped",
+   "expect": {
+    "phase": "ready"
+   },
+   "got": {
+    "phase": "ready",
+    "label": "READY",
+    "airBadge": null,
+    "aria": "Deck A: READY",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 30,
+     "pos": 30,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": "CDJ semantics: pressing CUE on a stopped deck away from its cue point sets a new cue point"
+  },
+  {
+   "name": "10b cue held at the cue point (previewing)",
+   "expect": {
+    "phase": "cueing",
+    "label": "CUEING"
+   },
+   "got": {
+    "phase": "cueing",
+    "label": "CUEING",
+    "airBadge": "ON AIR",
+    "aria": "Deck A: CUEING, on air",
+    "engine": {
+     "playing": true,
+     "previewing": true,
+     "status": "ready",
+     "cue": 30,
+     "pos": 30.65065508333333,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "11 after cue release (returned to cue)",
+   "expect": {
+    "phase": "ready"
+   },
+   "got": {
+    "phase": "ready",
+    "label": "READY",
+    "airBadge": null,
+    "aria": "Deck A: READY",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 30,
+     "pos": 30.003979166666667,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "12 ended (played to the end)",
+   "expect": {
+    "phase": "ended",
+    "label": "ENDED"
+   },
+   "got": {
+    "phase": "ended",
+    "label": "ENDED",
+    "airBadge": null,
+    "aria": "Deck A: ENDED",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 30,
+     "pos": 90,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  },
+  {
+   "name": "13 reloaded after end",
+   "expect": {
+    "phase": "ready"
+   },
+   "got": {
+    "phase": "ready",
+    "label": "READY",
+    "airBadge": null,
+    "aria": "Deck A: READY",
+    "engine": {
+     "playing": false,
+     "previewing": false,
+     "status": "ready",
+     "cue": 30,
+     "pos": 0,
+     "dur": 90
+    }
+   },
+   "ok": true,
+   "note": ""
+  }
+ ],
+ "notes": [
+  "track duration 90",
+  "seeking: the engine exposes no seeking state, so none is reported (by design)",
+  "audio tail: needs an effect tail on a stopped routed deck; covered by unit tests (consoleView/ConsoleStore) but not exercised live"
+ ],
+ "failed": 0,
+ "errors": [
+  "console.error: [engine] Failed to load \"Missing file\" into deck C: Error invoking remote method 'dbdj:readAudioFile': Error: ENOENT: no such file or directory, open 'C:\\definitely\\not\\here.wav'"
+ ]
+}

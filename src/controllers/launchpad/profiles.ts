@@ -20,6 +20,7 @@ export const PROFILE_IDS = {
   eqMixer: "eq-mixer",
   filterPan: "filter-pan",
   fxMixer: "fx-mixer",
+  liveFx: "live-performance-fx",
   performanceMixer: "performance-mixer",
   meterBridge: "audio-meter-bridge",
   diagnostics: "hardware-diagnostics",
@@ -61,6 +62,10 @@ export const PROFILE_IDS = {
   pixelAnimator: "pixel-animator",
   virtualStage: "virtual-stage-control",
   avPerformance: "audio-visual-performance",
+  // LS6
+  laserPerformance: "laser-performance",
+  vdjPerformance: "vdj-performance",
+  unifiedShow: "unified-show-control",
 } as const;
 
 /**
@@ -81,6 +86,7 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.eqMixer]: 1,
   [PROFILE_IDS.filterPan]: 1,
   [PROFILE_IDS.fxMixer]: 1,
+  [PROFILE_IDS.liveFx]: 1,
   [PROFILE_IDS.performanceMixer]: 1,
   [PROFILE_IDS.meterBridge]: 1,
   [PROFILE_IDS.diagnostics]: 1,
@@ -117,6 +123,9 @@ export const FACTORY_VERSIONS: Record<string, number> = {
   [PROFILE_IDS.pixelAnimator]: 1,
   [PROFILE_IDS.virtualStage]: 1,
   [PROFILE_IDS.avPerformance]: 1,
+  [PROFILE_IDS.laserPerformance]: 1,
+  [PROFILE_IDS.vdjPerformance]: 1,
+  [PROFILE_IDS.unifiedShow]: 1,
 };
 
 /** Loop lengths on DJ Performance rows 3–4 (⅛ … 16 beats) — also the roll row lengths. */
@@ -565,6 +574,46 @@ export function fxMixerProfile(): LaunchpadProfile {
 }
 
 /** Common mixing and transport controls for all four decks at once (two columns per deck). */
+/**
+ * Live Performance FX: eight rows of performance effects aimed at the Live (audible) deck, Master or one deck.
+ * Bank 1 is the instrument; bank 2 (bank buttons) picks the target and Hold / Latch. Pads whose effect the app
+ * doesn't have is registered as "livefx.unavailable" (none are used by the factory layout any more).
+ */
+export function liveFxProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const row = (r: number, f: (c: number) => PadAssignment) => { for (let c = 0; c < GRID_SIZE; c++) pads[r * GRID_SIZE + c] = f(c); };
+  // Mixer + pad shifts the vocals only (the vocal stem alone, shifted).
+  row(0, (c) => ({ action: "livefx.pitch", params: { semitones: [-12, -7, -5, -2, 2, 5, 7, 12][c] }, modifier: { action: "livefx.pitch", params: { semitones: [-12, -7, -5, -2, 2, 5, 7, 12][c], vocals: 1 } } }));
+  row(1, (c) => ({ action: "livefx.roll", params: { beats: [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4][c] } }));
+  row(2, (c) => ({ action: "livefx.effect", params: { effect: ["echo", "reverb", "flanger", "phaser", "delay", "bitcrusher", "gate", "robot"][c] } }));
+  row(3, (c) => ({ action: "livefx.filter", params: { side: c < 4 ? "lp" : "hp", amount: [0.75, 0.5, 0.25, 0.1, 0.25, 0.5, 0.75, 0.9][c] } }));
+  row(4, (c) => ({ action: "livefx.buildup", params: { kind: ["rise", "sweep", "noise", "spiral", "rollup", "echoup", "build", "drop"][c] } }));
+  row(5, (c) => ({ action: "livefx.playback", params: { kind: ["reverse", "brake", "spin", "scratch", "tape", "stutter", "freeze", "glitch"][c] } }));
+  row(6, (c) => ({ action: "livefx.stem", params: { pad: ["vocal", "drums", "bass", "other", "vecho", "vpitch", "droll", "bcut"][c] } }));
+  row(7, (c) => ({ action: "livefx.combo", params: { slot: c + 1 } }));
+  const reset = (what: string): PadAssignment => ({ action: "livefx.reset", params: { what } });
+  const side = ["pitch", "roll", "fx", "filter", "cancel", "release", "stems", "panic"].map(reset);
+  const setup = emptyPads();
+  ["live", "master", "a", "b", "c", "d"].forEach((t, c) => (setup[c] = { action: "livefx.target", params: { target: t } }));
+  setup[6] = { action: "livefx.mode", params: { mode: "hold" } };
+  setup[7] = { action: "livefx.mode", params: { mode: "latch" } };
+  return {
+    schema: PROFILE_SCHEMA,
+    id: PROFILE_IDS.liveFx,
+    name: "Live Performance FX",
+    kind: "performance",
+    factory: PROFILE_IDS.liveFx,
+    factoryVersion: FACTORY_VERSIONS[PROFILE_IDS.liveFx],
+    colour: "#00c8ff",
+    studio: "dj",
+    description: "Rows: pitch shift · beat rolls · live effects · filters · build-ups · playback tricks · stem effects · eight editable combinations. Hold a pad (default) or latch. Bank 2 (bank buttons) chooses the target — Live (the audible deck), Master (all playing decks) or one deck — and Hold / Latch. Side: Pitch 0, Roll off, FX off, Filter 0, Cancel build-up, Release, Stems 0, Panic. Mixer + a pitch pad shifts the vocals only.",
+    banks: [
+      { name: "Performance", pads, side, rows: ["Pitch shift −12 … +12", "Beat rolls 1/32 … 4", "Live effects", "Filters LP → HP", "Build-ups and drop", "Playback tricks", "Stem effects", "Combinations 1–8"] },
+      { name: "Target and mode", pads: setup, side: [null, null, null, null, null, null, null, reset("panic")], rows: ["Target: Live · Master · Deck A–D · Hold · Latch", null, null, null, null, null, null, null] },
+    ],
+  };
+}
+
 export function performanceMixerProfile(): LaunchpadProfile {
   const pads = emptyPads();
   DECK_CHANNELS.forEach((ch, d) => {
@@ -1653,6 +1702,61 @@ export function avPerformanceProfile(): LaunchpadProfile {
   return lpHybrid(PROFILE_IDS.avPerformance, "Audio-Visual Performance", "#ff6050", "Master recording and isolated performance-replay controls. Blackout affects lighting only and never stops audio recording or DJ playback.", [{ name: "A/V", pads, side: [commandPad("mixrec.record"), commandPad("mixrec.pause"), commandPad("mixrec.resume"), commandPad("mixrec.stop"), commandPad("performance.replay"), commandPad("performance.pause"), commandPad("performance.stop"), blackoutPad()], rows: ["Master recorder", "Preview replay", "Performance", "Performance", "Performance", "Performance", "Performance", "Performance"] }]);
 }
 
+/** LS6: 16 effect slots — rows 1–2 HOLD, rows 3–4 LATCH (same slots). Side: blackout (hold), blackout (latch), stop all, record, quantise. Pads only request; they never enable physical output. */
+export function laserPerformanceProfile(): LaunchpadProfile {
+  const pads = emptyPads();
+  const slot = (n: number, mode: "hold" | "latch"): PadAssignment => ({ action: "laser.slot", params: { slot: n, mode }, colour: mode === "hold" ? "#20c8ff" : "#a060ff" });
+  for (let i = 0; i < 16; i++) { pads[i] = slot(i + 1, "hold"); pads[16 + i] = slot(i + 1, "latch"); }
+  const side: (PadAssignment | null)[] = [{ action: "laser.blackout", params: { mode: "hold" } }, { action: "laser.blackout", params: { mode: "latch" } }, { action: "laser.stop" }, { action: "laser.record" }, { action: "laser.quantise" }, null, null, null];
+  return lpProfile(PROFILE_IDS.laserPerformance, "Laser Performance", "#40ff70", "Trigger Laser Studio effects live: slots 1–16 as hold pads (rows 1–2) and latch pads (rows 3–4). Side: blackout hold / latch, stop all, record, quantise. Pads only request: the real lasers are driven only while 'Perform live to lasers' is on in Laser Studio and Lighting output is armed. A blackout pad is not a safety function.", [{ name: "Laser", pads, side, rows: ["Slots 1–8 · hold", "Slots 9–16 · hold", "Slots 1–8 · latch", "Slots 9–16 · latch", null, null, null, null] }]);
+}
+
+/** WP4: four banks mirroring the launcher banks (rows 1–4 = 32 slots); rows 5–8 are shared controls. Pads only call the same visual services as the Perform tab. */
+export function vdjPerformanceProfile(): LaunchpadProfile {
+  const banks: ProfileBank[] = [1, 2, 3, 4].map((bank) => {
+    const pads = emptyPads();
+    for (let i = 0; i < 32; i++) pads[i] = { action: "visual.slot", params: { bank, slot: i + 1 } };
+    for (let i = 0; i < 8; i++) pads[32 + i] = { action: "visual.layer", params: { layer: i + 1 }, colour: "#40e0a0" };
+    ["pop", "comic", "neon", "noir", "vintage", "warm", "cool", "none"].forEach((look, i) => { pads[40 + i] = { action: "visual.look", params: { look }, colour: ["#ff40c0", "#ffd010", "#20ffd0", "#c0c0c0", "#c09050", "#ff9020", "#40a0ff", "#808080"][i] }; });
+    [0, 15, 30, 45, 60, 75, 90, 100].forEach((level, i) => { pads[48 + i] = { action: "visual.master", params: { level } }; });
+    pads[56] = { action: "visual.take" }; pads[57] = { action: "visual.clear" };
+    pads[58] = { action: "visual.transition", params: { kind: "fade" } }; pads[59] = { action: "visual.transition", params: { kind: "cut" } };
+    [400, 800, 1500].forEach((ms, i) => { pads[60 + i] = { action: "visual.transition.time", params: { ms } }; });
+    pads[63] = { action: "visual.blackout" };
+    const side: (PadAssignment | null)[] = [{ action: "visual.take" }, { action: "visual.clear" }, { action: "visual.transition", params: { kind: "fade" } }, { action: "visual.transition", params: { kind: "cut" } }, { action: "visual.transition", params: { kind: "dissolve" } }, { action: "visual.transition", params: { kind: "wipe" } }, { action: "visual.transition", params: { kind: "slide" } }, { action: "visual.blackout" }];
+    return { name: `Visuals ${bank}`, pads, side, rows: ["Launcher slots 1–8", "Launcher slots 9–16", "Launcher slots 17–24", "Launcher slots 25–32", "Layer show / hide 1–8", "Looks", "Master intensity", "TAKE · clear · transition · blackout"] };
+  });
+  return lpHybrid(PROFILE_IDS.vdjPerformance, "VDJ Performance", "#3b82f6", "Drive the VDJ clip / scene launcher: rows 1–4 are the launcher slots (one profile bank per launcher bank), row 5 layer show/hide, row 6 looks, row 7 master intensity, row 8 TAKE / clear / fade / cut / fade times / blackout; side buttons add dissolve, wipe and slide. Pads call the same services as the Perform tab, so the safety guard, blackout and audience-output authorisation always apply. Visual only: audio, lasers and lighting are untouched.", banks);
+}
+
+/**
+ * Unified Show Control (visual + lighting together). Bank 1: rows 1–2 TAKE combined scenes 1–16, rows 3–4 PREPARE the same 16,
+ * row 5 shared palettes 1–8, row 6 combined intensity, row 7 lighting effect / movement presets 1–8, row 8 TAKE · clear · hold ·
+ * rules · direction · blackout. Bank 2: scenes 17–32 (take / prepare), automation modes, direction, more palettes and presets.
+ */
+export function unifiedShowProfile(): LaunchpadProfile {
+  const TEAL = "#14b8a6";
+  const sceneRows = (pads: (PadAssignment | null)[], from: number) => { for (let i = 0; i < 16; i++) { pads[i] = { action: "unified.scene.take", params: { slot: from + i }, colour: TEAL }; pads[16 + i] = { action: "unified.scene.prepare", params: { slot: from + i }, colour: "#60a5fa" }; } };
+  const b1 = emptyPads(); sceneRows(b1, 1);
+  for (let i = 0; i < 8; i++) b1[32 + i] = { action: "unified.palette", params: { slot: i + 1 } };
+  [0, 15, 30, 45, 60, 75, 90, 100].forEach((level, i) => { b1[40 + i] = { action: "unified.level", params: { level }, colour: "#ffe070" }; });
+  for (let i = 0; i < 8; i++) b1[48 + i] = { action: "unified.preset", params: { slot: i + 1 } };
+  b1[56] = { action: "unified.takePrepared" }; b1[57] = { action: "unified.clear" }; b1[58] = { action: "unified.hold" }; b1[59] = { action: "unified.rules" };
+  b1[60] = { action: "unified.direction", params: { dir: "visual-to-lighting" } }; b1[61] = { action: "unified.direction", params: { dir: "lighting-to-visual" } }; b1[62] = { action: "unified.direction", params: { dir: "off" } }; b1[63] = { action: "unified.blackout" };
+  const side1: (PadAssignment | null)[] = [{ action: "unified.takePrepared" }, { action: "unified.clear" }, { action: "unified.hold" }, { action: "unified.armed" }, null, null, null, { action: "unified.blackout" }];
+  const b2 = emptyPads(); sceneRows(b2, 17);
+  for (let i = 0; i < 8; i++) b2[32 + i] = { action: "unified.palette", params: { slot: 9 + i } };
+  (["off", "suggest", "assisted", "automatic"] as const).forEach((mode, i) => { b2[40 + i] = { action: "unified.automation", params: { mode } }; });
+  b2[44] = { action: "unified.hold" }; b2[45] = { action: "unified.rules" }; b2[46] = { action: "unified.direction", params: { dir: "visual-to-lighting" } }; b2[47] = { action: "unified.direction", params: { dir: "lighting-to-visual" } };
+  for (let i = 0; i < 8; i++) b2[48 + i] = { action: "unified.preset", params: { slot: 9 + i } };
+  b2[56] = { action: "unified.takePrepared" }; b2[57] = { action: "unified.clear" }; b2[63] = { action: "unified.blackout" };
+  const banks: ProfileBank[] = [
+    { name: "Scenes", pads: b1, side: side1, rows: ["Take combined scenes 1–8", "Take combined scenes 9–16", "Prepare scenes 1–8", "Prepare scenes 9–16", "Shared palettes 1–8", "Combined intensity", "Effect / movement presets 1–8", "TAKE · clear · hold · rules · direction · blackout"] },
+    { name: "Automation", pads: b2, side: side1, rows: ["Take scenes 17–24", "Take scenes 25–32", "Prepare scenes 17–24", "Prepare scenes 25–32", "Shared palettes 9–16", "Automation · hold · rules · direction", "Presets 9–16", "TAKE · clear · blackout"] },
+  ];
+  return lpHybrid(PROFILE_IDS.unifiedShow, "Unified Show Control", TEAL, "Run visuals and lights together: take or prepare combined scenes, shared palettes, combined intensity, lighting effect and movement presets, automation hold / resume, sync direction and one BLACKOUT for both. Pads call the same services as the Unified tab: blackout always wins, movement runs only on calibrated heads, output is never armed by a pad and lasers are never touched.", banks);
+}
+
 const lpHybrid = (id: string, name: string, colour: string, description: string, banks: ProfileBank[]): LaunchpadProfile => ({ ...lpProfile(id, name, colour, description, banks), studio: "dj" });
 
 /** Profile categories (selector pages and the profile list): page 1 = DJ, Sampler and Stems; page 2 = Mixer, Hardware and Lighting Diagnostics; page 3 = Lighting. */
@@ -1671,6 +1775,7 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.eqMixer]: "mixer",
   [PROFILE_IDS.filterPan]: "mixer",
   [PROFILE_IDS.fxMixer]: "mixer",
+  [PROFILE_IDS.liveFx]: "mixer",
   [PROFILE_IDS.performanceMixer]: "mixer",
   [PROFILE_IDS.meterBridge]: "mixer",
   [PROFILE_IDS.diagnostics]: "diagnostics",
@@ -1708,6 +1813,7 @@ const CATEGORY_BY_FACTORY: Record<string, ProfileCategory> = {
   [PROFILE_IDS.pixelAnimator]: "lighting",
   [PROFILE_IDS.virtualStage]: "lighting",
   [PROFILE_IDS.avPerformance]: "hybrid",
+  [PROFILE_IDS.laserPerformance]: "lighting",
 };
 
 /** Phase L4: lighting profiles split further for filtering (the selector pages and categories don't change). */
@@ -1741,6 +1847,7 @@ const SUBCATEGORY_BY_FACTORY: Record<string, LightingSubcategory> = {
   [PROFILE_IDS.pixelArtist]: "performance",
   [PROFILE_IDS.pixelAnimator]: "sequencing",
   [PROFILE_IDS.virtualStage]: "performance",
+  [PROFILE_IDS.laserPerformance]: "performance",
 };
 /** A lighting profile's sub-category (custom profiles inherit their factory's), or null for non-lighting profiles. */
 export function lightingSubcategory(p: Pick<LaunchpadProfile, "id" | "factory" | "kind" | "studio">): LightingSubcategory | null {
@@ -1768,6 +1875,7 @@ export function factoryProfiles(): LaunchpadProfile[] {
     eqMixerProfile(),
     filterPanProfile(),
     fxMixerProfile(),
+    liveFxProfile(),
     performanceMixerProfile(),
     meterBridgeProfile(),
     diagnosticsProfile(),
@@ -1810,6 +1918,12 @@ export function factoryProfiles(): LaunchpadProfile[] {
     pixelAnimatorProfile(),
     virtualStageProfile(),
     avPerformanceProfile(),
+    // LS6: live laser performance.
+    laserPerformanceProfile(),
+    // WP4: VDJ visual performance (launcher, TAKE, looks, master, layers, blackout).
+    vdjPerformanceProfile(),
+    // Unified Show Control: combined scenes, palettes, direction, automation, intensity, presets, blackout.
+    unifiedShowProfile(),
   ];
 }
 

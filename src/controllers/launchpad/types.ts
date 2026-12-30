@@ -12,6 +12,9 @@ import type { IntelligentLighting } from "../../lighting/intelligence/Intelligen
 import type { ShowStudio } from "../../lighting/show/ShowStudio";
 import type { DjLightingIntegration } from "../../lighting/integration/DjLightingIntegration";
 import type { AutoDjControl } from "./integrationActions";
+import type { LaserPerformance } from "../../laser/performance";
+import type { VisualControl } from "./visualActions";
+import type { UnifiedPadControl } from "./unifiedActions";
 
 export type LedMode = "static" | "flash" | "pulse";
 
@@ -95,6 +98,8 @@ export interface DeckView {
   /** SLIP mode on / a slip shadow running. */
   slip: boolean;
   slipping: boolean;
+  /** Live pitch shift in semitones (0 = off). */
+  pitchShift?: number;
   /** Beats of the beat roll being held, or null. */
   roll: number | null;
   /** A BPM is known (beat jumps and rolls need one). */
@@ -185,6 +190,12 @@ export interface PerformanceHost {
   readonly dj?: DjLightingIntegration | null;
   /** Auto DJ transport (Phase L5 hybrid profiles), when the app provides it. */
   readonly autoDj?: AutoDjControl | null;
+  /** Live laser performance (LS6), when the app provides it. Pads only REQUEST; they never enable physical output. */
+  readonly laser?: LaserPerformance | null;
+  /** VDJ visual launcher / TAKE / blackout (WP4), when the app provides it. Same code path as the Perform tab. */
+  readonly visuals?: VisualControl | null;
+  /** Unified Show Control (combined scenes, palettes, direction, automation, blackout), when the app provides it. */
+  readonly unified?: UnifiedPadControl | null;
   /** A controller went away: cancel what it queued and release its momentary holds. */
   releaseOwner?(owner: string): void;
 }

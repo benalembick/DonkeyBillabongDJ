@@ -1,0 +1,748 @@
+{
+ "baseline": [
+  {
+   "t": 10,
+   "prev": {
+    "fps": 60,
+    "p95": 20
+   },
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 50
+   }
+  },
+  {
+   "t": 20,
+   "prev": {
+    "fps": 60,
+    "p95": 19
+   },
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 60
+   }
+  },
+  {
+   "t": 30,
+   "prev": {
+    "fps": 60,
+    "p95": 19
+   },
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 70
+   }
+  },
+  {
+   "t": 40,
+   "prev": {
+    "fps": 60,
+    "p95": 20
+   },
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 80
+   }
+  },
+  {
+   "t": 50,
+   "prev": {
+    "fps": 17,
+    "p95": 118
+   },
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 90
+   }
+  },
+  {
+   "t": 60,
+   "prev": {
+    "fps": 12,
+    "p95": 160
+   },
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 101
+   }
+  }
+ ],
+ "integrated": [
+  {
+   "t": 0,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 0,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 18
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 110
+   }
+  },
+  {
+   "t": 10,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 0,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 18
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 118
+   }
+  },
+  {
+   "t": 18,
+   "aud": {
+    "fps": 30,
+    "p95": 33.5,
+    "slow": 0,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 18
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 126
+   }
+  },
+  {
+   "t": 26,
+   "aud": {
+    "fps": 30,
+    "p95": 33.5,
+    "slow": 0,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 18
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 134
+   }
+  },
+  {
+   "t": 34,
+   "aud": {
+    "fps": 30,
+    "p95": 33.5,
+    "slow": 0,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 18
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 142
+   }
+  },
+  {
+   "t": 42,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 0,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 151
+   }
+  },
+  {
+   "t": 51,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 2,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 57,
+    "p95": 32
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 159
+   }
+  },
+  {
+   "t": 59,
+   "aud": {
+    "fps": 29.5,
+    "p95": 33.5,
+    "slow": 2,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 30,
+    "p95": 178
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 168
+   }
+  },
+  {
+   "t": 68,
+   "aud": {
+    "fps": 15.9,
+    "p95": 122.4,
+    "slow": 65,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 6,
+    "p95": 390
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 12,
+    "underrunMs": 127.84300000000002,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 178
+   }
+  },
+  {
+   "t": 78,
+   "aud": {
+    "fps": 29.5,
+    "p95": 33.6,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 47,
+    "p95": 60
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 186
+   }
+  },
+  {
+   "t": 86,
+   "aud": {
+    "fps": 30.5,
+    "p95": 33.4,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 196
+   }
+  },
+  {
+   "t": 95,
+   "aud": {
+    "fps": 29.5,
+    "p95": 33.4,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 204
+   }
+  },
+  {
+   "t": 103,
+   "aud": {
+    "fps": 30,
+    "p95": 33.5,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 212
+   }
+  },
+  {
+   "t": 111,
+   "aud": {
+    "fps": 30.5,
+    "p95": 33.5,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 220
+   }
+  },
+  {
+   "t": 119,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 228
+   }
+  },
+  {
+   "t": 127,
+   "aud": {
+    "fps": 30.5,
+    "p95": 33.4,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 237
+   }
+  },
+  {
+   "t": 137,
+   "aud": {
+    "fps": 30,
+    "p95": 33.5,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 245
+   }
+  },
+  {
+   "t": 145,
+   "aud": {
+    "fps": 30.5,
+    "p95": 33.4,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 253
+   }
+  },
+  {
+   "t": 153,
+   "aud": {
+    "fps": 29.5,
+    "p95": 33.5,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 261
+   }
+  },
+  {
+   "t": 161,
+   "aud": {
+    "fps": 30,
+    "p95": 33.5,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 18
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 269
+   }
+  },
+  {
+   "t": 169,
+   "aud": {
+    "fps": 30,
+    "p95": 34.7,
+    "slow": 97,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 45,
+    "p95": 44
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 14,
+    "underrunMs": 146.77499999999998,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 279
+   }
+  },
+  {
+   "t": 179,
+   "aud": {
+    "fps": 18,
+    "p95": 161.1,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 45,
+    "p95": 56
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 287
+   }
+  },
+  {
+   "t": 187,
+   "aud": {
+    "fps": 29.5,
+    "p95": 33.4,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 295
+   }
+  },
+  {
+   "t": 195,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 303
+   }
+  },
+  {
+   "t": 203,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 17
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 311
+   }
+  },
+  {
+   "t": 211,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 25
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 321
+   }
+  },
+  {
+   "t": 221,
+   "aud": {
+    "fps": 30.5,
+    "p95": 33.5,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 29
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 329
+   }
+  },
+  {
+   "t": 229,
+   "aud": {
+    "fps": 30,
+    "p95": 33.4,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 59,
+    "p95": 28
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 337
+   }
+  },
+  {
+   "t": 237,
+   "aud": {
+    "fps": 30.5,
+    "p95": 33.5,
+    "slow": 117,
+    "view": "live"
+   },
+   "prev": {
+    "fps": 60,
+    "p95": 22
+   },
+   "eff": "standard 960x540",
+   "perf": {
+    "underruns": 17,
+    "underrunMs": 175.86599999999999,
+    "stalls": 1,
+    "stallMs": 31,
+    "monitoredS": 345
+   }
+  }
+ ],
+ "switches": [
+  {
+   "to": "factory.liquid-light.liquid-rainbow",
+   "msToSteady": 546,
+   "minFpsDuring": 30
+  },
+  {
+   "to": "factory.electric-organism.neural-network",
+   "msToSteady": 549,
+   "minFpsDuring": 30
+  },
+  {
+   "to": "factory.particle-galaxy.spiral",
+   "msToSteady": 524,
+   "minFpsDuring": 30
+  },
+  {
+   "to": "factory.infinite-feedback.dream-tunnel",
+   "msToSteady": 563,
+   "minFpsDuring": 30
+  },
+  {
+   "to": "factory.reactive-plasma.cosmic",
+   "msToSteady": 753,
+   "minFpsDuring": 30
+  },
+  {
+   "to": "factory.cosmic-drift.cosmic-dust",
+   "msToSteady": 563,
+   "minFpsDuring": 30
+  }
+ ],
+ "perfStart": {
+  "underruns": 12,
+  "underrunMs": 127.84300000000002,
+  "stalls": 1,
+  "stallMs": 31,
+  "monitoredS": 40
+ },
+ "startupToLiveMs": 4372,
+ "perfEnd": {
+  "underruns": 17,
+  "underrunMs": 175.86599999999999,
+  "stalls": 1,
+  "stallMs": 31,
+  "monitoredS": 353
+ },
+ "audioErrors": 0,
+ "opErrors": 0
+}

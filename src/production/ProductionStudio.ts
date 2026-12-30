@@ -16,6 +16,7 @@ import { DrumKit, laneForNote } from "./drums/kit";
 const fileSafe = (name: string) => name.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_").replace(/[. ]+$/, "") || "export";
 import { deinterleaveStem, stemClipPlacement, stemFrames, stemTrackName, STEM_PARTS, type StemPart } from "./stemTracks";
 import { isRecordingRef, loadRecording, saveRecording } from "./recordings";
+import type { TracerLink } from "../tracer/types";
 
 type Listener = (state: ProductionState) => void;
 /** `only` limits playback to these tracks (Vocal Studio backing selection); `exclude` silences one track. */
@@ -79,6 +80,8 @@ export class ProductionStudio {
   private playOptions: PlayOptions = {};
   private playClock: { contextTime: number; position: number; context: BaseAudioContext } | null = null;
   private masterBus: GainNode | null = null;
+  /** Track Tracer A/B: monitoring-only level of the arrangement (0–1). Offline export never reads it. */
+  private monitorGain = 1;
   private masterMeter: AnalyserNode | null = null;
   private trackMeters = new Map<string, AnalyserNode>();
   private mono = new Map<string, { data: Float32Array; rate: number }>();
@@ -123,6 +126,21 @@ export class ProductionStudio {
   updateProject(patch: Partial<Pick<ProductionProject, "name" | "bpm" | "metronome" | "loop" | "key">>): void {
     this.commit({ ...clone(this.state.project), ...patch }, "Project updated");
     if (this.state.playing) void this.restart();
+  }
+  /** Track Tracer: links (or unlinks) a reference track. A pointer in the project, not an edit — it isn't an undo step. */
+  setTracerLink(link: TracerLink | null): void {
+    const p = clone(this.state.project); if (link) p.tracer = link; else delete p.tracer;
+    p.updatedAt = Date.now(); this.state = { ...this.state, project: p }; this.emit(); this.queueAutosave();
+  }
+  /** Track Tracer: applies a prepared change to a copy of the project as ONE undoable step (or silently, for ticking a task). */
+  editProject(change: (project: ProductionProject) => ProductionProject, message: string, undoable = true): void {
+    const next = change(clone(this.state.project));
+    if (undoable) this.commit(next, message); else { next.updatedAt = Date.now(); this.state = { ...this.state, project: next }; this.emit(message); this.queueAutosave(); }
+  }
+  /** Track Tracer A/B: smoothly sets the level of the arrangement as heard (the mix export is unaffected). */
+  setMonitorGain(gain: number): void {
+    this.monitorGain = Math.max(0, Math.min(1, gain)); const bus = this.masterBus;
+    if (bus) bus.gain.setTargetAtTime(this.monitorGain, bus.context.currentTime, .012);
   }
   updateTrack(id: string, patch: Partial<ProductionTrack>): void {
     const p = clone(this.state.project); const track = p.tracks.find((t) => t.id === id); if (!track) return;
@@ -936,7 +954,11 @@ export class ProductionStudio {
   toggleStep(clipId: string, pitch: number, step: number, velocity = 100): void { const p = clone(this.state.project); const clip = this.findMidiClip(p, clipId); if (!clip) return; const start = step * .25; const existing = clip.notes.find((n) => n.pitch === pitch && Math.abs(n.start - start) < .01); if (existing) clip.notes = clip.notes.filter((n) => n.id !== existing.id); else clip.notes.push({ id: makeId("note"), pitch, start, duration: .2, velocity, channel: 10 }); this.commit(p, existing ? "Step removed" : "Step added"); this.refreshArrangement(); }
   private findMidiClip(project: ProductionProject, id: string): MidiClip | null { for (const track of project.tracks) { const clip = track.clips.find((c) => c.id === id); if (clip?.type === "midi") return clip; } return null; }
 
-  seek(seconds: number): void { const end = this.duration(); this.state = { ...this.state, position: Math.max(0, Math.min(end, seconds)) }; this.emit(); if (this.state.playing) void this.restart(); }
+  seek(seconds: number): void { const end = this.playLimit(); this.state = { ...this.state, position: Math.max(0, Math.min(end, seconds)) }; this.emit(); if (this.state.playing) void this.restart(); }
+  /** Track Tracer: lets the transport run (monitoring only) to the end of a longer reference. Never part of an export. */
+  private monitorMin = 0;
+  setMonitorMinimum(seconds: number): void { this.monitorMin = Math.max(0, seconds || 0); }
+  private playLimit(): number { return Math.max(this.duration(), this.monitorMin); }
   duration(): number { return Math.max(16, ...this.state.project.tracks.flatMap((t) => t.clips.map((c) => c.start + c.duration)), this.state.project.loop.end); }
   /**
    * Starts the arrangement. Vocal recording passes options: `metronome` forces the click, `backing: false` plays
@@ -960,13 +982,13 @@ export class ProductionStudio {
   private tick = (): void => {
     if (!this.state.playing) return; this.updatePosition(); const p = this.state.project;
     if (p.loop.enabled && !this.playOptions.noLoop && this.state.position >= p.loop.end) { this.state = { ...this.state, position: p.loop.start }; void this.restart(); return; }
-    if (this.state.position >= this.duration()) { this.stop(); return; }
+    if (this.state.position >= this.playLimit()) { this.stop(); return; }
     this.emit(); this.raf = requestAnimationFrame(this.tick);
   };
   private async schedule(position: number): Promise<void> {
     const { context, input: output } = await this.audio.createProductionOutput(); const p = this.state.project; const anySolo = p.tracks.some((t) => t.solo);
     // Arrangement metering: every track sums into its own bus (post fader/pan), all buses into a production master.
-    this.disconnectMeters(); const input = context.createGain(); input.connect(output); this.masterBus = input; this.masterMeter = this.analyser(context, input);
+    this.disconnectMeters(); const input = context.createGain(); input.connect(output); input.gain.value = this.monitorGain; this.masterBus = input; this.masterMeter = this.analyser(context, input);
     const options = this.playOptions; const backing = options.backing !== false; this.playClock = { contextTime: context.currentTime, position, context };
     const buses = new Map<string, GainNode>(); const busFor = (track: ProductionTrack): GainNode => { let bus = buses.get(track.id); if (!bus) { bus = context.createGain(); bus.connect(input); this.trackMeters.set(track.id, this.analyser(context, bus)); buses.set(track.id, bus); } return bus; };
     const included = (track: ProductionTrack) => backing && track.id !== options.exclude && (!options.only || options.only.includes(track.id));
@@ -995,7 +1017,7 @@ export class ProductionStudio {
     for (const voice of await this.scheduleSamplerTracks(context, busFor, samplerTracks, position)) this.scheduled.push({ source: voice.source, gain: voice.out });
     if (p.metronome || options.metronome) {
       const beatSeconds = 60 / p.bpm; const firstBeat = Math.ceil(position / beatSeconds);
-      for (let beat = firstBeat; beat * beatSeconds <= this.duration(); beat++) {
+      for (let beat = firstBeat; beat * beatSeconds <= this.playLimit(); beat++) {
         const osc = context.createOscillator(); const gain = context.createGain(); const when = context.currentTime + beat * beatSeconds - position;
         osc.frequency.value = beat % p.timeSignature[0] === 0 ? 1320 : 880; gain.gain.setValueAtTime(0.0001, when); gain.gain.exponentialRampToValueAtTime(0.18, when + .002); gain.gain.exponentialRampToValueAtTime(0.0001, when + .04);
         osc.connect(gain).connect(input); osc.start(when); osc.stop(when + .045); this.scheduled.push({ source: osc, gain });
@@ -1047,8 +1069,14 @@ export class ProductionStudio {
     else { const held = this.midiNotesOn.get(key); if (!held) return; this.midiNotesOn.delete(key); const end = secondsToBeats(this.state.position - clip.start, this.state.project.bpm); this.addMidiNote(held.clipId, { pitch: held.pitch, velocity: held.velocity, channel: held.channel, start: held.startedBeat, duration: Math.max(.05, end - held.startedBeat) }); }
   }
 
-  undo(): void { const p = this.undoStack.pop(); if (!p) return; this.redoStack.push(clone(this.state.project)); this.state = { ...this.state, project: p }; this.emit("Undo"); this.queueAutosave(); }
-  redo(): void { const p = this.redoStack.pop(); if (!p) return; this.undoStack.push(clone(this.state.project)); this.state = { ...this.state, project: p }; this.emit("Redo"); this.queueAutosave(); }
+  /** Learning state (guide, reference set, ticked plan tasks) is not part of the arrangement history: Undo / Redo keep what you ticked or wrote. */
+  private keepLearning(from: ProductionProject, to: ProductionProject): ProductionProject {
+    if (from.guide) to.guide = from.guide; else delete to.guide; if (from.references) to.references = from.references; else delete to.references;
+    if (to.plan && from.plan) { const done = new Set(from.plan.sections.flatMap((s) => s.tasks.filter((t) => t.done).map((t) => t.id))); const known = new Set(from.plan.sections.flatMap((s) => s.tasks.map((t) => t.id))); for (const s of to.plan.sections) for (const t of s.tasks) if (known.has(t.id)) t.done = done.has(t.id); }
+    return to;
+  }
+  undo(): void { const p = this.undoStack.pop(); if (!p) return; this.redoStack.push(clone(this.state.project)); this.state = { ...this.state, project: this.keepLearning(this.state.project, p) }; this.emit("Undo"); this.queueAutosave(); }
+  redo(): void { const p = this.redoStack.pop(); if (!p) return; this.undoStack.push(clone(this.state.project)); this.state = { ...this.state, project: this.keepLearning(this.state.project, p) }; this.emit("Redo"); this.queueAutosave(); }
   newProject(): void { this.stop(); this.stopSampler(); this.stopAllPads(); this.stopAllNotes(); this.stopPattern(); this.stopPatternRecording(); this.cancelSamplerRecording(); this.commit(blankProject(), "New project"); }
   exportProject(): void { this.download(`${this.safeName()}.dbdjproject`, new TextEncoder().encode(JSON.stringify(this.state.project, null, 2)).buffer, "application/json"); this.emit("Project file saved"); }
   async importProject(): Promise<void> { const f = await this.platform.pickTextFile(".dbdjproject,application/json"); if (!f) return; const p = migrateProject(JSON.parse(f.text)); if (!p) throw new Error("This is not a supported .dbdjproject file"); this.stop(); this.stopSampler(); this.stopAllPads(); this.stopAllNotes(); this.stopPattern(); this.stopPatternRecording(); this.cancelSamplerRecording(); this.commit(p, `Loaded ${f.name}`); }

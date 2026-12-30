@@ -1,0 +1,86 @@
+{
+ "load": "ready",
+ "groups": [
+  "Musical response — how strongly each par",
+  "Appearance",
+  "Movement",
+  "Particles and formations",
+  "Nebula and atmosphere",
+  "Feedback and trails",
+  "Evolution",
+  "Formation evolution",
+  "Musical shockwaves",
+  "Colour evolution",
+  "Camera — Drift",
+  "Advanced camera"
+ ],
+ "tiles": [
+  [
+   "Seeded",
+   true
+  ],
+  [
+   "Ring",
+   true
+  ],
+  [
+   "Line",
+   true
+  ],
+  [
+   "Triangle",
+   true
+  ],
+  [
+   "Twin clusters",
+   true
+  ],
+  [
+   "Spiral arm",
+   true
+  ],
+  [
+   "Cross",
+   true
+  ]
+ ],
+ "checkboxes": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  "Unassessed range",
+  "Evolution enabled",
+  "Hold this formation",
+  "Shockwaves on strong beats",
+  "Hold colours",
+  "Automatic framing"
+ ],
+ "rangeSlidersZeroOne": [],
+ "statusMorph": "Showing: Triangle → morphing 27%",
+ "statusSettled": "Showing: Triangle",
+ "statusContinuous": "Showing: Triangle · next: Twin clusters in 19 s",
+ "statusMusical": "Showing: Triangle · next: Twin clusters in 32 beats",
+ "afterNext": "Showing: Twin clusters → morphing 17%",
+ "nextDisabledWhenHeld": true,
+ "statusHeld": "Showing: Twin clusters → morphing 26% · held",
+ "afterReset": {
+  "formation": "Showing: Seeded → morphing 10%",
+  "waveOn": true
+ },
+ "afterResetWaves": false,
+ "errors": []
+}

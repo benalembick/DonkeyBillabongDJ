@@ -5,6 +5,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { useApp } from "../context";
+import { openProfileHelp } from "./helpNav";
 import { useLaunchpad } from "../launchpad/hooks";
 import { VirtualLaunchpad } from "../launchpad/VirtualLaunchpad";
 import { LaunchpadDiagram, fill, type Key } from "./LaunchpadDiagram";
@@ -302,6 +303,7 @@ const SECTIONS = [
   ["pages", "4 · Pages (banks)"],
   ["modifier", "5 · The Mixer button"],
   ["tour", "Profile tour"],
+  ["guides", "Guide for each profile"],
   ["examples", "Try these examples"],
   ["colours", "What the colours mean"],
   ["custom", "Make it yours"],
@@ -530,6 +532,26 @@ export function LaunchpadHelpArticle() {
           </tbody>
         </table>
         <Tip>A quick <b>tap</b> of Mixer (without pressing anything else) opens the profile selector instead.</Tip>
+      </section>
+
+      <section id="help-lp-guides">
+        <h3>Guide for each profile</h3>
+        <p>
+          Every profile has its own page with a pad map and step-by-step instructions. Pick one:{" "}
+          <select value="" onChange={(e) => e.target.value && openProfileHelp(e.target.value)} aria-label="Open a profile guide">
+            <option value="">Choose a profile…</option>
+            {[...groups].map(([cat, list]) => (
+              <optgroup key={cat} label={cat}>
+                {list.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>{" "}
+          <button onClick={() => openProfileHelp(snap.profile.id)}>Guide for {snap.profile.name}</button>
+        </p>
       </section>
 
       <section id="help-lp-tour">

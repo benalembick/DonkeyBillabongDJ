@@ -1,11 +1,135 @@
 # Changelog
 
-## 0.1.68 — 2026-12-20
+## 0.1.84 — 2026-12-30
 
 - **Linux** (64-bit Intel/AMD and ARM): AppImage, .deb, .rpm, .pacman and portable .tar.gz packages, with STEMS (processor only), Apple Lossless playback and update notices; the AppImage updates itself. See docs/LINUX.md.
 - **YouTube (yt-dlp)** audio source: search or paste a link, then download into the library, onto a deck or into a playlist.
 - Tracks whose files were deleted outside the app leave the library; tracks on a disconnected drive are kept and marked unavailable.
-- **Lite graphics** (Settings → Controllers / Jog) for slow computers: about half the screen updates and no shadows, blur or animations.
+- **Lite graphics** (Settings → Controllers → Controllers / Jog) for slow computers: about half the screen updates and no shadows, blur or animations.
+
+## 0.1.83 — 2026-12-29
+
+- **Much smaller app package.** The `docs`, `tests`, `src`, `scripts`, `.tmp` folders and source maps were being packed into the app archive on every build. They are now excluded (Windows archive measured 1,718 MB → 44 MB; macOS not yet measured). A release size report script (`scripts/release-size-report.mjs`) fails if development files are packed and warns on growth.
+- **Colour accuracy:** an accurate colour-following mode (per-channel smoothing, no off-target colours between regions), a colour test source, a direct fixture colour test, and a pipeline/DMX trace panel.
+- **Colour only from VDJ:** an option for the VDJ to control colour on sound-responsive fixtures while sound-to-light keeps intensity, strobe and on/off.
+- **Fixes:** the saturation slider no longer produces paler colours at some higher settings (e.g. 2.0 vs 1.9); choosing the active region layout again resets the areas but keeps the assigned lights.
+- **Known limitations:** all physical and macOS verification remains NOT RUN.
+
+## 0.1.82 — 2026-12-29
+
+- **Unified Show Control: integration and hardware-acceptance tooling.**
+- **Persistent Program:** the VDJ picture keeps running (same engine, no copy) while you use other tabs when colour sync, a Virtual Stage screen, or "Keep running when I leave" needs it; it releases when nothing does. "Start Program in background" on a Virtual Stage screen.
+- **Colour sync:** response profiles (Ambient / Balanced / Responsive / Custom), minimum-change and hold controls, and a timing report that separates measured from estimated values.
+- **Packages:** lighting scene / effect references inside combined scenes and timeline clips are re-pointed on import; musical rules travel but arrive disabled; an import summary lists remapped, resolved, unresolved and conflicting items.
+- **Show Designer:** duplicate, copy/paste, undo/redo (a drag is one step), track lock and reorder.
+- **Hardware tools:** 9-stage physical DMX test wizard, fixture diagnostics and one-fixture identify (never arms), latency calibration store, Launchpad diagnostics isolation, and an in-app hardware acceptance register seeded from the checklist (sections J–N and Z added).
+- **Fixes:** a layer created with a partial transform no longer crashes VDJ Studio; package export/import error messages no longer echo macOS/Linux home paths.
+- **Known limitations:** all verification is simulated. No physical DMX hardware, real lighting network, physical audience display or macOS machine has been tested; every physical checklist item is NOT RUN.
+
+## 0.1.81 — 2026-12-29
+
+- **Creative Studio & Show Designer:** visual transport clock shared by operator and audience (sync median 0.0 ms in simulation), direct canvas editing, chroma key, image masks, video scrub, shapes / SVG / rich text / title templates, keyframe animation with easing and presets, beat-synchronised animation, a multi-track Show Designer (preview / live, hold markers), Event Set stage-clock follow, drag-and-drop media import, bulk relink and portable show packages.
+- **Safety:** a second, finer regional flash-guard scale; non-finite samples fail closed; blackout verified over animation, shows and transitions.
+- **Fixes:** layers restored at start-up now draw immediately; the VDJ side panel scrolls, is resizable (double-click for home) and its tabs are grouped into icon-led sections.
+- **Known limitations:** simulated audience display only; no physical hardware or macOS pass.
+
+## 0.1.80 — 2026-12-29
+
+- **Interactive Mini DJ Console:** a compact deck console that can be docked in VDJ Studio or detached into its own always-on-top window (size and position remembered), with named console profiles and a small visual preview of the output.
+- **Visual Layer Composer:** build compositions from up to four visualiser layers, image and logo layers and up to four muted video layers, with Preview/Next and Program operation, scenes, templates, undo/redo and a prepared-next TAKE.
+- **Media Library:** import, tag, collect and favourite images and videos; grid or list view, thumbnail size, multi-select with bulk tag / collection / favourite / make-playlist.
+- **Perform tab and clip launcher:** 32 slots in four banks (scenes, videos, images, overlays, looks, playlists), prepare/take/toggle/one-shot/loop/hold triggers, pinned quick controls, master intensity and looks.
+- **Launchpad "VDJ Performance" profile** for the Launchpad MK2 using the existing Launchpad connection (simulated-surface tested only).
+- **Playlists and photo slideshows:** slideshow layers with per-item durations, shuffle, repeat, crossfade and gentle zoom; "Slideshow from folder".
+- **Scene transitions:** cut, fade, dissolve, wipe, slide and zoom, with automatic fall-back to fade-through-black if the picture is being dimmed or frames are slow.
+- **Layer effects and masks:** brightness, contrast, saturation, blur, tint, vignette, rectangle and ellipse masks with radius and feather; copy/paste, align, snap, nudge and keyboard shortcuts.
+- **Filters** ("looks"): pop, comic, neon, noir, vintage, warm, cool.
+- **Event Sets (initial):** assign a scene or playlist to an event stage and prepare or take it when you step stages. Operator-approved; no stage clock yet.
+- **Safety:** a regional flash guard checks about 35 overlapping areas of the final picture for luminance and saturated-red flashing. A defect that stopped the whole-picture flash detector from ever firing is fixed. Blackout overrides layers, videos, transitions and previews.
+- **Known limitations:** this is not a photosensitivity compliance certification; flashing regions smaller than about 1/36 of the picture height can be averaged away. Nothing in this release was tested on physical hardware (Launchpad, DDJ-SB, projector/LED wall) or on macOS. Slideshow timers in preview and audience windows can drift slightly.
+## 0.1.79 — 2026-12-28
+
+- **VDJ Studio (live visuals) is included in this release:** 12 visualisers / 54 looks with safety profiles, automatic musical sensitivity, shared cinematic camera, Controls tab tidy-up and a VDJ Studio section in the Help centre.
+- **External audience output:** send the visuals to a television or projector on a second display. It opens only when you press Start, never on your main screen, has its own audience blackout that stays on until you restore it, and shows a measured picture-delay readout.
+- **Manual camera moves** (drag, scroll, keys on the preview) are mirrored on the audience screen.
+- **Defaults:** VDJ Studio opens in the Performance profile with Unassessed range ticked.
+- **Fix:** visuals no longer repeatedly drop to black ("held black to protect audio") when a second screen is connected; the hold now needs five consecutive bad audio checks.
+- **Heads-up:** the stricter safety re-assessment locks eight looks (all of Magnetic Universe among them) until they are reworked.
+
+## 0.1.78 — 2026-12-26
+
+- **Settings shortcut:** Ctrl+, (Windows/Linux) or Cmd+, (macOS) opens Settings from anywhere.
+- **Headphone cue tip:** when 4-channel routing falls back to stereo, Settings → Audio and the audio log now explain the macOS fix (Audio MIDI Setup → Configure Speakers → Multichannel → Quadraphonic → Apply, then restart the app). On a Mac the DDJ-SB's 4 outputs are only seen by the app once that layout is applied.
+
+## 0.1.77 — 2026-12-26
+
+- **Copy audio report** (Settings → Diagnostics): collects your audio settings, live status, every output device with the channel count the app can use (headphone cue needs a device with 4+ channels), connected controllers and recent audio log lines, and copies them for troubleshooting. Nothing is played or sent anywhere.
+
+## 0.1.76 — 2026-12-26
+
+- **Fix (mode switching in the installed app):** switching to or from Desktop Remote never reloaded the window, so a computer set to Desktop Remote kept showing and playing the local app. The app blocked all page navigation (to stop dropped files replacing the window) and that included reloading itself; a reload of the same page is now allowed.
+- **One "Choose your DJ mode" screen.** The start-up dialog and the Desktop Remote connect screen share one design: full mode cards, "Remember my choice and skip this screen next time", and a big continue button (Start, Start hosting, Connect to <master>). Choosing Desktop Remote shows the master list in the same dialog and only reloads when you press Connect. After you switch mode yourself the question is not asked again.
+- **Masters list:** paired masters always appear with a Connect button, even when automatic discovery finds nothing; "Connect by address" opens when the list is empty.
+- **Tooltips** on every button in the distributed settings and connect screens.
+- **Settings → Remote & network redesigned:** an Overview of cards and separate pages for Operating mode, Mobile remote, Desktop remote, Devices, Remote audio and Network & diagnostics, with a breadcrumb and a side sub-menu. Nothing was removed; "Enable Remote Access" is now "Enable Mobile remote".
+
+## 0.1.73 — 2026-12-25
+
+- **Desktop Remote: lighting and Virtual Stage.** Read-only lighting status, patch and live DMX mirror; the Virtual Stage is rendered locally on the remote and venues sync both ways with conflict copies. No arming, blackout, DMX or patch control exists remotely.
+- **Desktop Remote: Shows tab.** Revision-checked editing of Show Studio, lighting libraries/music-sync settings and Laser Studio effects, shows, previews and patterns (design data only; universes, safety, laser profiles and verification are not reachable).
+- **Presence and attribution.** An "N connected" badge lists connected computers and recent actions by name.
+- **Settings sub-menu.** Settings is now split into Audio, Controllers, Decks & display, Remote & network and Library & streaming, with a side menu (your last section is remembered).
+- New docs: `docs/DISTRIBUTED-DESKTOP.md`, `docs/DISTRIBUTED-TEST-PLAN.md`. Physical two-computer tests have not been run.
+
+## 0.1.72
+
+- **Fix:** a Desktop Remote in the desktop app could not see its granted capabilities, so capability-gated subscriptions (remote controller LED/identity feedback) never started. Capabilities are now derived from the role the master granted. Also makes the backpressure test independent of timer resolution (it failed on the macOS CI runner).
+
+## 0.1.71
+
+- **Distributed Desktop DJ (Master / Desktop Remote), WP0–WP6.** One master instance plus full-desktop-UI remotes over pinned-TLS (distributed protocol 2; the mobile remote protocol 1 is unchanged). Live deck/mixer/FX/Auto DJ control, remote library browse/edit/crates/playlists and file upload, remote audio monitoring (master / cue, local device and buffer, stream health) and local track preview, and relaying a DDJ-SB or Launchpad MK2 plugged into a remote (MIDI only; relayed controllers can never arm lighting/laser output). Master-side switches for audio monitoring and remote controllers are OFF by default. Verified by automated and simulated-link tests and a one-PC two-instance run; **physical two-computer, audio-latency and controller tests have not been run.** See docs/architecture/DESKTOP_REMOTE_WP*_IMPLEMENTATION.md.
+
+### Laser Studio (carried from Unreleased)
+
+- **Laser Shape Lab** (Patterns tab): send any slot to the real laser with every other channel adjustable (raw 0–255 with the manual's range label), then capture the initial shape and variations (exact DMX, note, optional photo, auto-diff vs the initial shape).
+- **Laser colours** now use the CH9 values observed on the PES000: 1–21 all colours, 55–65 red, 66–76 green, 77–87 blue.
+
+- **Laser output enabled (owner decision).** Operator-managed gate: patched lasers are driven once Lighting output is armed; desk, console and shows can all write laser channels; blackout still darkens. Laser Studio shows a status bar (green when ready, listed problems otherwise) and a one-screen Laser test (pattern slot, colour, rotation, position). "Send to physical lasers" in Effects and Designer. Pattern/colour DMX values are an even-split estimate.
+- **LS3B (first slice).** Fixture groups, lane targets (all / group / fixture), chase and mirror-alternate; per-fixture evaluation `evaluateShowFixtures`.
+- **LS4 (first slice).** `LaserDeckSync`: follow a deck as the show clock; scrub/jog/reverse/stall/wrong-track darken the physical path, loop wrap and tempo change handled, latency offset, auto deck choice. Read-only.
+- **LS5 (first slice).** The Virtual Stage draws a patched laser from its real DMX values (`decodeLaserDmx`): scan envelope (±25°, unverified), beam lines to sampled shape points, and the effect's shape when previewing a virtual pattern; a fixture's own pattern geometry is unknown so it shows a spot + cross, never an invented shape. "Open stage window" in Effects, Designer and the Laser test adds patched lasers to the stage and opens the floating 3D window.
+- **LS6 (first slice).** Laser Studio → Perform: 16 effect slots (hold / latch), blackout (hold / latch), stop all, quantise to next beat / bar (master deck), and record → save as an editable show. New Launchpad profile "Laser Performance" (`laser.slot`, `laser.blackout`, `laser.stop`, `laser.record`, `laser.quantise`). Pads only request; the real lasers are driven only while the on-screen "Perform live to lasers" switch is on and Lighting output is armed. A live performance overrides the Designer / effect / test output while active, and releases back to it.
+
+- **Laser Studio LS1C: hardware readiness and verification.** Four-track readiness panel (software, interface, fixture, operation) with a checklist and recorded project decisions; verification records gain serial, firmware, head count, controllable colours, assessment status and acceptance status; a verified-pattern form that refuses "verified" without mapping evidence and a date; shortcuts to the existing Inputs / Outputs and Fixtures screens. **No DMX interface or fixture was available, so real hardware acceptance is pending.**
+- **Laser Studio LS2: Effect Builder.** 28 editable presets, a searchable effect library (favourites, recents, import/export, undo/redo), animation layers with ten generators and five combination modes, a keyframe and curve editor, musical timing (seconds, beats, bars, phrases), a speakers-only rehearsal clock with a simulated-clock option, shared animated thumbnails (hover by default) and a Virtual Stage preview. Virtual only.
+- **Laser Studio LS3A: Show Designer.** A timeline with waveform, bar rulers, markers, lanes, clips, blackout regions, snapping, loop, undo/redo and keyboard shortcuts; songs identified by audio content; immutable effect snapshots; a five-axis compatibility report; 8 templates; a show library with import/export.
+- Six new Laser Studio Help articles (quick start, hardware, effects, musical timing, the Designer, compatibility and troubleshooting).
+
+## 0.1.70 — 2026-12-20
+
+- **Laser Studio Phase LS1A + LS1B (virtual only).** New Lighting → Laser Studio tab: Overview with hardware connectivity and diagnostics, a verification-record workflow, two provisional PES Motoreight profiles (multicolour 9-channel and mono 8-channel), a pattern library (25 unnamed fixture slots and 14 illustrative virtual patterns) with names, tags, notes, favourites and undo, and a virtual preview (rotate, flip, move, size, colour) including a preview on the Virtual Stage. **Safety:** a central fail-closed output gate in the single DMX path holds every patched laser dark — the Desk, Virtual Console, sound-to-light "Allow lasers", Performance, Launchpad, identify and external Art-Net input can no longer drive a laser, and legacy auto-arm and hold-last-look no longer leave one running. This release has no laser emission path and no hardware was tested. New "Getting Started with Laser Studio" Help article. Restart the app after updating (new document kinds). **0.1.70 is the virtual-first foundation release — it is not physical hardware acceptance.** Found and fixed in real-Electron acceptance: the main-process document store rejected Laser Studio document ids, so Laser Studio data did not persist.
+
+## 0.1.69 — 2026-12-20
+
+- **Track Tracer Phase T5: Production Coach and guided workflow.** A new Production Coach tab: a seven-step guided workflow (choose the reference → map it → kick / bass / clap and hats / hook / FX → main drop → full arrangement → mix → finish) with ticks you control, skip / revisit / reset and "detected" badges that never count as progress; rule-based coaching against the reference's confirmed structure (empty sections, missing layers, a breakdown that keeps the low end, no riser in a build-up, identical drops, drops that add no layers, length / phrase / tempo / key) with the evidence shown, Beginner / Intermediate / Advanced levels and plain-language terms; a progress dashboard, personal notes, custom section tasks and milestones you can compare. An optional AI explanation uses your Library Assistant provider only after you preview and send the exact, text-only payload.
+- **Track Tracer Phase T7: reference set, composite templates and genre library.** Compare up to 8 references (tempo, length, drops, section lengths, side-by-side structure, energy curves), give them roles (arrangement, energy, groove, mix), build a composite structural template from what they share, and use it in the Arrangement Builder. The Templates tab now holds the whole library with genre filter, bundle export / import, and all fifteen genre examples (original and generic). Guide, notes, milestones and the reference set are saved in the production project; Undo / Redo keep them.
+
+- **Track Tracer Phase T4: Arrangement Builder, ghost overlay and templates.** Turn a reference's structure (or a saved template) into an editable production framework: pick a source, adapt it (radio / extended / short length, target minutes, tempo, number of drops, intro / breakdown / build-up / drop / outro bars), preview, then create section markers, empty instrument tracks, empty MIDI clips, notes and a task checklist — optionally with an original generic starter drum groove — as one undo step, without deleting or overwriting anything. The Arrangement tab shows section markers and a ghost of the reference (sections, role dots, energy, phrase lines; combined / reference-only / mine-only, opacity, lock) that is drawing only and never exported or recorded. Compare section lengths and layers against your own arrangement. Save, duplicate, rename, favourite, archive, delete, search, export and import templates; five original starters are built in. Structure and generic text only — no reference audio, melody, bass or vocals. Restart the app after updating (new document kind).
+
+- **Track Tracer (Production Studio, Phase T1).** A new tab for learning from a reference track: pick a local track from your library (search, playlists, crates, Smart Crates, favourites, recents, drag and drop, or right-click → Open in Track Tracer), listen to it on its own channel (default −8 dB), draw and edit its sections on a bar grid with snapping to beats, bars and 4/8/16/32-bar phrases, loop a section or 2/4/8/16 bars, and A/B it against your production. SYNC plays it with the arrangement, lined up by an offset. Match project tempo and Create Production from Reference always ask first. The reference is never added to the arrangement and never appears in an export or a mix recording. See docs/TRACK-TRACER.md.
+- **Track Tracer Phase T3: Musical Layers and Rhythm & Groove.** Musical Layers shows per-bar activity of the low end, kick-region hits, mids and hats, plus drums / bass / vocals / instruments when the track has separated stems, with a table of what enters and leaves at each section. Rhythm & Groove reads up to 16 bars into a 16th-note step grid (kick / clap / hats regions), with swing and repetition, from the mix or the drums stem, and can loop those bars. Activity and frequency regions only — no instrument recognition. Also: a built-in step-by-step guide, and a fix so the playhead and transport can run past 16 s when the reference is longer than the production (the arrangement stopped the reference at its own end; the export length is unaffected).
+- **Track Tracer structure analysis (T2a + T2b).** Structure → ANALYSE measures energy and low/mid/high band curves per beat, finds a phrase grid, builds a bar-by-bar similarity map and suggests sections with labels, reasons, confidence and repetition groups (for example two matching drops). It runs in a cancellable background worker (slowed while decks play), is cached with the beat grid it used, and never overwrites sections you drew, confirmed or rejected; the result is one undo step. Heuristic and validated only on synthetic tracks — no accuracy claim on real music.
+
+## 0.1.68 — 2026-12-19
+
+- **Launchpad profile guides.** New Help article with a dropdown of every Launchpad profile, each with a written guide and its real pad map. Open it from the new "? Profile help" button on the Launchpad page, the "?" on the over-decks popup, or the "Guide for each profile" section of the general guide, which is unchanged.
+
+- Launchpad: new **Live Performance FX** profile, listed right after FX Mixer (Mixer group). Rows: pitch shift · beat rolls · live effects · filters · build-ups · playback tricks · stem effects · eight editable combinations (The Drop, Alien Invasion, Monster Voice, Underwater, Festival Build, Time Warp, Vocal Dream, Goodbye). Pads act on the Live (audible) deck, Master (all playing decks) or one deck; Hold is the default, Latch optional (bank 2 of the profile). Side buttons: Pitch 0, Roll off, FX off, Filter 0, Cancel build-up, Release, Stems 0, Panic.
+- Tools → Launchpad → **Live FX** tab: effect target (Live / Master / Deck A–D), Hold or Latch, build-up length, Test flanger / Test pitch +12, Reset FX, a live status line, and an editor for the eight effect combinations (rename, add/remove up to six steps of effect, beat roll, filter, pitch or stem, Test, Save, Revert, Factory). Saved combinations are what the pads run.
+- New live **pitch shift** on every deck (deckN.pitchshift.up/down.2/5/7/12, hold): shifts pitch without changing tempo using the key-lock time-stretcher. Not yet audited by ear — best within ±7 semitones.
+- Every Live Performance FX pad is now a real effect: **Robot** (ring-mod + comb insert effect, also available in the FX units), **Reverse**, **Brake** (vinyl stop, ~0.7 s), **Tape** stop (~2 s), **Spin** (one-second backspin) and **Scratch** (automatic baby scratch) — all slip-aware, so letting go lands where the track would have been — a master-bus **Noise** riser, **Spiral** (sweep + phaser + echo), and Mixer + a pitch pad for **vocals-only pitch** (the vocal stem alone, shifted). **V Pitch** and **D Roll** isolate the vocals / drums first (the vocal stem alone up a fifth; the drums alone rolling in eighths): shifting or rolling one stem inside a full mix isn't possible with the current stem engine. New step types for combinations: playback trick, noise and fade-out; Festival Build now has real noise, Time Warp the tape stop, Goodbye a fade-out.
+- New bus actions: deckN.motion.reverse / brake / tape / spin / scratch / off and performance.noise.
+- The profile selector pages shift by one row after FX Mixer (Performance Mixer, Meter Bridge and everything after move down one place).
 
 ## 0.1.67 — 2026-12-18
 

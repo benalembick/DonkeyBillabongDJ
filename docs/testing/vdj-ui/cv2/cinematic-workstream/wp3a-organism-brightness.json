@@ -1,0 +1,169 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":0}"
+    }
+   ],
+   "data": {
+    "organismBrightness": [
+     {
+      "variation": "factory.electric-organism.electric-life",
+      "lightOff": 0.0299,
+      "lightOn": 0.0195,
+      "zoomOn": 1.48,
+      "lightFovOnly": 0.0187,
+      "ratioOn": 0.652,
+      "ratioFovOnly": 0.625
+     },
+     {
+      "variation": "factory.electric-organism.neural-network",
+      "lightOff": 0.0231,
+      "lightOn": 0.00995,
+      "zoomOn": 1.19,
+      "lightFovOnly": 0.00651,
+      "ratioOn": 0.43,
+      "ratioFovOnly": 0.282
+     },
+     {
+      "variation": "factory.electric-organism.living-plasma",
+      "lightOff": 0.0182,
+      "lightOn": 0.00515,
+      "zoomOn": 1.38,
+      "lightFovOnly": 0.017,
+      "ratioOn": 0.283,
+      "ratioFovOnly": 0.931
+     },
+     {
+      "variation": "factory.electric-organism.deep-sea-organism",
+      "lightOff": 0.0066,
+      "lightOn": 0.0143,
+      "zoomOn": 1.85,
+      "lightFovOnly": 0.0347,
+      "ratioOn": 2.17,
+      "ratioFovOnly": 5.27
+     },
+     {
+      "variation": "factory.electric-organism.cosmic-roots",
+      "lightOff": 0.0326,
+      "lightOn": 0.0149,
+      "zoomOn": 1.44,
+      "lightFovOnly": 0.0166,
+      "ratioOn": 0.457,
+      "ratioFovOnly": 0.509
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 0
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798356795254,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 41.7,
+   "mainMB": 154
+  },
+  {
+   "t": 1798356795769,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45.8,
+   "mainMB": 154
+  },
+  {
+   "t": 1798356796280,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 44.6,
+   "mainMB": 469
+  },
+  {
+   "t": 1798356796794,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 23.1,
+   "mainMB": 469
+  },
+  {
+   "t": 1798356797307,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0,
+   "systemCpu": 30.8,
+   "mainMB": 595
+  },
+  {
+   "t": 1798356797818,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 28.4,
+   "mainMB": 595
+  },
+  {
+   "t": 1798356797866,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798356798334,
+   "gpuCpu": 5,
+   "rendererCpu": 0.5,
+   "systemCpu": 41.2,
+   "mainMB": 763
+  },
+  {
+   "t": 1798356798845,
+   "gpuCpu": 4.2,
+   "rendererCpu": 3.2,
+   "systemCpu": 32,
+   "mainMB": 807
+  },
+  {
+   "t": 1798356799356,
+   "gpuCpu": 2.3,
+   "rendererCpu": 3.5,
+   "systemCpu": 29.3,
+   "mainMB": 822
+  },
+  {
+   "t": 1798356799867,
+   "gpuCpu": 2,
+   "rendererCpu": 2.7,
+   "systemCpu": 20.7,
+   "mainMB": 836
+  },
+  {
+   "t": 1798356800379,
+   "gpuCpu": 2,
+   "rendererCpu": 2.8,
+   "systemCpu": 29.9,
+   "mainMB": 875
+  },
+  {
+   "t": 1798356800893,
+   "gpuCpu": 1.7,
+   "rendererCpu": 2.5,
+   "systemCpu": 28.2,
+   "mainMB": 888
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

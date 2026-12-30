@@ -22,6 +22,7 @@ export const FX_NAMES: Record<FxType, string> = {
   distortion: "DRIVE",
   gate: "GATE",
   roll: "ROLL",
+  robot: "ROBOT",
 };
 const PARAM: Record<FxType, string> = {
   echo: "FEEDBK",
@@ -34,6 +35,7 @@ const PARAM: Record<FxType, string> = {
   distortion: "DRIVE",
   gate: "DEPTH",
   roll: "DECAY",
+  robot: "PITCH",
 };
 const TIMED = new Set<FxType>(["echo", "delay", "gate", "roll"]);
 const SEND_TYPES = new Set<FxType>(["echo", "delay", "reverb"]);

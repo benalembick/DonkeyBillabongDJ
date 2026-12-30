@@ -6,7 +6,11 @@
  *   Controllers┘      ↑                 └─ AnalysisService (worker)
  *        └──── LED feedback ←── engine state
  */
+import { EventVisuals } from "../vdj/layers/eventVisuals";
+import { createUnifiedPadControl } from "../controllers/launchpad/unifiedAdapter";
+import { createVisualControl } from "../controllers/launchpad/visualAdapter";
 import { AnalysisService } from "../analysis/AnalysisService";
+import { LaserOutputPolicy } from "../laser/policy";
 import { WebAudioEngine } from "../audio/WebAudioEngine";
 import { CommandBus } from "../core/commands";
 import { DJEngine, DEFAULT_ENGINE_SETTINGS, cueSourceFor, type EngineSettings } from "../core/engine/DJEngine";
@@ -39,6 +43,15 @@ import { AudiusStore, BrowserRouter } from "../providers/audius/AudiusStore";
 import { audiusIdFromRef } from "../providers/audius/audiusTracks";
 import { StemService } from "../stems/StemService";
 import { RemoteHost } from "../remote/RemoteHost";
+import { LocalAdapter } from "../distributed/service";
+import { createDesktopExecutor } from "../distributed/live/host";
+import { RemoteMidiHost } from "../distributed/midi/host";
+import { ImportService } from "../distributed/library/importer";
+import type { OrganiseSources } from "../remote/organise";
+import type { DesktopOps } from "../distributed/live/ops";
+import { TrackIdIndex } from "../remote/trackIds";
+import { HostRouter } from "../distributed/host";
+import { HostRelay } from "../distributed/rendererHost";
 import { LightingService } from "../lighting/LightingService";
 import { resetAllLighting } from "../lighting/resetAll";
 import { LightingPerformance } from "../lighting/performance/LightingPerformance";
@@ -48,6 +61,10 @@ import { DjLightingIntegration } from "../lighting/integration/DjLightingIntegra
 import { CombinedRecorder } from "../lighting/integration/CombinedRecorder";
 import { MasterRecorder } from "../recording/MasterRecorder";
 import { VirtualStage } from "../lighting/stage/VirtualStage";
+import { walk as walkLayers, findLayer as findLayerIn } from "../vdj/layers/types";
+import { EFFECTS as EFFECT_LIST } from "../lighting/performance/effects";
+import { programFeed } from "../unified/programFeed";
+import { UnifiedControl } from "../unified/UnifiedControl";
 import { PixelStudio } from "../lighting/pixel/PixelStudio";
 import { LightingAcademy } from "../lighting/training/LightingAcademy";
 import { groupTransitionLighting } from "../lighting/integration/config";
@@ -55,6 +72,8 @@ import { deckTiming as gridTiming } from "../core/engine/timing";
 import { sanitiseTrackLighting } from "../lighting/intelligence/config";
 import type { TrackLightingMeta } from "../lighting/intelligence/types";
 import { readSpectrum } from "../lighting/audioInputs";
+import { SharedAnalysis } from "../audio/analysis/SharedAnalysis";
+import { VisualAudioAdapter } from "../vdj/audio/VisualAudioAdapter";
 import { faderToGain } from "../core/engine/mixerMath";
 import { TransitionService } from "../transitions/TransitionService";
 import { TrainingService } from "../training/TrainingService";
@@ -90,12 +109,37 @@ import { LiveLooper } from "../production/looper/LiveLooper";
 import { TeachLoopService } from "../teachloop/TeachLoopService";
 import { HeadphonePreview } from "../audio/HeadphonePreview";
 import { browserSpotifySessionStore, RecordingSourceAdapter, SpotifyPlaybackAdapter, SpotifySessionCoordinator } from "../acquire/SpotifySessionCoordinator";
+import { VdjStudio } from "../vdj/studio/VdjStudio";
+import { LayerStudio } from "../vdj/layers/LayerStudio";
+import type { OutputBridge } from "../vdj/output/outputController";
+import type { PortLike } from "../vdj/engine/transport";
+import { VDJ_SETTINGS_KEY } from "../vdj/settings/settings";
 import { SetStore } from "../setstudio/SetStore";
 import { LibraryIntelligence } from "../setstudio/LibraryIntelligence";
 import { SetStudioService } from "../setstudio/SetStudioService";
 import { regionsFromEnvelope, vocalEnvelopeFromStems } from "../transitions/vocals";
+import { migrateTemplate } from "../tracer/arrangement/templates";
+import type { ArrangementTemplate } from "../tracer/arrangement/types";
 import { DocStore, LocalStorageDocs, withLocalFallback } from "../setstudio/DocStore";
 import { DrumTranscriber } from "../production/drums/DrumTranscriber";
+import { TrackTracer } from "../tracer/TrackTracer";
+import { LaserStudio } from "../laser/LaserStudio";
+import { migrateProfileState, type LaserProfileState } from "../laser/profile";
+import { migrateCatalogue, type PatternCatalogueDoc } from "../laser/patterns";
+import { migrateVerification, type LaserVerificationRecord } from "../laser/verification";
+import { migratePreview, type SavedPreview } from "../laser/preview";
+import { EffectLibrary } from "../laser/effects/EffectLibrary";
+import { migrateEffect, type EffectDoc } from "../laser/effects/model";
+import { ShowLibrary } from "../laser/show/ShowLibrary";
+import { migrateShow, type ShowDoc } from "../laser/show/model";
+import { LaserRehearsal } from "../laser/rehearsal";
+import { LaserDeckSync } from "../laser/deckSync";
+import { LaserPerformance } from "../laser/performance";
+import { StagePreviewDriver } from "../laser/stagePreview";
+import { drawState } from "../laser/effects/render";
+import { CoachService } from "../tracer/coach/CoachService";
+import { workerAnalyse } from "../tracer/analysis/runner";
+import { migrateReference, type ReferenceDoc } from "../tracer/types";
 import { migrateMapPreset, migrateTranscription, type DrumMapPreset, type DrumTranscription } from "../production/drums/types";
 import { contentTrackId } from "../preparation/types";
 import { isManualGrid } from "../preparation/beatGrid";
@@ -107,6 +151,16 @@ import { findPrepared, migratePreset, migrateTransition, type PreparedTransition
 declare const __APP_VERSION__: string;
 
 export interface App {
+  /** Shared on-demand audio analysis registry (VDJ Studio V1.1). */
+  sharedAnalysis: SharedAnalysis;
+  /** VDJ Studio audio input adapter; inert until start(). */
+  vdjAudio: VisualAudioAdapter;
+  /** VDJ Studio operator controller. Inert until the Live Visuals workspace is opened (no renderer, engine, frame loop or analysis lease before then). */
+  vdjStudio: VdjStudio;
+  /** VML: layered composition controller + media/scene library. Inert until the Layer Composer is opened (init()). */
+  layerStudio: LayerStudio;
+  /** Event Set stage → scene/playlist mapping and stage stepping (WP7). */
+  eventVisuals: EventVisuals;
   bus: CommandBus;
   log: EventLog;
   audio: WebAudioEngine;
@@ -124,6 +178,8 @@ export interface App {
   library: LibraryStore;
   /** Remote Access (phone companion): publishes state and executes validated remote commands. Null in browser mode. */
   remote: RemoteHost | null;
+  /** Common application service (distributed desktop, WP1). Standalone and Master use the local adapter; a Desktop Remote will inject a RemoteAdapter instead. */
+  service: LocalAdapter<DesktopOps>;
   playlists: PlaylistStore;
   /** Virtual folders and crates; memberships point at library refs and never alter files. */
   collections: CollectionStore;
@@ -168,6 +224,10 @@ export interface App {
   combinedRecorder: CombinedRecorder;
   mixRecorder: MasterRecorder;
   virtualStage: VirtualStage;
+  /** Unified Show Control: links VDJ visuals and DMX lighting (colour sync, region maps, combined scenes, linked blackout). Never arms output. */
+  unified: UnifiedControl;
+  /** The shared, throttled Program picture (Virtual Stage screens); exposed for diagnostics. */
+  programFeed: typeof programFeed;
   pixelStudio: PixelStudio;
   lightingAcademy: LightingAcademy;
   transitions: TransitionService;
@@ -193,6 +253,19 @@ export interface App {
   looper: LiveLooper;
   /** Production Studio → Drum Transcriber: audio → editable MIDI drums (see docs/DRUM-TRANSCRIBER.md). */
   drums: DrumTranscriber;
+  /** Production Studio → Track Tracer: reference-track mapping (docs/architecture/TRACK_TRACER_DISCOVERY.md). */
+  tracer: TrackTracer;
+  /** Laser Studio (Phases LS1A/LS1B): fixture profiles, verification, pattern library, virtual preview. Virtual-only — physical output is decided by lighting.laser (src/laser/policy.ts). */
+  laserStudio: LaserStudio;
+  /** Laser Studio LS2/LS3A: reusable effects, song shows and the isolated rehearsal clock. Virtual only. */
+  laserEffects: EffectLibrary;
+  laserShows: ShowLibrary;
+  laserRehearsal: LaserRehearsal;
+  /** LS4: follows a DJ deck as the show clock (read-only; never controls a deck). */
+  laserDeckSync: LaserDeckSync;
+  /** LS6: live laser performance (pad / screen triggers, record). Physical output is a separate on-screen switch. */
+  laserPerformance: LaserPerformance;
+  coach: CoachService;
   /** Learn → Teach Me: Live Looping — isolated lesson sandbox (its own ProductionStudio + LiveLooper, pad-only). */
   teachLoop: TeachLoopService;
   /** Library track preview in the headphones only (needs 4-channel routing); never touches the decks or master. */
@@ -387,7 +460,8 @@ export function createApp(): App {
     // Coaching names the keyboard/mouse controls when no mapped controller is connected.
     keyboardOnly: () => !controllers.getControllers().some((c) => c.connected && c.mappingId),
     keyFor: (action, value) => keyboard.getKeymap().find((k) => k.action === action && !k.shift && !k.ctrl && !k.alt && Math.sign(k.value ?? 1) === Math.sign(value))?.code ?? null });
-  const lighting = new LightingService({ bus, log, dj: engine, audio, sections: (deck) => analysis.get(deck)?.sections ?? null, bridge: platform.kind === "desktop" ? (window.dbdjDesktop?.lighting ?? null) : null });
+  // Owner decision 2026-12-20: laser emission is enabled and operator-managed (physical safety is handled outside the software).
+  const lighting = new LightingService({ laserPolicy: new LaserOutputPolicy({ emissionSupported: true, operatorManaged: true }), bus, log, dj: engine, audio, sections: (deck) => analysis.get(deck)?.sections ?? null, bridge: platform.kind === "desktop" ? (window.dbdjDesktop?.lighting ?? null) : null });
   void lighting.start();
   const autoDJ = new AutoDJ({ engine, bus, audio, library, playlists, analysis, stemAvailable: (ref) => stems.index()[ref] === "complete",
     // AI Set Studio prepared transitions: the playing set's (found via the playlist made from it), else a set-independent one.
@@ -400,6 +474,8 @@ export function createApp(): App {
     validatePreparedContext: (plan) => events.executionContextIssues(plan.eventId, plan.stageId),
     settings: load("dbdj.autoDJ.v1", DEFAULT_AUTO_DJ), saveSettings: (s) => save("dbdj.autoDJ.v1", s),
     rememberedQueue: load("dbdj.autoDJ.queue.v1", { playlistId: null, current: null, upcoming: [], played: [] }), saveQueue: (q) => save("dbdj.autoDJ.queue.v1", q) });
+  // Shared deck-load guard (S02-D4): Auto DJ / event facts for DJEngine.deckLoadVerdict.
+  engine.setLoadGuardContext(() => { const a = autoDJ.getState(); const ex = a.execution; return { status: a.status, transitionDecks: a.status === "TRANSITIONING" ? [a.deck, 1 - a.deck] : [], eventDecks: ex ? [...AUTO_DJ_DECKS] : [], eventRunning: !!ex && (ex.status === "starting" || ex.status === "running" || ex.status === "paused") }; });
   // Ownership: while Auto DJ is mid-transition it owns decks A/B's timing, so time-moving performance
   // actions there (beat jump, beat roll, performance FX — from any controller or the screen) are refused
   // with a message instead of silently breaking the mix. Decks C/D, and everything outside a transition, stay free.
@@ -424,6 +500,56 @@ export function createApp(): App {
     const ref = engine.getState().decks[deck]?.track?.ref;
     return ref ? preparation.forRef(ref) : undefined;
   };
+  // Shared, on-demand analysis (VDJ Studio V1.1): one consumer registry and one read per tap, so Lighting and VDJ never duplicate FFT reads.
+  // Inert until a consumer exists. Reads only (AnalyserNode copies on this thread); nothing is added to the audio thread.
+  const sharedAnalysis = new SharedAnalysis({
+    read: (tap) => {
+      const an = audio.getAnalysisTap(tap);
+      return an ? readSpectrum(an) : null;
+    },
+    now: () => performance.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  });
+  const gridKeyOf = (d: { beatGrid: { bpm: number; firstBeat: number; phraseAnchor?: number | null } | null }) => (d.beatGrid ? `${d.beatGrid.bpm}:${d.beatGrid.firstBeat}:${d.beatGrid.phraseAnchor ?? ""}` : null);
+  const vdjAudio = new VisualAudioAdapter(sharedAnalysis, {
+    now: () => performance.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+    masterTiming: () => scheduler.masterTiming(),
+    deckTiming: (deck) => scheduler.deckTiming(deck),
+    decks: () => engine.getState().decks.map((d) => ({ status: d.status, playing: d.playing, gridKey: gridKeyOf(d), trackRef: d.track?.ref ?? null })),
+    masterDeck: () => engine.getState().masterDeck,
+    trackEnergy: (deck) => analysis.get(deck)?.energy ?? null,
+  });
+  const vdjStudio = new VdjStudio({
+    audio: vdjAudio,
+    audioHealth: () => {
+      try {
+        const p = audio.getPerformance();
+        return { underrunEvents: p.playbackStats?.underrunEvents ?? null, underrunDurationMs: p.playbackStats?.underrunDurationMs ?? null, clockStalls: p.clockStalls, clockStallMs: p.clockStallMs, renderLoad: p.renderCapacity };
+      } catch { return null; }
+    },
+    store: { get: () => { try { return localStorage.getItem(VDJ_SETTINGS_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(VDJ_SETTINGS_KEY, v); return true; } catch { return false; } } },
+    createRenderer: async (canvas) => new (await import("../vdj/engine/ThreeRenderer")).ThreeRenderer(canvas),
+    now: () => performance.now(),
+    raf: (cb) => requestAnimationFrame(cb),
+    caf: (h) => cancelAnimationFrame(h),
+    log: (level, message) => log[level]("vdj", message),
+    outputBridge: (platform.kind === "desktop" ? window.dbdjDesktop?.audience : undefined) as OutputBridge | undefined,
+  });
+  // S01: the main process hands the audience renderer's MessagePort to this page; accept it only for the session this page opened.
+  if (platform.kind === "desktop" && vdjStudio.output) {
+    window.addEventListener("message", (ev: MessageEvent) => {
+      const d = ev.data as { kind?: string; session?: string } | null;
+      if (ev.source !== window || !d || d.kind !== "dbdj-audience-port" || typeof d.session !== "string" || !ev.ports[0]) return;
+      vdjStudio.output?.attachPort(ev.ports[0] as unknown as PortLike, d.session);
+    });
+  }
+  const layerStudio = new LayerStudio(vdjStudio);
+  // WP8: beat-unit animations follow the master deck's existing beat grid (read-only; never a second detector, never touches audio).
+  layerStudio.beatSource = () => { let tm = scheduler.masterTiming(); if (!tm) { for (let d = 0; d < 4 && !tm; d++) { const t = scheduler.deckTiming(d); if (t?.playing && t.reliable) tm = t; } } /* no master chosen: the first playing deck with a trustworthy grid */ return tm && tm.playing && tm.reliable && tm.bpm > 0 ? { bpm: tm.bpm, beatMs: (tm.phase * 60000) / tm.bpm } : null; };
+  const eventVisuals = new EventVisuals({ prepareScene: (id) => layerStudio.prepare(id), preparePlaylist: (id) => layerStudio.preparePlaylist(id), takePrepared: () => layerStudio.take(), sceneExists: (id) => layerStudio.hasScene(id), playlistExists: (id) => layerStudio.hasPlaylist(id), blackoutActive: () => vdjStudio.getState().blackout }, () => eventPlans.all().map((p) => ({ id: p.id, eventId: p.eventId, eventName: p.eventName, version: p.version, status: p.status, stages: p.stages.map((s) => ({ stageId: s.stageId, name: s.name, order: s.order })) })));
   const intelligentLighting = new IntelligentLighting({
     lx: lightingPerformance,
     host: lighting,
@@ -453,6 +579,8 @@ export function createApp(): App {
           micAskedAt = performance.now();
           lighting.claimMic(MIC_CLAIM, true);
         }
+        // Master and deck taps go through the shared analysis so a second consumer (VDJ Studio) shares the read.
+        if (tap === "master" || typeof tap === "number") return sharedAnalysis.read("lighting", tap);
         const an = tap === "mic" ? lighting.mic.analyser : audio.getAnalysisTap(tap);
         return an ? readSpectrum(an) : null;
       },
@@ -596,7 +724,7 @@ export function createApp(): App {
   // Drum Transcriber — reuses Production Studio sources (files, recordings, stems), the audio engine's decoder and
   // Production output, library beat grids (hand-edited ones win) and the shared versioned document store.
   // Saves fall back to localStorage if the running Electron main predates the drum document kinds (until restart).
-  const drumDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.drums.docs.")); let drumsRef: DrumTranscriber | null = null;
+  const drumDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.drums.docs.")); let drumsRef: DrumTranscriber | null = null; let tracerRef: TrackTracer | null = null;
   const drumsErr = (what: string) => (err: unknown) => { log.warn("drums", `${what}: ${String(err)}`); drumsRef?.reportError(`${what} storage problem — ${err instanceof Error ? err.message : String(err)}`); };
   const drums = new DrumTranscriber({
     readBytes: (ref) => production.sourceBytes(ref),
@@ -612,6 +740,78 @@ export function createApp(): App {
     storage: (() => { try { return localStorage; } catch { return null; } })(),
   });
   drumsRef = drums;
+  // Track Tracer — the reference plays on its own speakers-only channel (never the arrangement, export or recorder); the library is read-only here.
+  const tracerDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.tracer.docs."));
+  const tracer = new TrackTracer({
+    readBytes: (ref) => production.sourceBytes(ref),
+    decode: async (bytes) => { const d = await audio.decode(bytes); const b = d.handle as AudioBuffer; return { buffer: b, duration: b.duration }; },
+    hash: contentTrackId,
+    store: new DocStore<ReferenceDoc>("tracerref", tracerDocs, migrateReference, (err) => { log.warn("tracer", `Reference storage: ${String(err)}`); tracerRef?.reportError(`Reference storage problem — ${err instanceof Error ? err.message : String(err)}`); }),
+    templates: new DocStore<ArrangementTemplate>("tracertemplate", tracerDocs, migrateTemplate, (err) => log.warn("tracer", `Template storage: ${String(err)}`)),
+    output: () => audio.createReferenceOutput(),
+    analyse: workerAnalyse(),
+    stems: { status: (ref) => stems.index()[ref], data: (ref) => stems.renderData(ref) },
+    // Live decks keep priority: while any deck plays, the analysis sleeps between its small work chunks.
+    throttleMs: () => engine.getState().decks.some((d) => d.playing) ? 40 : 0,
+    libraryGrid: (hash, ref) => { const g = (preparation.get(hash) ?? preparation.forRef(ref))?.beatGrid; return g && g.bpm > 0 && Number.isFinite(g.firstBeat) ? { bpm: g.bpm, firstBeat: g.firstBeat, confidence: g.confidence, manual: isManualGrid(g) } : null; },
+    studio: production,
+    storage: (() => { try { return localStorage; } catch { return null; } })(),
+  });
+  tracerRef = tracer;
+  // Laser Studio — documents only; it never writes DMX (the central laser gate lives in LightingService).
+  const laserDocs = withLocalFallback(platform.setStudioDocs, new LocalStorageDocs("dbdj.laser.docs."));
+  const laserErr = (what: string) => (err: unknown) => log.warn("lighting", `Laser Studio ${what} storage: ${String(err)}`);
+  const laserPatternStore = new DocStore<PatternCatalogueDoc>("laserpattern", laserDocs, migrateCatalogue, laserErr("pattern"));
+  const laserPreviewStore = new DocStore<SavedPreview>("laserpreview", laserDocs, migratePreview, laserErr("preview"));
+  const laserEffectStore = new DocStore<EffectDoc>("lasereffect", laserDocs, migrateEffect, laserErr("effect"));
+  const laserShowStore = new DocStore<ShowDoc>("lasershow", laserDocs, migrateShow, laserErr("show"));
+  const laserStudio = new LaserStudio({ lighting, stores: {
+    profiles: new DocStore<LaserProfileState>("laserprofile", laserDocs, migrateProfileState, laserErr("profile")),
+    patterns: laserPatternStore,
+    verify: new DocStore<LaserVerificationRecord>("laserverify", laserDocs, migrateVerification, laserErr("verification")),
+    previews: laserPreviewStore,
+  }, onError: laserErr("import") });
+  void laserStudio.load().catch(laserErr("load"));
+  const laserEffects = new EffectLibrary({ store: laserEffectStore, studio: laserStudio });
+  const laserShows = new ShowLibrary({ store: laserShowStore, studio: laserStudio, effects: laserEffects });
+  void laserEffects.load().then(() => laserShows.load()).catch(laserErr("load"));
+  // Rehearsal plays on the speakers-only reference channel (like Track Tracer) — never a deck, the master recorder or a loaded track. Track Tracer documents are read-only here.
+  const rehearsalTracerDocs = new DocStore<ReferenceDoc>("tracerref", tracerDocs, migrateReference);
+  const laserRehearsal = new LaserRehearsal({
+    readBytes: async (ref) => { await rehearsalTracerDocs.load(); return production.sourceBytes(ref); },
+    decode: async (bytes) => { const d = await audio.decode(bytes); const b = d.handle as AudioBuffer; return { buffer: b, duration: b.duration }; },
+    hash: contentTrackId,
+    output: () => audio.createReferenceOutput(),
+    libraryGrid: (hash, ref) => { const g = (preparation.get(hash) ?? preparation.forRef(ref))?.beatGrid; return g && g.bpm > 0 && Number.isFinite(g.firstBeat) ? { bpm: g.bpm, firstBeat: g.firstBeat, confidence: g.confidence, manual: isManualGrid(g) } : null; },
+    tracer: rehearsalTracerDocs,
+  });
+  const laserDeckSync = new LaserDeckSync({
+    now: () => performance.now() / 1000,
+    deckCount: () => engine.getState().decks.length,
+    masterDeck: () => engine.getState().masterDeck,
+    sample: (deck) => { const d = engine.getState().decks[deck]; if (!d || d.status !== "ready") return null; return { playing: d.playing, position: engine.getPosition(deck), rate: d.rate, trackId: d.track?.trackId ?? null, loop: d.loop?.active ? { start: d.loop.start, end: d.loop.end } : null, scratching: d.scratching, jogTouched: d.jogTouched }; },
+  });
+  // LS6: live performance. Output goes to the Virtual Stage always, and to the real lasers only while its on-screen switch is on.
+  const perfStage = new StagePreviewDriver({ renderState: () => virtualStage.renderState(), setTestLook: (id, p) => virtualStage.setTestLook(id, p), clearTestLook: (id) => virtualStage.clearTestLook(id) }, 66, (st) => drawState(st));
+  let perfWrote = false;
+  const laserPerformance = new LaserPerformance({
+    effect: (id) => laserEffects.get(id),
+    now: () => performance.now() / 1000,
+    clock: () => { const t = scheduler.masterTiming(); return t && t.bpm > 0 ? { bpm: t.bpm, beat: t.beat } : null; },
+    output: (st, physical) => {
+      const d = laserStudio.liveDriver();
+      if (st) perfStage.apply(st); else perfStage.clear();
+      if (physical && st) { d.setOverride(true); d.apply(st); perfWrote = true; }
+      else { if (perfWrote) { d.apply(null); perfWrote = false; } d.setOverride(false); }
+    },
+    load: () => load<{ slots?: (string | null)[]; quantise?: "off" | "beat" | "bar" } | null>("dbdj.laser.perf", null),
+    save: (v) => save("dbdj.laser.perf", v),
+  });
+  laserShows.trackAvailable = (show) => { const ref = show.track?.ref; if (!ref) return null; const t = library.getState().tracks.find((x) => x.ref === ref || (show.track?.trackId && x.trackId === show.track.trackId)); return t ? !t.unavailableReason : false; };
+  // Production Coach: rule-based; the optional AI explanation uses the Library Assistant's provider and settings (text only, sent only on request).
+  const coach = new CoachService({ tracer, studio: production, ai: { status: () => { const p = assistant.provider(); const a = assistant.aiAvailable(); return { ok: !!p && a.ok, reason: a.reason, label: p?.label ?? "Local only", remote: !!p && (p.remote || !p.simulated), simulated: p?.simulated }; },
+    complete: async (system, user, signal) => { const p = assistant.provider(); if (!p || !assistant.aiAvailable().ok) throw new Error("AI is not available or not approved in Settings"); return p.complete({ system, user, maxTokens: 700, timeoutMs: 30000, signal }); } } });
+  void preparation.ready.then(() => tracer.init()).catch((err) => log.warn("tracer", String(err)));
   void preparation.ready.then(() => drums.init()).catch((err) => log.warn("drums", String(err)));
   const autoCue = new AutoCueService({
     preparation,
@@ -750,19 +950,106 @@ export function createApp(): App {
   // Four-deck workspace + controller deck layers (left side A/C, right side B/D) with soft takeover.
   const workspace = new WorkspaceStore();
   const remoteBridge = platform.kind === "desktop" ? (window.dbdjDesktop?.remote ?? null) : null;
+  // R2.3: read-only windows onto the existing stores. Remote Access never owns or copies any of this data. (Desktop Remotes use the same read model.)
+  const organise: OrganiseSources & { watch?(onChange: () => void): (() => void)[] } = {
+    tracks: () => library.getState().tracks, byRef: (r) => library.getByRef(r), collections: () => collections.getState().collections, playlists: () => playlists.getState().playlists,
+    intel: () => trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref),
+    blends: { all: () => blendGroups.all(), get: (id) => blendGroups.get(id), journeys: () => blendGroups.journeys(), members: (g) => blendGroups.members(g) },
+    sets: { all: () => sets.getState().sets, get: (id) => sets.get(id) },
+    events: { all: () => events.all(), get: (id) => events.get(id), readiness: (id) => events.readiness(id), preview: (pool) => events.preview(pool) },
+    watch: (onChange) => [collections.on("change", onChange), trackIntelligence.on("change", onChange), blendGroups.on("change", onChange), sets.on("change", onChange), events.on("change", onChange)],
+  };
   const remote = remoteBridge ? new RemoteHost({
     bus, engine, audio, library, playlists, autoDJ, workspace, bridge: remoteBridge, log, analysis,
-    // R2.3: read-only windows onto the existing stores. Remote Access never owns or copies any of this data.
-    organise: {
-      tracks: () => library.getState().tracks, byRef: (r) => library.getByRef(r), collections: () => collections.getState().collections, playlists: () => playlists.getState().playlists,
-      intel: () => trackIntelligence.getState(), resolved: (ref) => resolvedIntelligence.resolve(ref),
-      blends: { all: () => blendGroups.all(), get: (id) => blendGroups.get(id), journeys: () => blendGroups.journeys(), members: (g) => blendGroups.members(g) },
-      sets: { all: () => sets.getState().sets, get: (id) => sets.get(id) },
-      events: { all: () => events.all(), get: (id) => events.get(id), readiness: (id) => events.readiness(id), preview: (pool) => events.preview(pool) },
-      watch: (onChange) => [collections.on("change", onChange), trackIntelligence.on("change", onChange), blendGroups.on("change", onChange), sets.on("change", onChange), events.on("change", onChange)],
-    },
+    organise,
   }) : null;
   remote?.start();
+  // The desktop service: the same registered operations and topics serve this computer's own UI (LocalAdapter) and every authenticated Desktop Remote (HostRouter).
+  const distIds = (() => { let salt = 0x5eed; try { const k = "dbdj.dist.idsalt.v1"; const s = localStorage.getItem(k); if (s) salt = Number(s) || salt; else { salt = Math.floor(Math.random() * 2 ** 31) + 1; localStorage.setItem(k, String(salt)); } } catch { /* private mode: fixed salt */ } return new TrackIdIndex(salt); })();
+  let appRef: App | null = null;
+  const hostLabelRef = { name: "DonkeyBillabongDJ" };
+  const distBridgeForImport = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
+  const importer = distBridgeForImport?.importConfig ? new ImportService({ bridge: distBridgeForImport, addFiles: (refs) => addFiles(refs), library, ids: distIds, log }) : undefined;
+  const virtualStage = new VirtualStage(lighting);
+  const unified = new UnifiedControl({
+    storage: (() => { try { return localStorage; } catch { return null; } })(),
+    addFrameTap: (fn) => layerStudio.addTap((_st, final) => fn(final)),
+    clock: () => { const v = layerStudio.clock.view(); return { pos: v.pos, run: v.run, bpm: v.bpm, bt: v.bt }; },
+    leadMs: () => djLighting.compensation().ms,
+    latency: { get: () => { const l = djLighting.config().latency; return { artnet: l.artnet, sacn: l.sacn, usb: l.usb }; }, set: (p) => djLighting.setLatency(p) },
+    readiness: () => { const c = lighting.getConfig(); return {
+      universes: (c.universes ?? []).map((u) => ({ universe: u.universe, output: u.output, host: u.output === "artnet" ? u.artnet?.host : u.output === "sacn" ? u.sacn?.host ?? "multicast" : undefined })),
+      noRapidFlashing: c.safety?.noRapidFlashing === true, maxOutput: c.safety?.maxOutput ?? 1, latency: (() => { const l = djLighting.config().latency; return { artnet: l.artnet, sacn: l.sacn, usb: l.usb }; })(),
+      stageFixtureIds: virtualStage.active().fixtures.map((f) => f.fixtureId).filter((x): x is string => !!x),
+      moveReason: (id: string) => { const f = lightingPerformance.fixtures().find((x) => x.id === id); return f && f.type === "moving-head" ? lightingPerformance.moveReason(f) : null; },
+      channelCount: (id: string) => c.fixtures.find((x) => x.id === id)?.channelCount ?? 1,
+    }; },
+    follow: {
+      sources: (ids) => {
+        const all = lightingPerformance.fixtures().filter((f) => f.type !== "laser" && f.canColour && (!ids.length || ids.includes(f.id)));
+        return all.map((f) => { const l = lightingPerformance.resolvedLook(f.id, "live"); const c = l?.colour; return { id: f.id, colour: c ? "#" + [c.r, c.g, c.b].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("") : null, level: l?.dimmer ?? 1 }; });
+      },
+      layers: () => { const out: { id: string; name: string; kind: string; colour: boolean }[] = []; walkLayers(layerStudio.getState().comp.layers, (l) => out.push({ id: l.id, name: l.name, kind: l.kind, colour: ["solid", "shape", "text", "effect", "gradient"].includes(l.kind) })); return out; },
+      getColour: (id) => { const l = findLayerIn(layerStudio.getState().comp, id); return !l ? null : l.kind === "solid" || l.kind === "text" || l.kind === "effect" ? l.color : l.kind === "shape" ? l.fill : l.kind === "gradient" ? l.from : null; },
+      setColour: (id, hex) => { const l = findLayerIn(layerStudio.getState().comp, id); if (!l) return; layerStudio.update(id, l.kind === "shape" ? { fill: hex } as never : l.kind === "gradient" ? { from: hex } as never : { color: hex } as never, false); },
+      getOpacity: (id) => findLayerIn(layerStudio.getState().comp, id)?.opacity ?? null,
+      setOpacity: (id, v) => layerStudio.update(id, { opacity: v }, false),
+    },
+    movement: {
+      presets: () => lightingPerformance.effectPresets().filter((p) => EFFECT_LIST.find((e) => e.type === p.type)?.family === "movement").map((p) => ({ id: p.id, name: p.name })),
+      heads: () => lightingPerformance.movingHeads().filter((f) => lightingPerformance.moveReason(f) === null).map((f) => f.id),
+      start: (presetId, heads) => lightingPerformance.automate({ fixtureIds: heads, effectPreset: presetId, fadeMs: 0 }),
+    },
+    music: () => {
+      const fr = intelligentLighting.analysis.frame; intelligentLighting.touch(); if (!fr) return null;
+      const stale = performance.now() - fr.at > 3000 || !fr.signal;
+      return { energy: fr.energy.smoothed, trend: fr.energy.trend, section: fr.structure.current?.label ?? null, confidence: fr.energy.confidence, events: fr.events.map((e) => e.type), stale };
+    },
+    after: (ms, fn) => { setTimeout(fn, ms); },
+    lx: {
+      fixtures: () => lightingPerformance.fixtures(), groups: () => lightingPerformance.groups(),
+      automate: (p) => lightingPerformance.automate(p), releaseFixtures: (ids, fadeMs) => lightingPerformance.releaseAutomationFor(ids, fadeMs),
+      ownedBy: (id) => lightingPerformance.ownedBy(id), isBlackout: () => lighting.engine.isBlackout(), isArmed: () => lighting.isArmed(),
+      scenes: () => lightingPerformance.scenes(), launchScene: (slot) => lightingPerformance.launchScene(slot), activeSceneId: () => lightingPerformance.activeSceneId(),
+    },
+    lighting: { isBlackout: () => lighting.engine.isBlackout(), setBlackout: (on) => lighting.setBlackout(on), isArmed: () => lighting.isArmed(), onBlackoutChange: (fn) => lighting.engine.on("change", fn) },
+    visual: {
+      blackoutActive: () => { const s = vdjStudio.getState(); return s.engineState !== "none" && s.blackout; }, operatorBlackout: () => { const s = vdjStudio.getState(); return s.engineState !== "none" && s.blackoutReason === "operator"; }, blackout: () => vdjStudio.blackout(), restore: () => vdjStudio.restore(), onChange: (fn) => vdjStudio.subscribe(fn),
+      saveScene: (name) => layerStudio.saveScene(name), recall: (id) => layerStudio.recall(id), prepare: (id) => layerStudio.prepare(id), hasScene: (id) => layerStudio.hasScene(id),
+      sceneName: (id) => layerStudio.getState().scenes.find((x) => x.id === id)?.name ?? null, programSceneId: () => layerStudio.programSceneId(),
+    },
+  });
+  unified.start();
+  programFeed.attach((fn) => layerStudio.addTap((_st, final) => fn(final)));
+  // IHA-01 persistent Program: the visual engine stays alive after VDJ Studio closes while colour sync is on or a Virtual Stage screen shows the Program.
+  {
+    let relSync: (() => void) | null = null, relStage: (() => void) | null = null;
+    const syncWant = () => { const on = unified.sync.config.enabled; if (on && !relSync) relSync = vdjStudio.retain("unified-sync"); else if (!on && relSync) { relSync(); relSync = null; } };
+    unified.subscribe(syncWant); syncWant();
+    programFeed.onUsers((n) => { if (n > 0 && !relStage) relStage = vdjStudio.retain("virtual-stage"); else if (n === 0 && relStage) { relStage(); relStage = null; } });
+  }
+  const midiHost = new RemoteMidiHost({ log });
+  const desktopHost = createDesktopExecutor({
+    midiHost,
+    lightingTools: { lighting, stage: virtualStage },
+    showTools: { lighting, laser: { lasereffect: laserEffectStore, lasershow: laserShowStore, laserpreview: laserPreviewStore, laserpattern: laserPatternStore } as never },
+    bus, engine, audio, library, playlists, autoDJ, workspace, analysis, ids: distIds, log,
+    audioTools: remote ? { audioHost: remote.audio, hostName: () => hostLabelRef.name, readBytes: async (ref) => new Uint8Array(await platform.readAudio(ref)) } : undefined,
+    libraryTools: { collections, intel: trackIntelligence, organise, edit: { setRating: (ref, rating) => appRef!.setRating(ref, rating), updateMetadata: (ref, patch) => appRef!.updateTrackMetadata(ref, patch) }, importer },
+  });
+  const sliceExecutor = desktopHost.executor;
+  const service = new LocalAdapter<DesktopOps>(sliceExecutor);
+  // Master endpoint (renderer half): authenticated Desktop Remotes arrive from the main process and are served by the same executor the local UI uses.
+  const distBridge = platform.kind === "desktop" ? (window.dbdjDesktop?.distributed ?? null) : null;
+  if (distBridge) {
+    let hostLabel = { name: "DonkeyBillabongDJ", appVersion: "" };
+    // Monitoring by Desktop Remotes follows the master's own setting (off by default).
+    const applyAudio = (st: { settings: { audioMonitoring: boolean; remoteControllers: boolean; sessionName: string }; hostName: string }) => { remote?.audio.setDesktopEnabled(st.settings.audioMonitoring); midiHost.setEnabled(st.settings.remoteControllers); hostLabelRef.name = st.settings.sessionName || st.hostName; };
+    distBridge.onStatus((st) => applyAudio(st));
+    void distBridge.status().then((st) => { applyAudio(st); hostLabel = { name: st.settings.sessionName || st.hostName, appVersion: st.appVersion }; }).catch(() => undefined);
+    const router = new HostRouter({ executor: sliceExecutor, host: () => ({ ...hostLabel, platform: window.dbdjDesktop?.platform ?? "unknown", deckCount: workspace.get().deckMode === 4 ? 4 : 2 }), onSession: desktopHost.collab.session });
+    new HostRelay(router, distBridge).start();
+  }
   const storedControllerPrefs = load<{ layers?: Partial<LayerSettings>; takeover?: Partial<TakeoverSettings> }>(CONTROLLER_PREFS_KEY, {});
   const layers = new DeckLayers({ ...DEFAULT_LAYER_SETTINGS, ...storedControllerPrefs.layers });
   const takeover = new SoftTakeover((action) => engine.getActionValue(action), { ...DEFAULT_TAKEOVER, ...storedControllerPrefs.takeover });
@@ -804,8 +1091,7 @@ export function createApp(): App {
   mixer.register(vocalProvider({ getState: () => vocal.getState(), setSettings: (p) => vocal.setSettings(p), subscribe: (l) => vocal.subscribe(l) }));
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
-  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
-  const virtualStage = new VirtualStage(lighting);
+  const launchpad = new LaunchpadPerformance({ host: createPerformanceHost({ bus, engine, production, workspace, stems: stemPerformance, mixer, meters, laser: laserPerformance, visuals: createVisualControl(layerStudio, vdjStudio), unified: createUnifiedPadControl(unified, layerStudio, lightingPerformance), fxOwner: (u) => (autoDJ.echoUnit() === u ? `Auto DJ's Echo Out is using FX${u + 1} (it restores the unit afterwards)` : null), lighting: lightingPerformance, intel: intelligentLighting, show: showStudio, dj: djLighting, autoDj: autoDJ }), log });
   virtualStage.intel = intelligentLighting;
   const pixelStudio = new PixelStudio((frame, owner) => launchpad.setPixelDisplay(frame, owner === "editor" ? "hybrid" : "dedicated"));
   lighting.on("tick", () => {
@@ -818,6 +1104,9 @@ export function createApp(): App {
   const lightingAcademy = new LightingAcademy();
   const launchpadDriver = new LaunchpadMk2Driver(launchpad, log);
   const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover, drivers: [launchpadDriver] });
+  midiHost.bind(controllers);
+  // A pad on a relayed controller can never arm output (arming is a deliberate decision on this computer).
+  if (lightingPerformance) lightingPerformance.armGuard = () => (midiHost.relayedPadsAttached() ? "Output can only be armed from this computer while a Desktop Remote has a controller connected" : null);
   // MIDI keyboards and drum controllers without a DJ mapping play the Sampler pads / chromatic instrument.
   controllers.on("monitor", (entry) => { if (!entry.mapping && entry.message.deviceId !== "simulator") production.handleSamplerMidi(entry.message); });
   // No jog wheel left to drive it: a live Adjust Loop Out would otherwise get stuck showing its indicator.
@@ -1083,6 +1372,9 @@ export function createApp(): App {
     decks: () => { const s = engine.getState(), master = faderToGain(s.mixer.masterLevel); return s.decks.map((d, i) => ({ deck: i, ref: d.track?.ref ?? null, playing: !!d.playing && !!d.track, outputGain: engine.channelRouting(i).outputGain * master, bpm: d.track ? (engine.getBpm(i) || null) : null, key: d.track?.camelot ?? d.track?.key ?? null, positionSec: engine.getPosition(i) })); },
     autoDjRunning: () => autoDJ.getState().status !== "OFF",
   }, kvOf("dbdj.live.session.v1"), kvOf("dbdj.live.prefs.v1"));
+  // WP9: the live session's stage is the authoritative stage clock; EventVisuals follows it only when the operator has switched following on.
+  let lastVisualStage: string | null = null;
+  live.on("change", () => { const s = live.session; if (s && s.endedAt == null) { eventVisuals.onStageClock(s.eventId, s.stageId); unified?.onStage(s.eventId, s.stageId); if (s.stageId !== lastVisualStage) { if (lastVisualStage !== null) layerStudio.triggerAnims("stage"); lastVisualStage = s.stageId; } } });
   // The session refers to an event by id, so it can only be validated once the event documents have loaded.
   void eventsLoaded.then(() => live.load()).catch(() => live.load());
   // Library write-behind is lowest priority while anything is playing: smaller batches with pauses between them.
@@ -1090,7 +1382,7 @@ export function createApp(): App {
   assistant.suggestions.drainBatch = () => (anyPlaying() ? 10 : 100); assistant.suggestions.drainDelay = () => (anyPlaying() ? 60 : 0);
   // One second is plenty for meaningful-play detection and costs nothing while no session runs.
   const liveTimer = window.setInterval(() => { if (!document.hidden) live.tick(); }, 1000);
-  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); if (planningIndexTimer) clearTimeout(planningIndexTimer); planningIndex.dispose(); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); void eventPlans.flush(); void eventOptimisation.flush(); void legacyIntelligence.flush(); transitionLab.stop(); drums.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
+  window.addEventListener("beforeunload", () => { window.clearInterval(liveTimer); if (planningIndexTimer) clearTimeout(planningIndexTimer); planningIndex.dispose(); live.flush(); autoDJ.dispose(); spotifyLocal.flush(); setStudio.flushSave(); void sets.flush(); void eventPlans.flush(); void eventOptimisation.flush(); void legacyIntelligence.flush(); transitionLab.stop(); drums.dispose(); tracer.dispose(); for (const s of [preparedTransitions, transitionPresets, groupDocs, journeyDocs]) void s.flush(); void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { void playlists.flush(); void preparation.flush(); void collections.flush(); void trackIntelligence.flush(); void assistant.suggestions.flush(); void events.flush(); } });
 
   log.info("app", `Donkey Billabong DJ starting (${platform.kind} mode, ${platform.os})`);
@@ -1114,8 +1406,9 @@ export function createApp(): App {
   // Sync phase lock (and other time-based engine work) runs off the UI frame loop.
   setInterval(() => { engine.tick(); autoDJ.tick(); liveMashup.tick(); practice.tick(); }, 40);
 
-  return {
+  const built: App = {
     bus,
+    service,
     log,
     audio,
     engine,
@@ -1147,6 +1440,12 @@ export function createApp(): App {
     lighting,
     lightingPerformance,
     intelligentLighting,
+    sharedAnalysis,
+    vdjAudio,
+    vdjStudio,
+    layerStudio,
+    eventVisuals,
+    unified, programFeed,
     showStudio,
     djLighting,
     resetLighting,
@@ -1170,6 +1469,14 @@ export function createApp(): App {
     pitch,
     looper,
     drums,
+    tracer,
+    laserStudio,
+    laserEffects,
+    laserShows,
+    laserRehearsal,
+    laserDeckSync,
+    laserPerformance,
+    coach,
     teachLoop,
     preview,
     setStudio,
@@ -1244,6 +1551,8 @@ export function createApp(): App {
       save(KEYMAP_KEY, keymapOverrides);
     },
   };
+  appRef = built;
+  return built;
 
   async function addFiles(refs: AudioFileRef[], loadIntoDeck?: number): Promise<number> {
     await libraryReady;

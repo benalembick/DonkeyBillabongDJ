@@ -1,0 +1,156 @@
+{
+ "checks": [
+  {
+   "name": "console hidden by default",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "floating console opens from the top bar (app-wide)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no monitor-only label",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A: Play button enabled once loaded",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A play via console -> engine.playing",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A button shows Pause (authoritative playing)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A pause via console keeps position",
+   "ok": true,
+   "detail": "pos=2.5710117499999994"
+  },
+  {
+   "name": "A shows PAUSED",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B started from 'midi' source: console button follows",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B paused from 'remote' source: console button follows",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "crossfader slider -> engine",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "crossfader moved by hardware -> slider follows",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "deck A volume slider -> engine",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "deck A volume moved by remote -> slider follows",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "CUE held -> deck previewing",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "console shows CUEING",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "CUE released -> stopped at cue",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "SYNC B via console toggles engine sync",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "meters show signal while playing",
+   "ok": true,
+   "detail": "[0.07200455547448388,0.3528358182643161,0.14064829686361294]"
+  },
+  {
+   "name": "waveform A has drawn pixels (peaks, playhead)",
+   "ok": true,
+   "detail": "px=3834"
+  },
+  {
+   "name": "pair C/D shows decks C and D only",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "all decks shown",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "waveforms Off removes the canvases (no drawing)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "meters Off removes the meters",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "collapsed console renders no deck controls",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Auto DJ strip present (status OFF)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "blackout button toggles VDJ blackout state",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick search lists the library track",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quick load refuses a playing deck with a reason",
+   "ok": true,
+   "detail": "Deck A is playing — pause it before loading a new track."
+  },
+  {
+   "name": "quick load onto an idle deck C works",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "notes": [],
+ "errors": []
+}

@@ -1,0 +1,14 @@
+{
+ "steps": {
+  "tab": "{\"tab\":true,\"quick\":true,\"displays\":\" Display 1 · 1920×1200 60 Hz (primary) position 0,0\",\"status\":\"Preview only — audience output is stopped\"}",
+  "simAdd": true,
+  "afterAdd": " Display 1 · 1920×1200 60 Hz (primary) position 0,0\n Display 2 – Simulated audience TV · 960×600 60 Hz (external) position 900,80",
+  "afterStart": "{\"status\":\"Audience output active\",\"notice\":null}",
+  "audTarget": "file:///C:/Users/balembic/AppData/Local/Temp/claude/s/453899584178/scratchpad/iso_cv2a/dist/audience.html",
+  "audInfo": "{\"w\":864,\"h\":481,\"canvases\":2,\"text\":\"\"}",
+  "audErrors": [],
+  "engineering": "Engineering diagnostics\nStates sent\n360 (replaced while busy 1, in flight 0)\nLink round trip\n0.1 ms\nCommand retransmits\n0\nRejected messages\n0\n\nSlow frames counted by the audience renderer: 0. Last refused message: none. Output start-up: 2987 ms.",
+  "opErrors": [],
+  "health": "Status and health\nState\nAudience output active\nDisplay\nDisplay 2 – Simulated audience TV · 960×600 60 Hz (external)\nResolution\nrequested 960×540 · effective 960×540\nFrame rate\nrequested 30 FPS · achieved 30 FPS, p95 33 ms\nRenderer\ndrawing · first picture after 0.1 s\nPreview\nlimited to low while live\nEngineering diagnostics\nStates sent\n360 (replaced while busy 1, in flight 0)\nLink round trip\n0.1 ms\nCommand retransmits\n0\nRejected messages\n0\n\nSlow frames counted by the audience renderer: 0. Last refused message: none. Output start-up: 2987 ms."
+ }
+}

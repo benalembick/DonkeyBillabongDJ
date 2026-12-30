@@ -474,3 +474,28 @@ describe("Reset Launchpad", () => {
     expect(h.lp.registry.get("controller.reset")).toBeTruthy();
   });
 });
+
+describe("Hardware Diagnostics isolation from the Unified Show profile (IHA-11)", () => {
+  it("pressing every one of the 80 controls in diagnostics runs no Unified Show action, and leaving restores the profile and its LED state", async () => {
+    const { ALL_BUTTONS } = await import("../src/controllers/launchpad/surface");
+    const { registerUnifiedActions } = await import("../src/controllers/launchpad/unifiedActions");
+    if (!h.lp.registry.get("unified.blackout")) registerUnifiedActions(h.lp.registry);
+    h.lp.selectProfile(PROFILE_IDS.unifiedShow, "system");
+    expect(h.lp.activeProfile().id).toBe(PROFILE_IDS.unifiedShow);
+    const before = JSON.stringify(Object.entries(led(padId(0, 0))));
+    const ran: string[] = [];
+    const reg = h.lp.registry as unknown as { get(id: string): { press: (c: never) => unknown } | undefined };
+    const origGet = reg.get.bind(reg); (reg as { get: typeof origGet }).get = ((id: string) => { const a = origGet(id); if (a && /^unified\./.test(id)) ran.push(id); /* any lookup of a Unified action is a dispatch attempt */ return a; }) as typeof origGet;
+    // Control: outside diagnostics a Unified pad DOES reach the action registry, so the guard below can detect a leak.
+    const unifiedPad = ALL_BUTTONS.find((id) => h.lp.assignmentFor(id)?.action.startsWith("unified."))!; expect(unifiedPad).toBeTruthy(); tap(unifiedPad); expect(ran.length).toBeGreaterThan(0); ran.length = 0;
+    h.lp.enterDiagnostics(); expect(h.lp.activeProfile().kind).toBe("diagnostics");
+    for (const id of ALL_BUTTONS) if (!id.startsWith("top:")) tap(id);            // top buttons held for 1 s leave diagnostics: tap is a short press
+    for (const id of ALL_BUTTONS.filter((x) => x.startsWith("top:"))) tap(id);
+    expect(ran).toEqual([]);
+    expect(h.lp.activeProfile().kind).toBe("diagnostics");
+    h.lp.exitDiagnostics();
+    expect(h.lp.activeProfile().id).toBe(PROFILE_IDS.unifiedShow);
+    expect(JSON.stringify(Object.entries(led(padId(0, 0))))).toBe(before);
+    (reg as { get: typeof origGet }).get = origGet;
+  });
+});

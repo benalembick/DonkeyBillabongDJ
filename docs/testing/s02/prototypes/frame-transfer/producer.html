@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="960" height="540"></canvas><script>
+// Stand-in source canvas (2D animation). Capture = createImageBitmap(source, resize) sent over the port, max 1 frame in flight; newer frames replace dropped ones.
+const c = document.getElementById("c"), g = c.getContext("2d"); let port = null, inflight = 0, seq = 0, lastAck = 0, hiddenByConsumer = false;
+const S = { sent: 0, dropped: 0, acked: 0, lat: [], capMs: [], bytes: 0, running: false };
+let cfg = null, timer = null, t0 = 0, active = false;
+function draw(t) { g.fillStyle = "#101820"; g.fillRect(0, 0, 960, 540); for (let i = 0; i < 40; i++) { g.fillStyle = `hsl(${(t / 20 + i * 9) % 360} 80% 55%)`; g.fillRect((i * 24 + t / 5) % 960, 40 + 12 * i, 120, 8); } requestAnimationFrame(draw); }
+requestAnimationFrame(draw);
+window.addEventListener("message", (e) => { if (e.data === "port") { port = e.ports[0]; port.onmessage = onMsg; port.onmessageerror = () => S.err = (S.err || 0) + 1; inflight = 0; S.connected = true; } });
+function onMsg(e) { const m = e.data; if (m.ack) { inflight = 0; S.acked++; S.lat.push(performance.timeOrigin + performance.now() - m.sentAt); } else if (m.visible !== undefined) hiddenByConsumer = !m.visible; }
+async function tick() {
+  if (!active || !port) return;
+  if (hiddenByConsumer) { S.suspended = (S.suspended || 0) + 1; return; }          // consumer hidden: no capture at all
+  if (inflight) { S.dropped++; return; }                                           // consumer slow: drop, never queue
+  const a = performance.now(); let bmp;
+  try { bmp = await createImageBitmap(c, { resizeWidth: cfg.w, resizeHeight: cfg.h, resizeQuality: "low" }); } catch (err) { S.err = String(err); return; }
+  S.capMs.push(performance.now() - a); inflight = 1; seq++; S.sent++; S.bytes += cfg.w * cfg.h * 4;
+  try { port.postMessage({ bmp, seq, sentAt: performance.timeOrigin + performance.now() }, [bmp]); } catch (err) { inflight = 0; S.err = String(err); bmp.close(); }
+}
+const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(2); };
+function summary() { return { sent: S.sent, dropped: S.dropped, acked: S.acked, capMsP50: pct(S.capMs, .5), capMsP95: pct(S.capMs, .95), latMsP50: pct(S.lat, .5), latMsP95: pct(S.lat, .95), latMsMax: pct(S.lat, 1), mbPerSecRaw: null, suspendedTicks: S.suspended || 0, err: S.err || null }; }
+function reset() { Object.assign(S, { sent: 0, dropped: 0, acked: 0, lat: [], capMs: [], bytes: 0, suspended: 0, err: null }); }
+function start(c2) { cfg = c2; active = true; clearInterval(timer); timer = setInterval(tick, 1000 / c2.fps); }
+function stop() { active = false; clearInterval(timer); }
+host.on("run", async (matrix) => {
+  for (const m of matrix) { reset(); start(m); const t = performance.now(); await new Promise((r) => setTimeout(r, m.ms)); stop(); const r = summary(); r.mbPerSecRaw = +(S.bytes / (m.ms / 1000) / 1e6).toFixed(3); host.send("result", { ...m, ...r }); await new Promise((r) => setTimeout(r, 300)); }
+  host.send("all-done", 1);
+});
+host.on("life-start", (m) => { reset(); start(m); });
+host.on("life-stats", () => host.send("life-stats-reply", { ...summary(), connected: !!port, inflight, hiddenByConsumer }));
+</script>

@@ -1,0 +1,633 @@
+{
+  "steps": {},
+  "visuals": {
+    "magnetic": {
+      "variations": {
+        "0": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "1": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "2": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "3": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "4": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        }
+      },
+      "variationNames": [
+        "Magnetic Ribbons",
+        "Orbital Universe",
+        "Solar Storm",
+        "Electric Fields",
+        "Cosmic Web"
+      ],
+      "thumbsLoaded": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "cameraGroupText": "Camera — Drift | Camera mode | Static | Orbit | Drift | Fly Through | Musical Camera | Cinematic Journey | Slow, relaxed exploration along a smooth wandering path. | Camera speed | 1.00 | Camera movement amount | 1.00 | Camera distance | 1.00 | Camera musical influence | 1.00 |  Automatic framing — Off | Tight | Balanced | Wide | Custom | Framing margin | 0.15 | Framing responsiveness | 1.00 | Preserve musical expansion | 0.70 | Reset framing | Reset camera | Advanced camera | Orbit radius | 1.00 | Orbit elevation | 0.00 | Orbit angle (manual) | 0.00 | Pan horizontal | 0.00 | Pan vertical | 0.00 | Field of view (zoom) | 1.00 | Target tracking | 1.00 | Tracking responsiveness | 1.00 | Transition smoothness | 1.00 | Path variation | 1.00 | FRAMING (ADVANCED) | Automatic depth adjustment | 1.00 | Closest framing (zoom-in limit) | 0.85 | Widest framing (zoom-out limit) | 1.90 | Framing offset horizontal | 0.00 | Framing offset vertical | 0.00 | Automatic depth adjustment widens the near-plane fade and caps foreground particle size; Fly Through keeps most foreground crossings. Offsets shift what the camera looks at. | Orbit angle, elevation, pan and zoom are the saved Static-mode viewpoint; in automatic modes dragging the preview adds a temporary override that is never saved. Seeds: the camera seed shapes the camera journey only; the formation seed shapes the particle layout. | Camera seed | New camera seed | Restart camera journey",
+      "groups": "Particles & fields|Look|Musical response — how strongly each part of the music moves the picture|Camera — Drift|Advanced camera",
+      "capabilityHint": "Camera: Drift",
+      "defaultMode": "2",
+      "defaultFraming": {
+        "checked": false,
+        "text": " Automatic framing — Off"
+      },
+      "manual": {
+        "afterDrag": "Camera: Orbit – Manual override\nReturn to automatic",
+        "afterPan": "Camera: Orbit – Manual override\nReturn to automatic",
+        "heldLabel": "Camera: Orbit – Manual override\nReturn to automatic",
+        "after7s": "Camera: Orbit – Manual override\nReturn to automatic",
+        "resume05": "Camera: Orbit",
+        "resumed": "Camera: Orbit",
+        "afterKeys": "Camera: Orbit – Manual override\nReturn to automatic",
+        "afterKey0": "Camera: Orbit",
+        "afterReset": {
+          "dist": "1",
+          "speed": "1",
+          "mode": "2"
+        },
+        "seeds": {
+          "cam0": "7",
+          "cam1": "268"
+        }
+      },
+      "sliders": {
+        "Camera speed": {
+          "set": true,
+          "now": "2"
+        },
+        "Camera movement amount": {
+          "set": true,
+          "now": "1.6"
+        },
+        "Camera distance": {
+          "set": true,
+          "now": "1.8"
+        },
+        "Camera musical influence": {
+          "set": true,
+          "now": "1.5"
+        },
+        "Target tracking": {
+          "set": true,
+          "now": "0.5"
+        }
+      },
+      "framing": {
+        "before": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "offLabel": {
+          "checked": true,
+          "text": " Automatic framing — Adjusting"
+        },
+        "onLabel": {
+          "checked": false,
+          "text": " Automatic framing — Adjusting"
+        },
+        "Tight": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "Balanced": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "Wide": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "marginSet": true,
+        "styleAfterEdit": "PERFORM,◧,Free,Custom",
+        "afterReset": {
+          "margin": "0.15"
+        }
+      }
+    },
+    "organism": {
+      "variations": {
+        "0": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "1": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "2": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "3": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "4": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        }
+      },
+      "variationNames": [
+        "Electric Life",
+        "Neural Network",
+        "Living Plasma",
+        "Deep Sea Organism",
+        "Cosmic Roots"
+      ],
+      "thumbsLoaded": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "cameraGroupText": "Camera — Static | Camera mode | Static | Orbit | Drift | Fly Through | Musical Camera | Cinematic Journey | Fixed viewpoint you set by hand; the camera does not travel (the environment still animates). | Camera speed | 1.00 | Camera movement amount | 1.00 | Camera distance | 1.00 | Camera musical influence | 1.00 |  Automatic framing — Off | Tight | Balanced | Wide | Custom | Framing margin | 0.15 | Framing responsiveness | 1.00 | Preserve musical expansion | 0.70 | Reset framing | Reset camera | Advanced camera | Orbit radius | 1.00 | Orbit elevation | 0.00 | Orbit angle (manual) | 0.00 | Pan horizontal | 0.00 | Pan vertical | 0.00 | Field of view (zoom) | 1.00 | Target tracking | 1.00 | Tracking responsiveness | 1.00 | Transition smoothness | 1.00 | Path variation | 1.00 | FRAMING (ADVANCED) | Automatic depth adjustment | 1.00 | Closest framing (zoom-in limit) | 0.85 | Widest framing (zoom-out limit) | 1.90 | Framing offset horizontal | 0.00 | Framing offset vertical | 0.00 | Automatic depth adjustment widens the near-plane fade and caps foreground particle size; Fly Through keeps most foreground crossings. Offsets shift what the camera looks at. | Orbit angle, elevation, pan and zoom are the saved Static-mode viewpoint; in automatic modes dragging the preview adds a temporary override that is never saved. Seeds: the camera seed shapes the camera journey only; the formation seed shapes the particle layout. | Camera seed | New camera seed | Restart camera journey",
+      "groups": "Musical response — how strongly each part of the music moves the picture|Branching|Growth and shape|Movement and distortion|Feedback and trails|Appearance|Evolution|Camera — Static|Advanced camera",
+      "capabilityHint": "Camera: Static",
+      "defaultMode": "0",
+      "defaultFraming": {
+        "checked": false,
+        "text": " Automatic framing — Off"
+      },
+      "manual": {
+        "afterDrag": "Camera: Orbit – Manual override\nReturn to automatic",
+        "afterPan": "Camera: Orbit – Manual override\nReturn to automatic",
+        "heldLabel": "Camera: Orbit – Manual override\nReturn to automatic",
+        "after7s": "Camera: Orbit – Manual override\nReturn to automatic",
+        "resume05": "Camera: Orbit",
+        "resumed": "Camera: Orbit",
+        "afterKeys": "Camera: Orbit – Manual override\nReturn to automatic",
+        "afterKey0": "Camera: Orbit",
+        "afterReset": {
+          "dist": "1",
+          "speed": "1",
+          "mode": "0"
+        },
+        "seeds": {
+          "cam0": "7",
+          "cam1": "505"
+        }
+      },
+      "sliders": {
+        "Camera speed": {
+          "set": true,
+          "now": "2"
+        },
+        "Camera movement amount": {
+          "set": true,
+          "now": "1.6"
+        },
+        "Camera distance": {
+          "set": true,
+          "now": "1.8"
+        },
+        "Camera musical influence": {
+          "set": true,
+          "now": "1.5"
+        },
+        "Target tracking": {
+          "set": true,
+          "now": "0.5"
+        }
+      },
+      "framing": {
+        "before": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "offLabel": {
+          "checked": true,
+          "text": " Automatic framing — Adjusting"
+        },
+        "onLabel": {
+          "checked": false,
+          "text": " Automatic framing — Adjusting"
+        },
+        "Tight": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "Balanced": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "Wide": {
+          "checked": false,
+          "text": " Automatic framing — Off"
+        },
+        "marginSet": true,
+        "styleAfterEdit": "PERFORM,◧,Free,Custom",
+        "afterReset": {
+          "margin": "0.15"
+        }
+      }
+    },
+    "cosmic": {
+      "variations": {
+        "0": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "1": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "2": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "3": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        },
+        "4": {
+          "modes": {
+            "Static": {
+              "label": "Camera: Static"
+            },
+            "Orbit": {
+              "label": "Camera: Orbit"
+            },
+            "Drift": {
+              "label": "Camera: Drift"
+            },
+            "Fly Through": {
+              "label": "Camera: Fly Through"
+            },
+            "Musical Camera": {
+              "label": "Camera: Musical Camera"
+            },
+            "Cinematic Journey": {
+              "label": "Camera: Cinematic Journey"
+            }
+          }
+        }
+      },
+      "variationNames": [
+        "Nebula",
+        "Deep Space",
+        "Cosmic Dust",
+        "Stellar Nursery",
+        "Interstellar Drift"
+      ],
+      "thumbsLoaded": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "cameraGroupText": "Camera — Drift | Camera mode | Static | Orbit | Drift | Fly Through | Musical Camera | Cinematic Journey | Slow, relaxed exploration along a smooth wandering path. | Camera speed | 1.00 | Camera movement amount | 1.00 | Camera distance | 1.00 | Camera musical influence | 1.00 |  Automatic framing — Stable | Tight | Balanced | Wide | Custom | Framing margin | 0.15 | Framing responsiveness | 1.00 | Preserve musical expansion | 0.70 | Reset framing | Reset camera | Advanced camera | Orbit radius | 1.00 | Orbit elevation | 0.00 | Orbit angle (manual) | 0.00 | Pan horizontal | 0.00 | Pan vertical | 0.00 | Field of view (zoom) | 1.00 | Target tracking | 1.00 | Tracking responsiveness | 1.00 | Transition smoothness | 1.00 | Path variation | 1.00 | FRAMING (ADVANCED) | Automatic depth adjustment | 1.00 | Closest framing (zoom-in limit) | 0.85 | Widest framing (zoom-out limit) | 1.90 | Framing offset horizontal | 0.00 | Framing offset vertical | 0.00 | Automatic depth adjustment widens the near-plane fade and caps foreground particle size; Fly Through keeps most foreground crossings. Offsets shift what the camera looks at. | Orbit angle, elevation, pan and zoom are the saved Static-mode viewpoint; in automatic modes dragging the preview adds a temporary override that is never saved. Seeds: the camera seed shapes the camera journey only; the formation seed shapes the particle layout. | Camera seed | New camera seed | Restart camera journey",
+      "groups": "Musical response — how strongly each part of the music moves the picture|Appearance|Movement|Particles and formations|Nebula and atmosphere|Feedback and trails|Evolution|Camera — Drift|Advanced camera",
+      "capabilityHint": "Camera: Drift",
+      "defaultMode": "2",
+      "defaultFraming": {
+        "checked": true,
+        "text": " Automatic framing — Stable"
+      },
+      "manual": {
+        "afterDrag": "Camera: Orbit – Manual override\nReturn to automatic",
+        "afterPan": "Camera: Orbit – Manual override\nReturn to automatic",
+        "heldLabel": "Camera: Orbit – Manual override\nReturn to automatic",
+        "after7s": "Camera: Orbit – Manual override\nReturn to automatic",
+        "resume05": "Camera: Orbit",
+        "resumed": "Camera: Orbit",
+        "afterKeys": "Camera: Orbit – Manual override\nReturn to automatic",
+        "afterKey0": "Camera: Orbit",
+        "afterReset": {
+          "dist": "1",
+          "speed": "1",
+          "mode": "2"
+        },
+        "seeds": {
+          "cam0": "7",
+          "cam1": "211",
+          "form0": "23",
+          "form1": "23"
+        }
+      },
+      "sliders": {
+        "Camera speed": {
+          "set": true,
+          "now": "2"
+        },
+        "Camera movement amount": {
+          "set": true,
+          "now": "1.6"
+        },
+        "Camera distance": {
+          "set": true,
+          "now": "1.8"
+        },
+        "Camera musical influence": {
+          "set": true,
+          "now": "1.5"
+        },
+        "Target tracking": {
+          "set": true,
+          "now": "0.5"
+        }
+      },
+      "framing": {
+        "before": {
+          "checked": true,
+          "text": " Automatic framing — Limited by camera distance"
+        },
+        "offLabel": {
+          "checked": false,
+          "text": " Automatic framing — Adjusting"
+        },
+        "onLabel": {
+          "checked": true,
+          "text": " Automatic framing — Adjusting"
+        },
+        "Tight": {
+          "checked": true,
+          "text": " Automatic framing — Adjusting"
+        },
+        "Balanced": {
+          "checked": true,
+          "text": " Automatic framing — Adjusting"
+        },
+        "Wide": {
+          "checked": true,
+          "text": " Automatic framing — Limited by camera distance"
+        },
+        "marginSet": true,
+        "styleAfterEdit": "PERFORM,◧,Free,Custom",
+        "afterReset": {
+          "margin": "0.15"
+        }
+      }
+    }
+  },
+  "load": "ready",
+  "errors": []
+}

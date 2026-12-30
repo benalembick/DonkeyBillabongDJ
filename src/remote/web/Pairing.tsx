@@ -35,7 +35,7 @@ export function Pairing() {
       <img src="./icon-256.png" alt="" width={72} height={72} className="logo" />
       <h1>DonkeyBillabongDJ Remote</h1>
       {s.notice && <p className="notice" role="alert">{s.notice}</p>}
-      <p className="muted">Enter the 6-digit PIN shown on the DJ computer (Settings → Remote Access → Pair a new device).</p>
+      <p className="muted">Enter the 6-digit PIN shown on the DJ computer (Settings → Remote & network → Mobile remote → Pair a new device).</p>
       <label>This device
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="off" />
       </label>

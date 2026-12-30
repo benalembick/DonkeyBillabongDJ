@@ -36,6 +36,7 @@ export const EFFECT_COLOURS: Record<PadEffect, string> = {
   distortion: "#ff7000",
   gate: "#ff9a00",
   roll: "#30e060",
+  robot: "#c0c0ff",
 };
 
 const deckColour = (ctx: ActionContext) => ctx.colours.decks[deckParam(ctx)] ?? "#ffffff";

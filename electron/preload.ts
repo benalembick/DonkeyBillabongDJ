@@ -1,7 +1,64 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 /** The only privileged surface exposed to the renderer. Mirrors `DesktopBridge` in src/platform. */
+// Detached Mini DJ Console: its MessagePort arrives here too.
+ipcRenderer.on("dbdj-console-port", (e, info: { session?: unknown }) => {
+  window.postMessage({ kind: "dbdj-console-port", session: typeof info?.session === "string" ? info.session : "" }, "*", e.ports);
+});
+// S01 audience output: the MessagePort for the audience renderer arrives here and is handed to the page (contextBridge cannot pass ports).
+ipcRenderer.on("dbdj-audience-port", (e, info: { session?: unknown }) => {
+  window.postMessage({ kind: "dbdj-audience-port", session: typeof info?.session === "string" ? info.session : "" }, "*", e.ports);
+});
+
 contextBridge.exposeInMainWorld("dbdjDesktop", {
+  showpack: {
+    export: (req: unknown) => ipcRenderer.invoke("dbdj:showpack:export", req),
+    import: () => ipcRenderer.invoke("dbdj:showpack:import"),
+  },
+  media: {
+    list: () => ipcRenderer.invoke("dbdj:media:list"),
+    importFiles: (o: unknown) => ipcRenderer.invoke("dbdj:media:importFiles", o),
+    importFolder: (o: unknown) => ipcRenderer.invoke("dbdj:media:importFolder", o),
+    importPaths: (paths: string[], o: unknown) => ipcRenderer.invoke("dbdj:media:importPaths", paths, o),
+    relinkFolder: () => ipcRenderer.invoke("dbdj:media:relinkFolder"),
+    setMeta: (id: string, meta: unknown, thumb: Uint8Array | null) => ipcRenderer.invoke("dbdj:media:setMeta", id, meta, thumb),
+    update: (id: string, patch: unknown) => ipcRenderer.invoke("dbdj:media:update", id, patch),
+    remove: (id: string, force?: boolean) => ipcRenderer.invoke("dbdj:media:remove", id, force === true),
+    relink: (id: string) => ipcRenderer.invoke("dbdj:media:relink", id),
+    collection: (op: string, name: string, to?: string) => ipcRenderer.invoke("dbdj:media:collection", op, name, to),
+    scenes: {
+      list: () => ipcRenderer.invoke("dbdj:scenes:list"),
+      save: (s: unknown) => ipcRenderer.invoke("dbdj:scenes:save", s),
+      remove: (id: string) => ipcRenderer.invoke("dbdj:scenes:remove", id),
+      setThumb: (id: string, thumb: Uint8Array) => ipcRenderer.invoke("dbdj:scenes:thumb", id, thumb),
+      export: (id: string) => ipcRenderer.invoke("dbdj:scenes:export", id),
+      import: () => ipcRenderer.invoke("dbdj:scenes:import"),
+    },
+  },
+  console: {
+    open: (req: unknown) => ipcRenderer.invoke("dbdj:console:open", req),
+    close: () => ipcRenderer.invoke("dbdj:console:close"),
+    setOnTop: (on: boolean) => ipcRenderer.invoke("dbdj:console:setOnTop", on === true),
+    state: () => ipcRenderer.invoke("dbdj:console:state"),
+    onEvent: (cb: (e: unknown) => void) => {
+      const h = (_e: unknown, p: unknown) => cb(p);
+      ipcRenderer.on("dbdj:console:event", h);
+      return () => ipcRenderer.removeListener("dbdj:console:event", h);
+    },
+  },
+  audience: {
+    displays: () => ipcRenderer.invoke("dbdj:audience:displays"),
+    open: (req: unknown) => ipcRenderer.invoke("dbdj:audience:open", req),
+    close: () => ipcRenderer.invoke("dbdj:audience:close"),
+    setMode: (mode: string) => ipcRenderer.invoke("dbdj:audience:setMode", mode),
+    identify: () => ipcRenderer.invoke("dbdj:audience:identify"),
+    sim: process.env.DBDJ_AUDIENCE_SIM === "1" ? (cmd: unknown) => ipcRenderer.invoke("dbdj:audience:sim", cmd) : undefined,
+    onEvent: (cb: (e: unknown) => void) => {
+      const h = (_e: unknown, p: unknown) => cb(p);
+      ipcRenderer.on("dbdj:audience:event", h);
+      return () => ipcRenderer.removeListener("dbdj:audience:event", h);
+    },
+  },
   platform: process.platform,
   openAudioFiles: (): Promise<string[]> => ipcRenderer.invoke("dbdj:openAudioFiles"),
   openFolder: (): Promise<string | null> => ipcRenderer.invoke("dbdj:openFolder"),
@@ -62,6 +119,51 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
       const h = (_e: unknown, m: unknown) => cb(m);
       ipcRenderer.on("dbdj:remote:to-renderer", h);
       return () => ipcRenderer.removeListener("dbdj:remote:to-renderer", h);
+    },
+  },
+  distributed: {
+    status: () => ipcRenderer.invoke("dbdj:dist:status"),
+    setMode: (mode: string) => ipcRenderer.invoke("dbdj:dist:setMode", mode),
+    configure: (patch: unknown) => ipcRenderer.invoke("dbdj:dist:configure", patch),
+    openPairing: (role: string) => ipcRenderer.invoke("dbdj:dist:openPairing", role),
+    closePairing: () => ipcRenderer.invoke("dbdj:dist:closePairing"),
+    decide: (id: string, approve: boolean, role?: string) => ipcRenderer.invoke("dbdj:dist:decide", id, approve, role),
+    revokeDevice: (id: string) => ipcRenderer.invoke("dbdj:dist:revokeDevice", id),
+    revokeAll: () => ipcRenderer.invoke("dbdj:dist:revokeAll"),
+    setDeviceRole: (id: string, role: string) => ipcRenderer.invoke("dbdj:dist:setDeviceRole", id, role),
+    disconnectDevice: (id: string) => ipcRenderer.invoke("dbdj:dist:disconnectDevice", id),
+    rescan: () => ipcRenderer.invoke("dbdj:dist:rescan"),
+    probe: (address: string) => ipcRenderer.invoke("dbdj:dist:probe", address),
+    pairWith: (address: string, pin: string, name: string) => ipcRenderer.invoke("dbdj:dist:pairWith", address, pin, name),
+    cancelPairing: () => ipcRenderer.invoke("dbdj:dist:cancelPairing"),
+    connectTrusted: (hostId: string) => ipcRenderer.invoke("dbdj:dist:connectTrusted", hostId),
+    disconnectRemote: () => ipcRenderer.invoke("dbdj:dist:disconnectRemote"),
+    forgetHost: (hostId: string) => ipcRenderer.invoke("dbdj:dist:forgetHost", hostId),
+    onStatus: (cb: (s: unknown) => void) => {
+      const h = (_e: unknown, s: unknown) => cb(s);
+      ipcRenderer.on("dbdj:dist:status", h);
+      return () => ipcRenderer.removeListener("dbdj:dist:status", h);
+    },
+    svcCall: (kind: string, op: string, input: unknown, opts: unknown) => ipcRenderer.invoke("dbdj:dist:svcCall", kind, op, input, opts),
+    svcSub: (subId: string, topic: string) => ipcRenderer.send("dbdj:dist:svcSub", subId, topic),
+    svcUnsub: (subId: string) => ipcRenderer.send("dbdj:dist:svcUnsub", subId),
+    importConfig: () => ipcRenderer.invoke("dbdj:dist:importConfig"),
+    importBegin: (owner: string, name: string, size: number, dest: string | null) => ipcRenderer.invoke("dbdj:dist:importBegin", owner, name, size, dest),
+    importChunk: (owner: string, upload: string, index: number, bytes: Uint8Array) => ipcRenderer.invoke("dbdj:dist:importChunk", owner, upload, index, bytes),
+    importCommit: (owner: string, upload: string, sha: string) => ipcRenderer.invoke("dbdj:dist:importCommit", owner, upload, sha),
+    importCancel: (owner: string, upload: string) => ipcRenderer.invoke("dbdj:dist:importCancel", owner, upload),
+    onSvcUpdate: (cb: (subId: string, u: unknown) => void) => {
+      const h = (_e: unknown, subId: string, u: unknown) => cb(subId, u);
+      ipcRenderer.on("dbdj:dist:svcUpdate", h);
+      return () => ipcRenderer.removeListener("dbdj:dist:svcUpdate", h);
+    },
+    relayReady: () => ipcRenderer.send("dbdj:dist:relayReady"),
+    relayOut: (connId: string, text: string) => ipcRenderer.send("dbdj:dist:relayOut", connId, text),
+    relayClosed: (connId: string) => ipcRenderer.send("dbdj:dist:relayClosed", connId),
+    onRelay: (cb: (e: unknown) => void) => {
+      const h = (_e: unknown, m: unknown) => cb(m);
+      ipcRenderer.on("dbdj:dist:relay", h);
+      return () => ipcRenderer.removeListener("dbdj:dist:relay", h);
     },
   },
   saveAudioFile: (name: string, data: ArrayBuffer, ext: string): Promise<string | null> => ipcRenderer.invoke("dbdj:file:saveAudio", name, data, ext),
@@ -141,7 +243,7 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
   lighting: {
     load: () => ipcRenderer.invoke("dbdj:lighting:load"),
     save: (cfg: unknown) => ipcRenderer.invoke("dbdj:lighting:save", cfg),
-    configure: (io: unknown, exit: unknown) => ipcRenderer.invoke("dbdj:dmx:configure", io, exit),
+    configure: (io: unknown, exit: unknown, laserDark?: unknown) => ipcRenderer.invoke("dbdj:dmx:configure", io, exit, laserDark),
     frame: (universe: number, data: Uint8Array) => ipcRenderer.send("dbdj:dmx:frame", universe, data),
     onStatus: (cb: (universe: number, status: unknown) => void) => {
       const h = (_e: unknown, u: number, s: unknown) => cb(u, s);

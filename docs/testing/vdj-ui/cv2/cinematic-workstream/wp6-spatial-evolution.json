@@ -1,0 +1,196 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "a non-seeded formation changes the picture",
+     "pass": true,
+     "detail": "base/ring 0.0052 ring/line 0.0054"
+    },
+    {
+     "name": "shockwaves render (no shader error) and change positions",
+     "pass": true,
+     "detail": "diff 0.0062"
+    },
+    {
+     "name": "shockwaves do not raise the mean light or the frame-to-frame light step beyond the unwaved picture",
+     "pass": true,
+     "detail": "mean 0.0069 -> 0.0041, max step 0.0000 -> 0.0000"
+    },
+    {
+     "name": "colour follows the music differs from the palette mode",
+     "pass": true,
+     "detail": "diff 0.0051"
+    },
+    {
+     "name": "held colours keep their balance while the music plays",
+     "pass": true,
+     "detail": "balance drift 0.042"
+    },
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":0}"
+    }
+   ],
+   "data": {
+    "spatialEvolution": [
+     {
+      "baseLight": 0.00685525364113821,
+      "ringLight": 0.00542176555065888,
+      "waveLight": 0.004123433994499747,
+      "baseStep": 0.00003892319851881137,
+      "waveStep": 0.00004448952090923674,
+      "colourBalance": [
+       [
+        0.35147213459516297,
+        0.064931650893796,
+        0.583596214511041
+       ],
+       [
+        0.32278683285394694,
+        0.05177372962607862,
+        0.6254394375199744
+       ]
+      ]
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 0
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798365149080,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 53.3,
+   "mainMB": 157
+  },
+  {
+   "t": 1798365149593,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 42.3,
+   "mainMB": 157
+  },
+  {
+   "t": 1798365150094,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 48.8,
+   "mainMB": 465
+  },
+  {
+   "t": 1798365150608,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0,
+   "systemCpu": 31.1,
+   "mainMB": 472
+  },
+  {
+   "t": 1798365151120,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0,
+   "systemCpu": 40.7,
+   "mainMB": 598
+  },
+  {
+   "t": 1798365151632,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 35.5,
+   "mainMB": 598
+  },
+  {
+   "t": 1798365151788,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798365152144,
+   "gpuCpu": 4.4,
+   "rendererCpu": 0.5,
+   "systemCpu": 40.3,
+   "mainMB": 772
+  },
+  {
+   "t": 1798365152659,
+   "gpuCpu": 8.4,
+   "rendererCpu": 0.6,
+   "systemCpu": 33.5,
+   "mainMB": 792
+  },
+  {
+   "t": 1798365153170,
+   "gpuCpu": 9.3,
+   "rendererCpu": 3.5,
+   "systemCpu": 41,
+   "mainMB": 822
+  },
+  {
+   "t": 1798365153683,
+   "gpuCpu": 6.1,
+   "rendererCpu": 3.6,
+   "systemCpu": 33.2,
+   "mainMB": 857
+  },
+  {
+   "t": 1798365154188,
+   "gpuCpu": 2,
+   "rendererCpu": 3.4,
+   "systemCpu": 25.3,
+   "mainMB": 880
+  },
+  {
+   "t": 1798365154703,
+   "gpuCpu": 2,
+   "rendererCpu": 3.5,
+   "systemCpu": 33.7,
+   "mainMB": 911
+  },
+  {
+   "t": 1798365155215,
+   "gpuCpu": 2.1,
+   "rendererCpu": 3.8,
+   "systemCpu": 26.1,
+   "mainMB": 852
+  },
+  {
+   "t": 1798365155729,
+   "gpuCpu": 1.9,
+   "rendererCpu": 3.5,
+   "systemCpu": 24.9,
+   "mainMB": 867
+  },
+  {
+   "t": 1798365156244,
+   "gpuCpu": 2,
+   "rendererCpu": 3.5,
+   "systemCpu": 24.2,
+   "mainMB": 887
+  },
+  {
+   "t": 1798365156755,
+   "gpuCpu": 2,
+   "rendererCpu": 3.4,
+   "systemCpu": 22.2,
+   "mainMB": 859
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

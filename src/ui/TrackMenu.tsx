@@ -68,6 +68,10 @@ export function TrackMenu({ x, y, track, refs, cached, onInfo, onClose, extra }:
         ) : null;
       })()}
       <hr />
+      {track.source === "local" && refs.length === 1 && <>
+        <button title="Use this track as a reference in Production Studio → Track Tracer (the track itself is never changed)" onClick={act(() => { window.dispatchEvent(new CustomEvent("dbdj:navigate", { detail: "production" })); app.tracer.requestOpen(track); })}>Open in Track Tracer</button>
+        <button title="Open it in Track Tracer and offer to start a new production named after it" onClick={act(() => { window.dispatchEvent(new CustomEvent("dbdj:navigate", { detail: "production" })); app.tracer.requestOpen(track, { create: true }); })}>Create Production from Reference…</button>
+      </>}
       <PlaylistActions refs={refs} onDone={onClose} />
       <CollectionActions refs={refs} onDone={onClose} />
       <QuickIntelligenceActions refs={refs} />

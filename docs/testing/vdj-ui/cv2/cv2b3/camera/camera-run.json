@@ -1,0 +1,124 @@
+{
+  "modes": {
+    "Static": {
+      "label": "Camera: Static",
+      "status": "Cosmic Drift · Nebula · Sunset | Master mix | 61 fps · p95 28 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+      "hint": "Fixed viewpoint you set by hand; the camera does not travel (the environment still animates)."
+    },
+    "Orbit": {
+      "label": "Camera: Orbit",
+      "status": "Cosmic Drift · Nebula · Sunset | Master mix | 56 fps · p95 34 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+      "hint": "Swings in an arc around the tracked formation, changing the real viewpoint."
+    },
+    "Drift": {
+      "label": "Camera: Drift",
+      "status": "Cosmic Drift · Nebula · Sunset | Master mix | 60 fps · p95 21 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+      "hint": "Slow, relaxed exploration along a smooth wandering path."
+    },
+    "Fly Through": {
+      "label": "Camera: Fly Through",
+      "status": "Cosmic Drift · Nebula · Sunset | Master mix | 60 fps · p95 21 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+      "hint": "Fast forward travel with banking turns and stronger perspective."
+    },
+    "Musical Camera": {
+      "label": "Camera: Musical Camera",
+      "status": "Cosmic Drift · Nebula · Sunset | Master mix | 60 fps · p95 23 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+      "hint": "Bass pulls the view back, mid-range sways it, beats and onsets nudge it, energy sets the travel speed."
+    },
+    "Cinematic Journey": {
+      "label": "Camera: Cinematic Journey",
+      "status": "Cosmic Drift · Nebula · Sunset | Master mix | 8 fps · p95 145 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+      "hint": "Chains orbit, drift and fly-through legs automatically from the camera seed."
+    }
+  },
+  "steps": {},
+  "load": "ready",
+  "groups": "Musical response — how strongly each part of the music moves the picture|Appearance|Movement|Particles and formations|Nebula and atmosphere|Feedback and trails|Evolution|Camera — Drift|Advanced camera",
+  "cameraLabels": "Camera — Drift | Camera mode | Static | Orbit | Drift | Fly Through | Musical Camera | Cinematic Journey | Slow, relaxed exploration along a smooth wandering path. | Camera speed | 1.00 | Camera movement amount | 1.00 | Camera distance | 1.00 | Camera musical influence | 1.00 | Reset camera | Advanced camera | Orbit radius | 1.00 | Orbit elevation | 0.00 | Orbit angle (manual) | 0.00 | Pan horizontal | 0.00 | Pan vertical | 0.00 | Field of view (zoom) | 1.00 | Target tracking | 1.00 | Tracking responsiveness | 1.00 | Transition smoothness | 1.00 | Path variation | 1.00 | Orbit angle, elevation, pan and zoom are the saved Static-mode viewpoint; in automatic modes dragging the preview adds a temporary override that is never saved. Seeds: the camera seed shapes the camera journey only; the formation seed shapes the particle layout. | Camera seed | New camera seed | Restart camera journey",
+  "defaultModeValue": "2",
+  "defaultLabel": "Camera: Drift",
+  "afterDrag": "Camera: Orbit – Manual override\nReturn to automatic",
+  "afterPan": "Camera: Orbit – Manual override\nReturn to automatic",
+  "overrideLabelWhileHeld": "Camera: Orbit – Manual override\nReturn to automatic",
+  "overrideStillAfter6s": "Camera: Orbit – Manual override\nReturn to automatic",
+  "resume400": "Camera: Orbit",
+  "resume5s": "Camera: Orbit",
+  "afterKeys": "Camera: Orbit – Manual override\nReturn to automatic",
+  "afterKey0": "Camera: Orbit",
+  "blackoutByKeyWhileCanvasFocused": "BLACKOUT\nRestore visuals",
+  "blackoutAfterModeChange": "BLACKOUT\nRestore visuals",
+  "beforeReset": {
+    "dist": "2",
+    "speed": "2"
+  },
+  "afterReset": {
+    "dist": "1",
+    "speed": "1",
+    "mode": "2"
+  },
+  "staticAfterDrag": {
+    "az": "0.72",
+    "label": "Camera: Static"
+  },
+  "seed0": "7",
+  "seed1": "734",
+  "formationSeedUnchanged": "11",
+  "otherVariationMode": "0",
+  "restored": {
+    "mode": "0",
+    "az": "0.4",
+    "seed": "734",
+    "persist": "0.9"
+  },
+  "organismCam": "0|false",
+  "thumbs": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "allThumbs": {
+    "Magnetic Universe": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "Infinite Feedback": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "Electric Organism": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "Cosmic Drift": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "Harmonic Ribbons": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "audioAfterClose": {
+    "q0": 1.468566749999983,
+    "q1": 5.4985587500000035,
+    "status": "ready"
+  },
+  "errors": []
+}

@@ -36,7 +36,9 @@ function ago(ms: number): string {
   return `${Math.round(s / 86400)} d ago`;
 }
 
-export function RemoteSettings() {
+export type RemoteSection = "mobile" | "devices" | "audio" | "diagnostics";
+/** `section` shows one part (used by the Settings → Remote & network sub-pages); without it the whole Remote Access block is shown. */
+export function RemoteSettings({ section }: { section?: RemoteSection } = {}) {
   const bridge = useRemoteBridge();
   const st = useRemoteStatus();
   const [, tick] = useState(0);
@@ -62,15 +64,17 @@ export function RemoteSettings() {
   const left = pin ? Math.max(0, Math.round((pin.expiresAt - Date.now()) / 1000)) : 0;
   const copy = async () => { if (!st.url) return; try { await navigator.clipboard.writeText(st.url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
   const portChanged = Number(port) !== st.port;
+  const show = (s: RemoteSection) => !section || section === s;
 
   return (
-    <fieldset data-settings="remote" className="remote-settings">
-      <legend>REMOTE ACCESS</legend>
-      <p className="hint">Control your decks, mixer, library and Auto DJ from a phone or tablet on the same network. Off by default. Nothing leaves your network, and the music keeps playing from this computer whatever the phone does. <button className="link" onClick={() => openHelp("remote")}>Read the guide</button></p>
+    <fieldset data-settings="remote" className={`remote-settings${section ? " ns-frame" : ""}`}>
+      {!section && <legend>REMOTE ACCESS</legend>}
+      {show("mobile") && <>
+      <section className="ns-block">
 
       <label className="remote-row">
         <input type="checkbox" checked={st.running} disabled={busy} onChange={(e) => void run((b) => b.enable(e.target.checked))} />
-        <b>Enable Remote Access</b>
+        <b>Enable Mobile remote</b>
         <span className={`remote-pill ${st.running ? (st.locked ? "warn" : "ok") : st.error ? "warn" : "idle"}`}>{st.running ? (st.locked ? "Running — remote control LOCKED" : "Running") : st.error ? "Not running" : "Off"}</span>
       </label>
       {st.error && (
@@ -79,8 +83,12 @@ export function RemoteSettings() {
           {st.suggestedPort && <> <button disabled={busy} onClick={() => void run((b) => b.configure({ port: st.suggestedPort! }).then(() => b.enable(true)))}>Use port {st.suggestedPort}</button></>}
         </div>
       )}
+      <p className="hint">Nothing leaves your network, and the music keeps playing from this computer whatever the phone does. <button className="link" onClick={() => openHelp("remote")}>Read the guide</button></p>
+      </section>
 
-      <div className="remote-grid">
+      <section className="ns-block">
+      <h4>Connection</h4>
+      <div className="ns-form">
         <label>Network connection
           <select value={st.settings.iface ?? ""} disabled={busy} onChange={(e) => void run((b) => b.configure({ iface: e.target.value || null }))}>
             <option value="">Automatic (best Wi-Fi / Ethernet)</option>
@@ -95,6 +103,7 @@ export function RemoteSettings() {
         </label>
       </div>
       {!st.addresses.length && <p className="hint warn">No Wi-Fi or Ethernet connection with a local address was found.</p>}
+      </section>
 
       {st.running && st.url && (
         <div className="remote-connect">
@@ -134,11 +143,13 @@ export function RemoteSettings() {
         </div>
       )}
 
+      <section className="ns-block">
+      <h4>Safety and behaviour</h4>
       <div className="remote-safety">
         <button className={st.locked ? "danger" : ""} disabled={!st.running} onClick={() => void bridge.setLocked(!st.locked)}>{st.locked ? "Unlock remote control" : "Lock remote control"}</button>
         <span className="hint">Locking stops every remote command at once. Devices can still watch. Music is not affected.</span>
       </div>
-      <div className="remote-grid">
+      <div className="ns-checks">
         <label className="remote-check"><input type="checkbox" checked={st.settings.protectMaster} onChange={(e) => void bridge.configure({ protectMaster: e.target.checked })} /> Protect master volume from remote changes</label>
         <label className="remote-check"><input type="checkbox" checked={st.settings.confirmHighImpact} onChange={(e) => void bridge.configure({ confirmHighImpact: e.target.checked })} /> Require confirmation for eject and clear</label>
         <label className="remote-check"><input type="checkbox" checked={st.settings.startOnLaunch} onChange={(e) => void bridge.configure({ startOnLaunch: e.target.checked })} /> Start Remote Access when the app starts</label>
@@ -146,8 +157,12 @@ export function RemoteSettings() {
           <input type="number" min={1} max={365} value={st.settings.sessionDays} onChange={(e) => void bridge.configure({ sessionDays: Number(e.target.value) })} />
         </label>
       </div>
+      </section>
+      </>}
 
-      <h4>Connected now ({st.clients.length})</h4>
+      {show("devices") && <>
+      <section className="ns-block">
+      <h4>Phones &amp; tablets connected now ({st.clients.length})</h4>
       {st.clients.length === 0 ? <p className="hint">No device is connected.</p> : (
         <table className="remote-table"><tbody>
           {st.clients.map((c) => (
@@ -163,17 +178,22 @@ export function RemoteSettings() {
         <button disabled={!st.clients.length} onClick={() => void bridge.disconnect()}>Disconnect all</button>
       </div>
 
-      <h4>Trusted devices ({st.devices.length})</h4>
+      </section>
+
+      <section className="ns-block">
+      <h4>Trusted phones &amp; tablets ({st.devices.length})</h4>
       {st.devices.length === 0 ? <p className="hint">No device has been paired.</p> : (
         <table className="remote-table"><tbody>
           {st.devices.map((d) => <DeviceRow key={d.id} d={d} bridge={bridge} />)}
         </tbody></table>
       )}
       <div className="remote-actions"><button className="danger" disabled={!st.devices.length} onClick={() => { if (confirm("Revoke every paired device? Each will need to pair again.")) void bridge.revoke(); }}>Revoke all devices</button></div>
+      </section>
+      </>}
 
-      <RemoteAudioPanel st={st} bridge={bridge} />
+      {show("audio") && <RemoteAudioPanel st={st} bridge={bridge} />}
 
-      <RemoteDiagnostics st={st} bridge={bridge} />
+      {show("diagnostics") && <RemoteDiagnostics st={st} bridge={bridge} />}
     </fieldset>
   );
 }

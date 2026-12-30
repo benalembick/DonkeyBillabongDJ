@@ -1,4 +1,7 @@
 import type { VocalNote } from "./vocal/pitchTrack";
+import type { TracerLink } from "../tracer/types";
+import type { ProjectPlan } from "../tracer/arrangement/types";
+import type { GuideState, ReferenceSet } from "../tracer/coach/types";
 import { PITCH_PRESETS, type PitchPresetId } from "./vocal/pitchCorrect";
 import type { ScaleName } from "./vocal/scales";
 import type { CleanupChain } from "./vocal/cleanup";
@@ -203,6 +206,14 @@ export interface ProductionProject {
   looper?: LooperSession;
   /** Song key (Vocal Studio "Use Project Key"); optional. */
   key?: { root: number; scale: ScaleName };
+  /** Track Tracer: the reference track this production is linked to (a pointer only — never audio, never a clip). */
+  tracer?: TracerLink;
+  /** Track Tracer arrangement plan: generated notes and a checklist per section (text only). */
+  plan?: ProjectPlan;
+  /** Track Tracer coach: guided-workflow ticks, notes, milestones (text and numbers only; validated when read). */
+  guide?: GuideState;
+  /** Track Tracer: the references you compare (identities and roles only; analyses live in the document store). */
+  references?: ReferenceSet;
   createdAt: number;
   updatedAt: number;
 }

@@ -1,7 +1,7 @@
 /** Icons for the main navigation (top bar): drawn in the button's colour, 24 px. */
 import type { ReactNode } from "react";
 
-export type NavArea = "decks" | "musiclibrary" | "collections" | "playlists" | "mashups" | "transitions" | "practice" | "streaming" | "lighting" | "production" | "setstudio";
+export type NavArea = "decks" | "musiclibrary" | "collections" | "playlists" | "mashups" | "transitions" | "practice" | "streaming" | "lighting" | "production" | "setstudio" | "vdj";
 
 const PATHS: Record<NavArea, ReactNode> = {
   // Two platters: the DJ Deck view.
@@ -41,6 +41,8 @@ const PATHS: Record<NavArea, ReactNode> = {
   mashups: <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z" />,
   // An energy arc with a spark: AI Set Studio.
   setstudio: <><path d="M2 19c3 0 4-6 7-6s3 3 5 3 3-9 8-11" /><path d="M18 3v3M16.5 4.5h3" /><circle cx="9" cy="13" r="1.2" fill="currentColor" /><path d="M2 22h20" /></>,
+  // A screen with a waveform: VDJ Studio (live visuals).
+  vdj: <><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M5 11h2l1.5-3 2.5 6 2-8 1.8 5H19" /><path d="M8 21h8M12 17v4" /></>,
   production: <><path d="M3 5v14M7 8v8M11 3v18M15 7v10M19 5v14M22 9v6" /><path d="M1 12h22" /></>,
   // Two tracks crossing: transitions.
   transitions: (

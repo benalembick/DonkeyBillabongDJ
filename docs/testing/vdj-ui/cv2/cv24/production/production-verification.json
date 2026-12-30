@@ -1,0 +1,160 @@
+{
+ "visuals": {
+  "liquid": {
+   "groups": [
+    "Streams",
+    "Look",
+    "Musical response — how strongly each par",
+    "Fluid dynamics",
+    "Feedback and trails"
+   ],
+   "resetButtons": [
+    "Reset fluid dynamics",
+    "Reset feedback and trails"
+   ],
+   "feedbackCheckbox": true,
+   "Viscosity (thin to thick)": true,
+   "Colour separation": true,
+   "status": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 30 fps · p95 104 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  "ribbons": {
+   "groups": [
+    "Shape",
+    "Look",
+    "Musical response — how strongly each par",
+    "Ribbon structure",
+    "Depth and energy",
+    "Feedback and trails"
+   ],
+   "resetButtons": [
+    "Reset ribbon structure",
+    "Reset depth and energy",
+    "Reset feedback and trails"
+   ],
+   "feedbackCheckbox": true,
+   "Independent ribbon movement": true,
+   "Travelling energy pulses": true,
+   "status": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  }
+ },
+ "demos": {
+  "Liquid Light – Living Colour Flow": {
+   "notice": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 53 fps · p95 39 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "canvasInfo": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 53 fps · p95 39 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  "Harmonic Ribbons – Silk Depth": {
+   "notice": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 55 fps · p95 40 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "canvasInfo": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 55 fps · p95 40 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  }
+ },
+ "errors": [],
+ "load": "ready",
+ "perfStart": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 0,
+   "underrunDurationMs": 0,
+   "totalDurationS": 29.048736
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 30,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ },
+ "demoList": [
+  "Liquid Light – Living Colour Flow",
+  "Harmonic Ribbons – Silk Depth"
+ ],
+ "sixDemos": [
+  "Cosmic Drift – Geometric Journey",
+  "Cosmic Drift – Deep Space Journey",
+  "Magnetic Universe – Magnetic Symphony",
+  "Magnetic Universe – Orbital Storm",
+  "Electric Organism – Living Network",
+  "Electric Organism – Organic Evolution"
+ ],
+ "save": {
+  "listed": true,
+  "restoredPreset": "Liquid Light · Liquid Rainbow · Rainbow\nMaster mix\n59 fps · p95 27 ms\nQuality: s"
+ },
+ "blackout": {
+  "overlay": true,
+  "restoredOverlay": false
+ },
+ "samples": [
+  {
+   "visual": "Liquid Light",
+   "tS": 12,
+   "status": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 27 fps · p95 44 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 22,
+   "status": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 25 fps · p95 74 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 32,
+   "status": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 9 fps · p95 1213 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 42,
+   "status": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 18 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 54,
+   "status": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 64,
+   "status": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 74,
+   "status": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 84,
+   "status": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 34 fps · p95 66 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 98,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 19 ms | Quality: standard | Profile: Family & Scouts"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 108,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 118,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 128,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts"
+  }
+ ],
+ "perfEnd": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 0,
+   "underrunDurationMs": 0,
+   "totalDurationS": 226.295412
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 227,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ }
+}

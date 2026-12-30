@@ -66,6 +66,10 @@ Workflow: **Slice → Pads → Perform → MIDI Pattern → Piano Roll → Arran
 
 Limitations: root detection returns nothing for chords and unpitched sounds; set ROOT by hand for those. Chromatic transposition changes speed as well as pitch (no time-stretch). Pattern recording runs on its own clock and is not synchronised to arrangement playback.
 
+## Track Tracer
+
+The sixth workspace tab maps a reference track from your library (sections on a bar grid, loops, A/B) as a plan for an original production. Phase T1 (manual tracing) is built. The reference plays on its own speakers-only channel and is never part of the arrangement, an export or a recording; the project stores only a link. See [TRACK-TRACER.md](TRACK-TRACER.md).
+
 ## Drum Transcriber
 
 The fifth workspace tab turns drum audio (a loop, a break, a Drums stem or an Arrangement clip) into editable MIDI drum lanes and a standard MIDI file. The `DrumTranscriber` service owns its own transcription documents, edit history and A/B preview. It reuses `ProductionStudio.sourceBytes()` for sources, the Production output for playback, library beat grids, `quantizeToGrid` and the shared `DocStore`. While the tab is open, the arrangement's keyboard shortcuts stand down. Architecture, accuracy, limitations and roadmap: [DRUM-TRANSCRIBER.md](DRUM-TRANSCRIBER.md).

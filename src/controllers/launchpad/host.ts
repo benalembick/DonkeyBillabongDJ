@@ -18,6 +18,9 @@ import { PerformanceClock } from "../../core/engine/timing";
 import { gridReliable } from "../../preparation/beatGrid";
 import type { StemPerformance } from "../../stems/StemPerformance";
 import { samplerSlotLabel } from "./samplerActions";
+import type { LaserPerformance } from "../../laser/performance";
+import type { VisualControl } from "./visualActions";
+import type { UnifiedPadControl } from "./unifiedActions";
 
 export interface HostDeps {
   bus: CommandBus;
@@ -50,9 +53,15 @@ export interface HostDeps {
   /** Phase L5: DJ ↔ lighting integration and the Auto DJ transport. */
   dj?: DjLightingIntegration;
   autoDj?: AutoDjControl & { on(event: "change", listener: () => void): () => void };
+  /** Live laser performance (LS6). */
+  laser?: LaserPerformance;
+  /** VDJ visuals (WP4). */
+  visuals?: VisualControl;
+  /** Unified Show Control. */
+  unified?: UnifiedPadControl;
 }
 
-export function createPerformanceHost({ bus, engine, production, workspace, outputLatency, now, stems, mixer, meters, fxOwner, lighting, intel, show, dj, autoDj }: HostDeps): PerformanceHost {
+export function createPerformanceHost({ bus, engine, production, workspace, outputLatency, now, stems, mixer, meters, fxOwner, lighting, intel, show, dj, autoDj, laser, visuals, unified }: HostDeps): PerformanceHost {
   // The shared master clock (no Launchpad-specific clock): master deck playhead + beat grid.
   const clock = new PerformanceClock(engine, now, outputLatency);
   let slotsKey: [unknown, unknown] | null = null;
@@ -76,6 +85,7 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
         slip: d.slip,
         slipping: d.slipping,
         roll: d.roll,
+        pitchShift: d.pitchShift,
         hasBpm: !!(d.beatGrid?.bpm || d.track?.bpm),
         gridReliable: gridReliable(d.beatGrid),
         blocked: engine.performanceBlocked(index),
@@ -119,6 +129,9 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
     show: show ?? null,
     dj: dj ?? null,
     autoDj: autoDj ?? null,
+    laser: laser ?? null,
+    visuals: visuals ?? null,
+    unified: unified ?? null,
     fx(unit): FxUnitView | null {
       const f = engine.getState().fx[unit];
       if (!f) return null;
@@ -134,6 +147,10 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
       intel?.releaseOwner(owner);
       // Phase L4: queued pattern / clip launches and held show actions from that controller.
       show?.releaseOwner(owner);
+      // LS6: laser triggers held by that controller end (physical output switch is never touched).
+      laser?.releaseHolds();
+      // WP4: a held VDJ clip (Hold mode) is released when its controller disappears.
+      visuals?.releaseHolds?.();
     },
     subscribe(listener) {
       const offs = [engine.on("state", () => listener()), production.subscribe(() => listener()), workspace.on("change", () => listener())];
@@ -144,6 +161,9 @@ export function createPerformanceHost({ bus, engine, production, workspace, outp
       if (show) offs.push(show.on("change", () => listener()));
       if (dj) offs.push(dj.on("change", () => listener()));
       if (autoDj) offs.push(autoDj.on("change", () => listener()));
+      if (laser) offs.push(laser.on("change", () => listener()));
+      if (visuals) offs.push(visuals.on("change", () => listener()));
+      if (unified) offs.push(unified.on("change", () => listener()));
       return () => offs.forEach((off) => off());
     },
   };

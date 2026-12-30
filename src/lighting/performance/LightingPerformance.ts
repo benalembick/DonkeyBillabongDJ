@@ -286,11 +286,17 @@ export interface ShowLayer {
 }
 
 /** A look the Director applies (Phase L3). Only `fixtureIds` are touched; overridden parameter classes are skipped. */
+export interface ChannelReport {
+  fixtureId: string; name: string; universe: number; address: number; mode: string; blackout: boolean; master: number; owner: string | null; manual: boolean; look: FixtureLook | null;
+  rows: { address: number; type: string; label: string; final: number; layers: { layer: string; value: number; claimed: boolean }[] }[];
+}
 export interface AutomationPlan {
   fixtureIds: string[];
   /** Per-fixture colour (#rrggbb) — e.g. a palette spread. */
   colours?: Record<string, string> | null;
   dimmer?: number | null;
+  /** Colour only: on fixtures sound-to-light owns that have their own dimmer, write the colour and leave intensity, strobe and on/off to sound-to-light. Other fixtures are unaffected. */
+  colourOnly?: boolean;
   /** Replaces the Director's running effects (null / undefined = keep them). */
   effects?: { type: EffectType; settings: Partial<EffectSettings> }[] | null;
   /** Scene id: its looks / effects on the allowed fixtures (partial semantics). */
@@ -421,11 +427,15 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   private overrideVersion = 0;
   /** Fixtures the Director last set a look on. */
   private automatedIds = new Set<string>();
+  /** Fixtures sound-to-light owns where the Director currently writes colour only (intensity / strobe stay with sound-to-light). */
+  private colourOnlyIds = new Set<string>();
   /** True while the Director's own changes are being applied (no overrides recorded). */
   private automating = false;
   // Phase L4C: the lighting recorder's tap (semantic actions only)
   private recordTap: ((e: LxRecordEvent, ctx: LxRecordContext) => void) | null = null;
   private launchCtx: LxRecordContext | null = null;
+  /** Returns a reason when a pad may not arm the output right now (set by the app: a relayed controller is attached). */
+  armGuard: (() => string | null) | null = null;
 
   constructor(opts: { host: LightingHost; scheduler?: ActionScheduler | null; log?: EventLog | null; now?: () => number }) {
     super();
@@ -614,6 +624,24 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   }
 
   /** Current look of a fixture in the live (or preview) state. */
+  /**
+   * Colour-trace diagnostics: for one fixture, the final DMX value of each of its channels (after merge, master, inversion and blackout),
+   * the value each layer holds there and which layers claim it. Read-only; never changes output.
+   */
+  channelReport(fixtureId: string): ChannelReport | null {
+    const f = this.fixture(fixtureId); if (!f) return null;
+    const e = this.host.engine; const out = e.compute(f.universe); const layers = e.layerIds();
+    const claims = new Map(layers.map((l) => [l, new Set(e.claimedChannels(l, f.universe))]));
+    return {
+      fixtureId: f.id, name: f.name, universe: f.universe, address: f.address, mode: f.mode, blackout: e.isBlackout(), master: e.getMaster(), owner: this.ownedBy(f.id), manual: this.manual,
+      look: this.lookOf(f.id),
+      rows: f.channels.map((c) => ({
+        address: c.address, type: c.type, label: c.label, final: out[c.address - 1] ?? 0,
+        layers: layers.map((l) => ({ layer: l, value: e.getLayerValue(l, f.universe, c.address), claimed: !!claims.get(l)?.has(c.address) })).filter((x) => x.value > 0 || x.claimed),
+      })),
+    };
+  }
+
   lookOf(fixtureId: string, which: "live" | "preview" = "live"): FixtureLook | null {
     const s = which === "preview" ? this.previewState ?? this.live : this.live;
     return s.looks[fixtureId] ?? null;
@@ -990,7 +1018,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       const look = this.resolve(f, this.renderedLook(f.id), this.live, now, smoothing);
       const mute = mutedFixtures.has(f.id);
       if (!look && !mute) continue;
-      if (!this.manual && this.ownedBy(f.id)) continue;
+      if (!this.manual && this.ownedBy(f.id) && !this.colourOnlyIds.has(f.id)) continue;
       let frame = frames.get(f.universe);
       if (!frame) frames.set(f.universe, (frame = new Uint8Array(DMX_SLOTS)));
       let list = claims.get(f.universe);
@@ -1213,7 +1241,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
    * on fixtures sound-to-light owns (unless MANUAL), and never over your own latched effects. Never arms anything.
    */
   automate(plan: AutomationPlan): string | null {
-    const fixtures = plan.fixtureIds.map((id) => this.fixture(id)).filter((f): f is FixtureInfo => !!f && !f.excluded && (this.manual || !this.ownedBy(f.id)));
+    const fixtures = plan.fixtureIds.map((id) => this.fixture(id)).filter((f): f is FixtureInfo => !!f && !f.excluded && (this.manual || !this.ownedBy(f.id) || this.colourOnlyOk(f, plan)));
     if (!fixtures.length) return "No fixtures the Director may use";
     const allowed = new Set(fixtures.map((f) => f.id));
     const st = cloneState(this.live);
@@ -1244,11 +1272,14 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       for (const f of fixtures) {
         let look: FixtureLook | null = null;
         const hex = plan.colours?.[f.id];
+        const colourOnly = !this.manual && this.colourOnlyOk(f, plan) && !!this.ownedBy(f.id);
+        if (colourOnly) this.colourOnlyIds.add(f.id); else this.colourOnlyIds.delete(f.id);
         if (hex && !this.hasOverride(f.id, "colour")) {
           const base = cloneLook(st.looks[f.id] ?? {});
+          if (colourOnly) delete base.dimmer;
           look = f.canColour ? { ...base, colour: hexToRgb(hex) } : this.wheelLook(base, f, hex, { n: 0 }) ?? null;
         }
-        if (plan.dimmer !== undefined && plan.dimmer !== null && !this.hasOverride(f.id, "dimmer")) {
+        if (!colourOnly && plan.dimmer !== undefined && plan.dimmer !== null && !this.hasOverride(f.id, "dimmer")) {
           const base = look ?? cloneLook(st.looks[f.id] ?? {});
           if (f.hasDimmer || base.colour || f.capabilities.includes("generic")) look = { ...base, dimmer: clamp01(plan.dimmer) };
         }
@@ -1268,6 +1299,11 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       this.automating = false;
     }
     return null;
+  }
+
+  /** Colour-only takeover is allowed for a colour-capable, non-laser fixture with its own dimmer (so intensity can stay with sound-to-light). */
+  private colourOnlyOk(f: FixtureInfo, plan: AutomationPlan): boolean {
+    return !!plan.colourOnly && f.type !== "laser" && f.canColour && f.hasDimmer;
   }
 
   /** Continuous tuning of the Director's effects (intensity follows the music) — no fade, no new state. */
@@ -1291,7 +1327,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         changed = true;
       }
     }
-    this.automatedIds.clear();
+    this.automatedIds.clear(); this.colourOnlyIds.clear();
     if (changed) {
       this.automating = true;
       try {
@@ -1301,6 +1337,23 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       }
       this.prunePhases();
     }
+  }
+
+  /** Unified Show Control: give back only these automated fixtures (their looks go back to the desk / other layers). Overridden parameters keep yours. */
+  releaseAutomationFor(ids: readonly string[], fadeMs = 0): void {
+    const st = cloneState(this.live);
+    let changed = false;
+    for (const id of ids) {
+      if (!this.automatedIds.has(id)) continue;
+      this.automatedIds.delete(id); this.colourOnlyIds.delete(id);
+      const ov = this.overrides.get(id);
+      if (ov?.has("colour") || ov?.has("dimmer") || ov?.has("param")) continue;
+      if (st.looks[id]) { delete st.looks[id]; changed = true; }
+    }
+    if (!changed) return;
+    this.automating = true;
+    try { this.commit(st, fadeMs, true); } finally { this.automating = false; }
+    this.prunePhases();
   }
 
   // ───────────── launch timing ─────────────
@@ -1688,16 +1741,17 @@ export class LightingPerformance extends Emitter<{ change: void }> {
    * Import scenes. Invalid scenes are rejected; references to fixtures that aren't patched are dropped (and
    * reported); imported scenes go to free pads. Importing never changes the lights.
    */
-  importScenes(text: string): { added: number; errors: string[] } {
+  importScenes(text: string): { added: number; errors: string[]; idMap: Record<string, string> } {
+    const idMap: Record<string, string> = {};
     const errors: string[] = [];
     let raw: unknown;
     try {
       raw = JSON.parse(text);
     } catch (err) {
-      return { added: 0, errors: [`Not valid JSON: ${String(err)}`] };
+      return { added: 0, errors: [`Not valid JSON: ${String(err)}`], idMap };
     }
     const list = (raw as { schema?: unknown; scenes?: unknown })?.scenes;
-    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-scenes/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong lighting scenes file"] };
+    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-scenes/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong lighting scenes file"], idMap };
     const known = new Set(this.fixtures().map((f) => f.id));
     const scenes = [...this.config.scenes];
     let added = 0;
@@ -1722,8 +1776,9 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         errors.push(`${s.name}: no free scene pad`);
         continue;
       }
+      const nid = newId("scene"); if (typeof s.id === "string") idMap[s.id] = nid;
       scenes.push({
-        id: newId("scene"),
+        id: nid,
         slot,
         name: s.name,
         category: SCENE_CATEGORIES.includes(s.category as SceneCategory) ? (s.category as SceneCategory) : "Custom",
@@ -1738,7 +1793,7 @@ export class LightingPerformance extends Emitter<{ change: void }> {
       added++;
     }
     if (added) this.host.patchPerformance({ scenes });
-    return { added, errors };
+    return { added, errors, idMap };
   }
 
   // ───────────── groups, colours, palettes (configuration) ─────────────
@@ -2465,15 +2520,16 @@ export class LightingPerformance extends Emitter<{ change: void }> {
   }
 
   /** Import effect presets into free pads. Importing never starts an effect. */
-  importEffectPresets(text: string): { added: number; errors: string[] } {
+  importEffectPresets(text: string): { added: number; errors: string[]; idMap: Record<string, string> } {
+    const idMap: Record<string, string> = {};
     let raw: unknown;
     try {
       raw = JSON.parse(text);
     } catch (err) {
-      return { added: 0, errors: [`Not valid JSON: ${String(err)}`] };
+      return { added: 0, errors: [`Not valid JSON: ${String(err)}`], idMap };
     }
     const list = (raw as { presets?: unknown })?.presets;
-    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-effect-presets/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong effect presets file"] };
+    if ((raw as { schema?: unknown })?.schema !== "dbdj.lighting-effect-presets/1" || !Array.isArray(list)) return { added: 0, errors: ["Not a Donkey Billabong effect presets file"], idMap };
     const errors: string[] = [];
     const presets = [...this.config.effectPresets];
     let added = 0;
@@ -2487,11 +2543,12 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         errors.push(`${p.name}: no free preset pad`);
         continue;
       }
-      presets.push({ id: newId("fxp"), name: p.name, slot, colour: isHex(p.colour) ? p.colour : "#ffffff", type: p.type, settings: effectSettings(p.type, p.settings) });
+      const pid = newId("fxp"); if (typeof p.id === "string") idMap[p.id] = pid;
+      presets.push({ id: pid, name: p.name, slot, colour: isHex(p.colour) ? p.colour : "#ffffff", type: p.type, settings: effectSettings(p.type, p.settings) });
       added++;
     }
     if (added) this.host.patchPerformance({ effectPresets: presets });
-    return { added, errors };
+    return { added, errors, idMap };
   }
 
   positionPresets(): PositionPreset[] {
@@ -2751,9 +2808,13 @@ export class LightingPerformance extends Emitter<{ change: void }> {
         if (!this.host.isArmed()) return this.say("Output is already disarmed — hold Mixer and press OUTPUT to arm it");
         this.host.disarm();
         return null;
-      case "output.arm":
+      case "output.arm": {
+        // A relayed (Desktop Remote) controller never arms physical output: that stays a deliberate decision on this computer.
+        const why = this.armGuard?.();
+        if (why) return this.say(why);
         this.host.arm();
         return null;
+      }
       case "freeze":
         this.host.setFrozen(!this.isFrozen());
         return null;

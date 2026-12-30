@@ -1,0 +1,234 @@
+{
+ "results": [
+  {
+   "suite": "bench",
+   "label": null,
+   "width": 1920,
+   "height": 1080,
+   "preset": "factory.cosmic-drift",
+   "visibility": "visible",
+   "focused": true,
+   "cells": [
+    {
+     "frames": 600,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 17,
+     "max": 17.2,
+     "cpuP95": 1.1,
+     "missed": 0,
+     "t0": 1798371944896,
+     "t1": 1798371954912,
+     "host": {
+      "samples": 19,
+      "gpuCpuPct": 1,
+      "rendererCpuPct": 0.8,
+      "systemCpuPct": 20.7
+     }
+    }
+   ],
+   "checks": []
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798371941614,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 55.4,
+   "mainMB": 154
+  },
+  {
+   "t": 1798371942129,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45.1,
+   "mainMB": 154
+  },
+  {
+   "t": 1798371942640,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 48,
+   "mainMB": 469
+  },
+  {
+   "t": 1798371943153,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 24.3,
+   "mainMB": 469
+  },
+  {
+   "t": 1798371943665,
+   "gpuCpu": 4.1,
+   "rendererCpu": 0,
+   "systemCpu": 37.1,
+   "mainMB": 679
+  },
+  {
+   "t": 1798371944178,
+   "gpuCpu": 5.6,
+   "rendererCpu": 0.8,
+   "systemCpu": 39.2,
+   "mainMB": 670
+  },
+  {
+   "t": 1798371944253,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798371944688,
+   "gpuCpu": 1.1,
+   "rendererCpu": 1.1,
+   "systemCpu": 22.1,
+   "mainMB": 672
+  },
+  {
+   "t": 1798371945198,
+   "gpuCpu": 1,
+   "rendererCpu": 1,
+   "systemCpu": 19.6,
+   "mainMB": 673
+  },
+  {
+   "t": 1798371945699,
+   "gpuCpu": 1,
+   "rendererCpu": 1,
+   "systemCpu": 18.4,
+   "mainMB": 673
+  },
+  {
+   "t": 1798371946215,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 18.2,
+   "mainMB": 673
+  },
+  {
+   "t": 1798371946725,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 19.2,
+   "mainMB": 674
+  },
+  {
+   "t": 1798371947236,
+   "gpuCpu": 1,
+   "rendererCpu": 0.9,
+   "systemCpu": 21.1,
+   "mainMB": 674
+  },
+  {
+   "t": 1798371947747,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 19.2,
+   "mainMB": 675
+  },
+  {
+   "t": 1798371948256,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.8,
+   "mainMB": 675
+  },
+  {
+   "t": 1798371948770,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 18.4,
+   "mainMB": 675
+  },
+  {
+   "t": 1798371949279,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 18.1,
+   "mainMB": 675
+  },
+  {
+   "t": 1798371949790,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 18.1,
+   "mainMB": 675
+  },
+  {
+   "t": 1798371950302,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 20.7,
+   "mainMB": 643
+  },
+  {
+   "t": 1798371950815,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 23.2,
+   "mainMB": 643
+  },
+  {
+   "t": 1798371951329,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 17.8,
+   "mainMB": 643
+  },
+  {
+   "t": 1798371951841,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 26.2,
+   "mainMB": 643
+  },
+  {
+   "t": 1798371952356,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 28.8,
+   "mainMB": 643
+  },
+  {
+   "t": 1798371952870,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 21.7,
+   "mainMB": 644
+  },
+  {
+   "t": 1798371953381,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.3,
+   "mainMB": 643
+  },
+  {
+   "t": 1798371953895,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 21.7,
+   "mainMB": 643
+  },
+  {
+   "t": 1798371954404,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 17.2,
+   "mainMB": 644
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

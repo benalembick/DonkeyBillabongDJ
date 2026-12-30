@@ -92,7 +92,7 @@ export interface MasterDsp {
   headphoneGain: number;
 }
 
-export type FxType = "echo" | "delay" | "reverb" | "flanger" | "phaser" | "filter" | "bitcrusher" | "distortion" | "gate" | "roll";
+export type FxType = "echo" | "delay" | "reverb" | "flanger" | "phaser" | "filter" | "bitcrusher" | "distortion" | "gate" | "roll" | "robot";
 
 /** One of an FX unit's three effect slots (the DDJ-SB's FX1 / FX2 / FX3 buttons). */
 export interface FxSlotDsp {
@@ -194,6 +194,12 @@ export interface AudioEngine {
   setRate(deck: number, rate: number): void;
   /** Key lock: tempo changes keep the original pitch (time-stretch). Scratching stays vinyl-like. */
   setKeylock(deck: number, on: boolean): void;
+  /** Live pitch shift in semitones (0 = off) without changing the tempo (time-stretch grains read at the shifted ratio). */
+  setPitchShift(deck: number, semitones: number): void;
+  /** Live playhead motion on a playing deck: reverse, vinyl brake or slow tape-stop; null = back to normal speed (a spin-up). */
+  setMotion(deck: number, mode: "reverse" | "brake" | "tape" | null): void;
+  /** Master-bus white-noise riser: level 0 (off) … 1 (capped well below full scale) through a high-pass at `cutoffHz`. */
+  setNoise(level: number, cutoffHz: number): void;
   nudge(deck: number, rateOffset: number): void;
   setScratching(deck: number, active: boolean): void;
   scratchMove(deck: number, seconds: number): void;

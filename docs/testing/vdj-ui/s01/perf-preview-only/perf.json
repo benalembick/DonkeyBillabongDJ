@@ -1,0 +1,154 @@
+{
+ "baseline": [
+  {
+   "t": 10,
+   "prev": {
+    "fps": 60,
+    "p95": 19
+   },
+   "perf": {
+    "underruns": 0,
+    "underrunMs": 0,
+    "stalls": 0,
+    "stallMs": 0,
+    "monitoredS": 46
+   }
+  },
+  {
+   "t": 20,
+   "prev": {
+    "fps": 60,
+    "p95": 20
+   },
+   "perf": {
+    "underruns": 0,
+    "underrunMs": 0,
+    "stalls": 0,
+    "stallMs": 0,
+    "monitoredS": 56
+   }
+  },
+  {
+   "t": 30,
+   "prev": {
+    "fps": 5,
+    "p95": 259
+   },
+   "perf": {
+    "underruns": 0,
+    "underrunMs": 0,
+    "stalls": 0,
+    "stallMs": 0,
+    "monitoredS": 66
+   }
+  },
+  {
+   "t": 40,
+   "prev": {
+    "fps": 22,
+    "p95": 85
+   },
+   "perf": {
+    "underruns": 5,
+    "underrunMs": 46.319,
+    "stalls": 0,
+    "stallMs": 0,
+    "monitoredS": 76
+   }
+  },
+  {
+   "t": 50,
+   "prev": {
+    "fps": 60,
+    "p95": 21
+   },
+   "perf": {
+    "underruns": 5,
+    "underrunMs": 46.319,
+    "stalls": 0,
+    "stallMs": 0,
+    "monitoredS": 86
+   }
+  },
+  {
+   "t": 60,
+   "prev": {
+    "fps": 60,
+    "p95": 21
+   },
+   "perf": {
+    "underruns": 5,
+    "underrunMs": 46.319,
+    "stalls": 0,
+    "stallMs": 0,
+    "monitoredS": 96
+   }
+  }
+ ],
+ "integrated": [],
+ "switches": [
+  {
+   "to": "factory.liquid-light.liquid-rainbow",
+   "minPreviewFps": 42,
+   "fps": "60,42,42,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60",
+   "underrunsAdded": 0,
+   "underrunMsAdded": 0,
+   "stallsAdded": 0
+  },
+  {
+   "to": "factory.electric-organism.neural-network",
+   "minPreviewFps": 1,
+   "fps": "60,1,56,56,55,55,54,54,54,54,54,53,50,50,55,55,56,56,55,55,56,56,57,57,58,58,56,56,55,55,54,54,57,57,60,60,57,57,58,58",
+   "underrunsAdded": 0,
+   "underrunMsAdded": 0,
+   "stallsAdded": 0
+  },
+  {
+   "to": "factory.particle-galaxy.spiral",
+   "minPreviewFps": 55,
+   "fps": "55,55,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60",
+   "underrunsAdded": 0,
+   "underrunMsAdded": 0,
+   "stallsAdded": 0
+  },
+  {
+   "to": "factory.infinite-feedback.dream-tunnel",
+   "minPreviewFps": 14,
+   "fps": "60,53,53,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,48,48,14,14,32,32,39,39,36,27,27,21,21,27,35,25,25",
+   "underrunsAdded": 2,
+   "underrunMsAdded": 20,
+   "stallsAdded": 0
+  },
+  {
+   "to": "factory.reactive-plasma.cosmic",
+   "minPreviewFps": 28,
+   "fps": "28,28,28,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60",
+   "underrunsAdded": 2,
+   "underrunMsAdded": 20,
+   "stallsAdded": 0
+  },
+  {
+   "to": "factory.cosmic-drift.cosmic-dust",
+   "minPreviewFps": 60,
+   "fps": "60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60,60",
+   "underrunsAdded": 0,
+   "underrunMsAdded": 0,
+   "stallsAdded": 0
+  }
+ ],
+ "perfStart": {
+  "underruns": 0,
+  "underrunMs": 0,
+  "stalls": 0,
+  "stallMs": 0,
+  "monitoredS": 36
+ },
+ "perfEnd": {
+  "underruns": 9,
+  "underrunMs": 86.319,
+  "stalls": 0,
+  "stallMs": 0,
+  "monitoredS": 259
+ },
+ "opErrors": 0
+}

@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import type { StageCameraState, StagePoint, StageRenderFixture, StageView, VenueLayout } from "../../lighting/stage/types";
+import type { LaserRenderState, StageCameraState, StagePoint, StageRenderFixture, StageView, VenueLayout } from "../../lighting/stage/types";
 import { modelKey, releaseModel, retainModel } from "../../lighting/stage/modelLoader";
+import { programFeed } from "../../unified/programFeed";
+import { DEFAULT_SCREEN, screenLayout } from "../../lighting/stage/screen";
 import { photoTexture } from "../../lighting/stage/photoTextures";
 import { referencePhotos } from "../../lighting/stage/multiPhoto";
 import { DEFAULT_SNAP, FIXTURE_STATUS, fixtureStatus, measurementText } from "../../lighting/stage/tools";
@@ -99,6 +101,14 @@ export function StageViewport3D(props: Props) {
   const aspectRef = useRef<number | null>(null);
   aspectRef.current = reference ? reference.photo.width / reference.photo.height : null;
   const runtimeRef = useRef<Runtime | null>(null);
+  // Keep the Program picture flowing while any visible screen in this layout is set to show it.
+  const wantsProgram = props.layout.objects.some((o) => o.type === "screen" && o.visible !== false && o.screen?.source === "program");
+  useEffect(() => {
+    if (!wantsProgram) return; const release = programFeed.retain(); let shape = ""; 
+    // The screens are laid out from the picture's size, so rebuild once it is known (or its shape changes).
+    const t = setInterval(() => { const k = programFeed.w + "x" + programFeed.h; if (programFeed.w && k !== shape) { shape = k; setAssetRevision((n) => n + 1); } }, 300);
+    return () => { clearInterval(t); release(); };
+  }, [wantsProgram]);
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -209,7 +219,7 @@ export function StageViewport3D(props: Props) {
     };
     controls.addEventListener("end", () => propsRef.current.onCameraChange?.({ position: stagePoint(camera.position), target: stagePoint(controls.target), fieldOfView: camera.fov }));
     renderer.domElement.addEventListener("pointerdown", pointerDown); renderer.domElement.addEventListener("pointermove", pointerMove); renderer.domElement.addEventListener("pointerup", pointerUp);
-    renderer.setAnimationLoop(() => { controls.update(); cutAway(runtime.content, camera); runtime.selectionHelpers.forEach((helper) => helper.update()); renderer.render(scene, camera); });
+    renderer.setAnimationLoop(() => { if (programTex && programTexV !== programFeed.version) { programTexV = programFeed.version; programTex.needsUpdate = true; } controls.update(); cutAway(runtime.content, camera); runtime.selectionHelpers.forEach((helper) => helper.update()); renderer.render(scene, camera); });
     return () => {
       window.removeEventListener("keydown", alt); window.removeEventListener("keyup", alt); window.removeEventListener("keydown", keys, true);
       for (const key of runtime.models) releaseModel(key);
@@ -554,7 +564,25 @@ function addSpeaker(root: THREE.Group, object: VenueLayout["objects"][number]) {
   const grille = new THREE.Mesh(new THREE.PlaneGeometry(object.size.x * .92, object.size.z * .92), new THREE.MeshStandardMaterial({ color: 0x252a30, roughness: .8, transparent: true, opacity: .42 })); grille.position.z = frontZ + .023; root.add(grille);
 }
 
+/** One shared texture over the Program feed: every screen set to "program" samples the same picture. */
+let programTex: THREE.CanvasTexture | null = null; let programTexV = -1;
+function programTexture(): THREE.CanvasTexture | null {
+  if (!programFeed.canvas || !programFeed.w) return null;
+  if (!programTex) { programTex = new THREE.CanvasTexture(programFeed.canvas); programTex.colorSpace = THREE.SRGBColorSpace; programTex.minFilter = THREE.LinearFilter; programTex.generateMipmaps = false; }
+  return programTex;
+}
+function addProgramPicture(root: THREE.Group, object: VenueLayout["objects"][number]) {
+  const cfg = object.screen; if (!cfg || cfg.source !== "program") return;
+  const tex = programTexture(); const lay = screenLayout(object.size.x, object.size.z, programFeed.aspect(), { ...DEFAULT_SCREEN, ...cfg });
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cfg.brightness, cfg.brightness, cfg.brightness), toneMapped: false, side: THREE.FrontSide });
+  if (tex) mat.map = tex; else mat.color.set(0x10151c);
+  // The crop / fit window is applied in the plane's own UVs so every screen can share ONE texture.
+  const geo = new THREE.PlaneGeometry(lay.planeW, lay.planeH); const uv = geo.attributes.uv as THREE.BufferAttribute; const { u0, v0, du, dv } = lay.uv;
+  uv.setXY(0, u0, v0 + dv); uv.setXY(1, u0 + du, v0 + dv); uv.setXY(2, u0, v0); uv.setXY(3, u0 + du, v0); uv.needsUpdate = true;
+  const plane = new THREE.Mesh(geo, mat); plane.position.z = Math.max(.06, object.size.y) / 2 + .004; plane.userData.programScreen = true; plane.raycast = () => undefined; root.add(plane);
+}
 function addScreen(root: THREE.Group, object: VenueLayout["objects"][number]) {
+  if (object.screen?.source === "program") { const dark = box(object.size.x, object.size.z, Math.max(.06, object.size.y), new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: .5 })); root.add(dark); addProgramPicture(root, object); return; }
   const panel = box(object.size.x, object.size.z, Math.max(.06, object.size.y), new THREE.MeshStandardMaterial({ color: 0x164e78, emissive: 0x0b639a, emissiveIntensity: .9, roughness: .28 })); root.add(panel);
   const frame = material(0x171d24, .35, .7); const t = Math.min(.1, object.size.z * .05); for (const x of [-object.size.x / 2, object.size.x / 2]) { const rail = box(t, object.size.z + t, object.size.y + .04, frame); rail.position.x = x; root.add(rail); } for (const y of [-object.size.z / 2, object.size.z / 2]) { const rail = box(object.size.x + t, t, object.size.y + .04, frame); rail.position.y = y; root.add(rail); }
 }
@@ -651,8 +679,11 @@ function addBeam(group: THREE.Group, origin: THREE.Vector3, target: THREE.Vector
   const dark = fixture.brightness <= .015;
   const delta = target.clone().sub(origin); const distance = Math.max(.2, delta.length());
   const angle = THREE.MathUtils.degToRad(Math.max(3, fixture.beamAngle * (.45 + fixture.zoom)));
-  if (!dark && fixture.kind === "laser") {
-    const geometry = new THREE.BufferGeometry().setFromPoints([origin, target]); const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: fixture.colour, transparent: true, opacity: .35 + fixture.brightness * .65 })); group.add(line); return;
+  if (fixture.kind === "laser") {
+    // LS5: a laser is drawn from its command — scan envelope, projected shape and beam lines — not as a cone.
+    if (fixture.laser) { addLaser(group, origin, target, fixture, fixture.laser, layout, quality); return; }
+    if (!dark) { const geometry = new THREE.BufferGeometry().setFromPoints([origin, target]); group.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: fixture.colour, transparent: true, opacity: .35 + fixture.brightness * .65 }))); }
+    return;
   }
   const radius = Math.tan(angle / 2) * distance;
   if (!dark) {
@@ -671,6 +702,44 @@ function addBeam(group: THREE.Group, origin: THREE.Vector3, target: THREE.Vector
   if (beamIndex === 0 && quality !== "low" && fixtureIndex < (quality === "high" ? 16 : 8)) {
     const light = new THREE.SpotLight(fixture.colour, fixture.brightness * 55, distance * 1.2, angle / 2, .55, 1.4); light.position.copy(origin); const aim = new THREE.Object3D(); aim.position.copy(target); group.add(aim); light.target = aim; group.add(light);
   }
+}
+
+/** LS5 laser drawing: dashed scan envelope on the target surface, the projected shape (when its geometry is known), and beam lines. */
+function addLaser(group: THREE.Group, origin: THREE.Vector3, aim: THREE.Vector3, fixture: StageRenderFixture, laser: LaserRenderState, layout: VenueLayout, quality: "low" | "medium" | "high") {
+  const dir = aim.clone().sub(origin); const dist = Math.max(.5, dir.length()); dir.normalize();
+  const worldUp = Math.abs(dir.y) > .95 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(dir, worldUp).normalize(); const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+  const half = Math.tan(THREE.MathUtils.degToRad(laser.scanDeg)) * dist;
+  // Where the beam is steered: pan / tilt move the centre inside the envelope.
+  const cu = (fixture.pan - .5) * 2 * half * .5, cv = (fixture.tilt - .5) * 2 * half * .5;
+  const at = (u: number, v: number) => origin.clone().addScaledVector(dir, dist).addScaledVector(right, cu + u).addScaledVector(up, cv + v);
+  const envelope = [at(-half, -half), at(half, -half), at(half, half), at(-half, half)];
+  group.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(envelope), new THREE.LineBasicMaterial({ color: 0x5b6b7a, transparent: true, opacity: laser.emitting ? .35 : .15, depthWrite: false })));
+  if (!laser.emitting) return;
+  const colour = fixture.colour; const haze = layout.haze ?? 0.3;
+  const beamMat = new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: Math.min(.55, .12 + haze * .35) * (layout.beamVisibility ?? 1), blending: THREE.AdditiveBlending, depthWrite: false });
+  const pts: THREE.Vector3[] = [];
+  const rot = THREE.MathUtils.degToRad(laser.rotationDeg); const cs = Math.cos(rot), sn = Math.sin(rot);
+  const sz = Math.max(.1, laser.size) * half * .55;
+  if (laser.shapeKnown && laser.paths.length) {
+    const lineMat = new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: .95, depthWrite: false });
+    for (const path of laser.paths) {
+      const v = path.pts.map(([x, y]) => at((x * cs - y * sn) * sz, (x * sn + y * cs) * sz));
+      if (v.length < 2) continue;
+      group.add(path.closed ? new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(v), lineMat) : new THREE.Line(new THREE.BufferGeometry().setFromPoints(v), lineMat));
+      pts.push(...v);
+    }
+  } else {
+    // Geometry unknown: a spot at the aim point and a small cross (honest: this is where it points, not what it draws).
+    const c = at(0, 0); const k = sz * .25;
+    group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([at(-k, 0), at(k, 0), at(0, -k), at(0, k)]), new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: .9, depthWrite: false })));
+    pts.push(c);
+  }
+  // Beam volume: lines from the laser head to sampled points of the shape.
+  const maxBeams = quality === "low" ? 4 : quality === "medium" ? 10 : 24;
+  const step = Math.max(1, Math.ceil(pts.length / maxBeams)); const seg: THREE.Vector3[] = [];
+  for (let i = 0; i < pts.length; i += step) seg.push(origin, pts[i]);
+  if (seg.length) group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg), beamMat));
 }
 
 function disposeObject(object: THREE.Object3D) {

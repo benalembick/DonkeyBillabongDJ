@@ -1,0 +1,149 @@
+{
+ "spectrum-bars": {
+  "jump": [
+   "☀ Output",
+   "♫ Response",
+   "⚡ Boost",
+   "◷ Timing"
+  ],
+  "groups": [
+   "⚙ Advanced response controls"
+  ],
+  "sliderCount": 31,
+  "errors": 0
+ },
+ "liquid-light": {
+  "jump": [
+   "☀ Output",
+   "♫ Response",
+   "⚡ Boost",
+   "◷ Timing",
+   "≋ Streams",
+   "◑ Look",
+   "♫ Musical response",
+   "≈ Fluid dynamics",
+   "↺ Feedback and trails"
+  ],
+  "groups": [
+   "⚙ Advanced response controls",
+   "≋ Streams 4",
+   "◑ Look 3",
+   "♫ Musical response — how strongly each part of the music moves the picture 7",
+   "≈ Fluid dynamics 6",
+   "↺ Feedback and trails 7"
+  ],
+  "sliderCount": 53,
+  "errors": 0
+ },
+ "cosmic-drift": {
+  "jump": [
+   "☀ Output",
+   "♫ Response",
+   "⚡ Boost",
+   "◷ Timing",
+   "♫ Musical response",
+   "◑ Appearance",
+   "➤ Movement",
+   "∴ Particles and formations",
+   "☁ Nebula and atmosphere",
+   "↺ Feedback and trails",
+   "∞ Evolution",
+   "◇ Formation evolution",
+   "✦ Musical accents",
+   "◐ Colour evolution",
+   "➶ Space travel and star trails",
+   "◎ Camera"
+  ],
+  "groups": [
+   "⚙ Advanced response controls",
+   "♫ Musical response — how strongly each part of the music moves the picture 7",
+   "◑ Appearance 5",
+   "➤ Movement 5",
+   "∴ Particles and formations 12",
+   "☁ Nebula and atmosphere 5",
+   "↺ Feedback and trails 1",
+   "∞ Evolution 6",
+   "◇ Formation evolution 9",
+   "✦ Musical accents 10",
+   "◐ Colour evolution 6",
+   "➶ Space travel and star trails 16",
+   "◎ Camera — Drift 27",
+   "⚙ Advanced camera"
+  ],
+  "sliderCount": 119,
+  "errors": 0
+ },
+ "electric-organism": {
+  "jump": [
+   "☀ Output",
+   "♫ Response",
+   "⚡ Boost",
+   "◷ Timing",
+   "♫ Musical response",
+   "⑂ Branching",
+   "❀ Growth and shape",
+   "≈ Movement and distortion",
+   "↺ Feedback and trails",
+   "◑ Appearance",
+   "∞ Evolution",
+   "◇ Formation evolution",
+   "✦ Musical accents",
+   "◐ Colour evolution",
+   "⌬ Neural nodes and energy",
+   "❦ Organic structure",
+   "◎ Camera"
+  ],
+  "groups": [
+   "⚙ Advanced response controls",
+   "♫ Musical response — how strongly each part of the music moves the picture 7",
+   "⑂ Branching 6",
+   "❀ Growth and shape 9",
+   "≈ Movement and distortion 3",
+   "↺ Feedback and trails 2",
+   "◑ Appearance 4",
+   "∞ Evolution 6",
+   "◇ Formation evolution 8",
+   "✦ Musical accents 10",
+   "◐ Colour evolution 7",
+   "⌬ Neural nodes and energy 21",
+   "❦ Organic structure 3",
+   "◎ Camera — Static 27"
+  ],
+  "sliderCount": 127,
+  "errors": 0
+ },
+ "infinite-feedback": {
+  "jump": [
+   "☀ Output",
+   "♫ Response",
+   "⚡ Boost",
+   "◷ Timing",
+   "♫ Musical response",
+   "≈ Movement and distortion",
+   "↺ Feedback and trails",
+   "◑ Appearance",
+   "∞ Evolution",
+   "⚙ Advanced"
+  ],
+  "groups": [
+   "⚙ Advanced response controls",
+   "♫ Musical response — how strongly each part of the music moves the picture 7",
+   "≈ Movement and distortion 4",
+   "↺ Feedback and trails 2",
+   "◑ Appearance 7",
+   "∞ Evolution 6",
+   "⚙ Advanced 4"
+  ],
+  "sliderCount": 57,
+  "errors": 0
+ },
+ "jumpFormation": "{\"open\":true,\"top\":348,\"paneTop\":190}",
+ "openBeforeReload": [
+  "vdj-g-musical-response",
+  "vdj-g-particles-and-formations",
+  "vdj-g-formation-evolution",
+  "vdj-g-camera"
+ ],
+ "stored": "{\"factory.cosmic-drift\":{\"Formation evolution\":true,\"Particles and formations\":true}}",
+ "sliderGeom": "{\"labelAboveSlider\":true,\"valueRightOfLabel\":true,\"sliderFullWidth\":343,\"rowWidth\":343}"
+}

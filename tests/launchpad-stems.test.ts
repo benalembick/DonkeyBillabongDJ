@@ -259,7 +259,7 @@ describe("profile selector pages", () => {
     tap(topId(TOP.down));
     expect(h.lp.getSnapshot().selectorPage).toBe(1);
     expect(h.lp.selectorProfile(0)?.id).toBe(PROFILE_IDS.channelMixer);
-    expect(h.lp.selectorProfile(6)?.id).toBe(PROFILE_IDS.diagnostics);
+    expect(h.lp.selectorProfile(7)?.id).toBe(PROFILE_IDS.diagnostics); // Live Performance FX sits after FX Mixer
     tap(topId(TOP.up));
     tap(padId(4, 0)); // row 5 = Stems Performance
     expect(h.lp.activeProfile().id).toBe(PROFILE_IDS.stems);

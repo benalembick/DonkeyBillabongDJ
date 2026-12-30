@@ -1,5 +1,7 @@
 import { Emitter } from "../../core/events";
-import type { LightingService } from "../LightingService";
+import { sanitiseScreen } from "./screen";
+import type { LightingConfig } from "../LightingService";
+import type { FixtureDef } from "../fixtures";
 import { findDef, modeOf, type ChannelType } from "../fixtures";
 import { colourFromName } from "../performance/parameters";
 import { stageTemplate } from "./templates";
@@ -10,12 +12,24 @@ import { migrateLegacyStageImage } from "./assets";
 import { applyRegeneration, generatePlanObjects, planRegeneration, type RegenerationPlan } from "./floorPlan";
 import { PRIMARY_REFERENCE_ID, referencePhotos } from "./multiPhoto";
 import { DEFAULT_SNAP, mirrorSelection, snapPosition, type MirrorAxis, type MirrorResult } from "./tools";
+import { builtinProfile } from "../../laser/pes";
+import { decodeLaserDmx, SCAN_HALF_ANGLE_DEG } from "../../laser/stageState";
 import type { SavedStageRig, StageCaptureData, StageEnvironmentPreset, StageFixture, StageFixtureKind, StageFloorPlan, StageLibraryItem, StageMode, StageModelRef, StageMount, StageObject, StageObjectType, StagePhotoMatch, StagePoint, StageReferencePhoto, StageRenderFixture, StageSceneMeasurement, StageSnapSettings, StageSurfaceMaterial, StageTestLook, StageView, VenueLayout } from "./types";
 
 const KEY = "dbdj.virtual-stage.v1";
 const LISTEN_KEY = "dbdj.virtual-stage.listen.v1";
 const RIGS_KEY = "dbdj.virtual-stage.rigs.v1";
 const LIBRARY_KEY = "dbdj.virtual-stage.library.v1";
+
+/**
+ * The little the stage needs from the lighting system: the patch (to link fixtures), the fixture library and each universe's
+ * current DMX values. The master passes its LightingService; a Desktop Remote passes a read-only mirror (no output, no arming).
+ */
+export interface StageLightingSource {
+  getConfig(): Pick<LightingConfig, "fixtures" | "master" | "universes">;
+  readonly defs: FixtureDef[];
+  readonly engine: { compute(universe: number): Uint8Array; isBlackout(): boolean };
+}
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 const isSurroundings = (o: StageObject) => !!o.model && (o.model.usage === "complete-venue" || o.model.usage === "environment");
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -59,10 +73,15 @@ export class VirtualStage extends Emitter<{ change: void }> {
   quality: "low" | "medium" | "high" = "medium";
   /** Music analysis shared with Lighting → Performance (set by the app); Listen mode is unavailable without it. */
   intel: IntelligentLighting | null = null;
-  private listenSettings: StageListenSettings = this.loadListen();
+  private listenSettings: StageListenSettings;
+  private readonly keys: { layouts: string; listen: string; rigs: string; library: string };
 
-  constructor(private lighting: LightingService) {
+  /** `prefix` keeps a Desktop Remote's copy of the venues apart from this computer's own standalone venues. */
+  constructor(private lighting: StageLightingSource, opts: { prefix?: string } = {}) {
     super();
+    const pre = opts.prefix ?? "";
+    this.keys = { layouts: pre + KEY, listen: pre + LISTEN_KEY, rigs: pre + RIGS_KEY, library: pre + LIBRARY_KEY };
+    this.listenSettings = this.loadListen();
     this.load();
     this.loadRigs();
     this.loadLibrary();
@@ -72,13 +91,13 @@ export class VirtualStage extends Emitter<{ change: void }> {
   }
 
   private loadListen(): StageListenSettings {
-    try { return sanitiseListen(JSON.parse(localStorage.getItem(LISTEN_KEY) ?? "null")); } catch { return { ...DEFAULT_LISTEN }; }
+    try { return sanitiseListen(JSON.parse(localStorage.getItem(this.keys.listen) ?? "null")); } catch { return { ...DEFAULT_LISTEN }; }
   }
   get listen(): StageListenSettings { return { ...this.listenSettings }; }
   /** Listen mode (virtual fixtures react to the music). Previs only: never writes DMX or arms output. */
   setListen(patch: Partial<StageListenSettings>): void {
     this.listenSettings = sanitiseListenKeepOn({ ...this.listenSettings, ...patch });
-    try { localStorage.setItem(LISTEN_KEY, JSON.stringify(this.listenSettings)); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(this.keys.listen, JSON.stringify(this.listenSettings)); } catch { /* storage unavailable */ }
     this.changed(false);
   }
 
@@ -308,6 +327,25 @@ export class VirtualStage extends Emitter<{ change: void }> {
     const rigInstance = { id: uid("rig-instance"), rigId: rig.id, name: rig.name };
     this.edit((l) => { l.objects.push(...placed.objects.map((o) => ({ ...o, provenance: "rig" as const, rigInstance }))); l.fixtures.push(...placed.fixtures.map((f) => ({ ...f, rigInstance }))); }); return true;
   }
+  // ── Desktop Remote sync (docs/architecture/DESKTOP_REMOTE_WP7_IMPLEMENTATION.md) ──
+
+  /** One venue exactly as stored (no clone), for revisioning and transfer. */
+  layoutJson(id: string): string | null { const l = this.layouts.find((x) => x.id === id); return l ? JSON.stringify(l) : null; }
+  layoutIds(): string[] { return this.layouts.map((l) => l.id); }
+  /**
+   * Take a venue from the other side of a sync (validated and migrated like any stored venue). Replaces the venue with the
+   * same id or adds it. Does not touch the active venue, the undo history, view, mode or camera (those are personal).
+   */
+  ingestLayout(raw: unknown): VenueLayout | null {
+    const l = migrateLayout(raw);
+    if (!l || typeof l.id !== "string" || !l.id || l.id.length > 80) return null;
+    l.name = String(l.name ?? "Venue").slice(0, 80);
+    const i = this.layouts.findIndex((x) => x.id === l.id);
+    if (i >= 0) this.layouts[i] = l; else this.layouts.push(l);
+    if (!this.layouts.some((x) => x.id === this.activeId)) this.activeId = this.layouts[0].id;
+    this.undoStack = this.undoStack.filter((u) => u.id !== l.id); this.redoStack = this.redoStack.filter((u) => u.id !== l.id);
+    this.save(); this.changed(false); return clone(l);
+  }
   rename(name: string): void { this.edit((l) => { l.name = name.trim().slice(0, 80) || l.name; }); }
   remove(id: string): boolean {
     if (this.layouts.length <= 1) return false;
@@ -349,7 +387,7 @@ export class VirtualStage extends Emitter<{ change: void }> {
     this.edit((x) => x.objects.push(object));
     return clone(object);
   }
-  updateObject(id: string, patch: Partial<Pick<StageObject, "name" | "position" | "rotation" | "size" | "visible" | "aimable">>): void { this.edit((l) => { const o = l.objects.find((x) => x.id === id); if (!o) return; if (patch.name !== undefined) o.name = patch.name.slice(0, 80); if (patch.position) o.position = this.place(patch.position, o.size, l, o.id, o.position); if (patch.rotation) o.rotation = { x: bounded(patch.rotation.x, o.rotation.x, -360, 360), y: bounded(patch.rotation.y, o.rotation.y, -360, 360), z: bounded(patch.rotation.z, o.rotation.z, -360, 360) }; if (patch.size) { o.size = o.model ? { x: bounded(patch.size.x, o.size.x, .02, 200), y: bounded(patch.size.y, o.size.y, .02, 200), z: bounded(patch.size.z, o.size.z, .02, 50) } : { x: bounded(patch.size.x, o.size.x, .05, l.room.width), y: bounded(patch.size.y, o.size.y, .05, l.room.depth), z: bounded(patch.size.z, o.size.z, .05, l.room.height) }; o.dimensionSource = "user"; } if (patch.visible !== undefined) o.visible = patch.visible; if (patch.aimable !== undefined) o.aimable = patch.aimable; l.fixtures.filter((f) => f.targetObjectId === id).forEach((f) => { f.target = clone(o.position); }); }); }
+  updateObject(id: string, patch: Partial<Pick<StageObject, "name" | "position" | "rotation" | "size" | "visible" | "aimable" | "screen">>): void { this.edit((l) => { const o = l.objects.find((x) => x.id === id); if (!o) return; if (patch.screen !== undefined) o.screen = o.type === "screen" ? sanitiseScreen(patch.screen) : undefined; if (patch.name !== undefined) o.name = patch.name.slice(0, 80); if (patch.position) o.position = this.place(patch.position, o.size, l, o.id, o.position); if (patch.rotation) o.rotation = { x: bounded(patch.rotation.x, o.rotation.x, -360, 360), y: bounded(patch.rotation.y, o.rotation.y, -360, 360), z: bounded(patch.rotation.z, o.rotation.z, -360, 360) }; if (patch.size) { o.size = o.model ? { x: bounded(patch.size.x, o.size.x, .02, 200), y: bounded(patch.size.y, o.size.y, .02, 200), z: bounded(patch.size.z, o.size.z, .02, 50) } : { x: bounded(patch.size.x, o.size.x, .05, l.room.width), y: bounded(patch.size.y, o.size.y, .05, l.room.depth), z: bounded(patch.size.z, o.size.z, .05, l.room.height) }; o.dimensionSource = "user"; } if (patch.visible !== undefined) o.visible = patch.visible; if (patch.aimable !== undefined) o.aimable = patch.aimable; l.fixtures.filter((f) => f.targetObjectId === id).forEach((f) => { f.target = clone(o.position); }); }); }
   duplicateObject(id: string): void { this.edit((l) => { const o = l.objects.find((x) => x.id === id); if (o) l.objects.push({ ...clone(o), id: `so-${Date.now().toString(36)}`, name: `${o.name} copy`, position: this.snapPoint({ ...o.position, x: o.position.x + Math.max(.5, l.grid) }, l) }); }); }
   removeObject(id: string): void { this.edit((l) => { l.objects = l.objects.filter((o) => o.id !== id); l.fixtures.filter((f) => f.targetObjectId === id).forEach((f) => { f.targetObjectId = null; }); }); }
   dropObjectToFloor(id: string): void { this.edit((l) => { const o = l.objects.find((x) => x.id === id); if (!o) return; const bounds = objectBounds(o); const surface = highestDropSurface(l, bounds, { objectId: id }); o.position.z = bounded(surface - bounds.relative.minZ, o.position.z, 0, l.room.height); l.fixtures.filter((f) => f.targetObjectId === id).forEach((f) => { f.target = clone(o.position); }); }); }
@@ -372,7 +410,10 @@ export class VirtualStage extends Emitter<{ change: void }> {
       const resolved = { ...f, position: { ...f.position }, target: { ...(tracked ? tracked.position : f.target) } };
       const patched = f.fixtureId ? cfg.fixtures.find((x) => x.id === f.fixtureId) : null;
       const test = this.tests.get(f.id);
-      if (test?.enabled) return { ...resolved, brightness: test.intensity, colour: test.colour, pan: test.pan, tilt: test.tilt, strobe: test.strobe, gobo: test.gobo, zoom: test.zoom, status: "test" };
+      if (test?.enabled) {
+        const shape = test.laserShape && f.kind === "laser" ? { paths: test.laserShape.paths, shapeKnown: true, emitting: test.intensity > 0.015, scanDeg: SCAN_HALF_ANGLE_DEG, rotationDeg: 0, size: test.laserShape.size, source: "preview" as const } : undefined;
+        return { ...resolved, brightness: test.intensity, colour: test.colour, pan: test.pan, tilt: test.tilt, strobe: test.strobe, gobo: test.gobo, zoom: test.zoom, status: "test", ...(shape ? { laser: shape } : {}) };
+      }
       if (!patched) {
         const gain = this.liveGain();
         const base = stagePreviewLevel(this.mode);
@@ -383,6 +424,12 @@ export class VirtualStage extends Emitter<{ change: void }> {
       }
       const mode = modeOf(this.lighting.defs, patched);
       const values = this.lighting.engine.compute(patched.universe);
+      // LS5: a patched laser is drawn from its real DMX values (it has no intensity or RGB channel to read).
+      const laserProfile = f.kind === "laser" ? builtinProfile(patched.defId) : undefined;
+      if (laserProfile) {
+        const d = decodeLaserDmx(laserProfile, values, patched.address);
+        return { ...resolved, brightness: this.lighting.engine.isBlackout() ? 0 : d.brightness, colour: d.colour, pan: d.pan, tilt: d.tilt, strobe: 0, gobo: 0, zoom: d.zoom, status: "logical", laser: d.laser };
+      }
       const index = (type: ChannelType) => mode?.channels.findIndex((x) => x.type === type) ?? -1;
       const value = (type: ChannelType) => { const i = index(type); return i < 0 ? 0 : (values[patched.address - 1 + i] ?? 0) / 255; };
       const brightness = index("intensity") >= 0 ? value("intensity") : Math.max(value("red"), value("green"), value("blue"));
@@ -428,14 +475,14 @@ export class VirtualStage extends Emitter<{ change: void }> {
     return snapPosition(p, size, l, excludeId, undefined, previous).point;
   }
   private save(): void {
-    try { localStorage.setItem(KEY, JSON.stringify({ version: 2, layouts: this.layouts, activeId: this.activeId })); this.storageError = null; }
+    try { localStorage.setItem(this.keys.layouts, JSON.stringify({ version: 2, layouts: this.layouts, activeId: this.activeId })); this.storageError = null; }
     catch { this.storageError = "This venue could not be saved: local storage is full. Export a stage package, then remove unused venues or reference photos."; }
   }
-  private loadLibrary(): void { try { const value = JSON.parse(localStorage.getItem(LIBRARY_KEY) ?? "null") as { items?: StageLibraryItem[] } | null; this.library = Array.isArray(value?.items) ? value!.items.filter((i) => i?.schemaVersion === 1 && i.model?.assetId) : []; } catch { this.library = []; } }
-  private saveLibrary(): void { try { localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, items: this.library })); } catch { /* storage is optional */ } }
-  private load(): void { try { const r = JSON.parse(localStorage.getItem(KEY) ?? "null") as { version?: number; layouts?: unknown[]; activeId?: string } | null; if (Array.isArray(r?.layouts)) { this.layouts = r.layouts.map(migrateLayout).filter((x): x is VenueLayout => !!x); this.activeId = r.activeId ?? ""; } } catch { /* retain defaults */ } }
-  private saveRigs(): void { try { localStorage.setItem(RIGS_KEY, JSON.stringify({ version: 1, rigs: this.rigs })); } catch { /* storage is optional */ } }
-  private loadRigs(): void { try { const value = JSON.parse(localStorage.getItem(RIGS_KEY) ?? "null") as { rigs?: SavedStageRig[] } | null; this.rigs = Array.isArray(value?.rigs) ? value!.rigs.filter((r) => r?.schemaVersion === 1 && Array.isArray(r.objects) && Array.isArray(r.fixtures)) : []; } catch { this.rigs = []; } }
+  private loadLibrary(): void { try { const value = JSON.parse(localStorage.getItem(this.keys.library) ?? "null") as { items?: StageLibraryItem[] } | null; this.library = Array.isArray(value?.items) ? value!.items.filter((i) => i?.schemaVersion === 1 && i.model?.assetId) : []; } catch { this.library = []; } }
+  private saveLibrary(): void { try { localStorage.setItem(this.keys.library, JSON.stringify({ version: 1, items: this.library })); } catch { /* storage is optional */ } }
+  private load(): void { try { const r = JSON.parse(localStorage.getItem(this.keys.layouts) ?? "null") as { version?: number; layouts?: unknown[]; activeId?: string } | null; if (Array.isArray(r?.layouts)) { this.layouts = r.layouts.map(migrateLayout).filter((x): x is VenueLayout => !!x); this.activeId = r.activeId ?? ""; } } catch { /* retain defaults */ } }
+  private saveRigs(): void { try { localStorage.setItem(this.keys.rigs, JSON.stringify({ version: 1, rigs: this.rigs })); } catch { /* storage is optional */ } }
+  private loadRigs(): void { try { const value = JSON.parse(localStorage.getItem(this.keys.rigs) ?? "null") as { rigs?: SavedStageRig[] } | null; this.rigs = Array.isArray(value?.rigs) ? value!.rigs.filter((r) => r?.schemaVersion === 1 && Array.isArray(r.objects) && Array.isArray(r.fixtures)) : []; } catch { this.rigs = []; } }
   private async migrateCaptureAssets(): Promise<void> { let changed = false; for (const layout of this.layouts) { const photo = layout.capture?.sourcePhoto; if (photo?.dataUrl && !photo.assetId) { const migrated = await migrateLegacyStageImage(photo); if (migrated.assetId) { layout.capture!.sourcePhoto = migrated; changed = true; } } } if (changed) { this.save(); this.changed(false); } }
 }
 

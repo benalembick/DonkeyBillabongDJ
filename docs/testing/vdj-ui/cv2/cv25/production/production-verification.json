@@ -1,0 +1,4050 @@
+{
+ "panel": {
+  "Spectrum Bars": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrating"
+  },
+  "Circular Spectrum": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrating"
+  },
+  "Neon Tunnel": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Particle Galaxy": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Reactive Plasma": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Geometric Pulse": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Magnetic Universe": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Liquid Light": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Harmonic Ribbons": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Infinite Feedback": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Electric Organism": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  },
+  "Cosmic Drift": {
+   "panel": true,
+   "auto": true,
+   "styleOptions": [
+    "Ambient",
+    "Balanced",
+    "Dance Floor",
+    "Bass Heavy",
+    "High Energy",
+    "Custom"
+   ],
+   "manual": true,
+   "resetCal": true,
+   "resetResp": true,
+   "advanced": true,
+   "advancedSliders": 12,
+   "saveCustom": true,
+   "calStatus": "Calibrated"
+  }
+ },
+ "calibration": {
+  "quiet-acoustic": {
+   "summary": {
+    "statuses": [
+     "Silence"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0,
+    "calMid": 0,
+    "calTreble": 0,
+    "energy": 0,
+    "lastFacts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.13
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 2,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.07
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 3,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.04
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 4,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.03
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 5,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.02
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 6,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 7,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 8,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 9,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 10,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 11,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 12,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 13,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 14,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 15,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 16,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 18,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 20,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 21,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 22,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 23,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 24,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 26,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 27,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 28,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 29,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range 11.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    }
+   ]
+  },
+  "rock-pop": {
+   "summary": {
+    "statuses": [
+     "Calibrating"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0.283,
+    "calMid": 0,
+    "calTreble": 0.008,
+    "energy": 0.20600000000000002,
+    "lastFacts": "Effective sensitivity +24.2 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.14
+     ],
+     "cal": [
+      0.08,
+      0,
+      0.02,
+      0.09
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 2,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.19
+     ],
+     "cal": [
+      0.11,
+      0,
+      0.02,
+      0.11
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 3,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.13
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.02,
+      0.12
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 4,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.19
+     ],
+     "cal": [
+      0.11,
+      0,
+      0.04,
+      0.13
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 5,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.13
+     ],
+     "cal": [
+      0.08,
+      0,
+      0.01,
+      0.13
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 6,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.1
+     ],
+     "cal": [
+      0.06,
+      0,
+      0.01,
+      0.13
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 7,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.13
+     ],
+     "cal": [
+      0.08,
+      0,
+      0.02,
+      0.14
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 8,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.1
+     ],
+     "cal": [
+      0.06,
+      0,
+      0.02,
+      0.13
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 9,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.14
+     ],
+     "cal": [
+      0.08,
+      0,
+      0.02,
+      0.14
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 10,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.1
+     ],
+     "cal": [
+      0.06,
+      0,
+      0.02,
+      0.14
+     ],
+     "facts": "Effective sensitivity +22.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 11,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.09
+     ],
+     "cal": [
+      0.05,
+      0,
+      0.01,
+      0.14
+     ],
+     "facts": "Effective sensitivity +22.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 12,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.13
+     ],
+     "cal": [
+      0.07,
+      0,
+      0,
+      0.15
+     ],
+     "facts": "Effective sensitivity +23.0 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 13,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.09
+     ],
+     "cal": [
+      0.06,
+      0,
+      0.01,
+      0.15
+     ],
+     "facts": "Effective sensitivity +23.1 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 14,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.1
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.02,
+      0.16
+     ],
+     "facts": "Effective sensitivity +23.2 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 15,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.09
+     ],
+     "cal": [
+      0.06,
+      0,
+      0.01,
+      0.16
+     ],
+     "facts": "Effective sensitivity +23.3 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 16,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.54
+     ],
+     "cal": [
+      0.37,
+      0,
+      0.01,
+      0.17
+     ],
+     "facts": "Effective sensitivity +23.5 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 17,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.09
+     ],
+     "cal": [
+      0.06,
+      0,
+      0.01,
+      0.17
+     ],
+     "facts": "Effective sensitivity +23.5 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 18,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.58
+     ],
+     "cal": [
+      0.39,
+      0,
+      0.01,
+      0.18
+     ],
+     "facts": "Effective sensitivity +23.6 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 19,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.13
+     ],
+     "cal": [
+      0.08,
+      0,
+      0,
+      0.2
+     ],
+     "facts": "Effective sensitivity +23.7 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 20,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.39
+     ],
+     "cal": [
+      0.28,
+      0,
+      0.01,
+      0.22
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 21,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.32
+     ],
+     "cal": [
+      0.23,
+      0,
+      0.01,
+      0.21
+     ],
+     "facts": "Effective sensitivity +23.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 22,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.57
+     ],
+     "cal": [
+      0.41,
+      0,
+      0.01,
+      0.2
+     ],
+     "facts": "Effective sensitivity +23.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 23,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.42
+     ],
+     "cal": [
+      0.31,
+      0,
+      0.01,
+      0.21
+     ],
+     "facts": "Effective sensitivity +24.0 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 24,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.55
+     ],
+     "cal": [
+      0.41,
+      0,
+      0.01,
+      0.23
+     ],
+     "facts": "Effective sensitivity +24.1 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 25,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.32
+     ],
+     "cal": [
+      0.24,
+      0,
+      0.01,
+      0.22
+     ],
+     "facts": "Effective sensitivity +24.1 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 26,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.48
+     ],
+     "cal": [
+      0.34,
+      0,
+      0,
+      0.17
+     ],
+     "facts": "Effective sensitivity +24.1 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 27,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.41
+     ],
+     "cal": [
+      0.32,
+      0,
+      0.01,
+      0.19
+     ],
+     "facts": "Effective sensitivity +24.2 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 28,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.28
+     ],
+     "cal": [
+      0.21,
+      0,
+      0.01,
+      0.21
+     ],
+     "facts": "Effective sensitivity +24.2 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    }
+   ]
+  },
+  "bass-heavy": {
+   "summary": {
+    "statuses": [
+     "Calibrating",
+     "Calibrated"
+    ],
+    "rawBass": 0.144,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0.47800000000000004,
+    "calMid": 0,
+    "calTreble": 0,
+    "energy": 0.49000000000000005,
+    "lastFacts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.46
+     ],
+     "cal": [
+      0.38,
+      0,
+      0,
+      0.39
+     ],
+     "facts": "Effective sensitivity +24.4 dB vs fixed reference Dynamic range 9.2 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 2,
+     "status": "Calibrating",
+     "raw": [
+      0.35,
+      0,
+      0,
+      0.83
+     ],
+     "cal": [
+      0.63,
+      0,
+      0,
+      0.44
+     ],
+     "facts": "Effective sensitivity +24.4 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 3,
+     "status": "Calibrating",
+     "raw": [
+      0.37,
+      0,
+      0,
+      0.89
+     ],
+     "cal": [
+      0.75,
+      0,
+      0,
+      0.47
+     ],
+     "facts": "Effective sensitivity +24.4 dB vs fixed reference Dynamic range 8.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 4,
+     "status": "Calibrating",
+     "raw": [
+      0.27,
+      0,
+      0,
+      0.77
+     ],
+     "cal": [
+      0.62,
+      0,
+      0,
+      0.49
+     ],
+     "facts": "Effective sensitivity +24.4 dB vs fixed reference Dynamic range 8.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 5,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.61
+     ],
+     "cal": [
+      0.52,
+      0,
+      0,
+      0.5
+     ],
+     "facts": "Effective sensitivity +24.4 dB vs fixed reference Dynamic range 8.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 6,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.58
+     ],
+     "cal": [
+      0.48,
+      0,
+      0,
+      0.52
+     ],
+     "facts": "Effective sensitivity +24.4 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 7,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.36
+     ],
+     "cal": [
+      0.29,
+      0,
+      0,
+      0.52
+     ],
+     "facts": "Effective sensitivity +24.3 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 8,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.32
+     ],
+     "cal": [
+      0.24,
+      0,
+      0,
+      0.5
+     ],
+     "facts": "Effective sensitivity +24.2 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 9,
+     "status": "Calibrated",
+     "raw": [
+      0.27,
+      0,
+      0,
+      0.82
+     ],
+     "cal": [
+      0.61,
+      0,
+      0,
+      0.53
+     ],
+     "facts": "Effective sensitivity +24.1 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 10,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.62
+     ],
+     "cal": [
+      0.47,
+      0,
+      0,
+      0.51
+     ],
+     "facts": "Effective sensitivity +24.1 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 11,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.71
+     ],
+     "cal": [
+      0.56,
+      0,
+      0,
+      0.51
+     ],
+     "facts": "Effective sensitivity +24.0 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 12,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.48
+     ],
+     "cal": [
+      0.37,
+      0,
+      0,
+      0.49
+     ],
+     "facts": "Effective sensitivity +24.0 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 13,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.46
+     ],
+     "cal": [
+      0.34,
+      0,
+      0,
+      0.5
+     ],
+     "facts": "Effective sensitivity +23.9 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 14,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.31
+     ],
+     "cal": [
+      0.22,
+      0,
+      0,
+      0.48
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 15,
+     "status": "Calibrated",
+     "raw": [
+      0.26,
+      0,
+      0,
+      0.59
+     ],
+     "cal": [
+      0.37,
+      0,
+      0,
+      0.5
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 16,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.77
+     ],
+     "cal": [
+      0.62,
+      0,
+      0,
+      0.53
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.3 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 17,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.62
+     ],
+     "cal": [
+      0.48,
+      0,
+      0,
+      0.53
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.4 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 18,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.75
+     ],
+     "cal": [
+      0.54,
+      0,
+      0,
+      0.51
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 19,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.38
+     ],
+     "cal": [
+      0.27,
+      0,
+      0,
+      0.49
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 20,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.46
+     ],
+     "cal": [
+      0.33,
+      0,
+      0,
+      0.5
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 21,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.77
+     ],
+     "cal": [
+      0.64,
+      0,
+      0,
+      0.51
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.4 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 22,
+     "status": "Calibrated",
+     "raw": [
+      0.32,
+      0,
+      0,
+      0.89
+     ],
+     "cal": [
+      0.65,
+      0,
+      0,
+      0.52
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.3 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 23,
+     "status": "Calibrated",
+     "raw": [
+      0.33,
+      0,
+      0,
+      0.9
+     ],
+     "cal": [
+      0.71,
+      0,
+      0,
+      0.52
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.3 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 24,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.58
+     ],
+     "cal": [
+      0.42,
+      0,
+      0,
+      0.49
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.2 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 25,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.56
+     ],
+     "cal": [
+      0.38,
+      0,
+      0,
+      0.48
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.2 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 26,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.28
+     ],
+     "cal": [
+      0.21,
+      0,
+      0,
+      0.47
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.2 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 27,
+     "status": "Calibrated",
+     "raw": [
+      0.37,
+      0,
+      0,
+      0.78
+     ],
+     "cal": [
+      0.63,
+      0,
+      0,
+      0.46
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.2 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 28,
+     "status": "Calibrated",
+     "raw": [
+      0.42,
+      0,
+      0,
+      0.7
+     ],
+     "cal": [
+      0.54,
+      0,
+      0,
+      0.46
+     ],
+     "facts": "Effective sensitivity +23.8 dB vs fixed reference Dynamic range 9.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    }
+   ]
+  },
+  "compressed": {
+   "summary": {
+    "statuses": [
+     "Calibrated"
+    ],
+    "rawBass": 0.457,
+    "rawMid": 0.297,
+    "rawTreble": 0.06000000000000001,
+    "calBass": 0.6530000000000001,
+    "calMid": 0.73,
+    "calTreble": 0.4040000000000001,
+    "energy": 0.7199999999999999,
+    "lastFacts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.8 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Calibrated",
+     "raw": [
+      0.3,
+      0.27,
+      0.42,
+      0.99
+     ],
+     "cal": [
+      0.8,
+      0.73,
+      0.58,
+      0.67
+     ],
+     "facts": "Effective sensitivity +23.4 dB vs fixed reference Dynamic range 9.3 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 2,
+     "status": "Calibrated",
+     "raw": [
+      0.34,
+      0.31,
+      0.09,
+      0.99
+     ],
+     "cal": [
+      0.76,
+      0.73,
+      0.56,
+      0.76
+     ],
+     "facts": "Effective sensitivity +23.3 dB vs fixed reference Dynamic range 10.3 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 3,
+     "status": "Calibrated",
+     "raw": [
+      0.37,
+      0.31,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.7,
+      0.73,
+      0.52,
+      0.79
+     ],
+     "facts": "Effective sensitivity +22.8 dB vs fixed reference Dynamic range 11.6 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 4,
+     "status": "Calibrated",
+     "raw": [
+      0.35,
+      0.31,
+      0.09,
+      0.99
+     ],
+     "cal": [
+      0.67,
+      0.73,
+      0.56,
+      0.79
+     ],
+     "facts": "Effective sensitivity +22.3 dB vs fixed reference Dynamic range 12.6 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 5,
+     "status": "Calibrated",
+     "raw": [
+      0.36,
+      0.31,
+      0,
+      0.98
+     ],
+     "cal": [
+      0.6,
+      0.73,
+      0.54,
+      0.77
+     ],
+     "facts": "Effective sensitivity +22.1 dB vs fixed reference Dynamic range 13.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 6,
+     "status": "Calibrated",
+     "raw": [
+      0.35,
+      0.31,
+      0,
+      0.97
+     ],
+     "cal": [
+      0.62,
+      0.73,
+      0.46,
+      0.76
+     ],
+     "facts": "Effective sensitivity +22.1 dB vs fixed reference Dynamic range 14.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 7,
+     "status": "Calibrated",
+     "raw": [
+      0.62,
+      0.22,
+      0.06,
+      0.99
+     ],
+     "cal": [
+      0.8,
+      0.72,
+      0.53,
+      0.74
+     ],
+     "facts": "Effective sensitivity +22.1 dB vs fixed reference Dynamic range 14.4 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 8,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.28,
+      0,
+      1
+     ],
+     "cal": [
+      0.84,
+      0.72,
+      0.62,
+      0.75
+     ],
+     "facts": "Effective sensitivity +22.1 dB vs fixed reference Dynamic range 14.6 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 9,
+     "status": "Calibrated",
+     "raw": [
+      0.5,
+      0.31,
+      0,
+      1
+     ],
+     "cal": [
+      0.78,
+      0.73,
+      0.17,
+      0.75
+     ],
+     "facts": "Effective sensitivity +22.1 dB vs fixed reference Dynamic range 14.7 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 10,
+     "status": "Calibrated",
+     "raw": [
+      0.6,
+      0.27,
+      0,
+      1
+     ],
+     "cal": [
+      0.83,
+      0.72,
+      0.53,
+      0.74
+     ],
+     "facts": "Effective sensitivity +22.1 dB vs fixed reference Dynamic range 14.8 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 11,
+     "status": "Calibrated",
+     "raw": [
+      0.56,
+      0.28,
+      0,
+      1
+     ],
+     "cal": [
+      0.83,
+      0.71,
+      0.4,
+      0.74
+     ],
+     "facts": "Effective sensitivity +22.1 dB vs fixed reference Dynamic range 14.7 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 13,
+     "status": "Calibrated",
+     "raw": [
+      0.38,
+      0.31,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.72,
+      0.73,
+      0.16,
+      0.75
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 14.7 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 14,
+     "status": "Calibrated",
+     "raw": [
+      0.46,
+      0.3,
+      0,
+      1
+     ],
+     "cal": [
+      0.75,
+      0.72,
+      0.19,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 14.8 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 16,
+     "status": "Calibrated",
+     "raw": [
+      0.37,
+      0.31,
+      0,
+      0.97
+     ],
+     "cal": [
+      0.63,
+      0.73,
+      0.51,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 14.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 18,
+     "status": "Calibrated",
+     "raw": [
+      0.36,
+      0.31,
+      0,
+      0.96
+     ],
+     "cal": [
+      0.6,
+      0.73,
+      0.19,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 15.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 19,
+     "status": "Calibrated",
+     "raw": [
+      0.34,
+      0.3,
+      0,
+      0.95
+     ],
+     "cal": [
+      0.55,
+      0.73,
+      0.33,
+      0.71
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 15.0 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 21,
+     "status": "Calibrated",
+     "raw": [
+      0.36,
+      0.31,
+      0,
+      0.99
+     ],
+     "cal": [
+      0.72,
+      0.73,
+      0.4,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 14.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 22,
+     "status": "Calibrated",
+     "raw": [
+      0.37,
+      0.32,
+      0.01,
+      0.97
+     ],
+     "cal": [
+      0.57,
+      0.74,
+      0.34,
+      0.73
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 14.3 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 23,
+     "status": "Calibrated",
+     "raw": [
+      0.47,
+      0.28,
+      0.28,
+      0.98
+     ],
+     "cal": [
+      0.6,
+      0.73,
+      0.54,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 14.2 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 24,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.28,
+      0.01,
+      1
+     ],
+     "cal": [
+      0.78,
+      0.73,
+      0.56,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 14.1 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 25,
+     "status": "Calibrated",
+     "raw": [
+      0.37,
+      0.31,
+      0.01,
+      0.98
+     ],
+     "cal": [
+      0.56,
+      0.73,
+      0.29,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 13.8 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 26,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.28,
+      0.01,
+      1
+     ],
+     "cal": [
+      0.78,
+      0.73,
+      0.56,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 13.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 27,
+     "status": "Calibrated",
+     "raw": [
+      0.47,
+      0.29,
+      0.26,
+      0.98
+     ],
+     "cal": [
+      0.6,
+      0.73,
+      0.51,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 13.2 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 28,
+     "status": "Calibrated",
+     "raw": [
+      0.61,
+      0.29,
+      0.02,
+      1
+     ],
+     "cal": [
+      0.77,
+      0.72,
+      0.32,
+      0.72
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.8 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    }
+   ]
+  },
+  "dynamic": {
+   "loud1": {
+    "statuses": [
+     "Calibrated",
+     "Silence"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0.06400000000000002,
+    "calMid": 0,
+    "calTreble": 0.023,
+    "energy": 0.1,
+    "lastFacts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+   },
+   "quiet": {
+    "statuses": [
+     "Silence",
+     "Calibrating"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0.017,
+    "calMid": 0,
+    "calTreble": 0.002,
+    "energy": 0.005,
+    "lastFacts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+   },
+   "loud2": {
+    "statuses": [
+     "Silence",
+     "Calibrating"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0.043000000000000003,
+    "calMid": 0,
+    "calTreble": 0.005,
+    "energy": 0.068,
+    "lastFacts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.19
+     ],
+     "cal": [
+      0.09,
+      0,
+      0.02,
+      0.24
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 2,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.14
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.02,
+      0.17
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 3,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.19
+     ],
+     "cal": [
+      0.09,
+      0,
+      0.05,
+      0.15
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 4,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.14
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.02,
+      0.12
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 5,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.19
+     ],
+     "cal": [
+      0.09,
+      0,
+      0.04,
+      0.12
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 6,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.14
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.04,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 7,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.11
+     ],
+     "cal": [
+      0.05,
+      0,
+      0.02,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 8,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.14
+     ],
+     "cal": [
+      0.06,
+      0,
+      0.02,
+      0.09
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.5 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 9,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.15
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.01,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.6 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 10,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.19
+     ],
+     "cal": [
+      0.08,
+      0,
+      0.03,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.6 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 11,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.15
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.01,
+      0.11
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.7 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 12,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.19
+     ],
+     "cal": [
+      0.08,
+      0,
+      0.03,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.8 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 13,
+     "status": "Calibrated",
+     "raw": [
+      0,
+      0,
+      0,
+      0.15
+     ],
+     "cal": [
+      0.07,
+      0,
+      0.03,
+      0.11
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 14,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.07
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 15,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.04
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 16,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.03
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 17,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.02
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 18,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 19,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 20,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 21,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 22,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 23,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 24,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 25,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 26,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 27,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range 12.9 dB (estimated, last ~25 s) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 28,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.36
+     ],
+     "cal": [
+      0.17,
+      0,
+      0.02,
+      0.04
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 29,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.07
+     ],
+     "cal": [
+      0.03,
+      0,
+      0.02,
+      0.06
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 30,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.35
+     ],
+     "cal": [
+      0.17,
+      0,
+      0.01,
+      0.07
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 31,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.05
+     ],
+     "cal": [
+      0.02,
+      0,
+      0.01,
+      0.08
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 32,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.36
+     ],
+     "cal": [
+      0.17,
+      0,
+      0.01,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 33,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.05
+     ],
+     "cal": [
+      0.02,
+      0,
+      0.01,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 34,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.35
+     ],
+     "cal": [
+      0.17,
+      0,
+      0.01,
+      0.1
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 35,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.07
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 36,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.04
+     ],
+     "cal": [
+      0.02,
+      0,
+      0,
+      0.07
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 37,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.04
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 38,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.2
+     ],
+     "cal": [
+      0.09,
+      0,
+      0,
+      0.04
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 39,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.04
+     ],
+     "cal": [
+      0.02,
+      0,
+      0.01,
+      0.06
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 40,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.21
+     ],
+     "cal": [
+      0.1,
+      0,
+      0.01,
+      0.07
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 41,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.03
+     ],
+     "cal": [
+      0.01,
+      0,
+      0.01,
+      0.08
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 43,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.05
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    }
+   ]
+  },
+  "breakdown": {
+   "music1": {
+    "statuses": [
+     "Calibrating",
+     "Silence"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0.03166666666666667,
+    "calMid": 0,
+    "calTreble": 0,
+    "energy": 0.03833333333333333,
+    "lastFacts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+   },
+   "silence": {
+    "statuses": [
+     "Silence"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0,
+    "calMid": 0,
+    "calTreble": 0,
+    "energy": 0,
+    "lastFacts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+   },
+   "music2": {
+    "statuses": [
+     "Calibrating",
+     "Silence"
+    ],
+    "rawBass": 0,
+    "rawMid": 0,
+    "rawTreble": 0,
+    "calBass": 0.01,
+    "calMid": 0,
+    "calTreble": 0,
+    "energy": 0.02666666666666667,
+    "lastFacts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+   },
+   "series": [
+    {
+     "t": 1,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.15
+     ],
+     "cal": [
+      0.07,
+      0,
+      0,
+      0.05
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 2,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.03
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 3,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.15
+     ],
+     "cal": [
+      0.07,
+      0,
+      0,
+      0.04
+     ],
+     "facts": "Effective sensitivity +21.8 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 4,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.12
+     ],
+     "cal": [
+      0.05,
+      0,
+      0,
+      0.05
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 5,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.04
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 6,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.02
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 7,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 8,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 9,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 10,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 11,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 12,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 13,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 14,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 15,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 16,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.07
+     ],
+     "cal": [
+      0.03,
+      0,
+      0,
+      0.02
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 17,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.09
+     ],
+     "cal": [
+      0.04,
+      0,
+      0,
+      0.04
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 18,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.07
+     ],
+     "cal": [
+      0.03,
+      0,
+      0,
+      0.05
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 19,
+     "status": "Calibrating",
+     "raw": [
+      0,
+      0,
+      0,
+      0.09
+     ],
+     "cal": [
+      0.04,
+      0,
+      0,
+      0.05
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 20,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.03
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 21,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.02
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 22,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.01
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 23,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0.05
+     ],
+     "cal": [
+      0.02,
+      0,
+      0,
+      0.03
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    },
+    {
+     "t": 24,
+     "status": "Silence",
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "cal": [
+      0,
+      0,
+      0,
+      0.02
+     ],
+     "facts": "Effective sensitivity +21.9 dB vs fixed reference Dynamic range — (still listening) Onset (threshold ×1.00)"
+    }
+   ]
+  },
+  "transition": {
+   "before": {
+    "status": "Silence",
+    "cal": [
+     0,
+     0,
+     0,
+     0.01
+    ]
+   },
+   "rows": [
+    {
+     "t": 4,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 5,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 6,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 7,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 8,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 9,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 10,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 11,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 12,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 13,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 14,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 15,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 16,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "t": 17,
+     "status": "Silence",
+     "cal": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "raw": [
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "errors": [],
+ "loadStatus": [
+  [
+   "quiet-acoustic",
+   "[\"quiet-acoustic\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "bass-heavy",
+   "[\"bass-heavy\",true]"
+  ],
+  [
+   "compressed",
+   "[\"compressed\",true]"
+  ],
+  [
+   "dynamic",
+   "[\"dynamic\",true]"
+  ],
+  [
+   "breakdown",
+   "[\"breakdown\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "quiet-acoustic",
+   "[\"quiet-acoustic\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ],
+  [
+   "rock-pop",
+   "[\"rock-pop\",true]"
+  ]
+ ],
+ "perfStart": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 0,
+   "underrunDurationMs": 0,
+   "totalDurationS": 30.043154
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 30,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ },
+ "styles": {
+  "Ambient": {
+   "style": "0",
+   "auto": true,
+   "manual": "0.5",
+   "bass": "0.7",
+   "treble": "0.5",
+   "move": "0.55",
+   "speed": "0.5",
+   "eff": "Requested: Ambient, automatic sensitivity. Effective now: Calibrating, +21.9 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  },
+  "Balanced": {
+   "style": "1",
+   "auto": true,
+   "manual": "0.5",
+   "bass": "1",
+   "treble": "1",
+   "move": "1",
+   "speed": "1",
+   "eff": "Requested: Balanced, automatic sensitivity. Effective now: Silence, +22.1 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  },
+  "Dance Floor": {
+   "style": "2",
+   "auto": true,
+   "manual": "0.5",
+   "bass": "1",
+   "treble": "0.65",
+   "move": "1",
+   "speed": "1.4",
+   "eff": "Requested: Dance Floor, automatic sensitivity. Effective now: Calibrating, +22.3 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  },
+  "Bass Heavy": {
+   "style": "3",
+   "auto": true,
+   "manual": "0.5",
+   "bass": "1",
+   "treble": "0.4",
+   "move": "1",
+   "speed": "1",
+   "eff": "Requested: Bass Heavy, automatic sensitivity. Effective now: Silence, +22.7 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  },
+  "High Energy": {
+   "style": "4",
+   "auto": true,
+   "manual": "0.5",
+   "bass": "1",
+   "treble": "1",
+   "move": "1",
+   "speed": "1.7",
+   "eff": "Requested: High Energy, automatic sensitivity. Effective now: Calibrating, +23.0 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  }
+ },
+ "afterEdit": {
+  "style": "5",
+  "auto": true,
+  "manual": "0.5",
+  "bass": "1",
+  "treble": "0.3",
+  "move": "1",
+  "speed": "1.7",
+  "eff": "Requested: Custom, automatic sensitivity. Effective now: Silence, +23.0 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+ },
+ "customSaved": "Saved your custom response style.",
+ "afterReset": {
+  "style": "1",
+  "auto": true,
+  "manual": "0.5",
+  "bass": "1",
+  "treble": "1",
+  "move": "1",
+  "speed": "1",
+  "eff": "Requested: Balanced, automatic sensitivity. Effective now: Calibrating, +23.1 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+ },
+ "afterApply": {
+  "style": "5",
+  "auto": true,
+  "manual": "0.5",
+  "bass": "1",
+  "treble": "0.3",
+  "move": "1",
+  "speed": "1.7",
+  "eff": "Requested: Custom, automatic sensitivity. Effective now: Silence, +23.2 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+ },
+ "manual": {
+  "params": {
+   "style": "1",
+   "auto": false,
+   "manual": "0.5",
+   "bass": "1",
+   "treble": "1",
+   "move": "1",
+   "speed": "1",
+   "eff": "Requested: Balanced, manual ×1.00 sensitivity. Effective now: Manual. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  },
+  "monitor": {
+   "status": "Manual",
+   "raw": [
+    "0%",
+    "0%",
+    "0%",
+    "7%"
+   ],
+   "cal": [
+    "4%",
+    "0%",
+    "0%",
+    "11%"
+   ],
+   "facts": "Effective sensitivity manual ×1.00\nDynamic range — (still listening)\nOnset (threshold ×1.00)",
+   "badge": "LIVE"
+  }
+ },
+ "manualHigh": {
+  "monitor": {
+   "status": "Manual",
+   "raw": [
+    "0%",
+    "0%",
+    "0%",
+    "0%"
+   ],
+   "cal": [
+    "0%",
+    "0%",
+    "0%",
+    "4%"
+   ],
+   "facts": "Effective sensitivity manual ×2.30\nDynamic range — (still listening)\nOnset (threshold ×1.00)",
+   "badge": "NO SIGNAL"
+  }
+ },
+ "afterResetCalibration": {
+  "status": "Silence",
+  "raw": [
+   "0%",
+   "0%",
+   "0%",
+   "0%"
+  ],
+  "cal": [
+   "0%",
+   "0%",
+   "0%",
+   "0%"
+  ],
+  "facts": "Effective sensitivity 0.0 dB vs fixed reference\nDynamic range — (still listening)\nOnset (threshold ×1.00)",
+  "badge": "NO SIGNAL"
+ },
+ "afterResetCalibration2": {
+  "status": "Silence",
+  "raw": [
+   "0%",
+   "0%",
+   "0%",
+   "0%"
+  ],
+  "cal": [
+   "0%",
+   "0%",
+   "0%",
+   "0%"
+  ],
+  "facts": "Effective sensitivity 0.0 dB vs fixed reference\nDynamic range — (still listening)\nOnset (threshold ×1.00)",
+  "badge": "NO SIGNAL"
+ },
+ "restoredPreset": {
+  "style": "1",
+  "auto": true,
+  "manual": "0.5",
+  "bass": "1",
+  "treble": "1",
+  "move": "1",
+  "speed": "1",
+  "eff": "Requested: Balanced, automatic sensitivity. Effective now: Silence, 0.0 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain.",
+  "visual": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 61 fps · p95 28 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes"
+ },
+ "legacy": {
+  "params": {
+   "style": "1",
+   "auto": true,
+   "manual": "0.5",
+   "bass": "1",
+   "treble": "1",
+   "move": "1",
+   "speed": "1",
+   "eff": "Requested: Balanced, automatic sensitivity. Effective now: Silence, 0.0 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  },
+  "visual": "Spectrum Bars · Classic · Neon | Master mix | 51 fps · p95 62 ms | Quality: standard | Profile: Family & Scouts"
+ },
+ "newDefault": {
+  "params": {
+   "style": "1",
+   "auto": true,
+   "manual": "0.5",
+   "bass": "1",
+   "treble": "1",
+   "move": "1",
+   "speed": "1",
+   "eff": "Requested: Balanced, automatic sensitivity. Effective now: Silence, 0.0 dB. A style can only shape or reduce the response this visual was assessed with; it never adds gain."
+  },
+  "frameFeedbackChecked": true
+ },
+ "blackout": {
+  "overlay": true,
+  "overlayAfterStyleChange": true,
+  "overlayAfterRestore": false
+ },
+ "samples": [
+  {
+   "visual": "Liquid Light",
+   "tS": 11,
+   "fps": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Listening"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 21,
+   "fps": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 31,
+   "fps": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 45,
+   "fps": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 55,
+   "fps": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 65,
+   "fps": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 78,
+   "fps": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 56 fps · p95 34 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 88,
+   "fps": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 31 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 98,
+   "fps": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 29 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Infinite Feedback",
+   "tS": 112,
+   "fps": "Infinite Feedback · Infinite Spiral · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Infinite Feedback",
+   "tS": 122,
+   "fps": "Infinite Feedback · Infinite Spiral · Purple & Pink | Master mix | 24 fps · p95 104 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Infinite Feedback",
+   "tS": 132,
+   "fps": "Infinite Feedback · Infinite Spiral · Purple & Pink | Master mix | 32 fps · p95 98 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Spectrum Bars",
+   "tS": 145,
+   "fps": "Spectrum Bars · Classic · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Spectrum Bars",
+   "tS": 155,
+   "fps": "Spectrum Bars · Classic · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Spectrum Bars",
+   "tS": 165,
+   "fps": "Spectrum Bars · Classic · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 179,
+   "fps": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 189,
+   "fps": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Liquid Light",
+   "tS": 199,
+   "fps": "Liquid Light · Liquid Rainbow · Rainbow | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 212,
+   "fps": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 222,
+   "fps": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Harmonic Ribbons",
+   "tS": 232,
+   "fps": "Harmonic Ribbons · Harmonic Flow · Neon | Master mix | 40 fps · p95 68 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 7 targets · 5 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 248,
+   "fps": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 28 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 258,
+   "fps": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 29 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Magnetic Universe",
+   "tS": 268,
+   "fps": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 28 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Infinite Feedback",
+   "tS": 281,
+   "fps": "Infinite Feedback · Infinite Spiral · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Infinite Feedback",
+   "tS": 291,
+   "fps": "Infinite Feedback · Infinite Spiral · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Infinite Feedback",
+   "tS": 301,
+   "fps": "Infinite Feedback · Infinite Spiral · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "cal": "Silence"
+  },
+  {
+   "visual": "Spectrum Bars",
+   "tS": 315,
+   "fps": "Spectrum Bars · Classic · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Spectrum Bars",
+   "tS": 325,
+   "fps": "Spectrum Bars · Classic · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Calibrating"
+  },
+  {
+   "visual": "Spectrum Bars",
+   "tS": 335,
+   "fps": "Spectrum Bars · Classic · Neon | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "cal": "Calibrating"
+  }
+ ],
+ "perfEnd": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 0,
+   "underrunDurationMs": 0,
+   "totalDurationS": 373.461278
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 374,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ },
+ "playbackSeconds": 335
+}

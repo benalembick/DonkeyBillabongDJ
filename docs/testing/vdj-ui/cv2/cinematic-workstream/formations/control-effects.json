@@ -1,0 +1,744 @@
+{
+ "results": [
+  {
+   "suite": "framing",
+   "checks": [
+    {
+     "name": "control has a visible effect: (baseline) the same settings twice are identical",
+     "pass": true,
+     "detail": "{\"control\":\"(baseline) the same settings twice are identical\",\"difference\":0.00887,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Formation shape (Triangle vs Seeded)",
+     "pass": true,
+     "detail": "{\"control\":\"Formation shape (Triangle vs Seeded)\",\"difference\":0.435,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Formation strength (0 vs 0.85)",
+     "pass": true,
+     "detail": "{\"control\":\"Formation strength (0 vs 0.85)\",\"difference\":0.372,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Shockwaves on strong beats (off vs on)",
+     "pass": true,
+     "detail": "{\"control\":\"Shockwaves on strong beats (off vs on)\",\"difference\":0.0422,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Shockwave strength (0.2 vs 1.5)",
+     "pass": true,
+     "detail": "{\"control\":\"Shockwave strength (0.2 vs 1.5)\",\"difference\":0.0419,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Shockwave speed (0.5 vs 2.5)",
+     "pass": true,
+     "detail": "{\"control\":\"Shockwave speed (0.5 vs 2.5)\",\"difference\":0.0647,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Colour evolution mode (palette vs follows the music)",
+     "pass": true,
+     "detail": "{\"control\":\"Colour evolution mode (palette vs follows the music)\",\"difference\":0.083,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Morph time (1 s vs 12 s), 2 s after changing formation",
+     "pass": true,
+     "detail": "{\"control\":\"Morph time (1 s vs 12 s), 2 s after changing formation\",\"difference\":0.239,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Continuous: seconds per formation (5 vs 60), formation shown after 14 s",
+     "pass": true,
+     "detail": "{\"control\":\"Continuous: seconds per formation (5 vs 60), formation shown after 14 s\",\"shown5\":3,\"shown60\":1,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Musical: beats per formation (8 vs 64), formation shown after 20 s",
+     "pass": true,
+     "detail": "{\"control\":\"Musical: beats per formation (8 vs 64), formation shown after 20 s\",\"shown8\":6,\"shown64\":1,\"rawBeatMax\":1,\"info\":\"{\\\"effective\\\":1,\\\"morphing\\\":false,\\\"next\\\":2,\\\"progress\\\":1,\\\"untilChange\\\":21}\",\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Hold this formation (Continuous, 14 s)",
+     "pass": true,
+     "detail": "{\"control\":\"Hold this formation (Continuous, 14 s)\",\"shown\":2,\"pass\":true}"
+    },
+    {
+     "name": "control has a visible effect: Hold colours (hue drift over 6 s, free vs held)",
+     "pass": true,
+     "detail": "{\"control\":\"Hold colours (hue drift over 6 s, free vs held)\",\"free\":0.0188,\"held\":0.00824,\"pass\":true}"
+    },
+    {
+     "name": "no direct audio underruns during the framing suite",
+     "pass": true,
+     "detail": "{\"underrunEvents\":0,\"clockStalls\":0}"
+    }
+   ],
+   "data": {
+    "controlEffects": [
+     {
+      "control": "(baseline) the same settings twice are identical",
+      "difference": 0.00887,
+      "pass": true
+     },
+     {
+      "control": "Formation shape (Triangle vs Seeded)",
+      "difference": 0.435,
+      "pass": true
+     },
+     {
+      "control": "Formation strength (0 vs 0.85)",
+      "difference": 0.372,
+      "pass": true
+     },
+     {
+      "control": "Shockwaves on strong beats (off vs on)",
+      "difference": 0.0422,
+      "pass": true
+     },
+     {
+      "control": "Shockwave strength (0.2 vs 1.5)",
+      "difference": 0.0419,
+      "pass": true
+     },
+     {
+      "control": "Shockwave speed (0.5 vs 2.5)",
+      "difference": 0.0647,
+      "pass": true
+     },
+     {
+      "control": "Colour evolution mode (palette vs follows the music)",
+      "difference": 0.083,
+      "pass": true
+     },
+     {
+      "control": "Morph time (1 s vs 12 s), 2 s after changing formation",
+      "difference": 0.239,
+      "pass": true
+     },
+     {
+      "control": "Continuous: seconds per formation (5 vs 60), formation shown after 14 s",
+      "shown5": 3,
+      "shown60": 1,
+      "pass": true
+     },
+     {
+      "control": "Musical: beats per formation (8 vs 64), formation shown after 20 s",
+      "shown8": 6,
+      "shown64": 1,
+      "rawBeatMax": 1,
+      "info": "{\"effective\":1,\"morphing\":false,\"next\":2,\"progress\":1,\"untilChange\":21}",
+      "pass": true
+     },
+     {
+      "control": "Hold this formation (Continuous, 14 s)",
+      "shown": 2,
+      "pass": true
+     },
+     {
+      "control": "Hold colours (hue drift over 6 s, free vs held)",
+      "free": 0.0188,
+      "held": 0.00824,
+      "pass": true
+     }
+    ],
+    "audioHealth": {
+     "underrunEvents": 0,
+     "clockStalls": 0
+    }
+   }
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798378280662,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 45.9,
+   "mainMB": 158
+  },
+  {
+   "t": 1798378281177,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 47.2,
+   "mainMB": 159
+  },
+  {
+   "t": 1798378281690,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 47.7,
+   "mainMB": 451
+  },
+  {
+   "t": 1798378282201,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0,
+   "systemCpu": 29.8,
+   "mainMB": 478
+  },
+  {
+   "t": 1798378282715,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0,
+   "systemCpu": 28.5,
+   "mainMB": 604
+  },
+  {
+   "t": 1798378283217,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 28.3,
+   "mainMB": 604
+  },
+  {
+   "t": 1798378283325,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798378283730,
+   "gpuCpu": 3.3,
+   "rendererCpu": 0.5,
+   "systemCpu": 41,
+   "mainMB": 794
+  },
+  {
+   "t": 1798378284240,
+   "gpuCpu": 7,
+   "rendererCpu": 0.1,
+   "systemCpu": 32.5,
+   "mainMB": 798
+  },
+  {
+   "t": 1798378284754,
+   "gpuCpu": 2.4,
+   "rendererCpu": 1.4,
+   "systemCpu": 38.5,
+   "mainMB": 818
+  },
+  {
+   "t": 1798378285269,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.7,
+   "systemCpu": 27.6,
+   "mainMB": 847
+  },
+  {
+   "t": 1798378285782,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.9,
+   "systemCpu": 29.1,
+   "mainMB": 849
+  },
+  {
+   "t": 1798378286294,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.5,
+   "systemCpu": 22.7,
+   "mainMB": 851
+  },
+  {
+   "t": 1798378286806,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.5,
+   "systemCpu": 15.9,
+   "mainMB": 855
+  },
+  {
+   "t": 1798378287320,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.5,
+   "systemCpu": 17.5,
+   "mainMB": 882
+  },
+  {
+   "t": 1798378287833,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.5,
+   "systemCpu": 23.1,
+   "mainMB": 884
+  },
+  {
+   "t": 1798378288348,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 30.3,
+   "mainMB": 885
+  },
+  {
+   "t": 1798378288856,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.3,
+   "systemCpu": 27.3,
+   "mainMB": 886
+  },
+  {
+   "t": 1798378289369,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.6,
+   "systemCpu": 32.3,
+   "mainMB": 887
+  },
+  {
+   "t": 1798378289880,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 21.4,
+   "mainMB": 888
+  },
+  {
+   "t": 1798378290394,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 26.8,
+   "mainMB": 890
+  },
+  {
+   "t": 1798378290905,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.5,
+   "systemCpu": 19,
+   "mainMB": 871
+  },
+  {
+   "t": 1798378291418,
+   "gpuCpu": 0.3,
+   "rendererCpu": 1,
+   "systemCpu": 19,
+   "mainMB": 872
+  },
+  {
+   "t": 1798378291930,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.5,
+   "systemCpu": 21.7,
+   "mainMB": 898
+  },
+  {
+   "t": 1798378292443,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 23,
+   "mainMB": 899
+  },
+  {
+   "t": 1798378292944,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.4,
+   "systemCpu": 24.4,
+   "mainMB": 903
+  },
+  {
+   "t": 1798378293454,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 23,
+   "mainMB": 901
+  },
+  {
+   "t": 1798378293956,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 36.3,
+   "mainMB": 902
+  },
+  {
+   "t": 1798378294467,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.3,
+   "systemCpu": 39.4,
+   "mainMB": 903
+  },
+  {
+   "t": 1798378294982,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 23,
+   "mainMB": 905
+  },
+  {
+   "t": 1798378295497,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.4,
+   "systemCpu": 19,
+   "mainMB": 906
+  },
+  {
+   "t": 1798378296010,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 16.3,
+   "mainMB": 907
+  },
+  {
+   "t": 1798378296525,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.3,
+   "systemCpu": 16,
+   "mainMB": 935
+  },
+  {
+   "t": 1798378297036,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 23.5,
+   "mainMB": 936
+  },
+  {
+   "t": 1798378297549,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 26.7,
+   "mainMB": 937
+  },
+  {
+   "t": 1798378298062,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 17.1,
+   "mainMB": 939
+  },
+  {
+   "t": 1798378298574,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.2,
+   "systemCpu": 14.6,
+   "mainMB": 940
+  },
+  {
+   "t": 1798378299084,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.4,
+   "systemCpu": 17.9,
+   "mainMB": 945
+  },
+  {
+   "t": 1798378299597,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.4,
+   "systemCpu": 35.6,
+   "mainMB": 943
+  },
+  {
+   "t": 1798378300111,
+   "gpuCpu": 0.5,
+   "rendererCpu": 0.4,
+   "systemCpu": 19.9,
+   "mainMB": 945
+  },
+  {
+   "t": 1798378300625,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 14.2,
+   "mainMB": 945
+  },
+  {
+   "t": 1798378301140,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.2,
+   "systemCpu": 28.5,
+   "mainMB": 945
+  },
+  {
+   "t": 1798378301651,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 17,
+   "mainMB": 945
+  },
+  {
+   "t": 1798378302163,
+   "gpuCpu": 0.4,
+   "rendererCpu": 0.3,
+   "systemCpu": 18.2,
+   "mainMB": 946
+  },
+  {
+   "t": 1798378302676,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.4,
+   "systemCpu": 27.6,
+   "mainMB": 947
+  },
+  {
+   "t": 1798378303192,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.3,
+   "systemCpu": 22.7,
+   "mainMB": 948
+  },
+  {
+   "t": 1798378303704,
+   "gpuCpu": 0.3,
+   "rendererCpu": 0.2,
+   "systemCpu": 21.5,
+   "mainMB": 949
+  },
+  {
+   "t": 1798378304214,
+   "gpuCpu": 6.9,
+   "rendererCpu": 6.7,
+   "systemCpu": 35.5,
+   "mainMB": 1076
+  },
+  {
+   "t": 1798378304727,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.1,
+   "systemCpu": 26.9,
+   "mainMB": 1077
+  },
+  {
+   "t": 1798378305240,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 17.9,
+   "mainMB": 1077
+  },
+  {
+   "t": 1798378305754,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 24.1,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378306263,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 16.2,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378306774,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 17.4,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378307289,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 19.9,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378307805,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 21.1,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378308316,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 20.6,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378308829,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 16.7,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378309343,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 15.9,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378309854,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 15.5,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378310366,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0,
+   "systemCpu": 14.1,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378310881,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 22.1,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378311389,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0,
+   "systemCpu": 18.7,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378311896,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 18.6,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378312409,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378312917,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 18.3,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378313430,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 16.3,
+   "mainMB": 1078
+  },
+  {
+   "t": 1798378313945,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17.4,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378314459,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 14.2,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378314973,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 34.1,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378315488,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 19.5,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378315999,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 17.8,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378316511,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 15.5,
+   "mainMB": 1079
+  },
+  {
+   "t": 1798378317021,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 21.1,
+   "mainMB": 1080
+  },
+  {
+   "t": 1798378317538,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 30.9,
+   "mainMB": 1080
+  },
+  {
+   "t": 1798378318041,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 15.5,
+   "mainMB": 1080
+  },
+  {
+   "t": 1798378318554,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 13.1,
+   "mainMB": 1080
+  },
+  {
+   "t": 1798378319066,
+   "gpuCpu": 0.1,
+   "rendererCpu": 0.1,
+   "systemCpu": 20.1,
+   "mainMB": 1081
+  },
+  {
+   "t": 1798378319579,
+   "gpuCpu": 0.6,
+   "rendererCpu": 0.7,
+   "systemCpu": 17.8,
+   "mainMB": 1083
+  },
+  {
+   "t": 1798378320090,
+   "gpuCpu": 0.2,
+   "rendererCpu": 0.1,
+   "systemCpu": 19,
+   "mainMB": 1075
+  },
+  {
+   "t": 1798378320592,
+   "gpuCpu": 0.8,
+   "rendererCpu": 0.7,
+   "systemCpu": 18.5,
+   "mainMB": 1077
+  },
+  {
+   "t": 1798378321104,
+   "gpuCpu": 0,
+   "rendererCpu": 0.1,
+   "systemCpu": 19.3,
+   "mainMB": 1077
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ },
+ "meta": {
+  "appVersion": "0.1.78",
+  "gitHead": "0639b9f",
+  "workingTreeFingerprint": "41e3069fe8ea",
+  "harnessFingerprint": "af96dccf5a1d",
+  "args": [
+   "framing",
+   "--part=fc",
+   "--out=docs/testing/vdj-ui/cv2/cinematic-workstream/formations/control-effects.json"
+  ],
+  "suite": "framing",
+  "nodeVersion": "v24.15.0",
+  "platform": "win32 10.0.26200",
+  "cpus": "Intel(R) Core(TM) Ultra 7 165U",
+  "cpuCount": 14,
+  "totalMemGB": 31.1,
+  "date": "2026-12-27T13:32:02.128Z",
+  "concurrentWorkloadNote": "A run is not isolated from other programs on the machine; see hostSamples (system CPU) in this file and the register for contention."
+ }
+}

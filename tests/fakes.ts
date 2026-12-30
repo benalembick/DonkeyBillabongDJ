@@ -59,6 +59,21 @@ export class FakeAudioEngine implements AudioEngine {
     this.keylock[deck] = on;
     this.rec("setKeylock", deck, on);
   }
+  motion: ("reverse" | "brake" | "tape" | null)[] = [null, null, null, null];
+  setMotion(deck: number, mode: "reverse" | "brake" | "tape" | null) {
+    this.motion[deck] = mode;
+    this.rec("setMotion", deck, mode);
+  }
+  noise = { level: 0, cutoffHz: 0 };
+  setNoise(level: number, cutoffHz: number) {
+    this.noise = { level, cutoffHz };
+    this.rec("setNoise", level, cutoffHz);
+  }
+  pitchShift: number[] = [0, 0, 0, 0];
+  setPitchShift(deck: number, semitones: number) {
+    this.pitchShift[deck] = semitones;
+    this.rec("setPitchShift", deck, semitones);
+  }
   setRate(deck: number, rate: number) {
     this.rates[deck] = rate;
     this.rec("setRate", deck, rate);

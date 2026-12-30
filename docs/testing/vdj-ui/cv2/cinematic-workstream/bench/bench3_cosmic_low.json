@@ -1,0 +1,234 @@
+{
+ "results": [
+  {
+   "suite": "bench",
+   "label": null,
+   "width": 1920,
+   "height": 1080,
+   "preset": "factory.cosmic-drift",
+   "visibility": "visible",
+   "focused": true,
+   "cells": [
+    {
+     "frames": 600,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 17,
+     "max": 18,
+     "cpuP95": 1.2,
+     "missed": 0,
+     "t0": 1798371929463,
+     "t1": 1798371939479,
+     "host": {
+      "samples": 19,
+      "gpuCpuPct": 1,
+      "rendererCpuPct": 0.7,
+      "systemCpuPct": 21
+     }
+    }
+   ],
+   "checks": []
+  }
+ ],
+ "hostSamples": [
+  {
+   "t": 1798371926227,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 41.7,
+   "mainMB": 154
+  },
+  {
+   "t": 1798371926732,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 44.1,
+   "mainMB": 154
+  },
+  {
+   "t": 1798371927245,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 38.7,
+   "mainMB": 470
+  },
+  {
+   "t": 1798371927747,
+   "gpuCpu": 0,
+   "rendererCpu": 0,
+   "systemCpu": 23.3,
+   "mainMB": 470
+  },
+  {
+   "t": 1798371928262,
+   "gpuCpu": 4.4,
+   "rendererCpu": 0,
+   "systemCpu": 32.6,
+   "mainMB": 684
+  },
+  {
+   "t": 1798371928775,
+   "gpuCpu": 5.4,
+   "rendererCpu": 0.8,
+   "systemCpu": 38.7,
+   "mainMB": 680
+  },
+  {
+   "t": 1798371928867,
+   "window": 0,
+   "visible": false,
+   "focused": true
+  },
+  {
+   "t": 1798371929286,
+   "gpuCpu": 1.1,
+   "rendererCpu": 1.1,
+   "systemCpu": 25.3,
+   "mainMB": 681
+  },
+  {
+   "t": 1798371929796,
+   "gpuCpu": 1,
+   "rendererCpu": 1,
+   "systemCpu": 19.4,
+   "mainMB": 683
+  },
+  {
+   "t": 1798371930309,
+   "gpuCpu": 1,
+   "rendererCpu": 0.9,
+   "systemCpu": 16.6,
+   "mainMB": 683
+  },
+  {
+   "t": 1798371930822,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 21.4,
+   "mainMB": 683
+  },
+  {
+   "t": 1798371931331,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.8,
+   "mainMB": 683
+  },
+  {
+   "t": 1798371931841,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 17.5,
+   "mainMB": 683
+  },
+  {
+   "t": 1798371932356,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 24,
+   "mainMB": 683
+  },
+  {
+   "t": 1798371932869,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 18.5,
+   "mainMB": 684
+  },
+  {
+   "t": 1798371933380,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.2,
+   "mainMB": 684
+  },
+  {
+   "t": 1798371933882,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 29.1,
+   "mainMB": 684
+  },
+  {
+   "t": 1798371934392,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 23,
+   "mainMB": 684
+  },
+  {
+   "t": 1798371934906,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.1,
+   "mainMB": 651
+  },
+  {
+   "t": 1798371935419,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 18.4,
+   "mainMB": 651
+  },
+  {
+   "t": 1798371935926,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 24.9,
+   "mainMB": 651
+  },
+  {
+   "t": 1798371936438,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 22.4,
+   "mainMB": 652
+  },
+  {
+   "t": 1798371936948,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 18.2,
+   "mainMB": 652
+  },
+  {
+   "t": 1798371937465,
+   "gpuCpu": 1,
+   "rendererCpu": 0.8,
+   "systemCpu": 19.3,
+   "mainMB": 652
+  },
+  {
+   "t": 1798371937975,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 16.9,
+   "mainMB": 652
+  },
+  {
+   "t": 1798371938490,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 21.6,
+   "mainMB": 653
+  },
+  {
+   "t": 1798371939001,
+   "gpuCpu": 1,
+   "rendererCpu": 0.7,
+   "systemCpu": 21.2,
+   "mainMB": 652
+  }
+ ],
+ "host": {
+  "platform": "win32",
+  "electron": "44.4.5",
+  "chrome": "152.0.7977.130",
+  "cpuModel": "Intel(R) Core(TM) Ultra 7 165U",
+  "onBattery": false,
+  "thermalState": "unknown",
+  "gpuUtilisation": null,
+  "note": "GPU utilisation and thermal metrics are not exposed by Electron on this platform; gpuCpu is the GPU process CPU share"
+ }
+}

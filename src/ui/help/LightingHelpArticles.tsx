@@ -212,7 +212,7 @@ export function LightingFixturesHelpArticle() {
           <tbody>
             <tr>
               <td>Art-Net</td>
-              <td>UDP to a node IP or broadcast. Shows <b>Connected</b> only after a node answers ArtPoll (every 3 s).</td>
+              <td>UDP to a node IP or broadcast. Shows <b>Connected</b> when a node answers ArtPoll (every 3 s); otherwise <b>Sending</b>, because many nodes never answer.</td>
             </tr>
             <tr>
               <td>sACN / E1.31</td>
@@ -639,6 +639,80 @@ export function LightingCreativeHelpArticle() {
           A hardware-optional curriculum: DMX fundamentals, fixture capabilities, safety, performance, show design, Launchpad lighting, pixel art and challenges. Filter by
           category, open a lesson to read the task and its <b>completion criterion</b>, then <b>Complete exercise</b>. Progress is stored locally. Every lesson is virtual-only,
           and moving-head tasks use simulated fixtures. It is practice, not professional certification.
+        </p>
+      </section>
+    </article>
+  );
+}
+
+/* ---------------------------------------------------------------- Laser Studio (LS1) */
+
+export function LaserStudioHelpArticle() {
+  return (
+    <article className="help-article">
+      <Hero icon="✦" title="Getting Started with Laser Studio">
+        Plan, name and preview laser patterns on screen. In this release Laser Studio is <b>virtual only</b>: it never turns a laser on.
+      </Hero>
+
+      <div className="help-callout warn">
+        <b>Laser safety.</b> Lasers can injure eyes and skin. This software holds every patched laser at its documented dark values through a central gate that no other lighting feature can bypass,
+        and this build has no enabled emission path. Software is <b>not</b> a substitute for independent physical protection: a physical interlock, an emergency stop that does not depend on this app, safe
+        aiming (never at the audience) and the conditions of your own independent safety assessment. Never run a laser unattended.
+      </div>
+
+      <section>
+        <h3>1 · Find it</h3>
+        <p>
+          Open <b>Lighting → Laser Studio</b>. Sections: Overview (hardware and readiness), Patterns, <b>Effects</b> (build and animate reusable looks), <b>Designer</b> (song-based show timeline) and Library (saved shows, previews, profiles and
+          export/import). Perform is a labelled future workspace. New to it? Start with the <Link to="laser-quick-start">Laser Studio quick start</Link>.
+        </p>
+      </section>
+
+      <section>
+        <h3>2 · Choose the fixture profile</h3>
+        <p>
+          Two <b>provisional</b> profiles are built in for the PES Motoreight M01: multicolour 9-channel (default) and mono 8-channel, transcribed from the manual. The colour variant is set to RGB as a
+          provisional choice; the manual's wording is ambiguous in places and these are listed under "Unresolved manual ambiguities". Nothing is assumed about the number of optical heads.
+        </p>
+      </section>
+
+      <section>
+        <h3>3 · Browse and name patterns</h3>
+        <p>
+          The fixture has 25 built-in pattern slots, but the manual gives no names, shapes or DMX boundaries. They appear as "Pattern 01–25" with unknown geometry — nothing is drawn because nothing is known.
+          Rename them, add tags and notes, and record observations from your own supervised checks. A separate catalogue of 14 <b>illustrative virtual patterns</b> shows how the preview works.
+        </p>
+      </section>
+
+      <section>
+        <h3>4 · Preview</h3>
+        <p>
+          Rotate, flip, move, resize and colour a virtual pattern. Controls the profile does not support are disabled with the reason. <b>Preview on Virtual Stage</b> shows a virtual beam on a stage laser
+          fixture (use the existing Virtual Stage tab to add one). Previews are labelled illustrative or approximate — they are not a promise of what a fixture will draw.
+        </p>
+      </section>
+
+      <section>
+        <h3>5 · Connectivity and diagnostics</h3>
+        <p>
+          The Overview shows each universe, each patched laser, the stage it has reached (interface → fixture → profile → restricted/authorised) and <b>why</b> the gate is closed. It separates what was
+          <b> requested</b>, what is <b>authorised</b> and what is <b>physically confirmed</b> (always "unknown" — the app cannot see the fixture). Connecting a DMX interface never enables a laser. You can export redacted diagnostics for support.
+        </p>
+      </section>
+
+      <section>
+        <h3>6 · Verification records</h3>
+        <p>
+          A verification record keeps the fixture's classification, label text, your independent assessment's reference, restrictions and scope, and confirmation of the physical interlock and emergency stop.
+          Capabilities start as documented or provisional; only evidence recorded here can raise one to verified. Even a complete record does not enable output in this release.
+        </p>
+      </section>
+
+      <section>
+        <h3>7 · What other tabs can't do</h3>
+        <p>
+          The Desk, Virtual Console, sound-to-light, Performance, Launchpad and incoming Art-Net cannot light a laser: the gate overrides their values for laser channels. Blackout, disarm and quitting darken lasers. See
+          <Link to="lighting-fixtures-io"> Fixtures, outputs and the DMX desk</Link>.
         </p>
       </section>
     </article>

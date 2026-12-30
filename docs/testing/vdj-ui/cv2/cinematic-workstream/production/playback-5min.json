@@ -1,0 +1,213 @@
+{
+ "startedAt": "2026-12-27T16:20:49.010Z",
+ "samples": [
+  {
+   "visual": "cosmic",
+   "tS": 10,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 3 fps · p95 424 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Seeded · next: Ring in 11 s"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 20,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 44 fps · p95 66 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Seeded · next: Ring in 6 s"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 31,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 44 fps · p95 64 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Ring → morphing 89% · next: Line"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 41,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 52 fps · p95 41 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Ring · next: Line in 3 s"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 51,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 47 fps · p95 60 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Line · next: Triangle in 9 s"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 62,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 3 fps · p95 417 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Line · next: Triangle in 7 s"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 73,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 3 fps · p95 506 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Line · next: Triangle in 5 s"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 84,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 52 fps · p95 42 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Triangle → morphing 50% · next: Twin clusters"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 94,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 53 fps · p95 39 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Triangle · next: Twin clusters in 5 s"
+  },
+  {
+   "visual": "cosmic",
+   "tS": 104,
+   "status": "Cosmic Drift · Nebula · Sunset | Master mix | 52 fps · p95 40 ms | Quality: standard | Profile: Family & Scouts | Feedback: 896×504 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Twin clusters · next: Spiral arm in 11 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 10,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 24 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Seeded field · next: Magnetic arcs in 2 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 20,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 3 fps · p95 356 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Magnetic arcs → morphing 96% · next: Orbital rings"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 31,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 5 fps · p95 301 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Magnetic arcs · next: Orbital rings in 10 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 41,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 16 fps · p95 126 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Magnetic arcs · next: Orbital rings in 6 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 51,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 19 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Orbital rings · next: Cosmic web in 12 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 61,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 17 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Orbital rings · next: Cosmic web in 2 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 71,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 23 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Cosmic web · next: Magnetic vortex in 8 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 81,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 60 fps · p95 22 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Magnetic vortex → morphing 80% · next: Interacting fields"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 91,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 9 fps · p95 304 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Magnetic vortex · next: Interacting fields in 5 s"
+  },
+  {
+   "visual": "magnetic",
+   "tS": 102,
+   "status": "Magnetic Universe · Magnetic Ribbons · Purple & Pink | Master mix | 3 fps · p95 506 ms | Quality: standard | Profile: Family & Scouts",
+   "formation": "Showing: Magnetic vortex · next: Interacting fields in 2 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 10,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 44 fps · p95 56 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Seeded organism · next: Radial life in 3 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 20,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 46 fps · p95 58 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Radial life · next: Neural network in 9 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 30,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 53 fps · p95 42 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Neural network → morphing 18% · next: Root system"
+  },
+  {
+   "visual": "organism",
+   "tS": 40,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 3 fps · p95 370 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Neural network · next: Root system in 11 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 51,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 4 fps · p95 276 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Neural network · next: Root system in 8 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 62,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 50 fps · p95 45 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Neural network · next: Root system in 1 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 72,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 53 fps · p95 39 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Root system · next: Tendril forest in 7 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 82,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 53 fps · p95 36 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Tendril forest → morphing 100% · next: Living spiral"
+  },
+  {
+   "visual": "organism",
+   "tS": 92,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 5 fps · p95 532 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Tendril forest · next: Living spiral in 4 s"
+  },
+  {
+   "visual": "organism",
+   "tS": 103,
+   "status": "Electric Organism · Electric Life · Neon | Master mix | 3 fps · p95 304 ms | Quality: standard | Profile: Family & Scouts | Feedback: 1280×720 half-float · 9 targets · 7 passes",
+   "formation": "Showing: Tendril forest · next: Living spiral in 2 s"
+  }
+ ],
+ "errors": [],
+ "perfStart": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 0,
+   "underrunDurationMs": 0,
+   "totalDurationS": 30.05915
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 30,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ },
+ "perfEnd": {
+  "renderCapacity": null,
+  "playbackStats": {
+   "underrunEvents": 3,
+   "underrunDurationMs": 28.416,
+   "totalDurationS": 366.606082
+  },
+  "clockStalls": 0,
+  "clockStallMs": 0,
+  "monitoredS": 367,
+  "clipGuard": true,
+  "clipGuardEpisodes": 0
+ },
+ "endedAt": "2026-12-27T16:26:35.654Z"
+}

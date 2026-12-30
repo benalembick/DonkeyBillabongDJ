@@ -37,7 +37,26 @@ export interface ControllerInfo {
   /** Set when a device driver (e.g. the Launchpad MK2 adapter) handles this port instead of a mapping. */
   driverId?: string | null;
   driverName?: string | null;
+  /** WP6: the Desktop Remote this controller is plugged into (its MIDI is relayed). Absent = this computer. */
+  origin?: string;
 }
+
+/** A controller on a Desktop Remote, relayed over the distributed link (docs/architecture/DESKTOP_REMOTE_WP6_IMPLEMENTATION.md). */
+export interface RemotePortSpec {
+  id: string;
+  name: string;
+  hasOutput: boolean;
+  sysex: boolean;
+  origin: string;
+  /** Bytes for the remote device's output (LEDs). `timestamp` is a performance.now() time on THIS computer. */
+  send(bytes: number[], timestamp?: number): void;
+}
+export type RemoteAttach =
+  | { ok: true; kind: "mapping" | "driver"; label: string; push(bytes: ArrayLike<number>): void; close(forget?: boolean): void }
+  | { ok: false; code: "conflict" | "unsupported"; reason: string };
+
+/** Actions a relayed controller may never trigger: physical output arming and safety (a relayed pad is not a local, deliberate decision). */
+const REMOTE_DENIED = /^(lighting\.output\.|laser\.|dmx\.|safety\.|output\.)/;
 
 export type MidiAvailability = "pending" | "available" | "unsupported" | "denied";
 
@@ -48,6 +67,8 @@ interface Attached {
   /** Device-driver session (instead of a mapping runtime). */
   session: DeviceSession | null;
   driver: DeviceDriver | null;
+  /** A relayed port: not in Web MIDI, so a rescan must not drop it. */
+  virtual?: { origin: string; sysex: boolean };
 }
 
 export interface FeedbackSource {
@@ -122,7 +143,7 @@ export class ControllerManager extends Emitter<{
    * Every mapped input goes through here: deck layer routing, then soft takeover for absolute controls,
    * then the command bus. `physical` identifies the control on its device (layer-independent).
    */
-  private dispatchMapped(physical: string, binding: InputBinding, value: number): void {
+  private dispatchMapped(physical: string, binding: InputBinding, value: number, remote = false): void {
     const isButton = actionCatalog().get(binding.action)?.valueType === "button";
     let target = this.layers.resolve(binding);
     if (isButton) {
@@ -135,6 +156,7 @@ export class ControllerManager extends Emitter<{
       }
     }
     this.lastRouted.set(binding, target);
+    if (remote && REMOTE_DENIED.test(target)) { this.log.warn("controllers", `A relayed controller tried ${target}: refused (output arming and safety stay on this computer)`); return; }
     const meta = actionCatalog().get(target);
     const relative = binding.encoding === "relative-offset64" || binding.encoding === "relative-twos-complement" || binding.encoding === "relative-signed-bit";
     if (this.takeover && meta?.valueType === "absolute" && !relative && binding.encoding !== "button") {
@@ -152,10 +174,10 @@ export class ControllerManager extends Emitter<{
     return mapping.inputs.filter((b) => actionCatalog().get(b.action)?.valueType === "absolute").map((b) => this.layers.resolve(b));
   }
 
-  private makeRuntime(mapping: ControllerMapping, portKey: string, send: (bytes: number[]) => void): MappingRuntime {
+  private makeRuntime(mapping: ControllerMapping, portKey: string, send: (bytes: number[]) => void, remote = false): MappingRuntime {
     return new MappingRuntime(
       mapping,
-      (_action, value, binding) => this.dispatchMapped(`${portKey}|${binding.control}`, binding, value),
+      (_action, value, binding) => this.dispatchMapped(`${portKey}|${binding.control}`, binding, value, remote),
       send,
       (key) => this.feedbackValue(key),
     );
@@ -260,6 +282,61 @@ export class ControllerManager extends Emitter<{
     return translations;
   }
 
+  // ───────────────────────── relayed controllers (WP6) ─────────────────────────
+
+  private remotePorts = new Map<string, { input: MIDIInput; inputId: string; portName: string }>();
+
+  /** Which source currently drives a mapping/driver ("this computer" or a remote's name), or null when free. */
+  private holderOf(kind: string): string | null {
+    for (const a of this.attached.values()) {
+      const k = a.driver ? `driver:${a.driver.id}` : a.runtime ? `mapping:${a.runtime.mapping.id}` : null;
+      if (k === kind) return a.virtual ? a.virtual.origin : "this computer";
+    }
+    return null;
+  }
+
+  /** What would handle a port with this name, as an ownership key (null = nothing: it would be monitor-only). */
+  describePort(portName: string): { key: string; kind: "mapping" | "driver"; label: string } | null {
+    const d = this.findDriver(portName);
+    if (d) return { key: `driver:${d.id}`, kind: "driver", label: d.name };
+    const m = this.findMapping(portName);
+    return m ? { key: `mapping:${m.id}`, kind: "mapping", label: m.name } : null;
+  }
+
+  /**
+   * Attach a controller that is plugged into a Desktop Remote. It goes through exactly the same mapping / driver, deck layers
+   * and soft takeover as a local one. Rules: only controllers that have a mapping or driver here; one owner per controller type
+   * (a second one is refused, never silently shared); LEDs go back out through spec.send. Playback is never touched.
+   */
+  attachRemote(spec: RemotePortSpec): RemoteAttach {
+    this.closeRemote(spec.id, false);
+    const d = this.describePort(spec.name);
+    if (!d) return { ok: false, code: "unsupported", reason: `${spec.name} has no mapping or profile on the master, so there is nothing to drive` };
+    const holder = this.holderOf(d.key);
+    if (holder) return { ok: false, code: "conflict", reason: `${d.label} is already in use by ${holder}. Release it there first.` };
+    const inputId = `remote:${spec.id}`;
+    const input = { id: inputId, name: spec.name, state: "connected", type: "input", onmidimessage: null } as unknown as MIDIInput;
+    const output = spec.hasOutput ? ({ id: inputId, name: spec.name, state: "connected", type: "output", send: (b: ArrayLike<number>, ts?: number) => spec.send(Array.from(b), ts) } as unknown as MIDIOutput) : null;
+    this.remotePorts.set(spec.id, { input, inputId, portName: spec.name });
+    this.attach(input, output, { origin: spec.origin, sysex: spec.sysex });
+    this.publishControllers();
+    return {
+      ok: true, kind: d.kind, label: d.label,
+      push: (bytes) => { try { input.onmidimessage?.({ data: Uint8Array.from(bytes as ArrayLike<number>), timeStamp: performance.now() } as MIDIMessageEvent); } catch (e) { this.log.error("controllers", `Relayed MIDI failed: ${String(e)}`); } },
+      close: (forget = false) => this.closeRemote(spec.id, forget),
+    };
+  }
+
+  /** The remote port goes away (unplugged, link lost, released). Held buttons are released; audio is untouched. */
+  closeRemote(id: string, forget = false): void {
+    const r = this.remotePorts.get(id); if (!r) return;
+    this.remotePorts.delete(id);
+    const a = this.attached.get(r.inputId);
+    if (a) this.detach(r.inputId, a);
+    if (forget) this.known.delete(r.portName);
+    this.publishControllers();
+  }
+
   /** Turn LEDs off (call on shutdown). */
   shutdown(): void {
     for (const a of this.attached.values()) {
@@ -334,7 +411,7 @@ export class ControllerManager extends Emitter<{
       if (!this.attached.has(input.id)) this.attach(input);
     }
     for (const [id, a] of this.attached) {
-      if (!seen.has(id)) this.detach(id, a);
+      if (!seen.has(id) && !a.virtual) this.detach(id, a);
     }
     this.publishControllers();
   }
@@ -342,20 +419,20 @@ export class ControllerManager extends Emitter<{
   private reattachAll(): void {
     for (const [id, a] of [...this.attached]) {
       this.detach(id, a, true);
-      this.attach(a.input);
+      this.attach(a.input, a.virtual ? a.output : undefined, a.virtual);
     }
     this.publishControllers();
   }
 
-  private attach(input: MIDIInput): void {
+  private attach(input: MIDIInput, outputOverride?: MIDIOutput | null, virtual?: { origin: string; sysex: boolean }): void {
     const portName = input.name ?? input.id;
-    const output = this.findOutput(portName);
+    const output = outputOverride !== undefined ? outputOverride : this.findOutput(portName);
     const driver = this.findDriver(portName);
-    if (driver) return this.attachDevice(input, output, driver);
+    if (driver) return this.attachDevice(input, output, driver, virtual);
     const mapping = this.findMapping(portName);
     let runtime: MappingRuntime | null = null;
-    if (mapping) runtime = this.makeRuntime(mapping, `port:${portName}`, (bytes) => this.sendTo(output, bytes));
-    const a: Attached = { input, output, runtime, session: null, driver: null };
+    if (mapping) runtime = this.makeRuntime(mapping, `port:${portName}`, (bytes) => this.sendTo(output, bytes), !!virtual);
+    const a: Attached = { input, output, runtime, session: null, driver: null, virtual };
     this.attached.set(input.id, a);
     input.onmidimessage = (e: MIDIMessageEvent) => this.onMessage(a, e);
 
@@ -368,6 +445,7 @@ export class ControllerManager extends Emitter<{
       hasOutput: !!output,
       driverId: null,
       driverName: null,
+      ...(virtual ? { origin: virtual.origin } : {}),
     });
     const label = mapping?.name ?? portName;
     // Soft takeover: on first connection the hardware drives values from where they are now; after a
@@ -382,20 +460,21 @@ export class ControllerManager extends Emitter<{
   }
 
   /** A port handled by a device driver: the driver's session gets every message from it. */
-  private attachDevice(input: MIDIInput, output: MIDIOutput | null, driver: DeviceDriver): void {
+  private attachDevice(input: MIDIInput, output: MIDIOutput | null, driver: DeviceDriver, virtual?: { origin: string; sysex: boolean }): void {
     const portName = input.name ?? input.id;
     const wasKnown = this.known.get(portName);
-    const a: Attached = { input, output, runtime: null, session: null, driver };
+    const a: Attached = { input, output, runtime: null, session: null, driver, virtual };
+    const origin = virtual ? { origin: virtual.origin } : {};
     this.attached.set(input.id, a);
     // Listen first: the driver's identity request may be answered immediately.
     input.onmidimessage = (e: MIDIMessageEvent) => this.onMessage(a, e);
-    this.known.set(portName, { portName, mappingId: null, mappingName: null, connected: true, hasOutput: !!output, driverId: driver.id, driverName: driver.name });
+    this.known.set(portName, { portName, mappingId: null, mappingName: null, connected: true, hasOutput: !!output, driverId: driver.id, driverName: driver.name, ...origin });
     try {
-      a.session = driver.connect({ portName, hasOutput: !!output, sysex: this.sysex, send: (bytes, timestamp) => this.sendTo(output, bytes, timestamp) });
+      a.session = driver.connect({ portName, hasOutput: !!output, sysex: virtual ? virtual.sysex : this.sysex, origin: virtual?.origin, send: (bytes, timestamp) => this.sendTo(output, bytes, timestamp) });
     } catch (err) {
       this.log.error("controllers", `${driver.name}: couldn't start (${String(err)})`);
     }
-    this.known.set(portName, { portName, mappingId: null, mappingName: null, connected: true, hasOutput: !!output, driverId: driver.id, driverName: driver.name });
+    this.known.set(portName, { portName, mappingId: null, mappingName: null, connected: true, hasOutput: !!output, driverId: driver.id, driverName: driver.name, ...origin });
     this.log.info("controllers", `${driver.name} ${wasKnown && !wasKnown.connected ? "reconnected" : "connected"} (${portName})`);
   }
 

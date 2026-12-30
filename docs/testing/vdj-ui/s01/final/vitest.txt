@@ -1,0 +1,40 @@
+﻿node.exe : (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to 
+become the default in a future major version of Vite:
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((!) Your Vite c...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:35:109). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.2 C:/Users/balembic/Documents/DonkeyBillabongDJ
+
+stdout | tests/perf/stem-mix.perf.test.ts > stem mixing real-time budget > four decks with stems, no key lock
+stems, 4 decks, no key lock: 1596.5 µs per quantum (59.9% of real time)
+
+ ❯ |serial| tests/perf/stem-mix.perf.test.ts (3 tests | 1 failed) 11148ms
+   ❯ stem mixing real-time budget (3)
+     × four decks with stems, no key lock 6780ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |serial| tests/perf/stem-mix.perf.test.ts > stem mixing real-time budget > four decks with stems, no key lock
+AssertionError: expected 1596.5380266666664 to be less than 800
+ ❯ tests/perf/stem-mix.perf.test.ts:60:16
+     58|     const us = measure(4, false);
+     59|     console.log(`stems, 4 decks, no key lock: ${us.toFixed(1)} µs per …
+     60|     expect(us).toBeLessThan(800);
+       |                ^
+     61|   });
+     62| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 239 passed (240)
+      Tests  1 failed | 3340 passed | 4 skipped (3345)
+   Start at  17:26:38
+   Duration  144.38s (tests 62%, import 26%, transform 11%, worker 1%)
+
