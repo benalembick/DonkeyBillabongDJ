@@ -322,6 +322,36 @@ export function looperProvider(deps: LooperDeps): MixerProvider {
   };
 }
 
+// ───────────── Performance Keys channel ─────────────
+
+export interface KeysDeps {
+  getVolume(): number;
+  setVolume(v: number): void;
+  isMuted(): boolean;
+  setMuted(m: boolean): void;
+  subscribe(listener: () => void): () => void;
+  level(): number | null;
+}
+
+/** The Performance Keys instrument channel: volume and mute (the same values the Performance Keys screen and its volume knob drive). */
+export function keysProvider(deps: KeysDeps): MixerProvider {
+  const ch: MixerChannel = { id: "keys", label: "Performance Keys", short: "KEYS", group: "studio", params: { volume: GAIN_FADER }, toggles: ["mute"], meter: "bus", note: "The Performance Keys instruments. Not affected by the crossfader. Pan, tone, limiter and headphone routing are on the Performance Keys screen." };
+  const n = listeners();
+  let sig = "";
+  const check = () => { const s = `${deps.getVolume()}|${deps.isMuted()}`; if (s !== sig) { sig = s; n.fire(); } };
+  deps.subscribe(check);
+  return {
+    id: "keys",
+    channels: () => [ch],
+    state: (id) => (id === "keys" ? { unavailable: null, values: { volume: deps.getVolume() }, toggles: { mute: deps.isMuted() }, owners: {} } : null),
+    set: (_id, param, value) => { if (param !== "volume") return "Performance Keys only has a volume"; deps.setVolume(Math.max(0, Math.min(1, value))); return null; },
+    toggle: (_id, tg) => { if (tg !== "mute") return "Performance Keys only has a mute switch"; deps.setMuted(!deps.isMuted()); return null; },
+    reset: (_id, what) => { if (what !== "volume" && what !== "all") return "Nothing to reset"; deps.setVolume(0.5); return null; },
+    level: () => deps.level(),
+    subscribe: n.add,
+  };
+}
+
 export interface VocalDeps {
   getState(): { settings: { monitor: boolean; monitorLevel: number }; input: { open: boolean }; level: { peak: number } };
   setSettings(patch: { monitor?: boolean; monitorLevel?: number }): void;

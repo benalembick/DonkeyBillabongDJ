@@ -47,6 +47,7 @@ export function UnifiedPanel() {
         </div>
         <div className="row">
           <button className="vdj-blackout" onClick={() => u.blackoutAll()} data-testid="un-blackout" title="Blackout visuals and lighting together. Always wins over colour sync.">BLACKOUT ALL</button>
+          {(() => { const on = st.visualBlackout || st.lightingBlackout; return <span className={`un-bo-state ${on ? "on" : "off"}`} role="status" data-testid="un-bo-state" title={on ? "Blackout is active. Press Restore to bring the output back." : "No blackout active"}><i aria-hidden />{on ? `BLACKOUT ON${st.visualBlackout && st.lightingBlackout ? "" : st.visualBlackout ? " · visuals" : " · lighting"}` : "BLACKOUT OFF"}</span>; })()}
           <button onClick={() => { const r = u.restoreAll(); if (!r.ok && r.reason) alert(r.reason); }} disabled={!st.visualBlackout && !st.lightingBlackout} data-testid="un-restore" title="Restore visuals. Lighting is restored only if this link blacked it out.">Restore</button>
           <label className="vml-chk"><input type="checkbox" checked={st.doc.linkBlackout} onChange={(e) => u.setLinkBlackout(e.target.checked)} data-testid="un-link-bo" /> Link blackout (either side blacks out both)</label>
         </div>

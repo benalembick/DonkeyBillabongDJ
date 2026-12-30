@@ -171,7 +171,7 @@ export type AudioEngineEvent =
  * master. "studio" = Sampler pads, Production Studio playback, previews, count-ins, Teach Me sounds;
  * "looper" = Live Looper (Phase 2C). Each has a level meter.
  */
-export type StudioBus = "studio" | "looper";
+export type StudioBus = "studio" | "looper" | "keys";
 
 /** One point of a deck's scheduled stem timeline: the full stem mix from audio-clock time `at`. */
 export interface StemMixPoint {

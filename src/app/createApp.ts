@@ -25,7 +25,7 @@ import { LaunchpadPerformance } from "../controllers/launchpad/LaunchpadPerforma
 import { LaunchpadMk2Driver } from "../controllers/launchpad/Mk2Driver";
 import { createPerformanceHost } from "../controllers/launchpad/host";
 import { MixerRegistry } from "../core/mixer/registry";
-import { djMixerProvider, looperProvider, registerMixerBusActions, samplerProvider, vocalProvider } from "../core/mixer/channels";
+import { djMixerProvider, keysProvider, looperProvider, registerMixerBusActions, samplerProvider, vocalProvider } from "../core/mixer/channels";
 import { MeterBank } from "../core/mixer/meters";
 import { ActionScheduler } from "../core/engine/scheduler";
 import { StemPerformance, localKV } from "../stems/StemPerformance";
@@ -120,6 +120,22 @@ import { SetStudioService } from "../setstudio/SetStudioService";
 import { regionsFromEnvelope, vocalEnvelopeFromStems } from "../transitions/vocals";
 import { migrateTemplate } from "../tracer/arrangement/templates";
 import type { ArrangementTemplate } from "../tracer/arrangement/types";
+import { actionCatalog } from "../core/actions";
+import { PerformanceKeys, PerformanceKeysDriver } from "../performance-keys";
+import { PerformanceSound } from "../performance-keys/audio/PerformanceSound";
+import { MusicalContextService, type DeckMusicInput } from "../performance-keys/music/context";
+import { SmartPlay } from "../performance-keys/music/smartplay";
+import { RhythmEngine } from "../performance-keys/rhythm/engine";
+import { LivePresets } from "../performance-keys/livepresets";
+import { toCamelot } from "../performance-keys/music/theory";
+import { PresetLibrary } from "../performance-keys/audio/library";
+import { SamplerLibrary, indexedDbSampleStore } from "../performance-keys/sampler/library";
+import { ZoneEngine } from "../performance-keys/fx/zones";
+import { MacroEngine } from "../performance-keys/fx/macros";
+import { PerformanceRecorder } from "../performance-keys/record/recorder";
+import { ShowBridge } from "../performance-keys/show/bridge";
+import { ALL_GLOBAL_SPECS } from "../vdj/presets/registry";
+import { regionToSample } from "../performance-keys/sampler/slicing";
 import { DocStore, LocalStorageDocs, withLocalFallback } from "../setstudio/DocStore";
 import { DrumTranscriber } from "../production/drums/DrumTranscriber";
 import { TrackTracer } from "../tracer/TrackTracer";
@@ -151,6 +167,23 @@ import { findPrepared, migratePreset, migrateTransition, type PreparedTransition
 declare const __APP_VERSION__: string;
 
 export interface App {
+  /** Performance Keys: MIDI keyboards, profiles, MIDI Learn, note ownership, Panic (WP1; no sound yet). */
+  performanceKeys: PerformanceKeys;
+  /** Performance Keys instruments, presets and performance mixer (WP2). */
+  performanceSound: PerformanceSound;
+  musicalContext: MusicalContextService;
+  smartPlay: SmartPlay;
+  rhythm: RhythmEngine;
+  livePresets: LivePresets;
+  samplerLibrary: SamplerLibrary;
+  zones: ZoneEngine;
+  recorder: PerformanceRecorder;
+  show: ShowBridge;
+  macros: MacroEngine;
+  /** Which macro the modulation wheel (pk.mod) drives; null = none. */
+  wheelMacro: { get(): string | null; set(id: string | null): void };
+  /** Copies the last N beats (snapped to the beat grid) of a deck into the sample library. Never changes the deck. */
+  captureSample(deck: number, beats: number): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
   /** Shared on-demand audio analysis registry (VDJ Studio V1.1). */
   sharedAnalysis: SharedAnalysis;
   /** VDJ Studio audio input adapter; inert until start(). */
@@ -327,6 +360,18 @@ export interface PerformancePrefs {
   /** Master clip protection (soft limit above -1 dBFS). */
   clipGuard: boolean;
 }
+const PK_STATE_KEY = "dbdj.performancekeys.v1";
+const PK_SOUND_KEY = "dbdj.performancekeys.sound.v1";
+const PK_SMART_KEY = "dbdj.performancekeys.smart.v1";
+const PK_RHYTHM_KEY = "dbdj.performancekeys.rhythm.v1";
+const PK_LIVE_KEY = "dbdj.performancekeys.liveset.v1";
+const PK_ZONES_KEY = "dbdj.performancekeys.zones.v1";
+const PK_MACROS_KEY = "dbdj.performancekeys.macros.v1";
+const PK_WHEEL_KEY = "dbdj.performancekeys.wheelmacro.v1";
+const PK_TAKES_KEY = "dbdj.performancekeys.takes.v1";
+const PK_DRAFT_KEY = "dbdj.performancekeys.takedraft.v1";
+const PK_SHOW_KEY = "dbdj.performancekeys.show.v1";
+const PK_SAMPLER_KEY = "dbdj.performancekeys.sampler.v1";
 const DEFAULT_PERFORMANCE: PerformancePrefs = { deferBackgroundAt: 1, clipGuard: true };
 
 function load<T>(key: string, fallback: T): T {
@@ -1078,6 +1123,128 @@ export function createApp(): App {
     quad: () => audio.getStatus().routing === "quad",
     autoDj: () => ({ transitioning: autoDJ.getState().status === "TRANSITIONING", decks: AUTO_DJ_DECKS }),
   }));
+  // Performance Keys (WP1): MIDI keyboards claimed by a profile or by the user. The Launchpad driver is listed first and
+  // DDJ-SB / Launchpad ports are refused by Performance Keys itself, so existing controllers are never taken over.
+  let reapplyKeyboardPorts = () => {};
+  const performanceKeys = new PerformanceKeys({
+    store: { get: () => { try { return localStorage.getItem(PK_STATE_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_STATE_KEY, v); return true; } catch { return false; } }, quarantine: (raw) => { try { localStorage.setItem(`${PK_STATE_KEY}.corrupt`, raw); } catch { /* best effort */ } } },
+    dispatch: (action, value) => { bus.dispatch({ action, value, source: "midi" }); },
+    hasCommand: (action) => actionCatalog().has(action),
+    onClaimsChanged: () => reapplyKeyboardPorts(),
+    warn: (msg) => log.warn("controllers", msg),
+  });
+  // Performance Keys sound (WP2): its own "keys" studio bus + the existing headphone monitor output. Built lazily; faults are contained there.
+  const presetLibrary = new PresetLibrary({ get: () => { try { return localStorage.getItem(PK_SOUND_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_SOUND_KEY, v); return true; } catch { return false; } }, quarantine: (raw) => { try { localStorage.setItem(`${PK_SOUND_KEY}.corrupt`, raw); } catch { /* best effort */ } } });
+  const samplerLibrary = new SamplerLibrary({ get: () => { try { return localStorage.getItem(PK_SAMPLER_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_SAMPLER_KEY, v); return true; } catch { return false; } }, quarantine: (raw) => { try { localStorage.setItem(`${PK_SAMPLER_KEY}.corrupt`, raw); } catch { /* best effort */ } } }, indexedDbSampleStore());
+  void samplerLibrary.init().then(() => performanceSound.refreshSampler()).catch((e) => log.warn("audio", `Sampler library: ${String(e)}`));
+  const performanceSound = new PerformanceSound({ openMaster: () => audio.createProductionOutput("keys"), openCue: () => audio.createMonitorOutput(), warn: (m) => log.warn("audio", m) }, performanceKeys, presetLibrary, samplerLibrary);
+  const captureSample = async (deck: number, beats: number): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
+    const d = engine.getState().decks[deck]; const g = d?.beatGrid;
+    if (!d || d.status !== "ready") return { ok: false, error: "That deck has no track loaded." };
+    if (!g || g.bpm <= 0) return { ok: false, error: "That track has no beat grid, so a whole number of beats can't be cut. Capture needs a grid." };
+    const spb = 60 / g.bpm, n = Math.max(1, Math.min(64, Math.round(beats)));
+    const nowBeat = (engine.getPosition(deck) - g.firstBeat) / spb, endBeat = Math.floor(nowBeat), startBeat = endBeat - n;
+    const start = g.firstBeat + startBeat * spb;
+    if (start < 0) return { ok: false, error: "Not enough track before this point to look back that far." };
+    const pcm = audio.exportRegion(deck, start, n * spb);
+    if (!pcm) return { ok: false, error: "The track audio isn't available to copy." };
+    const name = `${d.track?.title ?? "Deck " + String.fromCharCode(65 + deck)} · ${n} beats`;
+    const s = regionToSample(pcm, 0, n * spb, { id: "cap", name, origin: `Deck ${String.fromCharCode(65 + deck)}`, bpm: g.bpm });
+    if (!s) return { ok: false, error: "The captured part was too short." };
+    const stored = await samplerLibrary.addSample(s); performanceSound.refreshSampler();
+    return { ok: true, id: stored.id };
+  };
+  // Performance Keys WP6: zones / DJ FX keyboard and macros. Effects go through the existing app actions only.
+  const lsStore = (key: string) => ({ get: () => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(key, v); return true; } catch { return false; } } });
+  const zones = new ZoneEngine(lsStore(PK_ZONES_KEY), { master: () => engine.getState().masterDeck, count: () => (workspace.get().deckMode === 4 ? 4 : 2) });
+  performanceKeys.setZones(zones);
+  const waitForBoundary = (q: "beat" | "bar", fn: () => void) => {
+    const ctx = musicalContext.tick(); const b0 = musicalContext.beatOf(ctx.deck);
+    if (b0 === null || !engine.getState().decks[ctx.deck ?? 0]?.playing) { fn(); return; }
+    const size = q === "bar" ? 4 : 1; const target = (Math.floor(b0 / size) + 1) * size; const started = Date.now();
+    const t = setInterval(() => { const b = musicalContext.beatOf(musicalContext.tick().deck); if ((b !== null && b >= target - 0.02) || Date.now() - started > 8000) { clearInterval(t); fn(); } }, 15);
+  };
+  const pkSpecial = (a: string): void => { if (a === "drums:on") rhythm.setDrums(true); else if (a === "drums:off") rhythm.setDrums(false); else if (a.startsWith("fill:")) rhythm.fill(a.slice(5)); else if (a.startsWith("sound:")) performanceSound.playTransition(a.slice(6)); else if (a.startsWith("macro:")) macros.trigger(a.slice(6)); };
+  const macros = new MacroEngine({
+    getParam: (id) => performanceKeys.getParam(id), setParam: (id, v) => performanceKeys.setParam(id, v),
+    dispatch: (action, value) => { bus.dispatch({ action, value, source: "midi" }); }, hasCommand: (a) => actionCatalog().has(a),
+    special: (a) => pkSpecial(a),
+    schedule: (q, fn) => { if (q === "none") fn(); else waitForBoundary(q, fn); }, now: () => Date.now(),
+  }, lsStore(PK_MACROS_KEY));
+  let wheelMacro: string | null = (() => { try { return localStorage.getItem(PK_WHEEL_KEY); } catch { return null; } })();
+  if (wheelMacro && !macros.get(wheelMacro)) wheelMacro = null;
+  performanceKeys.on("param", (e) => { if (e.target === "pk.mod" && wheelMacro) macros.set(wheelMacro, e.value); });
+  performanceKeys.on("panic", () => { macros.panic(); });
+  const macroTimer = setInterval(() => { macros.tick(30); }, 30);
+  // Performance Keys WP7: take recorder. Records only when the user presses Record; a draft is kept while recording.
+  const recorder = new PerformanceRecorder(
+    performanceKeys as never,
+    { beat: () => musicalContext.beatOf(musicalContext.get().deck), bpm: () => musicalContext.get().bpm, key: () => { const k = musicalContext.get().key; return k ? toCamelot(k) : null; }, deck: () => musicalContext.get().deck, instrument: () => presetLibrary.active().name },
+    lsStore(PK_TAKES_KEY), lsStore(PK_DRAFT_KEY));
+  recorder.recoverDraft();
+  performanceKeys.on("action", (e) => { if (e.pressed) recorder.mark(`Action ${e.id}`); });
+  let lastMarkedPreset = presetLibrary.active().id; let lastMarkedKey = "";
+  performanceSound.on("change", () => { const id = presetLibrary.active().id; if (id !== lastMarkedPreset) { lastMarkedPreset = id; recorder.mark(`Instrument: ${presetLibrary.active().name}`); } });
+  const markTimer = setInterval(() => { if (!recorder.isRecording()) return; const c = musicalContext.get(); const k = c.key ? `${toCamelot(c.key)} · ${Math.round(c.bpm ?? 0)} BPM` : `no key · ${Math.round(c.bpm ?? 0)} BPM`; if (k !== lastMarkedKey) { lastMarkedKey = k; recorder.mark(`Context: ${k}`); } }, 1000);
+  // Performance Keys WP8: show control. Uses the app's own lighting actions and the VDJ studio API; never arms outputs or touches blackout.
+  const show = new ShowBridge({
+    dispatch: (action, value) => { bus.dispatch({ action, value, source: "midi" }); }, hasCommand: (a) => actionCatalog().has(a),
+    vdj: { available: () => true, selectLook: (id) => vdjStudio.selectVariation(id), setPalette: (id) => vdjStudio.setPalette(id), setParam01: (id, v) => { const sp = ALL_GLOBAL_SPECS.find((x) => x.id === id); if (!sp) return false; vdjStudio.setParam(id, sp.min + (sp.max - sp.min) * Math.max(0, Math.min(1, v))); return true; } },
+    special: (a) => pkSpecial(a), schedule: (q, fn) => waitForBoundary(q, fn), now: () => Date.now(),
+  }, lsStore(PK_SHOW_KEY));
+  performanceKeys.setShowPort((id) => { const r = show.fire(id); return r.ok ? `${r.fired} step(s)${r.skipped.length ? `, skipped: ${r.skipped.join("; ")}` : ""}` : r.skipped.join("; "); });
+  performanceKeys.on("note", (e) => { if (e.kind !== "on") return; if (e.target === "drums") show.feed("drum", 1); else if (e.origin !== "generated") { show.feed("velocity", e.velocity / 127); show.feed("pitch", Math.max(0, Math.min(1, (e.pitch - 36) / 60))); } });
+  performanceKeys.on("param", (e) => { if (e.target === "pk.bend") show.feed("bend", e.value); else if (e.target === "pk.mod") show.feed("mod", e.value); else if (e.target === "pk.arp.rate") show.feed("arp-rate", e.value); });
+  let lastShowChord = "", lastShowKey = "";
+  const showTimer = setInterval(() => { if (!show.isEnabled()) return; const st = smartPlay.state(); const ch = st.last?.chord ?? ""; if (ch && ch !== lastShowChord) { lastShowChord = ch; show.feed("chord-change", 1); } const k = musicalContext.get().keyLabel; if (k !== lastShowKey) { if (lastShowKey) show.feed("key-change", 1); lastShowKey = k; } }, 250);
+  // Performance Keys Smart Play (WP3): read-only musical context from the decks' existing track intelligence. It never changes a deck.
+  const keyCache = new Map<string, { at: number; key: string | null; conf: number | null; src: DeckMusicInput["keySource"] }>();
+  const trackKey = (ref: string, fallback: string | null) => {
+    const now = Date.now(), hit = keyCache.get(ref);
+    if (hit && now - hit.at < 2000) return hit;
+    let key: string | null = fallback, conf: number | null = null, src: DeckMusicInput["keySource"] = fallback ? "imported" : "unknown";
+    try {
+      const k = resolvedIntelligence.resolve(ref).key;
+      if (k.value) { key = k.value; conf = typeof k.confidence === "number" ? k.confidence : null; src = k.origin === "user-approved" || k.origin === "legacy-set-override" ? "manual" : k.origin === "audio-analysis" ? "analysed" : k.origin === "imported" ? "imported" : "unknown"; }
+    } catch { /* fall back to the track's own key text */ }
+    const v = { at: now, key, conf, src }; keyCache.set(ref, v); if (keyCache.size > 64) keyCache.clear();
+    return v;
+  };
+  const musicalContext = new MusicalContextService({
+    deckCount: () => (workspace.get().deckMode === 4 ? 4 : 2), // only the decks the current layout actually has
+    masterDeck: () => engine.getState().masterDeck,
+    decks: () => engine.getState().decks.map((d, i): DeckMusicInput => {
+      const ref = d.track?.ref ?? null, k = ref ? trackKey(ref, d.track?.key ?? null) : null;
+      return { deck: i, loaded: !!d.track && d.status === "ready", playing: d.playing, audibleGain: d.track ? engine.channelRouting(i).outputGain : null, key: k?.key ?? null, keyConfidence: k?.conf ?? null, keySource: k?.src ?? "unknown", rate: d.rate, keylock: d.keylock, pitchShift: d.pitchShift, bpm: d.beatGrid?.bpm ?? d.track?.bpm ?? null, beatGridConfidence: d.beatGrid ? d.beatGrid.confidence : null };
+    }),
+    beatPosition: (i) => { const d = engine.getState().decks[i]; const g = d?.beatGrid; return d && g && g.bpm > 0 && d.status === "ready" ? (engine.getPosition(i) - g.firstBeat) / (60 / g.bpm) : null; },
+  });
+  const smartPlay = new SmartPlay(() => musicalContext.tick(), { get: () => { try { return localStorage.getItem(PK_SMART_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_SMART_KEY, v); return true; } catch { return false; } } });
+  performanceKeys.setSmartPlay(smartPlay);
+  // Performance Keys beat engine (WP4): reads the followed deck's beat position and tempo (read-only), schedules ~60 ms ahead.
+  const rhythm = new RhythmEngine({
+    store: { get: () => { try { return localStorage.getItem(PK_RHYTHM_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_RHYTHM_KEY, v); return true; } catch { return false; } } },
+    clock: () => {
+      const ctx = musicalContext.tick(), deck = ctx.deck;
+      const d = deck === null ? undefined : engine.getState().decks[deck];
+      const beats = musicalContext.beatOf(deck);
+      return { beats, bpm: ctx.bpm, playing: !!d?.playing, reliable: beats !== null && ctx.bpm !== null && ctx.beatGridConfidence !== null && ctx.beatGridConfidence >= 0.5, deck };
+    },
+    play: (n) => performanceKeys.playGenerated(n),
+    warn: (m) => log.warn("audio", m),
+  });
+  performanceKeys.setRhythm(rhythm);
+  rhythm.start();
+  const livePresets = new LivePresets({
+    capture: () => { const { custom: _c, ...r } = rhythm.config(); void _c; const mk = musicalContext.getManualKey(); return { smart: smartPlay.config(), rhythm: r, instrument: presetLibrary.active().id, follow: musicalContext.getFollow(), manualKey: mk ? toCamelot(mk) : null, timing: musicalContext.getTiming() }; },
+    apply: (s) => { smartPlay.update(s.smart); rhythm.update({ ...s.rhythm, custom: rhythm.config().custom }); performanceSound.selectPreset(s.instrument); musicalContext.setTiming(s.timing); musicalContext.setManualKey(s.manualKey); musicalContext.setFollow(s.follow.kind === "deck" && s.follow.deck >= (workspace.get().deckMode === 4 ? 4 : 2) ? { kind: "master" } : s.follow); },
+  }, { get: () => { try { return localStorage.getItem(PK_LIVE_KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(PK_LIVE_KEY, v); return true; } catch { return false; } } });
+  // Only runs while Smart Play is in use: advances beat-timed chord progressions and delayed reference changes.
+  const smartTimer = window.setInterval(() => {
+    if (smartPlay.config().mode === "traditional" && !musicalContext.pendingChange()) return;
+    const ctx = musicalContext.tick();
+    smartPlay.tick(musicalContext.beatOf(ctx.deck));
+  }, 100);
   mixer.register(samplerProvider({ getPadVolume: () => production.getState().padVolume, setPadVolume: (v) => production.setPadVolume(v), subscribe: (l) => production.subscribe(l), level: () => audio.getLevels().buses?.studio ?? null }));
   mixer.register(looperProvider({
     getOutput: () => looper.getOutput(),
@@ -1088,6 +1255,7 @@ export function createApp(): App {
     subscribe: (l) => production.subscribe(l),
     level: () => audio.getLevels().buses?.looper ?? null,
   }));
+  mixer.register(keysProvider({ getVolume: () => performanceKeys.getParam("pk.volume") ?? 0.5, setVolume: (v) => performanceKeys.setParam("pk.volume", v), isMuted: () => performanceSound.getStatus().muted, setMuted: (m) => performanceSound.setMuted(m), subscribe: (l) => { const a = performanceKeys.on("param", l); const b = performanceSound.on("change", l); return () => { a(); b(); }; }, level: () => audio.getLevels().buses?.keys ?? null }));
   mixer.register(vocalProvider({ getState: () => vocal.getState(), setSettings: (p) => vocal.setSettings(p), subscribe: (l) => vocal.subscribe(l) }));
   registerMixerBusActions(bus, mixer, (msg) => log.warn("mixer", msg));
   const meters = new MeterBank((id) => mixer.level(id));
@@ -1103,7 +1271,8 @@ export function createApp(): App {
   });
   const lightingAcademy = new LightingAcademy();
   const launchpadDriver = new LaunchpadMk2Driver(launchpad, log);
-  const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover, drivers: [launchpadDriver] });
+  const controllers = new ControllerManager({ bus, feedback: engine, log, mappings: [buildDdjSbMapping()], layers, takeover, drivers: [launchpadDriver, new PerformanceKeysDriver(performanceKeys)] });
+  reapplyKeyboardPorts = () => controllers.reapplyPorts();
   midiHost.bind(controllers);
   // A pad on a relayed controller can never arm output (arming is a deliberate decision on this computer).
   if (lightingPerformance) lightingPerformance.armGuard = () => (midiHost.relayedPadsAttached() ? "Output can only be armed from this computer while a Desktop Remote has a controller connected" : null);
@@ -1326,7 +1495,7 @@ export function createApp(): App {
   // Resilience: surface UI errors in the log; they never reach the audio thread.
   window.addEventListener("error", (e) => log.error("ui", e.message));
   window.addEventListener("unhandledrejection", (e) => log.error("ui", `Unhandled: ${String(e.reason)}`));
-  window.addEventListener("beforeunload", () => controllers.shutdown());
+  window.addEventListener("beforeunload", () => { window.clearInterval(smartTimer); clearInterval(macroTimer); clearInterval(markTimer); clearInterval(showTimer); show.reset(); macros.panic(); rhythm.dispose(); performanceKeys.shutdown(); controllers.shutdown(); });
   const kvOf = (key: string) => ({ get: () => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(key, v); } catch { /* ignore */ } } });
   const live = new LiveService({
     events, env: () => events.env(), collections: () => collections.getState().collections, tagInfo: (id) => trackIntelligence.getState().tags.find((t) => t.id === id),
@@ -1375,6 +1544,19 @@ export function createApp(): App {
     audio,
     engine,
     controllers,
+    performanceKeys,
+    performanceSound,
+    musicalContext,
+    smartPlay,
+    rhythm,
+    livePresets,
+    samplerLibrary,
+    zones,
+    recorder,
+    show,
+    macros,
+    wheelMacro: { get: () => wheelMacro, set: (id) => { if (wheelMacro && wheelMacro !== id) macros.release(wheelMacro); wheelMacro = id && macros.get(id) ? id : null; try { if (wheelMacro) localStorage.setItem(PK_WHEEL_KEY, wheelMacro); else localStorage.removeItem(PK_WHEEL_KEY); } catch { /* ignore */ } } },
+    captureSample,
     launchpad,
     scheduler,
     stemPerformance,

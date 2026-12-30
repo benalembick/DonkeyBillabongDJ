@@ -172,6 +172,11 @@
 .un-sync-state.on { color: #86efac; border-color: #2f9e5b; background: #10301f; }
 .un-sync-state.on i { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
 .un-sync-state.off { color: var(--muted); }
+.un-bo-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.un-bo-state i { width: 9px; height: 9px; border-radius: 50%; background: #6b7280; }
+.un-bo-state.on { color: #fca5a5; border-color: #b91c1c; background: #3b1212; }
+.un-bo-state.on i { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+.un-bo-state.off { color: var(--muted); }
 .vml-picker { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #3b82f6; border-radius: 8px; background: color-mix(in srgb, #3b82f6 8%, transparent); }
 .vml-picker-head { display: flex; flex-direction: column; gap: 1px; } .vml-picker-head span { opacity: .7; font-size: 11px; }
 .vml-picker-prev { display: flex; gap: 8px; align-items: center; }

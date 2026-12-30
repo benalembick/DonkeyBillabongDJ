@@ -178,6 +178,15 @@ export class WebAudioEngine implements AudioEngine {
     return { sampleRate: b.sampleRate, channels: Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i).slice()) };
   }
 
+  /** Copies just one region of a deck's decoded track (for sample capture); never touches playback. */
+  exportRegion(deck: number, startSec: number, durSec: number): { sampleRate: number; channels: Float32Array[] } | null {
+    const b = this.models[deck]?.buffer;
+    if (!b || !(durSec > 0)) return null;
+    const from = Math.max(0, Math.floor(startSec * b.sampleRate)), to = Math.min(b.length, Math.ceil((startSec + durSec) * b.sampleRate));
+    if (to - from < 16) return null;
+    return { sampleRate: b.sampleRate, channels: Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i).slice(from, to)) };
+  }
+
   /** Shared output for Production Studio and other authorised internal sources. */
   /**
    * Vocal monitoring output: the headphone mix (4-channel routing, e.g. the DDJ-SB's phones on 3/4) so a live

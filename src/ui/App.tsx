@@ -31,6 +31,7 @@ import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
 import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
 import { useConsolePrefs } from "./minidj/MiniConsole";
 import { FloatingMiniConsole } from "./minidj/FloatingConsole";
+const PerformanceKeysWorkspace = lazy(() => import("./PerformanceKeysWorkspace").then((m) => ({ default: m.PerformanceKeysWorkspace })));
 const VdjStudioWorkspace = lazy(() => import("./vdj/VdjStudioWorkspace").then((m) => ({ default: m.VdjStudioWorkspace })));
 import { CompactDeck, DeckModeSwitch, FourDeckBar, MicroDeck, useWorkspace } from "./FourDeck";
 import { useMediaQuery } from "./workspaceHooks";
@@ -779,9 +780,9 @@ function Shell() {
     return () => window.removeEventListener("dbdj:show-decks", show);
   }, []);
   // `open: "all-tracks"` (DJ Deck) skips the Collections home and opens All Tracks directly.
-  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio" | "vdj"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
+  const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio" | "vdj" | "keys"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
   const libraryNavigation = useRef<{ area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
-  if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio" && navigation.area !== "vdj") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
+  if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio" && navigation.area !== "vdj" && navigation.area !== "keys") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
   /**
    * Library view mode. The dedicated Music Library module always lays out like Prepare (without touching the saved choice);
    * everywhere else the saved choice applies. Presentation only: the decks, mixer and engine stay mounted in every mode.
@@ -866,7 +867,7 @@ function Shell() {
         <nav className="main-navigation" aria-label="Main browser areas">
           <button title="DJ Deck" className={`nav-decks ${navigation.area === "collections" || navigation.area === "playlists" ? "active" : ""}`} onClick={openDjDeck}><NavIcon area="decks"/><span className="nav-label">DJ Deck</span></button>
           <button title="Music Library" className={`nav-musiclibrary ${inModule ? "active" : ""}`} onClick={openMusicLibrary}><NavIcon area="musiclibrary"/><span className="nav-label">Music Library</span></button>
-          {([["mashups","Mashup Projects"],["setstudio","AI Set Studio"],["production","Production Studio"],["practice","Learn"],["streaming","Audio Sources"],["lighting","Lighting"],["vdj","VDJ Studio"]] as const).map(([area,label])=><button key={area} title={label} className={`nav-${area} ${navigation.area===area||(area==="practice"&&(navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"))?"active":""}`} onClick={()=>{ if(area==="practice"||area==="lighting"||area==="vdj") setLowerMaximized(true); /* Learn, Lighting and VDJ Studio open with the lower pane expanded ("Show decks" restores) */ setNavigation(n=>({area,id:n.id+1})); }}><NavIcon area={area}/><span className="nav-label">{label}</span></button>)}
+          {([["mashups","Mashup Projects"],["setstudio","AI Set Studio"],["production","Production Studio"],["practice","Learn"],["streaming","Audio Sources"],["lighting","Lighting"],["vdj","VDJ Studio"],["keys","Performance Keys"]] as const).map(([area,label])=><button key={area} title={label} className={`nav-${area} ${navigation.area===area||(area==="practice"&&(navigation.area==="transitions"||navigation.area==="training"||navigation.area==="teachloop"))?"active":""}`} onClick={()=>{ if(area==="practice"||area==="lighting"||area==="vdj") setLowerMaximized(true); /* Learn, Lighting and VDJ Studio open with the lower pane expanded ("Show decks" restores) */ setNavigation(n=>({area,id:n.id+1})); }}><NavIcon area={area}/><span className="nav-label">{label}</span></button>)}
         </nav>
         <LayoutSwitch />
         <div className="statuses">
@@ -885,11 +886,12 @@ function Shell() {
       <section className="lower">
         {libraryViewMode !== "perform" && <Boundary name="Deck status"><CompactDecks mode={libraryViewMode} onMode={setLibraryViewMode} /></Boundary>}
         {/* The library stays mounted (hidden) while Lighting is open, so it comes back exactly as it was. */}
-        <div className="lower-pane" hidden={navigation.area === "lighting" || navigation.area === "setstudio" || navigation.area === "vdj"}>
+        <div className="lower-pane" hidden={navigation.area === "lighting" || navigation.area === "setstudio" || navigation.area === "vdj" || navigation.area === "keys"}>
           <Boundary name="Library"><LibraryPanel navigation={inModule ? { area: "collections", id: navigation.id } : libraryNavigation.current} onNavigateArea={(area) => setNavigation((n) => ({ area, id: n.id + 1 }))} expanded={stageHidden} onToggleExpanded={() => (stageHidden ? showDecks() : setLibraryViewMode("prepare"))} /></Boundary>
         </div>
         {navigation.area === "lighting" && <Boundary name="Lighting"><LightingWorkspace /></Boundary>}
         {navigation.area === "setstudio" && <Boundary name="AI Set Studio"><SetStudioWorkspace /></Boundary>}
+        {navigation.area === "keys" && <Boundary name="Performance Keys"><Suspense fallback={<div className="hint" style={{ padding: 12 }}>Loading Performance Keys…</div>}><PerformanceKeysWorkspace /></Suspense></Boundary>}
         {navigation.area === "vdj" && <Boundary name="VDJ Studio"><Suspense fallback={<div className="hint" style={{ padding: 12 }}>Loading VDJ Studio…</div>}><VdjStudioWorkspace /></Suspense></Boundary>}
       </section>
       </>}

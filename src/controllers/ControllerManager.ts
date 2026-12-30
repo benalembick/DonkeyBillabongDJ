@@ -416,6 +416,11 @@ export class ControllerManager extends Emitter<{
     this.publishControllers();
   }
 
+  /** Re-run port → mapping/driver selection (e.g. after the user claims a keyboard port for Performance Keys). */
+  reapplyPorts(): void {
+    if (this.access) this.reattachAll();
+  }
+
   private reattachAll(): void {
     for (const [id, a] of [...this.attached]) {
       this.detach(id, a, true);
