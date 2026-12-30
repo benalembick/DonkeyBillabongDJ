@@ -6,7 +6,7 @@
  * a narrow IPC surface. All DJ, audio and controller logic lives in the
  * renderer's engine layers so it can also run in browser mode.
  */
-import { app, BrowserWindow, dialog, ipcMain, session, shell, systemPreferences, type IpcMainInvokeEvent, type OpenDialogOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, screen, session, shell, systemPreferences, type IpcMainInvokeEvent, type OpenDialogOptions } from "electron";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -903,10 +903,25 @@ function createWindow(): void {
   });
   // Performance Keys panels can be popped out into their own windows (about:blank, named "pkx-panel-*", same renderer and session).
   // Everything else stays denied.
-  win.webContents.setWindowOpenHandler(({ url, frameName }) =>
-    url === "about:blank" && frameName.startsWith("pkx-panel-")
-      ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#0d1117", minWidth: 240, minHeight: 160 } }
-      : { action: "deny" });
+  // Projection Mapping output (about:blank, named "pm-output-<display id>") is allowed too: full screen on another display,
+  // an ordinary window on the app's own.
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (url === "about:blank" && frameName.startsWith("pkx-panel-"))
+      return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#0d1117", minWidth: 240, minHeight: 160 } };
+    if (url !== "about:blank" || !frameName.startsWith("pm-output-")) return { action: "deny" };
+    const own = screen.getDisplayMatching(win.getBounds()).id;
+    const d = screen.getAllDisplays().find((x) => `pm-output-${x.id}` === frameName && x.id !== own);
+    return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#000000", ...(d ? { ...d.bounds, frame: false, fullscreen: true } : { width: 960, height: 540, useContentSize: true }) } };
+  });
+  win.webContents.on("did-create-window", (child, { frameName }) => {
+    if (!frameName.startsWith("pm-output-")) return;
+    const shut = (): void => { if (!child.isDestroyed()) child.destroy(); };
+    // An unplugged projector would otherwise leave its full-screen picture on top of the app.
+    const unplugged = (_e: unknown, gone: Electron.Display): void => { if (frameName === `pm-output-${gone.id}`) shut(); };
+    screen.on("display-removed", unplugged);
+    win.once("closed", shut);
+    child.once("closed", () => { screen.removeListener("display-removed", unplugged); win.removeListener("closed", shut); });
+  });
 
   // If the page crashes (e.g. out of memory) reload it rather than leaving a black window.
   // The analysis crash guard then skips the file that was being processed.

@@ -4,10 +4,35 @@
  */
 export interface Pt { x: number; y: number }
 export type SurfaceKind = "rect" | "triangle" | "quad" | "polygon";
-export type SourceType = "solid" | "gradient" | "grid" | "checker" | "bars" | "sweep" | "rings" | "plasma" | "beat" | "number" | "vdj" | "media" | "cutout";
+export type SourceType = "solid" | "gradient" | "grid" | "checker" | "bars" | "sweep" | "rings" | "plasma" | "beat" | "number" | "effect" | "vdj" | "media" | "cutout";
 export type FitMode = "stretch" | "fill" | "fit";
-export type BlendMode = "normal" | "add" | "screen";
-export type MaskShape = "none" | "ellipse" | "diamond" | "rounded" | "star";
+export type BlendMode = "normal" | "add" | "screen" | "multiply" | "lighten";
+export const BLEND_MODES: readonly BlendMode[] = ["normal", "add", "screen", "multiply", "lighten"];
+export type MaskShape = "none" | "ellipse" | "diamond" | "rounded" | "star" | "custom";
+export const MAX_MASK_POINTS = 24, MAX_SCENES = 32, MAX_THUMB_CHARS = 60_000;
+/** Per-surface colour correction. Neutral values change nothing. `hue` is in turns (-0.5..0.5). */
+export interface Colour { brightness: number; contrast: number; saturation: number; hue: number; gamma: number }
+export const neutralColour = (): Colour => ({ brightness: 1, contrast: 1, saturation: 1, hue: 0, gamma: 1 });
+export type ReactBand = "off" | "bass" | "mid" | "treble" | "level" | "beat" | "bar" | "phrase";
+export type ReactTarget = "brightness" | "visibility" | "zoom" | "hue";
+export const REACT_BANDS: readonly ReactBand[] = ["off", "bass", "mid", "treble", "level", "beat", "bar", "phrase"];
+export const REACT_TARGETS: readonly ReactTarget[] = ["brightness", "visibility", "zoom", "hue"];
+/** How one surface answers the music. */
+export interface React { band: ReactBand; target: ReactTarget; amount: number }
+export const noReact = (): React => ({ band: "off", target: "brightness", amount: 0.5 });
+/** Everything a scene may change about a surface. Shape, position, warp, name and lock stay with the surface. */
+export interface SceneLook { source: SurfaceSource; opacity: number; blend: BlendMode; visible: boolean; mask: Mask; colour: Colour; react: React }
+export interface Scene { id: string; name: string; looks: Record<string, SceneLook>; thumb: string | null }
+export interface Mask { shape: MaskShape; feather: number; invert: boolean; points: Pt[] }
+export type TransitionKind = "cut" | "fade" | "dip" | "wipe";
+export type Quantise = "off" | "beat" | "bar" | "phrase";
+export type AutoContent = "effects" | "scenes";
+export interface ShowSettings {
+  transition: TransitionKind; seconds: number; quantise: Quantise;
+  sensitivity: number; smoothing: number; intensity: number;
+  auto: { theme: string; content: AutoContent; bars: number; intensity: number; holdBars: number };
+}
+export const defaultShow = (): ShowSettings => ({ transition: "fade", seconds: 1.5, quantise: "bar", sensitivity: 1, smoothing: 0.4, intensity: 1, auto: { theme: "club", content: "effects", bars: 8, intensity: 0.7, holdBars: 16 } });
 export interface SurfaceSource {
   type: SourceType; color: string; color2: string;
   /** Generator animation rate, or media playback rate. */
@@ -17,10 +42,14 @@ export interface SurfaceSource {
   fit: FitMode; scale: number; flipX: boolean; flipY: boolean;
   /** Media only. `start`/`end` are seconds (end 0 = to the end of the clip); `restart` is bumped to jump back to the start. */
   assetId: string | null; loop: boolean; paused: boolean; start: number; end: number; restart: number;
+  /** Effects only: the library entry, its two adjustable values (0..1) and a palette id ("custom" uses color/color2). */
+  effect: string; p1: number; p2: number; palette: string;
 }
 export interface Surface {
   id: string; name: string; kind: SurfaceKind; points: Pt[]; visible: boolean; locked: boolean; source: SurfaceSource; opacity: number; blend: BlendMode;
-  mask: { shape: MaskShape; feather: number; invert: boolean };
+  mask: Mask;
+  colour: Colour;
+  react: React;
   /** A warp grid: `points` then holds (cols+1)×(rows+1) control points, row by row. */
   mesh: { cols: number; rows: number; smooth: boolean } | null;
   /** Picture coordinates pinned to each point, so dragging a corner stretches the picture. Null: the shape is a window onto it. */
@@ -30,11 +59,11 @@ export interface Surface {
 /** A photograph to trace over. Shown in the editor only; never part of the output. */
 export interface Reference { assetId: string; x: number; y: number; scale: number; opacity: number; visible: boolean; surfaceOpacity: number }
 /** surfaces[0] is drawn first (bottom). */
-export interface MappingProject { v: 1; id: string; name: string; output: { width: number; height: number }; brightness: number; surfaces: Surface[]; reference: Reference | null }
+export interface MappingProject { v: 1; id: string; name: string; output: { width: number; height: number }; brightness: number; surfaces: Surface[]; reference: Reference | null; scenes: Scene[]; show: ShowSettings }
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
   solid: "Solid colour", gradient: "Gradient flow", grid: "Calibration grid", checker: "Checkerboard", bars: "Colour bars", sweep: "Moving sweep",
-  rings: "Pulse rings", plasma: "Plasma", beat: "Beat pulse", number: "Name card", vdj: "VDJ Program", media: "Media (image / video / GIF)", cutout: "Cut-out (black)",
+  rings: "Pulse rings", plasma: "Plasma", beat: "Beat pulse", number: "Name card", effect: "Effect (library)", vdj: "VDJ Program", media: "Media (image / video / GIF)", cutout: "Cut-out (black)",
 };
 export const SOURCE_TYPES = Object.keys(SOURCE_LABELS) as SourceType[];
 export const OUTPUT_SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 1920, height: 1200 }, { width: 1024, height: 768 }] as const;
@@ -46,9 +75,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export const clampPt = (p: Pt): Pt => ({ x: clamp(p.x, MIN_COORD, MAX_COORD), y: clamp(p.y, MIN_COORD, MAX_COORD) });
 
 export const fullInput = (): Pt[] => [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
-export const defaultSource = (type: SourceType = "grid", color = "#2d8cff", color2 = "#ff5fd2"): SurfaceSource => ({ type, color, color2, speed: 1, input: fullInput(), fit: type === "media" || type === "vdj" ? "fill" : "stretch", scale: 1, flipX: false, flipY: false, assetId: null, loop: true, paused: false, start: 0, end: 0, restart: 0 });
+export const defaultSource = (type: SourceType = "grid", color = "#2d8cff", color2 = "#ff5fd2"): SurfaceSource => ({ type, color, color2, speed: 1, input: fullInput(), fit: type === "media" || type === "vdj" ? "fill" : "stretch", scale: 1, flipX: false, flipY: false, assetId: null, loop: true, paused: false, start: 0, end: 0, restart: 0, effect: "aurora", p1: 0.5, p2: 0.5, palette: "custom" });
 export function makeSurface(kind: SurfaceKind, points: Pt[], name: string, source: SurfaceSource = defaultSource()): Surface {
-  return { id: newId(), name, kind, points: points.map(clampPt), visible: true, locked: false, source, opacity: 1, blend: "normal", mask: { shape: "none", feather: 0, invert: false }, mesh: null, pins: null, group: null };
+  return { id: newId(), name, kind, points: points.map(clampPt), visible: true, locked: false, source, opacity: 1, blend: "normal", mask: { shape: "none", feather: 0, invert: false, points: [] }, colour: neutralColour(), react: noReact(), mesh: null, pins: null, group: null };
 }
 export const rectPoints = (x: number, y: number, w: number, h: number): Pt[] => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 export function defaultPoints(kind: SurfaceKind, cx = 0.5, cy = 0.5): Pt[] {
@@ -56,7 +85,7 @@ export function defaultPoints(kind: SurfaceKind, cx = 0.5, cy = 0.5): Pt[] {
   if (kind === "polygon") return Array.from({ length: 6 }, (_, i) => ({ x: cx + 0.15 * Math.cos((i * Math.PI) / 3), y: cy + 0.25 * Math.sin((i * Math.PI) / 3) }));
   return rectPoints(cx - 0.17, cy - 0.2, 0.34, 0.4);
 }
-export const newProject = (name = "Untitled mapping"): MappingProject => ({ v: 1, id: newId("p"), name, output: { width: 1920, height: 1080 }, brightness: 1, surfaces: [], reference: null });
+export const newProject = (name = "Untitled mapping"): MappingProject => ({ v: 1, id: newId("p"), name, output: { width: 1920, height: 1080 }, brightness: 1, surfaces: [], reference: null, scenes: [], show: defaultShow() });
 
 // ───────────── geometry ─────────────
 export function bounds(points: Pt[]): { x: number; y: number; w: number; h: number } {
@@ -261,7 +290,37 @@ function sanitiseSource(src: Record<string, any>): SurfaceSource {
   return { type, color: hex(src.color, "#2d8cff"), color2: hex(src.color2, "#ff5fd2"), speed: num(src.speed, 1, 0, 4), input,
     fit: oneOf(src.fit, ["stretch", "fill", "fit"] as const, base.fit), scale: num(src.scale, 1, 0.1, 8), flipX: src.flipX === true, flipY: src.flipY === true,
     assetId: typeof src.assetId === "string" && /^[A-Za-z0-9._-]{1,64}$/.test(src.assetId) ? src.assetId : null, loop: src.loop !== false, paused: src.paused === true,
-    start: num(src.start, 0, 0, 86400), end: num(src.end, 0, 0, 86400), restart: num(src.restart, 0, 0, 1e9) };
+    start: num(src.start, 0, 0, 86400), end: num(src.end, 0, 0, 86400), restart: num(src.restart, 0, 0, 1e9),
+    effect: typeof src.effect === "string" && /^[a-z0-9-]{1,32}$/.test(src.effect) ? src.effect : base.effect, p1: unit(src.p1, 0.5), p2: unit(src.p2, 0.5),
+    palette: typeof src.palette === "string" && /^[a-z0-9-]{1,32}$/.test(src.palette) ? src.palette : "custom" };
+}
+function sanitiseMask(m: any): Mask {
+  const points = Array.isArray(m?.points) ? m.points.slice(0, MAX_MASK_POINTS).filter((p: any) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p: any) => ({ x: unit(p.x, 0), y: unit(p.y, 0) })) : [];
+  return { shape: oneOf(m?.shape, ["none", "ellipse", "diamond", "rounded", "star", "custom"] as const, "none"), feather: num(m?.feather, 0, 0, 0.5), invert: m?.invert === true, points };
+}
+function sanitiseLook(r: any): SceneLook {
+  const c = r?.colour ?? {};
+  return {
+    source: sanitiseSource(r?.source ?? {}), opacity: num(r?.opacity, 1, 0, 1), blend: oneOf(r?.blend, BLEND_MODES, "normal"), visible: r?.visible !== false, mask: sanitiseMask(r?.mask),
+    colour: { brightness: num(c.brightness, 1, 0, 2), contrast: num(c.contrast, 1, 0, 2), saturation: num(c.saturation, 1, 0, 2), hue: num(c.hue, 0, -0.5, 0.5), gamma: num(c.gamma, 1, 0.4, 2.5) },
+    react: { band: oneOf(r?.react?.band, REACT_BANDS, "off"), target: oneOf(r?.react?.target, REACT_TARGETS, "brightness"), amount: unit(r?.react?.amount, 0.5) },
+  };
+}
+function sanitiseScenes(x: unknown): Scene[] {
+  if (!Array.isArray(x)) return [];
+  return x.slice(0, MAX_SCENES).map((s: any) => ({
+    id: str(s?.id, newId("sc")), name: str(s?.name, "Scene"),
+    looks: Object.fromEntries(Object.entries(s?.looks && typeof s.looks === "object" ? s.looks : {}).slice(0, MAX_SURFACES).map(([k, v]) => [k.slice(0, 80), sanitiseLook(v)])),
+    thumb: typeof s?.thumb === "string" && s.thumb.length <= MAX_THUMB_CHARS && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumb) ? s.thumb : null,
+  }));
+}
+function sanitiseShow(x: any): ShowSettings {
+  const d = defaultShow(), a = x?.auto ?? {};
+  return {
+    transition: oneOf(x?.transition, ["cut", "fade", "dip", "wipe"] as const, d.transition), seconds: num(x?.seconds, d.seconds, 0.2, 10), quantise: oneOf(x?.quantise, ["off", "beat", "bar", "phrase"] as const, d.quantise),
+    sensitivity: num(x?.sensitivity, 1, 0, 2), smoothing: num(x?.smoothing, d.smoothing, 0, 1), intensity: num(x?.intensity, 1, 0, 1),
+    auto: { theme: str(a.theme, d.auto.theme, 32), content: oneOf(a.content, ["effects", "scenes"] as const, "effects"), bars: Math.round(num(a.bars, 8, 4, 64)), intensity: unit(a.intensity, d.auto.intensity), holdBars: Math.round(num(a.holdBars, 16, 4, 128)) },
+  };
 }
 export function sanitiseProject(x: unknown): MappingProject | null {
   const o = x as Record<string, any> | null;
@@ -275,13 +334,11 @@ export function sanitiseProject(x: unknown): MappingProject | null {
     const pins = !mesh && Array.isArray(r.pins) && r.pins.length === pts.length ? r.pins.map((p: any) => ({ x: unit(p?.x, 0), y: unit(p?.y, 0) })) : null;
     surfaces.push({
       id: str(r.id, newId()), name: str(r.name, "Surface"), kind: oneOf(r.kind, ["rect", "triangle", "quad", "polygon"] as const, "polygon"), points: pts,
-      visible: r.visible !== false, locked: r.locked === true, opacity: num(r.opacity, 1, 0, 1), blend: oneOf(r.blend, ["normal", "add", "screen"] as const, "normal"),
-      mask: { shape: oneOf(r.mask?.shape, ["none", "ellipse", "diamond", "rounded", "star"] as const, "none"), feather: num(r.mask?.feather, 0, 0, 0.5), invert: r.mask?.invert === true },
-      source: sanitiseSource(r.source ?? {}), mesh, pins, group: typeof r.group === "string" ? r.group.slice(0, 80) : null,
+      locked: r.locked === true, ...sanitiseLook(r), mesh, pins, group: typeof r.group === "string" ? r.group.slice(0, 80) : null,
     });
   }
   const f = o.reference;
   const reference = f && typeof f.assetId === "string" && /^[A-Za-z0-9._-]{1,64}$/.test(f.assetId)
     ? { assetId: f.assetId, x: num(f.x, 0, -2, 2), y: num(f.y, 0, -2, 2), scale: num(f.scale, 1, 0.05, 6), opacity: unit(f.opacity, 0.7), visible: f.visible !== false, surfaceOpacity: unit(f.surfaceOpacity, 0.6) } : null;
-  return { v: 1, id: str(o.id, newId("p")), name: str(o.name, "Imported mapping"), output: { width: num(o.output?.width, 1920, 320, 3840), height: num(o.output?.height, 1080, 240, 2160) }, brightness: num(o.brightness, 1, 0, 1), surfaces, reference };
+  return { v: 1, id: str(o.id, newId("p")), name: str(o.name, "Imported mapping"), output: { width: num(o.output?.width, 1920, 320, 3840), height: num(o.output?.height, 1080, 240, 2160) }, brightness: num(o.brightness, 1, 0, 1), surfaces, reference, scenes: sanitiseScenes(o.scenes), show: sanitiseShow(o.show) };
 }

@@ -14,6 +14,7 @@ export interface MediaBridge {
   importFolder(o: { managed: boolean; collection: string | null }): Promise<ImportResult>;
   importPaths(paths: string[], o: { managed: boolean; collection: string | null }): Promise<ImportResult>;
   relinkFolder(): Promise<{ ok: boolean; relinked: number; stillMissing: number; error?: string }>;
+  importData?(name: string, bytes: Uint8Array): Promise<ImportResult>;
   setMeta(id: string, meta: Record<string, unknown>, thumb: Uint8Array | null): Promise<boolean>;
   update(id: string, patch: Record<string, unknown>): Promise<boolean>;
   remove(id: string, force?: boolean): Promise<{ ok: boolean; usedBy?: string[] }>;

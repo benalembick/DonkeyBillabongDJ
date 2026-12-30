@@ -20,6 +20,7 @@ export const MEDIA_SCHEME = "dbdj-media";
 const root = () => path.join(app.getPath("userData"), "visual-media");
 const thumbsDir = () => path.join(root(), "thumbs");
 const filesDir = () => path.join(root(), "files");
+const MAX_PACKAGE_FILE = 200 * 1024 * 1024;
 
 export function registerMediaScheme(): void {
   protocol.registerSchemesAsPrivileged([{ scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
@@ -255,6 +256,18 @@ export function registerMediaIpc(getMain: () => BrowserWindow | null): void {
       try { const st = await fs.lstat(p); if (st.isSymbolicLink()) continue; if (st.isDirectory()) await walk(p, 0, files); else if (st.isFile()) files.push(p); } catch { /* skip unreadable */ }
     }
     return importPaths(files, optsOf(o));
+  }));
+  /**
+   * A file carried inside a portable mapping package: the renderer sends its name and bytes (never a path). It is written under the
+   * media folder with a fresh name, goes through the same extension, content and size checks as any import, and is kept as a managed copy.
+   */
+  ipcMain.handle("dbdj:media:importData", guard<ImportResult>(EMPTY, async (_e, name, bytes) => {
+    if (typeof name !== "string" || !(bytes instanceof Uint8Array) || !bytes.byteLength || bytes.byteLength > MAX_PACKAGE_FILE) return EMPTY;
+    const clean = path.basename(name.replace(/\\/g, "/")).replace(/[^\w .()-]+/g, "_").slice(-90);
+    if (!extOf(clean)) return EMPTY;
+    const dir = await fs.mkdtemp(path.join(app.getPath("temp"), "dbdj-pack-"));
+    try { const tmp = path.join(dir, clean); await fs.writeFile(tmp, bytes); return await importPaths([tmp], { managed: true, collection: null }); }
+    finally { await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined); }
   }));
   /** Bulk relink: pick the folder where the files moved to; every MISSING asset whose original file name is found there (and passes the same content checks, same kind) is relinked. Nothing is copied, moved or deleted. */
   ipcMain.handle("dbdj:media:relinkFolder", guard<{ ok: boolean; relinked: number; stillMissing: number; error?: string }>({ ok: false, relinked: 0, stillMissing: 0 }, async (e) => {

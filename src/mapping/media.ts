@@ -8,6 +8,14 @@ import type { MediaAsset } from "../vdj/layers/mediaTypes";
 import type { Surface, SurfaceSource } from "./model";
 
 export const MAX_VIDEOS = 4, MAX_ANIMATIONS = 6, MAX_EDGE = 2048;
+/** Up to four videos always decode. More are allowed, to eight, while their total size stays within two 1080p frames. */
+export const MAX_SMALL_VIDEOS = 8, VIDEO_PIXEL_BUDGET = 2 * 1920 * 1080;
+export function videoAllowed(running: { w: number; h: number }[], next: { w: number; h: number }): boolean {
+  if (running.length < MAX_VIDEOS) return true;
+  if (running.length >= MAX_SMALL_VIDEOS) return false;
+  const px = (v: { w: number; h: number }) => (v.w && v.h ? v.w * v.h : 1920 * 1080); // unknown size counts as full HD
+  return running.reduce((n, v) => n + px(v), px(next)) <= VIDEO_PIXEL_BUDGET;
+}
 export interface MediaFrame { key: string; el: TexImageSource; w: number; h: number; version: number; video: boolean }
 export interface PlayerInfo { key: string; assetId: string; kind: "image" | "video" | "gif"; w: number; h: number; state: "loading" | "ready" | "failed" | "over-limit"; playing: boolean; time: number; duration: number; dropped: number; users: number }
 
@@ -51,8 +59,8 @@ export class MediaPool {
       const spare = [...free].find((p) => p.assetId === g.assetId);
       if (spare) { take(spare, g, g.sig); continue; }
       const a = asset(g.assetId); if (!a) continue;
-      const kind = playbackKind(a); const live = [...this.players.values()].filter((p) => p.kind === kind && p.users > 0 && !free.has(p)).length;
-      if ((kind === "video" && live >= MAX_VIDEOS) || (kind === "gif" && live >= MAX_ANIMATIONS)) { for (const id of g.ids) this.overLimit.add(id); continue; }
+      const kind = playbackKind(a); const live = [...this.players.values()].filter((p) => p.kind === kind && p.users > 0 && !free.has(p));
+      if ((kind === "video" && !videoAllowed(live, { w: a.width ?? 0, h: a.height ?? 0 })) || (kind === "gif" && live.length >= MAX_ANIMATIONS)) { for (const id of g.ids) this.overLimit.add(id); continue; }
       take(this.create(a, kind, g.source), g, g.sig);
     }
     for (const p of free) { p.users = 0; p.video?.pause(); if (now - p.lastUse > 10_000) this.release(p); }

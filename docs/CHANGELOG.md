@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.89 — 2026-12-30
+
+### Projection Mapping (prototype)
+
+- **Send to projector** works. It goes full screen on a second display, or opens a movable window when there is only one, keeps running while you use other screens, and is not slowed by audio-glitch protection while live. Esc in the output window stops it. Not yet tested on a physical projector, and mapping effects have no flash limiter.
+- **Live Performance:** effect library (22, including six VDJ shaders), per-surface music response, scenes with transitions, a live view and automatic visuals.
+- Custom polygon masks, colour correction, more blend modes, portable project packages with media and six new demonstrations.
+- A **Projects** tab: saved projects as cards with previews, search, open, rename, duplicate, export and delete, plus Import and the demonstrations.
+- Same styles as the redesigned Lighting module, with master, Blackout, Freeze and Send to projector together at the top right.
+
+### Lighting redesign
+
+- New look across the Lighting module: tabbed workspaces with a read-only Overview, and redesigned Fixtures and Patch, Live Performance, Virtual Stage, Show Studio, DJ Integration, DMX Desk, Pixel Studio, Laser Studio and Academy screens.
+- Art-Net connection monitor: checks the node by ArtPoll, ping, web page and ARP, shows node details, traffic and channel values, and opens the node's settings page in your browser. Fixes a status stuck on Starting and the frame resend timer.
+- Added the LightElf 16-channel RGB animation laser fixture.
+- Group level presets, a larger sound control button and clearer labels.
+
 ## 0.1.88 — 2026-12-30
 
 ### Projection Mapping (prototype)

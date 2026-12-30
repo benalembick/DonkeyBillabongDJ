@@ -5,14 +5,14 @@
 import { DEMOS } from "./demos";
 import { bounds, MAX_SURFACES, newId, newProject, sanitiseProject, translate, type MappingProject, type Reference, type Surface } from "./model";
 
-export const PROJECTS_KEY = "dbdj.mapping.projects", DRAFT_KEY = "dbdj.mapping.draft";
+export const PROJECTS_KEY = "dbdj.mapping.projects", DRAFT_KEY = "dbdj.mapping.draft", SAVED_AT_KEY = "dbdj.mapping.savedAt";
 const HISTORY = 100;
 export type Tool = "transform" | "points" | "draw" | "photo";
 export type Mode = "output" | "input";
 export type Align = "left" | "centre" | "right" | "top" | "middle" | "bottom" | "spread-x" | "spread-y";
 export interface MappingState {
   project: MappingProject; selection: string[]; tool: Tool; mode: Mode; snap: boolean; blackout: boolean; frozen: boolean; overlays: boolean; fps: 15 | 30;
-  dirty: boolean; canUndo: boolean; canRedo: boolean; saved: { id: string; name: string }[]; message: string;
+  dirty: boolean; canUndo: boolean; canRedo: boolean; saved: { id: string; name: string; at: number | null }[]; message: string;
 }
 export interface KeyValue { getItem(k: string): string | null; setItem(k: string, v: string): void }
 
@@ -35,8 +35,12 @@ export class MappingStore {
   private set(patch: Partial<MappingState>): void { this.state = { ...this.state, ...patch }; for (const l of this.listeners) l(); }
   private read(key: string): unknown { try { return JSON.parse(this.storage?.getItem(key) ?? "null"); } catch { return null; } }
   private write(key: string, v: unknown): boolean { try { this.storage?.setItem(key, JSON.stringify(v)); return !!this.storage; } catch { return false; } }
+  /** Saved projects, most recently saved first. */
+  savedProjects(): MappingProject[] { const at = this.savedAt(); return this.library().sort((a, b) => (at[b.id] ?? 0) - (at[a.id] ?? 0)); }
+  private savedAt(): Record<string, number> { const v = this.read(SAVED_AT_KEY); return v && typeof v === "object" ? (v as Record<string, number>) : {}; }
+  private stamp(id: string): void { this.write(SAVED_AT_KEY, { ...this.savedAt(), [id]: Date.now() }); }
   private library(): MappingProject[] { const v = this.read(PROJECTS_KEY); return Array.isArray(v) ? v.map(sanitiseProject).filter((p): p is MappingProject => !!p) : []; }
-  private savedList() { return this.library().map((p) => ({ id: p.id, name: p.name })); }
+  private savedList() { const at = this.savedAt(); return this.library().map((p) => ({ id: p.id, name: p.name, at: at[p.id] ?? null })); }
   private scheduleDraft(): void {
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.draftTimer = setTimeout(() => this.flush(), 400);
@@ -61,6 +65,12 @@ export class MappingStore {
   }
   undo(): void { const p = this.past.pop(); if (!p) return; this.future.push(this.state.project); this.apply(p); }
   redo(): void { const p = this.future.pop(); if (!p) return; this.past.push(this.state.project); this.apply(p); }
+
+  /** A live performance change (scene launch, automatic mode): shown and kept, but not an undo step of its own. */
+  perform(change: (p: MappingProject) => MappingProject): void { const next = change(this.state.project); if (next !== this.state.project) this.apply(next, { message: this.state.message }); }
+  /** Remember the current state, so Undo returns to how things were before a run of live changes. */
+  checkpoint(): void { this.past.push(this.state.project); if (this.past.length > HISTORY) this.past.shift(); this.future = []; this.set({ canUndo: true, canRedo: false }); }
+  notify(message: string): void { this.set({ message }); }
 
   // ── selection and surfaces ──
   select(ids: string[]): void { this.set({ selection: ids }); }
@@ -142,10 +152,24 @@ export class MappingStore {
     const project = asName ? { ...this.state.project, id: newId("p"), name: asName.slice(0, 80) } : this.state.project;
     const i = lib.findIndex((p) => p.id === project.id); if (i >= 0) lib[i] = project; else lib.push(project);
     const ok = this.write(PROJECTS_KEY, lib);
+    if (ok) this.stamp(project.id);
     this.set({ project, dirty: !ok, saved: this.savedList(), message: ok ? `Saved “${project.name}”.` : "Could not save: storage is full or unavailable. Use Export." });
     this.flush(); return ok;
   }
   deleteSaved(id: string): void { this.write(PROJECTS_KEY, this.library().filter((p) => p.id !== id)); this.set({ saved: this.savedList(), message: "Deleted the saved copy." }); }
+  /** Rename a saved project; the open copy of it follows, without saving its other changes. */
+  renameSaved(id: string, name: string): void {
+    const next = name.trim().slice(0, 80); if (!next) return;
+    if (!this.write(PROJECTS_KEY, this.library().map((p) => (p.id === id ? { ...p, name: next } : p)))) { this.set({ message: "Could not rename: storage is unavailable." }); return; }
+    this.set({ saved: this.savedList(), project: this.state.project.id === id ? { ...this.state.project, name: next } : this.state.project, message: `Renamed to “${next}”.` });
+    this.flush();
+  }
+  duplicateSaved(id: string): void {
+    const lib = this.library(); const from = lib.find((p) => p.id === id); if (!from) return;
+    const copy = { ...from, id: newId("p"), name: `${from.name} copy`.slice(0, 80) };
+    const ok = this.write(PROJECTS_KEY, [...lib, copy]); if (ok) this.stamp(copy.id);
+    this.set({ saved: this.savedList(), message: ok ? `Made “${copy.name}”.` : "Could not duplicate: storage is full or unavailable." });
+  }
   rename(name: string): void { this.edit((p) => (name && name !== p.name ? { ...p, name: name.slice(0, 80) } : p)); }
   exportJson(): string { return JSON.stringify(this.state.project, null, 2); }
   importJson(text: string): boolean {

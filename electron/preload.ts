@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
     importFiles: (o: unknown) => ipcRenderer.invoke("dbdj:media:importFiles", o),
     importFolder: (o: unknown) => ipcRenderer.invoke("dbdj:media:importFolder", o),
     importPaths: (paths: string[], o: unknown) => ipcRenderer.invoke("dbdj:media:importPaths", paths, o),
+    importData: (name: string, bytes: Uint8Array) => ipcRenderer.invoke("dbdj:media:importData", name, bytes),
     relinkFolder: () => ipcRenderer.invoke("dbdj:media:relinkFolder"),
     setMeta: (id: string, meta: unknown, thumb: Uint8Array | null) => ipcRenderer.invoke("dbdj:media:setMeta", id, meta, thumb),
     update: (id: string, patch: unknown) => ipcRenderer.invoke("dbdj:media:update", id, patch),

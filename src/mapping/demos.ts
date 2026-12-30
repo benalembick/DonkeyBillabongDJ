@@ -1,4 +1,5 @@
 /** Demonstration projects. Each call builds a fresh, editable copy. */
+import { liveDemos } from "./liveDemos";
 import { bend, defaultSource, makeSurface, newProject, pinPoints, rectPoints, toMesh, type MappingProject, type Pt, type SourceType, type Surface, type SurfaceKind } from "./model";
 
 const P = (...v: number[]): Pt[] => Array.from({ length: v.length / 2 }, (_, i) => ({ x: v[i * 2]! / 1920, y: v[i * 2 + 1]! / 1080 }));
@@ -13,8 +14,8 @@ function djBooth(): MappingProject {
   add(p, "Booth front", "quad", P(560, 640, 1360, 640, 1300, 1000, 620, 1000), "plasma", "#00d0ff", "#ff2fa8");
   add(p, "Left wing", "quad", P(180, 700, 540, 645, 600, 1000, 230, 940), "sweep", "#ffb020", "#1a1020");
   add(p, "Right wing", "quad", P(1380, 645, 1740, 700, 1690, 940, 1320, 1000), "sweep", "#ffb020", "#1a1020", { source: { ...defaultSource("sweep", "#ffb020", "#1a1020"), flipX: true } });
-  add(p, "Logo disc", "rect", P(820, 700, 1100, 700, 1100, 940, 820, 940), "rings", "#ffffff", "#2d8cff", { mask: { shape: "ellipse", feather: 0.02, invert: false }, blend: "screen" });
-  add(p, "Star", "rect", P(840, 150, 1080, 150, 1080, 390, 840, 390), "beat", "#ffe066", "#ff6a00", { mask: { shape: "star", feather: 0, invert: false } });
+  add(p, "Logo disc", "rect", P(820, 700, 1100, 700, 1100, 940, 820, 940), "rings", "#ffffff", "#2d8cff", { mask: { shape: "ellipse", feather: 0.02, invert: false, points: [] }, blend: "screen" });
+  add(p, "Star", "rect", P(840, 150, 1080, 150, 1080, 390, 840, 390), "beat", "#ffe066", "#ff6a00", { mask: { shape: "star", feather: 0, invert: false, points: [] } });
   return p;
 }
 function threePanels(): MappingProject {
@@ -51,11 +52,11 @@ function facade(): MappingProject {
   add(p, "Roof trim", "polygon", P(220, 450, 960, 80, 1700, 450, 1660, 490, 960, 150, 260, 490), "sweep", "#ffffff", "#c8102e");
   const win = (name: string, x: number, y: number) => {
     add(p, `${name} cut-out`, "rect", P(x, y, x + 260, y, x + 260, y + 220, x, y + 220), "cutout");
-    add(p, `${name} glow`, "rect", P(x + 24, y + 22, x + 236, y + 22, x + 236, y + 198, x + 24, y + 198), "beat", "#ffd166", "#ff7a00", { mask: { shape: "rounded", feather: 0.06, invert: false } });
+    add(p, `${name} glow`, "rect", P(x + 24, y + 22, x + 236, y + 22, x + 236, y + 198, x + 24, y + 198), "beat", "#ffd166", "#ff7a00", { mask: { shape: "rounded", feather: 0.06, invert: false, points: [] } });
   };
   win("Left window", 420, 560); win("Right window", 1240, 560);
   add(p, "Door", "rect", P(860, 700, 1060, 700, 1060, 1040, 860, 1040), "checker", "#c8102e", "#f4f4f4");
-  add(p, "Gable star", "rect", P(860, 230, 1060, 230, 1060, 430, 860, 430), "rings", "#ffe066", "#ff9f1c", { mask: { shape: "star", feather: 0, invert: false } });
+  add(p, "Gable star", "rect", P(860, 230, 1060, 230, 1060, 430, 860, 430), "rings", "#ffe066", "#ff9f1c", { mask: { shape: "star", feather: 0, invert: false, points: [] } });
   return p;
 }
 function calibration(): MappingProject {
@@ -108,12 +109,13 @@ function mixedMedia(): MappingProject {
   add(p, "Poster left", "quad", P(150, 200, 620, 250, 620, 780, 150, 860), "media");
   add(p, "Poster right", "quad", P(1300, 250, 1770, 200, 1770, 860, 1300, 780), "media");
   add(p, "Main screen", "rect", P(700, 180, 1220, 180, 1220, 620, 700, 620), "vdj");
-  add(p, "Media disc", "rect", P(820, 660, 1100, 660, 1100, 940, 820, 940), "media", undefined, undefined, { mask: { shape: "ellipse", feather: 0.02, invert: false } });
+  add(p, "Media disc", "rect", P(820, 660, 1100, 660, 1100, 940, 820, 940), "media", undefined, undefined, { mask: { shape: "ellipse", feather: 0.02, invert: false, points: [] } });
   add(p, "Ticker", "quad", P(150, 920, 760, 890, 760, 990, 150, 1030), "sweep", "#ffb020", "#10131a");
   add(p, "Ticker right", "quad", P(1160, 890, 1770, 920, 1770, 1030, 1160, 990), "sweep", "#00d0ff", "#10131a");
   return p;
 }
 export const DEMOS: { id: string; name: string; hint: string; build: () => MappingProject }[] = [
+  ...liveDemos,
   { id: "booth", name: "DJ booth front", hint: "Perspective panels, masks and a beat pulse", build: djBooth },
   { id: "panels", name: "Three-panel stage", hint: "VDJ Program on three warped screens", build: threePanels },
   { id: "cubes", name: "Stacked boxes", hint: "Nine faces mapped as cubes", build: cubes },

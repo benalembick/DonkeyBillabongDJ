@@ -1,21 +1,28 @@
 /**
- * Projection Mapping Studio (PM1-P2 prototype). The output shown here is simulated: nothing in this workspace opens a window on
- * a display or projector.
+ * Projection Mapping Studio. "Send to projector" shows the output buffer in its own window (mapping/projector.ts).
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useApp } from "../context";
-import { DEMOS } from "../../mapping/demos";
 import { mediaPool, type PlayerInfo } from "../../mapping/media";
-import { bounds, defaultPoints, defaultSource, fullInput, makeSurface, OUTPUT_SIZES, translate, type Pt, type Surface, type SurfaceKind } from "../../mapping/model";
+import { bounds, defaultPoints, defaultSource, fullInput, makeSurface, OUTPUT_SIZES, translate, type MappingProject, type Pt, type Surface, type SurfaceKind } from "../../mapping/model";
 import { holdProgram, programHeld, releaseProgram } from "../../mapping/programKeeper";
 import { MappingRenderer } from "../../mapping/renderer";
 import { mappingStore, type Tool } from "../../mapping/store";
+import { composite, showRunner, type RunnerStatus } from "../../mapping/showRunner";
+import { buildPackage, importPackage, readPackage } from "../../mapping/pack";
+import { EFFECTS } from "../../mapping/effects";
+import { projector as projectorOutput } from "../../mapping/projector";
+import { ProjectorControl } from "./ProjectorControl";
+import { ProjectsView } from "./ProjectsView";
+import { EffectLibrary } from "./EffectLibrary";
+import { LiveView } from "./LiveView";
 import type { MediaAsset } from "../../vdj/layers/mediaTypes";
-import { ConfirmButton, NameField, Slider } from "./fields";
+import { NameField, Slider } from "./fields";
 import { InputEditor, type Picture } from "./InputEditor";
 import { importDropped, MediaPanel } from "./MediaPanel";
 import { Properties } from "./Properties";
 import { PALETTE, Stage, surfaceFor, type Selection, type View } from "./Stage";
+import "../lighting/lux.css";
 import "./mapping.css";
 
 const FEEDS = { standard: { label: "Standard (480 px, 15 fps)", maxW: 480, maxFps: 15 }, sharp: { label: "Sharp (960 px, 30 fps)", maxW: 960, maxFps: 30 }, full: { label: "Full (1280 px, 30 fps)", maxW: 1280, maxFps: 30 } } as const;
@@ -25,6 +32,8 @@ function loadPrefs(): { feed: FeedQuality; keep: boolean } {
   try { const p = JSON.parse(localStorage.getItem(PREFS) ?? "{}"); return { feed: p.feed in FEEDS ? p.feed : "sharp", keep: p.keep !== false }; } catch { return { feed: "sharp", keep: true }; }
 }
 const FIT: View = { zoom: 1, x: 0, y: 0 };
+type Workspace = "edit" | "live" | "projects";
+let lastWorkspace: Workspace = "edit";
 interface Stats { fps: number; ms: number; protecting: boolean; canvas: string; feedW: number; feedH: number; feedFps: number; feedAge: number; players: PlayerInfo[]; glitches: number; heap: number | null }
 const NO_STATS: Stats = { fps: 0, ms: 0, protecting: false, canvas: "–", feedW: 0, feedH: 0, feedFps: 0, feedAge: Infinity, players: [], glitches: 0, heap: null };
 
@@ -47,7 +56,18 @@ export function MappingStudio() {
   const [view, setView] = useState<View>(FIT);
   const [sel, setSel] = useState<Selection>({ points: [], draft: [] });
   const [projector, setProjector] = useState(false);
-  const [leftTab, setLeftTab] = useState<"surfaces" | "media">("surfaces");
+  const [leftTab, setLeftTab] = useState<"surfaces" | "media" | "effects">("surfaces");
+  const [workspace, setWorkspace] = useState<Workspace>(lastWorkspace);
+  const runner = showRunner(store);
+  const [show, setShowStatus] = useState<RunnerStatus>(() => runner.status());
+  const [sound, setSound] = useState({ track: "", level: 0, bass: 0, mid: 0, treble: 0 });
+  const [fxPalette, setFxPalette] = useState("custom");
+  const [withMedia_, setWithMedia] = useState(true);
+  const liveScreen = useRef<HTMLCanvasElement>(null);
+  const output = useRef<HTMLCanvasElement | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // The desk's keys (1–9, B, F) work as soon as Live opens, without a click first.
+  useEffect(() => { lastWorkspace = workspace; if (workspace === "live") root.current?.focus(); }, [workspace]);
   const [rightTab, setRightTab] = useState<"surface" | "project" | "stats">("surface");
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +104,10 @@ export function MappingStudio() {
   useEffect(() => {
     let renderer: MappingRenderer | null = null; let bound: HTMLCanvasElement | null = null;
     const buffer = document.createElement("canvas"); const bx = buffer.getContext("2d")!;
+    const incoming = document.createElement("canvas"), outgoing = document.createElement("canvas");
+    let statusAt = 0;
+    output.current = buffer;
+    app.mappingMusic.start();
     let raf = 0, last = 0, frames = 0, spent = 0, windowStart = performance.now(), protectUntil = 0, seenGlitches = -1, opened = -1, primed = false, clock = 0, beats = 0, feedSeen = app.programFeed.version;
     const paint = (target: HTMLCanvasElement | null, black: boolean) => {
       if (!target) return;
@@ -92,32 +116,49 @@ export function MappingStudio() {
     };
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const s = store.getState(); const protecting = now < protectUntil; const fps = protecting ? 15 : s.fps;
+      const sending = projectorOutput.isOpen(); if (sending) protectUntil = 0; // never slow a live projection
+      const protecting = now < protectUntil; const fps = protecting ? 15 : store.getState().fps;
       if (now - last < 1000 / fps - 3) return;
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now; clock += dt;
-      const timing = app.layerStudio.beatSource?.() ?? null; const bpm = timing?.bpm ?? 120;
-      beats = timing ? Math.floor(beats) + timing.beatMs / (60000 / bpm) : beats + (dt * bpm) / 60;
-      const scale = Math.min(1, 1280 / s.project.output.width, 720 / s.project.output.height);
+      const music = app.mappingMusic.read();
+      const transition = runner.tick(music, dt); // may launch a queued scene, so read the project afterwards
+      const s = store.getState(); beats = runner.clock.beat;
+      if (now - statusAt > 100) { statusAt = now; setShowStatus(runner.status()); setSound({ track: music.track, level: runner.signals.level, bass: runner.signals.bass, mid: runner.signals.mid, treble: runner.signals.treble }); }
+      const cap = sending ? projectorOutput.target() : { w: 1280, h: 720 };
+      const scale = Math.min(1, Math.min(cap.w, 1920) / s.project.output.width, Math.min(cap.h, 1080) / s.project.output.height);
       const w = Math.round(s.project.output.width * scale), h = Math.round(s.project.output.height * scale);
       const feed = app.programFeed; const t0 = performance.now();
-      pool.sync(s.project.surfaces, (id) => library.byId(id), now);
+      // While a transition runs, the outgoing look's clips keep playing too.
+      pool.sync(transition ? [...s.project.surfaces, ...transition.from.surfaces.map((x) => ({ ...x, id: `${x.id}~out` }))] : s.project.surfaces, (id) => library.byId(id), now);
       // The canvas is replaced when the editor switches between Input and Output, so the renderer follows it.
       const canvas = glRef.current ?? bound;
       if (!canvas) return;
       if (canvas !== bound) { renderer?.dispose(); renderer = null; bound = canvas; try { renderer = new MappingRenderer(canvas); setError(null); } catch (e) { setError((e as Error).message); } }
       if (!renderer) return;
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      renderer.render(s.project, { time: clock, beat: beats, programCanvas: feed.w > 0 ? feed.canvas : null, programVersion: feed.version, media: pool });
+      const frameInput = { time: clock, beat: beats, programCanvas: feed.w > 0 ? feed.canvas : null, programVersion: feed.version, media: pool, signals: runner.signals, spectrum: music.spectrum, intensity: s.project.show.intensity };
+      const onBlack = (target: HTMLCanvasElement) => { if (target.width !== w || target.height !== h) { target.width = w; target.height = h; } const x = target.getContext("2d")!; x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.drawImage(canvas, 0, 0); };
       // The output buffer is what a projector would receive: surfaces on black, never the photo guide. Freeze stops it updating.
-      if (!s.frozen || !primed || buffer.width !== w || buffer.height !== h) { if (buffer.width !== w || buffer.height !== h) { buffer.width = w; buffer.height = h; } bx.fillStyle = "#000"; bx.fillRect(0, 0, w, h); bx.drawImage(canvas, 0, 0); primed = true; }
+      const update = !s.frozen || !primed || buffer.width !== w || buffer.height !== h;
+      if (update && transition) {
+        renderer.render({ ...transition.from, surfaces: transition.from.surfaces.map((x) => ({ ...x, id: `${x.id}~out` })) }, frameInput); onBlack(outgoing);
+      }
+      renderer.render(s.project, frameInput);
+      if (update) {
+        if (buffer.width !== w || buffer.height !== h) { buffer.width = w; buffer.height = h; }
+        if (transition) { onBlack(incoming); composite(bx, w, h, outgoing, incoming, transition.kind, transition.k); } else { bx.fillStyle = "#000"; bx.fillRect(0, 0, w, h); bx.drawImage(canvas, 0, 0); }
+        primed = true;
+      }
+      paint(liveScreen.current, s.blackout);
       paint(monitorRef.current, s.blackout);
+      projectorOutput.paint(buffer, s.blackout);
       if (live.current.projector) paint(projectorRef.current, s.blackout);
       spent += performance.now() - t0; frames++;
       if (now - windowStart >= 1000) {
         const secs = (now - windowStart) / 1000;
         const a = app.audio.getPerformance(); const glitches = (a.playbackStats?.underrunEvents ?? 0) + a.clockStalls;
         if (opened < 0) opened = glitches;
-        if (seenGlitches >= 0 && glitches > seenGlitches) protectUntil = now + 60_000; // audio comes first
+        if (!sending && seenGlitches >= 0 && glitches > seenGlitches) protectUntil = now + 60_000; // audio comes first
         seenGlitches = glitches;
         const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
         setStats({ fps: Math.round(frames / secs), ms: Math.round((spent / Math.max(1, frames)) * 10) / 10, protecting: now < protectUntil, canvas: `${w} × ${h}`, feedW: feed.w, feedH: feed.h, feedFps: Math.round((feed.version - feedSeen) / secs), feedAge: feed.ageMs(), players: pool.stats(), glitches: glitches - opened, heap: heap === null ? null : Math.round(heap / 1048576) });
@@ -125,10 +166,10 @@ export function MappingStudio() {
       }
     };
     raf = requestAnimationFrame(tick);
-    const hidden = () => { if (document.hidden) pool.pauseAll(); };
+    const hidden = () => { if (document.hidden && !projectorOutput.isOpen()) pool.pauseAll(); };
     document.addEventListener("visibilitychange", hidden);
-    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", hidden); renderer?.dispose(); pool.pauseAll(); store.end(); store.flush(); };
-  }, [app, store, pool, library]);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", hidden); renderer?.dispose(); pool.pauseAll(); app.mappingMusic.stop(); runner.cancel(); store.end(); store.flush(); };
+  }, [app, store, pool, library, runner]);
 
   // ───────────── media ─────────────
   const withMedia = (s: Surface, assetId: string): Surface => ({ ...s, source: { ...s.source, type: "media", assetId, fit: "fill", input: fullInput(), start: 0, end: 0, paused: false, speed: Math.max(0.25, s.source.speed) } });
@@ -159,7 +200,18 @@ export function MappingStudio() {
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) && !(t as HTMLInputElement).matches("[type=checkbox],[type=range],[type=color]");
     const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase(); let used = true;
     if (mod && k === "s") store.save();
-    else if (typing) return;
+    else if (typing || workspace === "projects") return;
+    else if (workspace === "live") {
+      // The desk: launch, blackout and freeze only, so a stray key cannot move calibrated geometry.
+      const n = Number(e.key);
+      if (mod && k === "z") e.shiftKey ? store.redo() : store.undo();
+      else if (mod) return;
+      else if (n >= 1 && n <= 9) { const sc = project.scenes[n - 1]; if (sc) runner.launch(sc.id, e.shiftKey); }
+      else if (k === "b") store.setBlackout(!st.blackout);
+      else if (k === "f") store.setFrozen(!st.frozen);
+      else if (e.key === "Escape") runner.cancel();
+      else used = false;
+    }
     else if (mod && k === "z") e.shiftKey ? store.redo() : store.undo();
     else if (mod && k === "y") store.redo();
     else if (mod && k === "d") store.duplicate();
@@ -198,9 +250,34 @@ export function MappingStudio() {
     store.add(makeSurface(kind, points, `${name} ${n + 1}`, defaultSource(kind === "quad" ? "grid" : "solid", kind === "quad" ? "#ffffff" : PALETTE[n % PALETTE.length])));
     store.setMode("output");
   };
-  const download = () => {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([store.exportJson()], { type: "application/json" }));
+  const download = async (project: MappingProject) => {
+    const built = await buildPackage(project, (id) => library.byId(id), withMedia_);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([built.json], { type: "application/json" }));
     a.download = `${project.name.replace(/[^\w -]+/g, "").trim() || "mapping"}.dbdjmap.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    store.notify(`Exported with ${built.included} media file${built.included === 1 ? "" : "s"}${built.skipped.length ? `; left out: ${built.skipped.join(", ")}` : ""}.`);
+  };
+  /** Accepts a portable package or an earlier plain project file. */
+  const importFile = async (file: File) => {
+    if (file.size > 290_000_000) { store.notify("That file is too large to import."); return; }
+    const text = await file.text(); const pack = readPackage(text);
+    if (!pack) { store.importJson(text); return; }
+    const r = await importPackage(pack); await library.refresh();
+    store.importJson(JSON.stringify(r.project));
+    store.notify(`Imported “${r.project.name}”: ${r.added} media file${r.added === 1 ? "" : "s"} added${r.failed.length ? `; could not add ${r.failed.join(", ")}` : ""}.`);
+  };
+  /** Choosing a library effect paints the selection, or adds a surface when nothing is selected. */
+  const pickEffect = (effect: string) => {
+    const paintIt = (s: Surface): Surface => ({ ...s, source: { ...s.source, type: "effect", effect, palette: fxPalette } });
+    if (selection.length) store.update(selection, paintIt);
+    else store.add(paintIt(makeSurface("rect", defaultPoints("rect"), EFFECTS.find((e) => e.id === effect)?.name ?? "Effect", defaultSource("effect"))));
+    setRightTab("surface");
+  };
+  const thumbnail = (): string | null => {
+    const from = output.current; if (!from || !from.width) return null;
+    const c = document.createElement("canvas"); c.width = 192; c.height = 108;
+    const x = c.getContext("2d")!; x.fillStyle = "#000"; x.fillRect(0, 0, 192, 108);
+    const k = Math.min(192 / from.width, 108 / from.height); x.drawImage(from, (192 - from.width * k) / 2, (108 - from.height * k) / 2, from.width * k, from.height * k);
+    return c.toDataURL("image/jpeg", 0.7);
   };
 
   const toolButton = (t: Tool, label: string, title: string, disabled = false) => (
@@ -213,35 +290,47 @@ export function MappingStudio() {
   const size = single ? picture(single) : null;
 
   return (
-    <div className="pm" tabIndex={-1} onKeyDown={onKey} onKeyUp={(e) => { if (e.code === "Space") panKey.current = false; }}>
-      <header className="pm-bar">
-        <h2>Projection Mapping</h2>
-        <span className="pm-tag" title="Iteration 2, for review">Prototype</span>
+    <div ref={root} className={`pm lux ${workspace}`} tabIndex={-1} onKeyDown={onKey} onKeyUp={(e) => { if (e.code === "Space") panKey.current = false; }}>
+      <header className="lux-head">
+        <div className="pm-nav" role="tablist" aria-label="Projection Mapping workspaces">
+          <button type="button" role="tab" aria-selected={workspace === "edit"} className={`pm-nav-map ${workspace === "edit" ? "on" : ""}`} onClick={() => setWorkspace("edit")}>Mapping</button>
+          <button type="button" role="tab" aria-selected={workspace === "live"} className={`pm-nav-live ${workspace === "live" ? "on" : ""}`} onClick={() => { setProjector(false); store.setMode("output"); setWorkspace("live"); }}>Live Performance</button>
+          <button type="button" role="tab" aria-selected={workspace === "projects"} className={`pm-nav-projects ${workspace === "projects" ? "on" : ""}`} onClick={() => setWorkspace("projects")}>Projects ({st.saved.length})</button>
+        </div>
+        <div className="lux-global">
+          <div className="lx-master compact">
+            <label title="Master brightness of the whole output">MASTER
+              <input type="range" aria-label="Master brightness" min={0} max={1} step={0.01} value={project.brightness} onChange={(e) => store.perform((p) => ({ ...p, brightness: Number(e.target.value) }))} />
+              <output>{Math.round(project.brightness * 100)}%</output>
+            </label>
+            <button type="button" className={`lx-blackout ${st.blackout ? "on" : ""}`} aria-pressed={st.blackout} title="Black output; nothing is lost (B in Live)" onClick={() => store.setBlackout(!st.blackout)}>BLACKOUT</button>
+            <button type="button" className={st.frozen ? "on" : ""} aria-pressed={st.frozen} title="Hold the current picture (F in Live)" onClick={() => store.setFrozen(!st.frozen)}>FREEZE</button>
+          </div>
+          <ProjectorControl onError={(m) => store.notify(m)} />
+          <button type="button" className={`lux-help ${help ? "on" : ""}`} onClick={() => { if (workspace !== "edit") setWorkspace("edit"); setHelp(!help); }} title="Keyboard shortcuts (?)">? Help</button>
+        </div>
+      </header>
+      <div className="pm-project" role="toolbar" aria-label="Project">
         <NameField value={project.name} onCommit={(v) => store.rename(v)} />
         {st.dirty && <span className="pm-dirty" title="Unsaved changes">●</span>}
         <button type="button" onClick={() => store.save()} title="Ctrl+S">Save</button>
         <button type="button" onClick={() => store.save(`${project.name} copy`)}>Save copy</button>
-        <select aria-label="Open a saved project" value="" onChange={(e) => e.target.value && store.open(e.target.value)}>
-          <option value="">Open… ({st.saved.length})</option>
-          {st.saved.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <select aria-label="Open a demonstration project" className="pm-demos" value="" onChange={(e) => { if (e.target.value) { store.openDemo(e.target.value); setView(FIT); } }}>
-          <option value="">Demos…</option>
-          {DEMOS.map((d) => <option key={d.id} value={d.id}>{d.name} – {d.hint}</option>)}
-        </select>
         <button type="button" onClick={() => store.newProject()}>New</button>
-        <label className="pm-file">Import<input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && f.size < 2_000_000) void f.text().then((t) => store.importJson(t)); }} /></label>
-        <button type="button" onClick={download}>Export</button>
-        {st.saved.some((p) => p.id === project.id) && <ConfirmButton label="Delete saved" confirm="Really delete?" onConfirm={() => store.deleteSaved(project.id)} />}
         <span className="pm-grow" />
         <button type="button" disabled={!st.canUndo} onClick={() => store.undo()} title="Ctrl+Z">Undo</button>
         <button type="button" disabled={!st.canRedo} onClick={() => store.redo()} title="Ctrl+Y">Redo</button>
-        <button type="button" className={help ? "on" : ""} onClick={() => setHelp(!help)} title="Keyboard shortcuts (?)">?</button>
-      </header>
+      </div>
 
-      <aside className="pm-left" aria-label="Surfaces and media">
-        <div className="pm-tabs" role="tablist">{tab("surfaces", leftTab, `Surfaces (${project.surfaces.length})`, setLeftTab)}{tab("media", leftTab, "Media", setLeftTab)}</div>
-        {leftTab === "media" ? <MediaPanel library={library} onUse={(a) => useAsset(a, selection[0] ?? null)} onReference={useAsReference} /> : <>
+      {workspace === "live" && <LiveView st={st} store={store} runner={runner} status={show} screen={liveScreen} music={sound} thumbnail={thumbnail}>
+        {usesVdj && !vdj.running && <div className="pm-callout">Surfaces show the VDJ Program, which is not running.<button type="button" onClick={() => void startProgram()}>Start VDJ Program</button></div>}
+        {usesVdj && vdj.running && vdj.blackout && <div className="pm-callout">The VDJ Program is blacked out. Restore it in VDJ Studio.</div>}
+      </LiveView>}
+      {workspace === "projects" && <ProjectsView st={st} store={store} withMedia={withMedia_} onWithMedia={setWithMedia} onOpened={() => { setView(FIT); setWorkspace("edit"); }} onExport={(p) => void download(p)} onImport={(f) => void importFile(f)} />}
+      {/* The editing columns stay mounted while Live is shown: the canvas being drawn into lives there. */}
+      <aside className={`pm-left ${workspace !== "edit" ? "pm-hidden" : ""}`} aria-label="Surfaces, media and effects">
+        <div className="pm-tabs" role="tablist">{tab("surfaces", leftTab, `Surfaces (${project.surfaces.length})`, setLeftTab)}{tab("media", leftTab, "Media", setLeftTab)}{tab("effects", leftTab, "Effects", setLeftTab)}</div>
+        {leftTab === "effects" ? <EffectLibrary current={single?.source.type === "effect" ? single.source.effect : null} palette={fxPalette} onPalette={(p) => { setFxPalette(p); if (selection.length) store.update(selection, (s) => (s.source.type === "effect" ? { ...s, source: { ...s.source, palette: p } } : s)); }} onPick={pickEffect} />
+          : leftTab === "media" ? <MediaPanel library={library} onUse={(a) => useAsset(a, selection[0] ?? null)} onReference={useAsReference} /> : <>
           <div className="pm-add">
             <button type="button" onClick={() => addSurface("rect")}>▭ Rectangle</button>
             <button type="button" onClick={() => addSurface("triangle")}>△ Triangle</button>
@@ -269,7 +358,7 @@ export function MappingStudio() {
         </>}
       </aside>
 
-      <main className={`pm-centre ${mode}`}>
+      <main className={`pm-centre ${mode} ${workspace !== "edit" ? "pm-hidden" : ""}`}>
         <div className="pm-tools" role="toolbar" aria-label="Canvas tools">
           <div className="pm-modes" role="group" aria-label="Editing mode">
             <button type="button" className={mode === "input" ? "on in" : ""} aria-pressed={mode === "input"} disabled={!selected.length} title="Choose which part of the picture a surface shows (I)" onClick={() => { setProjector(false); store.setMode("input"); }}>Input</button>
@@ -287,7 +376,7 @@ export function MappingStudio() {
             <button type="button" title="Fit (Ctrl+0)" onClick={() => setView(FIT)}>{Math.round(view.zoom * 100)}%</button>
             <button type="button" title="Zoom in" onClick={() => setView({ ...view, zoom: Math.min(8, view.zoom * 1.25) })}>+</button>
           </span>
-          <button type="button" className={projector ? "on" : ""} aria-pressed={projector} onClick={() => { store.setMode("output"); setProjector(!projector); setView(FIT); }}>Projector view (simulated)</button>
+          <button type="button" className={projector ? "on" : ""} aria-pressed={projector} onClick={() => { store.setMode("output"); setProjector(!projector); setView(FIT); }}>Projector view</button>
         </div>
         {inputSurface ? <InputEditor key={inputSurface.id} surface={inputSurface} others={project.surfaces.filter((s) => s.id !== inputSurface.id && s.source.type === inputSurface.source.type && s.source.assetId === inputSurface.source.assetId && s.source.input.some((p) => (p.x > 0 && p.x < 1) || (p.y > 0 && p.y < 1)))} picture={picture} />
           : <>
@@ -306,14 +395,10 @@ export function MappingStudio() {
           </>}
       </main>
 
-      <aside className="pm-right" aria-label="Output and properties">
+      <aside className={`pm-right ${workspace !== "edit" ? "pm-hidden" : ""}`} aria-label="Output and properties">
         <section>
-          <h3>Output <small>simulated</small></h3>
+          <h3>Output</h3>
           <canvas ref={monitorRef} className="pm-monitor" style={{ aspectRatio: String(aspect) }} aria-label="Output monitor" />
-          <div className="pm-row">
-            <button type="button" className={st.blackout ? "danger on" : "danger"} aria-pressed={st.blackout} onClick={() => store.setBlackout(!st.blackout)}>Blackout</button>
-            <button type="button" className={st.frozen ? "on" : ""} aria-pressed={st.frozen} onClick={() => store.setFrozen(!st.frozen)}>Freeze</button>
-          </div>
           {stats.protecting && <p className="pm-callout">An audio glitch was detected: drawing slowed to protect the music.</p>}
           {usesVdj && !vdj.running && <div className="pm-callout">Surfaces show the VDJ Program, which is not running.<button type="button" onClick={() => void startProgram()}>Start VDJ Program</button></div>}
           {usesVdj && vdj.running && vdj.blackout && <div className="pm-callout">The VDJ Program is blacked out. Restore it in VDJ Studio.</div>}
@@ -331,8 +416,6 @@ export function MappingStudio() {
             <label className="pm-field">Frame rate
               <select value={st.fps} onChange={(e) => store.setFps(Number(e.target.value) as 15 | 30)}><option value={30}>30 fps</option><option value={15}>15 fps (lighter)</option></select>
             </label>
-            <Slider label="Master brightness" value={project.brightness} min={0} max={1} step={0.01} show={`${Math.round(project.brightness * 100)}%`} onChange={(v) => store.edit((p) => ({ ...p, brightness: v }))} />
-            <button type="button" disabled title="Physical output stays off until audio protection and display safety have been validated">Send to projector – disabled</button>
           </section>
           <section>
             <h3>Photo guide</h3>
@@ -363,7 +446,7 @@ export function MappingStudio() {
           <dl className="pm-stats">
             <dt>Drawing</dt><dd>{stats.fps} fps · {stats.ms} ms per frame</dd>
             <dt>Canvas drawn</dt><dd>{stats.canvas}</dd>
-            <dt>Output frame</dt><dd>{project.output.width} × {project.output.height} (simulated)</dd>
+            <dt>Output frame</dt><dd>{project.output.width} × {project.output.height}</dd>
             {size && <><dt>Selected source</dt><dd>{size.el ? `${size.w} × ${size.h}` : "generated 512 × 512"}</dd></>}
             <dt>VDJ Program</dt><dd>{!vdj.running ? "not running" : usesVdj && stats.feedW ? `${stats.feedW} × ${stats.feedH} at ${stats.feedFps} fps` : "running, not used here"}</dd>
             {usesVdj && vdj.running && <><dt>Frame transport</dt><dd>{stats.feedAge < 500 ? "healthy" : stats.feedAge === Infinity ? "no frames yet" : `stalled ${Math.round(stats.feedAge / 1000)} s`}</dd></>}

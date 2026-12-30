@@ -64,6 +64,7 @@ import { VirtualStage } from "../lighting/stage/VirtualStage";
 import { walk as walkLayers, findLayer as findLayerIn } from "../vdj/layers/types";
 import { EFFECTS as EFFECT_LIST } from "../lighting/performance/effects";
 import { programFeed } from "../unified/programFeed";
+import { mappingMusicSource, type MappingMusic } from "../mapping/musicSource";
 import { UnifiedControl } from "../unified/UnifiedControl";
 import { PixelStudio } from "../lighting/pixel/PixelStudio";
 import { LightingAcademy } from "../lighting/training/LightingAcademy";
@@ -73,7 +74,7 @@ import { sanitiseTrackLighting } from "../lighting/intelligence/config";
 import type { TrackLightingMeta } from "../lighting/intelligence/types";
 import { readSpectrum } from "../lighting/audioInputs";
 import { SharedAnalysis } from "../audio/analysis/SharedAnalysis";
-import { VisualAudioAdapter } from "../vdj/audio/VisualAudioAdapter";
+import { VisualAudioAdapter, type VisualAudioPorts } from "../vdj/audio/VisualAudioAdapter";
 import { faderToGain } from "../core/engine/mixerMath";
 import { TransitionService } from "../transitions/TransitionService";
 import { TrainingService } from "../training/TrainingService";
@@ -217,6 +218,7 @@ export interface App {
   sharedAnalysis: SharedAnalysis;
   /** VDJ Studio audio input adapter; inert until start(). */
   vdjAudio: VisualAudioAdapter;
+  mappingMusic: MappingMusic;
   /** VDJ Studio operator controller. Inert until the Live Visuals workspace is opened (no renderer, engine, frame loop or analysis lease before then). */
   vdjStudio: VdjStudio;
   /** VML: layered composition controller + media/scene library. Inert until the Layer Composer is opened (init()). */
@@ -587,7 +589,7 @@ export function createApp(): App {
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   });
   const gridKeyOf = (d: { beatGrid: { bpm: number; firstBeat: number; phraseAnchor?: number | null } | null }) => (d.beatGrid ? `${d.beatGrid.bpm}:${d.beatGrid.firstBeat}:${d.beatGrid.phraseAnchor ?? ""}` : null);
-  const vdjAudio = new VisualAudioAdapter(sharedAnalysis, {
+  const visualAudioPorts: VisualAudioPorts = {
     now: () => performance.now(),
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
@@ -596,6 +598,15 @@ export function createApp(): App {
     decks: () => engine.getState().decks.map((d) => ({ status: d.status, playing: d.playing, gridKey: gridKeyOf(d), trackRef: d.track?.ref ?? null })),
     masterDeck: () => engine.getState().masterDeck,
     trackEnergy: (deck) => analysis.get(deck)?.energy ?? null,
+  };
+  const vdjAudio = new VisualAudioAdapter(sharedAnalysis, visualAudioPorts);
+  // Projection Mapping listens through the same shared analysis; a separate adapter so neither can stop the other.
+  const mappingMusic = mappingMusicSource(new VisualAudioAdapter(sharedAnalysis, visualAudioPorts), () => {
+    let t = scheduler.masterTiming();
+    if (!t?.playing || !t.reliable) t = [0, 1, 2, 3].map((d) => scheduler.deckTiming(d)).find((x) => x?.playing && x.reliable) ?? null;
+    if (!t) return null;
+    const d = engine.getState().decks[t.deck]; const g = d?.beatGrid;
+    return { deck: t.deck, beat: t.beat, bpm: t.bpm, phraseAnchorBeat: g?.phraseAnchor != null ? Math.round(((g.phraseAnchor - g.firstBeat) * g.bpm) / 60) : 0, title: d?.track?.title ?? "" };
   });
   const vdjStudio = new VdjStudio({
     audio: vdjAudio,
@@ -1713,6 +1724,7 @@ export function createApp(): App {
     intelligentLighting,
     sharedAnalysis,
     vdjAudio,
+    mappingMusic,
     vdjStudio,
     layerStudio,
     eventVisuals,

@@ -210,7 +210,7 @@ export function Stage({ st, view, setView, sel, setSel, panKey, glRef, projector
       <div className="pm-frame" style={{ left: ox, top: oy, width: w, height: h }}>
         {ref?.visible && refAsset && !projector && <div className="pm-photo-clip"><img className="pm-photo" alt="Photo guide" draggable={false} src={refAsset.missing ? thumbUrl(ref.assetId) : mediaUrl(ref.assetId)} style={{ left: ref.x * w, top: ref.y * h, width: ref.scale * w, opacity: ref.opacity }} /></div>}
         <canvas ref={glRef} className="pm-gl" style={{ opacity: ref?.visible && refAsset ? ref.surfaceOpacity : 1 }} />
-        {projector && <canvas ref={projectorRef} className="pm-projector" aria-label="Simulated projector output" />}
+        {projector && <canvas ref={projectorRef} className="pm-projector" aria-label="Projector view" />}
       </div>
       {!projector && <svg className="pm-overlay" width={box.w} height={box.h} aria-label="Mapping canvas" role="application">
         {st.overlays && project.surfaces.filter((s) => s.visible).map((s) => <polygon key={s.id} points={path(outline(s))} className={selection.includes(s.id) ? "pm-outline sel" : "pm-outline"} />)}

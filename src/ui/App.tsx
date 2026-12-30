@@ -1,5 +1,5 @@
 import { PackageHost } from "./package/PackageDialogs";
-import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { App as AppServices } from "../app/createApp";
 import type { ControllerInfo } from "../controllers/ControllerManager";
 import type { LogEntry } from "../core/log";
@@ -30,6 +30,7 @@ import { DjLightingDashboard } from "./lighting/DjLightingDashboard";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
 import { SetStudioWorkspace } from "./setstudio/SetStudioWorkspace";
 import { useConsolePrefs } from "./minidj/MiniConsole";
+import { projector } from "../mapping/projector";
 import { FloatingMiniConsole } from "./minidj/FloatingConsole";
 const PerformanceKeysWorkspace = lazy(() => import("./PerformanceKeysWorkspace").then((m) => ({ default: m.PerformanceKeysWorkspace })));
 const MappingStudio = lazy(() => import("./mapping/MappingStudio").then((m) => ({ default: m.MappingStudio })));
@@ -782,6 +783,7 @@ function Shell() {
   }, []);
   // `open: "all-tracks"` (DJ Deck) skips the Collections home and opens All Tracks directly.
   const [navigation, setNavigation] = useState<{ area: MainBrowserArea | "musiclibrary" | "lighting" | "transitions" | "training" | "production" | "teachloop" | "setstudio" | "vdj" | "keys" | "mapping"; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
+  const projecting = useSyncExternalStore(projector.subscribe, projector.isOpen);
   const libraryNavigation = useRef<{ area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" }>({ area: "collections", id: 0 });
   if (navigation.area !== "musiclibrary" && navigation.area !== "lighting" && navigation.area !== "production" && navigation.area !== "setstudio" && navigation.area !== "vdj" && navigation.area !== "keys" && navigation.area !== "mapping") libraryNavigation.current = navigation as { area: MainBrowserArea; id: number; open?: "all-tracks" | "learn-practice" | "learn-history" };
   /**
@@ -880,7 +882,9 @@ function Shell() {
           <UtilityMenu onOpen={setTool} />
         </div>
       </header>
-      {navigation.area === "mapping" ? <Boundary name="Projection Mapping"><Suspense fallback={<div className="hint" style={{ padding: 12 }}>Loading Projection Mapping…</div>}><MappingStudio /></Suspense></Boundary> : navigation.area === "production" ? <Boundary name="Production Studio"><ProductionStudioWorkspace /></Boundary> : <>
+      {/* While the projector is live the mapping studio stays mounted (hidden elsewhere) so the picture keeps running. */}
+      {(navigation.area === "mapping" || projecting) && <div style={{ display: navigation.area === "mapping" ? "contents" : "none" }}><Boundary name="Projection Mapping"><Suspense fallback={<div className="hint" style={{ padding: 12 }}>Loading Projection Mapping…</div>}><MappingStudio /></Suspense></Boundary></div>}
+      {navigation.area === "mapping" ? null : navigation.area === "production" ? <Boundary name="Production Studio"><ProductionStudioWorkspace /></Boundary> : <>
       <TopTools />
       <Stage mode={layout.mode} />
       <Splitter mode={layout.mode} viewMode={libraryViewMode} onViewMode={setLibraryViewMode} maximized={stageHidden} raise={lowerRaise} onRaise={setLowerRaise} onToggleMaximize={() => (stageHidden ? showDecks() : setLibraryViewMode("prepare"))} />

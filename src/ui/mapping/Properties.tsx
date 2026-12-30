@@ -1,13 +1,15 @@
 /** Properties of the selected surfaces. Changes apply to all of them. */
 import { useState } from "react";
 import {
-  bend, bounds, corners, fitTo, fromMesh, fullInput, MAX_MESH, pinPoints, rectPoints, rotate, selfIntersects, SOURCE_LABELS, SOURCE_TYPES, toMesh,
+  bend, BLEND_MODES, bounds, corners, fitTo, fromMesh, fullInput, MAX_MESH, pinPoints, rectPoints, rotate, selfIntersects, SOURCE_LABELS, SOURCE_TYPES, toMesh,
   type Bend, type BlendMode, type FitMode, type MaskShape, type Surface, type SourceType,
 } from "../../mapping/model";
 import { mappingStore, type Align } from "../../mapping/store";
 import type { PlayerInfo } from "../../mapping/media";
 import type { MediaAsset } from "../../vdj/layers/mediaTypes";
 import { NameField, NumberField, Slider } from "./fields";
+import { MaskEditor, starterMask } from "./MaskEditor";
+import { ColourControls, EffectControls, ReactControls } from "./Music";
 
 interface Props { surfaces: Surface[]; output: { width: number; height: number }; assets: MediaAsset[]; player: PlayerInfo | null }
 
@@ -26,8 +28,8 @@ export function Properties({ surfaces, output, assets, player }: Props) {
   };
   const turn = (deg: number) => shape((v) => ({ ...v, points: rotate(v.points, (deg * Math.PI) / 180, output) }));
   const type = s.source.type;
-  const moving = !["solid", "grid", "checker", "bars", "number", "vdj", "cutout", "media"].includes(type);
-  const colour = !["bars", "vdj", "cutout", "media"].includes(type);
+  const moving = !["solid", "grid", "checker", "bars", "number", "vdj", "cutout", "media", "effect"].includes(type);
+  const colour = !["bars", "vdj", "cutout", "media", "effect"].includes(type);
   const picture = type === "vdj" || type === "media";
   const asset = assets.find((a) => a.id === s.source.assetId) ?? null;
   const spread = () => {
@@ -64,6 +66,8 @@ export function Properties({ surfaces, output, assets, player }: Props) {
       <label className="pm-field">Picture
         <select value={type} onChange={(e) => { const next = e.target.value as SourceType; src({ type: next, fit: next === "media" || next === "vdj" ? "fill" : "stretch" }); }}>{SOURCE_TYPES.map((t) => <option key={t} value={t}>{SOURCE_LABELS[t]}</option>)}</select>
       </label>
+      <EffectControls s={s} set={set} />
+      {type === "effect" && <p className="pm-note">Choose a different effect in the Effects tab on the left.</p>}
       {type === "media" && <>
         <label className="pm-field">File
           <select value={s.source.assetId ?? ""} onChange={(e) => src({ assetId: e.target.value || null, start: 0, end: 0, input: fullInput() })}>
@@ -137,15 +141,18 @@ export function Properties({ surfaces, output, assets, player }: Props) {
 
       <Slider label="Opacity" value={s.opacity} min={0} max={1} step={0.01} show={`${Math.round(s.opacity * 100)}%`} onChange={(v) => set((x) => ({ ...x, opacity: v }))} />
       <label className="pm-field">Blend
-        <select value={s.blend} onChange={(e) => set((v) => ({ ...v, blend: e.target.value as BlendMode }))}><option value="normal">Normal</option><option value="add">Add</option><option value="screen">Screen</option></select>
+        <select value={s.blend} onChange={(e) => set((v) => ({ ...v, blend: e.target.value as BlendMode }))}>{BLEND_MODES.map((b) => <option key={b} value={b}>{b[0]!.toUpperCase() + b.slice(1)}</option>)}</select>
       </label>
       <label className="pm-field">Mask
-        <select value={s.mask.shape} onChange={(e) => set((v) => ({ ...v, mask: { ...v.mask, shape: e.target.value as MaskShape } }))}>
-          <option value="none">None</option><option value="ellipse">Ellipse</option><option value="diamond">Diamond</option><option value="rounded">Rounded</option><option value="star">Star</option>
+        <select value={s.mask.shape} onChange={(e) => set((v) => ({ ...v, mask: { ...v.mask, shape: e.target.value as MaskShape, points: e.target.value === "custom" && v.mask.points.length < 3 ? starterMask() : v.mask.points } }))}>
+          <option value="none">None</option><option value="ellipse">Ellipse</option><option value="diamond">Diamond</option><option value="rounded">Rounded</option><option value="star">Star</option><option value="custom">Custom polygon</option>
         </select>
       </label>
+      {s.mask.shape === "custom" && !many && <><MaskEditor points={s.mask.points} onChange={(points) => set((v) => ({ ...v, mask: { ...v.mask, points } }))} /><p className="pm-note">Click to add a point, drag to move, double-click to delete.</p></>}
       <Slider label="Soft edge" value={s.mask.feather} min={0} max={0.5} step={0.01} show={`${Math.round(s.mask.feather * 200)}%`} onChange={(v) => set((x) => ({ ...x, mask: { ...x.mask, feather: v } }))} />
       {s.mask.shape !== "none" && <label><input type="checkbox" checked={s.mask.invert} onChange={(e) => set((v) => ({ ...v, mask: { ...v.mask, invert: e.target.checked } }))} /> Invert mask</label>}
+      <details><summary>Music response</summary><div className="pm-stack"><ReactControls s={s} set={set} /></div></details>
+      <details><summary>Colour correction</summary><div className="pm-stack"><ColourControls s={s} set={set} /></div></details>
     </section>
   );
 }
