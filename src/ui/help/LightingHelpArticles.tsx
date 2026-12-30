@@ -642,9 +642,10 @@ export function LightingCreativeHelpArticle() {
       <section>
         <h3>Academy — learn by doing</h3>
         <p>
-          A hardware-optional curriculum: DMX fundamentals, fixture capabilities, safety, performance, show design, Launchpad lighting, pixel art and challenges. Filter by
-          category, open a lesson to read the task and its <b>completion criterion</b>, then <b>Complete exercise</b>. Progress is stored locally. Every lesson is virtual-only,
-          and moving-head tasks use simulated fixtures. It is practice, not professional certification.
+          A hardware-optional curriculum: DMX fundamentals, fixture capabilities, safety, performance, show design, Launchpad lighting, pixel art and challenges. Pick a lesson on
+          the left (filter or search), read the task and its <b>completion criterion</b>, press <b>Open …</b> to go to the screen where you do it, then come back and press
+          <b> Mark complete</b>. Nothing is checked automatically and progress is stored locally. The Academy never arms output, but the screens it opens are the real ones: if
+          output is already armed, what you do there reaches your lights. It is practice, not professional certification.
         </p>
       </section>
     </article>
