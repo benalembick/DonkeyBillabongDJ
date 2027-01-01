@@ -16,6 +16,8 @@ import { ProjectorControl } from "./ProjectorControl";
 import { ProjectsView } from "./ProjectsView";
 import { EffectLibrary } from "./EffectLibrary";
 import { LiveView } from "./LiveView";
+import { ScreenWallPanel } from "../screenwall/ScreenWallPanel";
+import { OPEN_WALL_EVENT, takeScreenWallRequest } from "../screenwall/nav";
 import { withVisual } from "./VisualPicker";
 import { MAX_SHAPE_VISUALS, VisualBank } from "../../mapping/visualBank";
 import type { MediaAsset } from "../../vdj/layers/mediaTypes";
@@ -34,7 +36,7 @@ function loadPrefs(): { feed: FeedQuality; keep: boolean } {
   try { const p = JSON.parse(localStorage.getItem(PREFS) ?? "{}"); return { feed: p.feed in FEEDS ? p.feed : "sharp", keep: p.keep !== false }; } catch { return { feed: "sharp", keep: true }; }
 }
 const FIT: View = { zoom: 1, x: 0, y: 0 };
-type Workspace = "edit" | "live" | "projects";
+type Workspace = "edit" | "live" | "wall" | "projects";
 let lastWorkspace: Workspace = "edit";
 interface Stats { fps: number; ms: number; protecting: boolean; canvas: string; feedW: number; feedH: number; feedFps: number; feedAge: number; players: PlayerInfo[]; glitches: number; heap: number | null }
 const NO_STATS: Stats = { fps: 0, ms: 0, protecting: false, canvas: "–", feedW: 0, feedH: 0, feedFps: 0, feedAge: Infinity, players: [], glitches: 0, heap: null };
@@ -60,6 +62,11 @@ export function MappingStudio() {
   const [projector, setProjector] = useState(false);
   const [leftTab, setLeftTab] = useState<"surfaces" | "media" | "effects">("surfaces");
   const [workspace, setWorkspace] = useState<Workspace>(lastWorkspace);
+  useEffect(() => {
+    const open = () => { takeScreenWallRequest(); setWorkspace("wall"); };
+    if (takeScreenWallRequest()) setWorkspace("wall");
+    window.addEventListener(OPEN_WALL_EVENT, open); return () => window.removeEventListener(OPEN_WALL_EVENT, open);
+  }, []);
   const runner = showRunner(store);
   const [show, setShowStatus] = useState<RunnerStatus>(() => runner.status());
   const [sound, setSound] = useState({ track: "", level: 0, bass: 0, mid: 0, treble: 0 });
@@ -205,6 +212,7 @@ export function MappingStudio() {
   const onKey = (e: ReactKeyboardEvent) => {
     const t = e.target as HTMLElement;
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) && !(t as HTMLInputElement).matches("[type=checkbox],[type=range],[type=color]");
+    if (workspace === "wall") return; // no mapping shortcuts while arranging screens
     const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase(); let used = true;
     if (mod && k === "s") store.save();
     else if (typing || workspace === "projects") return;
@@ -307,6 +315,7 @@ export function MappingStudio() {
         <div className="pm-nav" role="tablist" aria-label="Projection Mapping workspaces">
           <button type="button" role="tab" aria-selected={workspace === "edit"} className={`pm-nav-map ${workspace === "edit" ? "on" : ""}`} onClick={() => setWorkspace("edit")}>Mapping</button>
           <button type="button" role="tab" aria-selected={workspace === "live"} className={`pm-nav-live ${workspace === "live" ? "on" : ""}`} onClick={() => { setProjector(false); store.setMode("output"); setWorkspace("live"); }}>Live Performance</button>
+          <button type="button" role="tab" aria-selected={workspace === "wall"} className={`pm-nav-wall ${workspace === "wall" ? "on" : ""}`} onClick={() => setWorkspace("wall")}>Screen Wall</button>
           <button type="button" role="tab" aria-selected={workspace === "projects"} className={`pm-nav-projects ${workspace === "projects" ? "on" : ""}`} onClick={() => setWorkspace("projects")}>Projects ({st.saved.length})</button>
         </div>
         <div className="lux-global">
@@ -337,6 +346,7 @@ export function MappingStudio() {
         {usesVdj && !vdj.running && <div className="pm-callout">Surfaces show the VDJ Program, which is not running.<button type="button" onClick={() => void startProgram()}>Start VDJ Program</button></div>}
         {usesVdj && vdj.running && vdj.blackout && <div className="pm-callout">The VDJ Program is blacked out. Restore it in VDJ Studio.</div>}
       </LiveView>}
+      {workspace === "wall" && <ScreenWallPanel />}
       {workspace === "projects" && <ProjectsView st={st} store={store} withMedia={withMedia_} onWithMedia={setWithMedia} onOpened={() => { setView(FIT); setWorkspace("edit"); }} onExport={(p) => void download(p)} onImport={(f) => void importFile(f)} />}
       {/* The editing columns stay mounted while Live is shown: the canvas being drawn into lives there. */}
       <aside className={`pm-left ${workspace !== "edit" ? "pm-hidden" : ""}`} aria-label="Surfaces, media and effects">

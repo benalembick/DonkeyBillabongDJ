@@ -1,0 +1,27 @@
+.pm.lux.wall { grid-template: "head" auto "wall" minmax(0, 1fr) / minmax(0, 1fr); }
+.pm.wall > .pm-project, .pm.wall > .pm-left, .pm.wall > .pm-centre, .pm.wall > .pm-right, .pm.wall > .lux-head > .lux-global { display: none !important; }
+.sw { grid-area: wall; min-height: 0; display: grid; grid-template: "bar bar bar" auto "err err err" auto "join wall detail" minmax(0, 1fr) / 260px minmax(0, 1fr) 260px; gap: 8px 10px; }
+.sw > section { min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+.sw-bar { grid-area: bar; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.sw-join { grid-area: join; }
+.sw-wall { grid-area: wall; align-items: stretch !important; }
+.sw-detail { grid-area: detail; }
+.sw-on { color: #4ade80; }
+.sw-off { color: var(--muted); }
+.sw-grow { flex: 1; }
+.sw-error { grid-area: err; margin: 0; color: #ff8080; display: flex; gap: 8px; align-items: center; }
+.sw-url { user-select: text; overflow-wrap: anywhere; font-size: 11px; }
+.sw-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sw-field { display: flex; flex-direction: column; gap: 3px; align-self: stretch; }
+.sw-note { color: var(--muted); margin: 0; }
+.sw-tiles { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; min-height: 0; }
+.pm .sw-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; border: 2px solid transparent; border-radius: 6px; padding: 4px; overflow: hidden; }
+.pm .sw-tile.sel { border-color: #fff; }
+.pm .sw-tile.offline { opacity: 0.35; }
+.sw-num { font-size: 44px; font-weight: 800; line-height: 1; }
+.sw-name, .sw-sub { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.sw-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+.sw-detail dt { color: var(--muted); }
+.sw-detail dd { margin: 0; }
+.sw-limits { margin: 0; padding-left: 16px; color: #ffcf66; }
+.sw-empty { grid-area: wall; padding: 16px; color: var(--muted); }

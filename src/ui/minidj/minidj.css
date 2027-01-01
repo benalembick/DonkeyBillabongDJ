@@ -58,8 +58,9 @@
 .mdj-float { position: fixed; z-index: 900; max-width: calc(100vw - 16px); box-shadow: 0 8px 28px rgba(0,0,0,.55); border-radius: 8px; resize: horizontal; overflow: auto; background: var(--panel, #11151c); min-width: 360px; max-height: calc(100vh - 60px); }
 .mdj-float .mdj { margin: 0; }
 .mdj-float .mdj-bar { cursor: grab; user-select: none; }
-.minidj-toggle { font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border, #2a3140); background: transparent; color: inherit; cursor: pointer; }
-.minidj-toggle.active { background: rgba(125,183,255,.18); border-color: #7db7ff; }
+.minidj-toggle { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border-radius: 999px; border: 1px solid transparent; background: rgba(255,255,255,.06); color: #a9bacd; cursor: pointer; }
+.minidj-toggle:hover { color: #fff; background: rgba(255,255,255,.12); }
+.minidj-toggle.active { color: #7db7ff; background: rgba(125,183,255,.18); border-color: #7db7ff; }
 .mdj-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border, #2a3140); font-size: 12px; min-width: 0; }
 .mdj-strip select, .mdj-strip input[type=search] { font-size: 12px; max-width: 240px; min-width: 0; }
 .mdj-chip { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }

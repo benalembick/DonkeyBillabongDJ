@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#000000" />
+    <title>Screen Wall</title>
+  </head>
+  <body>
+    <main id="join">
+      <h1>Screen Wall</h1>
+      <p id="note" role="status">Add this screen to the wall.</p>
+      <form id="form">
+        <label for="name">Name this screen (optional)</label>
+        <input id="name" maxlength="32" autocomplete="off" placeholder="e.g. Kitchen iPad" />
+        <button type="submit">Join</button>
+      </form>
+    </main>
+    <section id="card" hidden aria-label="This screen">
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div id="number"></div>
+      <div id="label"></div>
+      <div id="size"></div>
+      <div id="link" role="status"></div>
+      <div id="controls">
+        <button id="full" type="button">Full screen</button>
+        <button id="awake" type="button">Keep awake</button>
+        <button id="rename" type="button">Rename</button>
+        <button id="leave" type="button">Leave</button>
+        <p id="hint"></p>
+      </div>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

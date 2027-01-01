@@ -16,6 +16,7 @@
 .pm .pm-nav button { --tone: #4aa3ff; position: relative; top: 1px; padding: 6px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; background: #161d2a; color: #8f9bb0; }
 .pm .pm-nav button.pm-nav-live { --tone: #ff6fae; }
 .pm .pm-nav button.pm-nav-projects { --tone: #c77dff; }
+.pm .pm-nav button.pm-nav-wall { --tone: #3ddc97; }
 .pm .pm-nav button.on { background: #0d1117; color: #e6ebf3; border-color: #2a3140; border-top: 2px solid var(--tone); font-weight: 600; }
 .pm .pm-nav button:not(.on)::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; height: 2px; border-radius: 2px; background: var(--tone); opacity: 0.35; }
 .pm .lux-global button.lx-arm.on { background: var(--ok); border-color: var(--ok); color: #04120a; }

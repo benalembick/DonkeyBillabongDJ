@@ -104,6 +104,26 @@ contextBridge.exposeInMainWorld("dbdjDesktop", {
       return () => ipcRenderer.removeListener("dbdj:package:progress", h);
     },
   },
+  screenwall: {
+    status: () => ipcRenderer.invoke("dbdj:screenwall:status"),
+    start: () => ipcRenderer.invoke("dbdj:screenwall:start"),
+    stop: () => ipcRenderer.invoke("dbdj:screenwall:stop"),
+    configure: (patch: unknown) => ipcRenderer.invoke("dbdj:screenwall:configure", patch),
+    setLocked: (on: boolean) => ipcRenderer.invoke("dbdj:screenwall:lock", on),
+    newCode: () => ipcRenderer.invoke("dbdj:screenwall:newCode"),
+    disconnect: (id: string) => ipcRenderer.invoke("dbdj:screenwall:disconnect", id),
+    remove: (id: string) => ipcRenderer.invoke("dbdj:screenwall:remove", id),
+    rename: (id: string, name: string) => ipcRenderer.invoke("dbdj:screenwall:rename", id, name),
+    identify: (id?: string) => ipcRenderer.invoke("dbdj:screenwall:identify", id),
+    simulate: (kind: string) => ipcRenderer.invoke("dbdj:screenwall:simulate", kind),
+    clearSimulated: () => ipcRenderer.invoke("dbdj:screenwall:clearSimulated"),
+    openHere: () => ipcRenderer.invoke("dbdj:screenwall:openHere"),
+    onStatus: (cb: (s: unknown) => void) => {
+      const h = (_e: unknown, s: unknown) => cb(s);
+      ipcRenderer.on("dbdj:screenwall:status", h);
+      return () => ipcRenderer.removeListener("dbdj:screenwall:status", h);
+    },
+  },
   remote: {
     status: () => ipcRenderer.invoke("dbdj:remote:status"),
     meta: () => ipcRenderer.invoke("dbdj:remote:meta"),

@@ -1,19 +1,18 @@
 import { PackageHost } from "./package/PackageDialogs";
 import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import type { App as AppServices } from "../app/createApp";
-import type { ControllerInfo } from "../controllers/ControllerManager";
 import type { LogEntry } from "../core/log";
 import { AppContext, useApp, useEngineState } from "./context";
 import { ControllerTest, LiveEvents, MidiMonitor } from "./ControllerPanels";
 import { Deck } from "./Deck";
 import { DownloadDesktopButton } from "./DownloadDesktop";
 import { UpdateBadge } from "./Updates";
-import { NavIcon, ToolsIcon } from "./NavIcons";
-import { useFrameStore, useTick } from "./hooks";
+import { MiniDjIcon, NavIcon, ToolsIcon } from "./NavIcons";
 import { LibraryPanel, type MainBrowserArea } from "./LibraryPanel";
 import { MatchDialogHost } from "./MatchDialog";
 import { Mixer } from "./Mixer";
-import { Diagnostics, Settings, showSettingsCategory } from "./SystemPanels";
+import { Diagnostics, Settings } from "./SystemPanels";
+import { SystemStatusOverview } from "./SystemStatus";
 import { FxBar, FxSummary } from "./FxBar";
 import { LiveSamplerBar } from "./LiveSamplerBar";
 import { HOTCUE_COLORS, STEM_COLORS, getLayout, setLayout, useLayout, zoom, type LayoutMode, type LibraryViewMode } from "./layout";
@@ -24,7 +23,7 @@ import { CompactDecks } from "./library/CompactDecks";
 import { HelpCenter } from "./help/HelpCenter";
 import { WaveStylePicker } from "./WaveStylePicker";
 import { LightingWorkspace } from "./lighting/LightingWorkspace";
-import { RemoteStatusBadge } from "./remote/RemoteStatusBadge";
+import { askForScreenWall } from "./screenwall/nav";
 import { AudioOutputSwitch } from "./remote/RemoteAudioPanel";
 import { DjLightingDashboard } from "./lighting/DjLightingDashboard";
 import { ProductionStudioWorkspace } from "./ProductionStudioWorkspace";
@@ -42,7 +41,6 @@ import { keyBindingLabel } from "../input/keyboard";
 import { LaunchpadWorkspace } from "./launchpad/LaunchpadWorkspace";
 import { StartupModeChooser } from "./distributed/StartupModeChooser";
 import { LaunchpadPerformancePopup } from "./launchpad/LaunchpadPerformancePopup";
-import { useLaunchpad } from "./launchpad/hooks";
 import { StemBlendPanel } from "./StemBlendPanel";
 import { MixRecorderBar } from "./MixRecorderBar";
 import { deckTheme } from "./deckTheme";
@@ -70,83 +68,10 @@ export class Boundary extends Component<{ name: string; children: ReactNode }, {
   }
 }
 
-/** Open Tools → Settings and scroll to a section (a CSS selector inside the Settings panel). */
-function openSettingsAt(selector: string) {
-  showSettingsCategory(selector === ".launchpad-settings" || selector.includes("controllers") ? "controllers" : "audio");
-  window.dispatchEvent(new CustomEvent("dbdj:open-tool", { detail: "Settings" }));
-  // The panel mounts after the tab opens; retry briefly until the section exists.
-  let tries = 0;
-  const go = () => {
-    const el = document.querySelector(selector);
-    if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
-    else if (++tries < 15) setTimeout(go, 50);
-  };
-  setTimeout(go, 50);
-}
-
-function ControllerStatus() {
-  const { controllers } = useApp();
-  const list = useFrameStore<ControllerInfo[]>(
-    useCallback((cb) => controllers.on("controllers", cb), [controllers]),
-    () => controllers.getControllers(),
-  );
-  useTick(1000);
-  const mapped = list.filter((c) => c.mappingId);
-  const connected = mapped.find((c) => c.connected);
-  const open = () => openSettingsAt("[data-settings='controllers']");
-  const title = "Open the controller settings";
-  if (controllers.getAvailability() === "unsupported") return <button className="status warn" title={title} onClick={open}>▲ MIDI unavailable</button>;
-  if (controllers.getAvailability() === "denied") return <button className="status warn" title={title} onClick={open}>▲ MIDI access denied</button>;
-  if (connected) return <button className="status ok" title={title} onClick={open}>● {connected.mappingName} — Connected</button>;
-  const lost = mapped.find((c) => !c.connected);
-  if (lost) return <button className="status warn" title={title} onClick={open}>▲ {lost.mappingName} disconnected — playback continues</button>;
-  return <button className="status idle" title={title} onClick={open}>○ No DJ Controller Detected</button>;
-}
-
-/** Launchpad hardware link. The on-screen Launchpad works without it, so "none" is neutral, not an error. */
-function LaunchpadStatusBadge() {
-  const snap = useLaunchpad();
-  const open = () => openSettingsAt(".launchpad-settings");
-  const connected = snap.devices.filter((d) => d.connected);
-  const active = connected.find((d) => d.active) ?? connected[0];
-  if (active) {
-    return (
-      <button className={`status ${active.active ? "ok" : "warn"}`} title={`${active.portName} — click for the Launchpad connection settings`} onClick={open}>
-        {active.active ? "●" : "▲"} Launchpad — {active.active ? "Connected" : "Connected, idle"}
-      </button>
-    );
-  }
-  return <button className="status idle" title="No Launchpad detected — the on-screen Launchpad still works. Click for the Launchpad connection settings" onClick={open}>○ No Launchpad Detected</button>;
-}
-
-/** DMX lighting link: outputs configured, their state, and whether output is armed (nothing is sent while disarmed). */
-function LightsStatusBadge() {
-  const { lighting } = useApp();
-  const [, bump] = useState(0);
-  useEffect(() => {
-    const refresh = () => bump((n) => n + 1);
-    const offs = [lighting.on("status", refresh), lighting.on("config", refresh)];
-    return () => offs.forEach((off) => off());
-  }, [lighting]);
-  useTick(1000);
-  const open = () => window.dispatchEvent(new CustomEvent("dbdj:open-lighting-io"));
-  const outs = lighting.getConfig().universes.filter((u) => u.output !== "none").map((u) => ({ u: u.universe, st: lighting.statusOf(u.universe) }));
-  const detail = outs.map((o) => `Universe ${o.u}: ${o.st.output}${o.st.detail ? ` (${o.st.detail})` : ""}`).join("\n");
-  const title = `${detail ? detail + "\n" : ""}Click for the lighting inputs / outputs settings`;
-  if (!outs.length) return <button className="status idle" title={title} onClick={open}>○ No DMX Lights Set Up</button>;
-  const bad = outs.find((o) => o.st.output === "error");
-  if (bad) return <button className="status warn" title={title} onClick={open}>▲ DMX error{bad.st.detail ? ` — ${bad.st.detail}` : ""}</button>;
-  const down = outs.find((o) => o.st.output === "disconnected" || o.st.output === "unavailable");
-  if (down) return <button className="status warn" title={title} onClick={open}>▲ DMX {down.st.output === "unavailable" ? "unavailable" : "disconnected"}</button>;
-  if (lighting.engine.isBlackout()) return <button className="status warn" title={title} onClick={open}>● DMX Connected — BLACKOUT</button>;
-  if (!lighting.isArmed()) return <button className="status warn" title={`${title}\nOutput is not armed: nothing is being sent to the lights (arm it in Lighting).`} onClick={open}>● DMX Connected — output OFF</button>;
-  return <button className="status ok" title={title} onClick={open}>● DMX Lights — Sending</button>;
-}
-
 /** One-click sound-responsive lights (bass / mids / highs and beats from the mix drive the selected fixtures). */
 function MiniDjToggle() {
   const [prefs, update] = useConsolePrefs();
-  return <button className={`minidj-toggle${prefs.open ? " active" : ""}`} aria-pressed={prefs.open} data-testid="mdj-toggle" onClick={() => update({ open: !prefs.open, collapsed: false })} title="Show or hide the floating Mini DJ Console: transport, mixer, waveforms and meters">Mini DJ</button>;
+  return <button className={`minidj-toggle${prefs.open ? " active" : ""}`} aria-pressed={prefs.open} data-testid="mdj-toggle" onClick={() => update({ open: !prefs.open, collapsed: false })} aria-label="Mini DJ Console" title="Mini DJ Console: show or hide the floating transport, mixer, waveforms and meters"><MiniDjIcon /></button>;
 }
 
 function SoundLightsToggle() {
@@ -166,25 +91,6 @@ function SoundLightsToggle() {
     <button className={`sound-lights-trigger${on ? " active" : ""}`} aria-pressed={on} onClick={toggle} title={on ? "Sound-responsive lights are ON — click to switch them off" : "Sound-responsive lights: click to let the music drive your fixtures"} aria-label="Toggle sound-responsive lights">
       ♪
     </button>
-  );
-}
-
-function AudioStatusBadge() {
-  const { audio } = useApp();
-  useTick(1000);
-  const s = audio.getStatus();
-  if (s.state === "suspended") {
-    return (
-      <button className="status warn" onClick={() => void audio.start()}>
-        ▲ Audio suspended — click to start
-      </button>
-    );
-  }
-  if (s.state !== "running") return <span className="status warn">▲ Audio {s.state}{s.error ? `: ${s.error}` : ""}</span>;
-  return (
-    <span className="status ok" title={s.backend}>
-      ● Audio {s.sampleRate / 1000} kHz · {((s.baseLatency + s.outputLatency) * 1000).toFixed(0)} ms · {s.routing}
-    </span>
   );
 }
 
@@ -244,10 +150,11 @@ function LayoutSwitch() {
     useDismiss(open, useCallback(() => setOpen(false), []), menuRef);
   return (
     <div className="layout-actions">
-      <DeckModeSwitch />
       <AudioOutputSwitch />
+      <div className="deck-view-stack">
+      <DeckModeSwitch />
       <div className="view-menu-wrap" ref={menuRef}>
-        <button className={`view-menu-trigger ${open ? "active" : ""}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}><span>▣</span> VIEW</button>
+        <button className={`view-menu-trigger ${open ? "active" : ""}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}><span>▣</span> VIEW OPTIONS</button>
         {open && <div className="view-popover" role="menu">
           <b>DECK VIEW</b>
           <div className="layout-switch" role="group" aria-label="View options">
@@ -263,6 +170,7 @@ function LayoutSwitch() {
           </>}
           <div className="view-zoom"><span>WAVEFORM ZOOM</span><button className="tiny" onClick={() => zoom(-1)} aria-label="Zoom in">＋</button><output>{zoomSeconds}s</output><button className="tiny" onClick={() => zoom(1)} aria-label="Zoom out">－</button></div>
         </div>}
+      </div>
       </div>
     </div>
   );
@@ -743,6 +651,12 @@ function Shell() {
     window.addEventListener("dbdj:open-lighting-io", open);
     return () => window.removeEventListener("dbdj:open-lighting-io", open);
   }, []);
+  // Diagnostics → Connected hardware → Screen Wall: leave Tools and open the wall panel in Mapping.
+  useEffect(() => {
+    const open = () => { setTool(null); setNavigation((n) => ({ area: "mapping", id: n.id + 1 })); askForScreenWall(); };
+    window.addEventListener("dbdj:open-screen-wall-area", open);
+    return () => window.removeEventListener("dbdj:open-screen-wall-area", open);
+  }, []);
   // Performance view: a live Launchpad reference that can sit beside the decks without covering them.
   useEffect(() => {
     const toggle = () => { setTool(null); setLaunchpadPopup((open) => !open); };
@@ -880,7 +794,7 @@ function Shell() {
         </nav>
         <LayoutSwitch />
         <div className="statuses">
-          <div className="system-status-grid"><AudioStatusBadge /><ControllerStatus /><LaunchpadStatusBadge /><LightsStatusBadge /><RemoteStatusBadge onOpen={() => openSettingsAt("[data-settings='remote']")} /></div>
+          <SystemStatusOverview onOpen={() => setTool("Diagnostics")} />
           <MiniDjToggle />
           <SoundLightsToggle />
           {platform.kind === "desktop" ? <UpdateBadge onOpen={() => setTool("About")} /> : <DownloadDesktopButton />}

@@ -7,6 +7,7 @@ import { deckLetter } from "../core/actions";
 import { importMixxxMapping, type ImportResult } from "../controllers/mixxx/MixxxImporter";
 import { useApp, useEngineState } from "./context";
 import { MatchDiagnostics } from "./MatchDialog";
+import { ConnectedHardware } from "./SystemStatus";
 import { useAudiusState } from "./AudiusPane";
 import { AUDIUS_APP_NAME } from "../providers/audius/AudiusClient";
 import { StemDiagnostics, StemSettings } from "./StemSettings";
@@ -107,6 +108,7 @@ export function Diagnostics() {
   const entries = log.all().slice(-150).reverse();
   return (
     <div className="diag">
+      <ConnectedHardware />
       <div className="diag-grid">
         <dl>
           <dt>Audio backend</dt>

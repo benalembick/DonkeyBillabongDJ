@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.91 — 2027-01-01
+
+### Screen Wall (first stage, under Projection Mapping)
+
+- Phones, tablets and computers join by QR code and each shows its own number and colour. No video yet.
+- Tested with browsers on the DJ computer only. Not yet working from a physical phone, and not tried on macOS.
+
+### Top bar
+
+- Connection status is now a short overview. The full wording is in Diagnostics, under Connected hardware.
+- Two-word navigation names wrap onto two lines, the deck and view buttons are stacked as VIEW OPTIONS, and Mini DJ is an icon.
+
 ## 0.1.90 — 2026-12-31
 
 ### Online Media Studio (new, under Audio Sources)

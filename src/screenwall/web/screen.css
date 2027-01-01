@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+#join { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+#join h1 { margin: 0; font-size: 28px; }
+#form { display: flex; flex-direction: column; gap: 10px; width: min(320px, 100%); }
+input, button { font: inherit; font-size: 16px; border-radius: 8px; border: 1px solid #4a5568; padding: 12px 14px; }
+input { background: #111; color: #fff; }
+button { background: #1d2737; color: #fff; cursor: pointer; }
+#form button { background: #1769d1; border-color: #1769d1; font-weight: 600; }
+#card { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; user-select: none; -webkit-user-select: none; overflow: hidden; }
+#number { font-size: 52vmin; line-height: 1; font-weight: 800; }
+#label { font-size: 6vmin; font-weight: 600; padding: 0 4vmin; overflow-wrap: anywhere; }
+#size { font-size: 3.5vmin; opacity: 0.85; margin-top: 1vmin; }
+#link { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font-size: 14px; background: rgba(0, 0, 0, 0.55); padding: 4px 12px; border-radius: 99px; white-space: nowrap; }
+#link:empty { display: none; }
+.corner { position: absolute; width: 9vmin; height: 9vmin; border: 1.6vmin solid #fff; }
+.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+.br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+#controls { position: absolute; bottom: max(12vmin, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 92%; transition: opacity 0.4s; }
+#controls button { background: rgba(0, 0, 0, 0.6); }
+#hint { flex-basis: 100%; margin: 0; font-size: 13px; background: rgba(0, 0, 0, 0.6); padding: 6px 10px; border-radius: 8px; }
+#hint:empty { display: none; }
+#card.quiet #controls { opacity: 0; pointer-events: none; }
+/* Identify: two slow pulses of a border (well under any flash-safety limit). */
+#card.identify::after { content: ""; position: absolute; inset: 0; border: 5vmin solid #fff; animation: pulse 1.4s ease-in-out 2; opacity: 0; pointer-events: none; }
+@keyframes pulse { 50% { opacity: 1; } }
